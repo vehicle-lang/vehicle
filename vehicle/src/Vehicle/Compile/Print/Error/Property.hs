@@ -3,7 +3,6 @@ module Vehicle.Compile.Print.Error.Property
   )
 where
 
-import Data.List.NonEmpty qualified as NonEmpty
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendlyEmptyCtx)
@@ -22,7 +21,7 @@ propertyTraversalErrorDetails declProv = \case
 nonConcreteType :: DeclProvenance -> UnAnnDoc -> VehicleError
 nonConcreteType (ident, ps) problem =
   VehicleUserError
-    { provenances = NonEmpty.toList ps,
+    { provenances = [declTypeLine ps],
       problem =
         "unable to compile property"
           <+> quotePretty ident
@@ -35,7 +34,7 @@ nonConcreteType (ident, ps) problem =
 unreducableValue :: DeclProvenance -> UnAnnDoc -> UnAnnDoc -> VehicleError
 unreducableValue (ident, ps) typ value =
   VehicleUserError
-    { provenances = NonEmpty.toList ps,
+    { provenances = [declTypeLine ps],
       problem =
         "unable to compile property"
           <+> quotePretty ident

@@ -108,7 +108,7 @@ typingErrorDetails = \case
       (_, p) = NonEmpty.head ms
   InvalidInstanceHead (ident, ps) expr ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "Cannot add"
             <+> prettyIdentName ident
@@ -120,7 +120,7 @@ typingErrorDetails = \case
       }
   NonTypeClassInstanceHead _ (ident, ps) typeClassIdent ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "Cannot add"
             <+> prettyIdentName ident
@@ -386,7 +386,7 @@ typeRestrictionError ::
   VehicleError
 typeRestrictionError _ctx (TypeRestrictionOrigin _freeEnv (ident, ps) sort typ) _candidates = do
   VehicleUserError
-    { provenances = NonEmpty.toList ps,
+    { provenances = [declTypeLine ps],
       problem = problemDescription,
       fix =
         Just $

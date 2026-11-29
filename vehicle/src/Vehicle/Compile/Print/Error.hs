@@ -82,7 +82,7 @@ backendErrorDetails = \case
   ---------------
   ResourcesNotProvided ((resourceType, (ident, ps)) :| _) ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "No"
             <+> entity
@@ -106,7 +106,7 @@ backendErrorDetails = \case
         _ -> ("file", "FILEPATH")
   UnsupportedResourceFormat (ident, ps) resourceType fileExtension ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "The"
             <+> quotePretty fileExtension
@@ -124,7 +124,7 @@ backendErrorDetails = \case
       }
   ResourceIOError (ident, ps) resourceType ioException ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "The following exception occured when trying to read the file"
             <+> "provided for"
@@ -136,7 +136,7 @@ backendErrorDetails = \case
       }
   UnableToParseResource (ident, ps) resourceType value ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "Unable to parse the"
             <+> entity
@@ -167,7 +167,7 @@ backendErrorDetails = \case
       }
   NetworkTypeHasImplicitSizeTensor (ident, ps) networkType implIdent _io ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           unsupportedAnnotationTypeDescription (pretty NetworkDef) ident networkType
             <+> "as the use of the inferable parameter"
@@ -182,7 +182,7 @@ backendErrorDetails = \case
   -- Dataset errors
   DatasetVariableSizeTensor (ident, ps) datasetType variableDim ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           unsupportedAnnotationTypeDescription (pretty DatasetDef) ident datasetType
             <+> "as the dimension size"
@@ -194,7 +194,7 @@ backendErrorDetails = \case
       }
   DatasetDimensionsMismatch (ident, ps) file expectedType actualDims ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "Mismatch in the dimensions of"
             <+> prettyResource Dataset ident
@@ -230,7 +230,7 @@ backendErrorDetails = \case
         either (const Nothing) (Just . length) result
   DatasetDimensionSizeMismatch (ident, ps) file expectedSize actualSize wrongDimensionIndex ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "Mismatch in the size of"
             <+> prettyOrdinal "dimension" (wrongDimensionIndex + 1) Nothing
@@ -249,7 +249,7 @@ backendErrorDetails = \case
       }
   DatasetInvalidNat (ident, ps) file v ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "Mismatch in the type of elements of"
             <+> prettyResource Dataset ident
@@ -266,7 +266,7 @@ backendErrorDetails = \case
       }
   DatasetInvalidIndex (ident, ps) file v n ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "Mismatch in the type of elements of"
             <+> prettyResource Dataset ident
@@ -284,7 +284,7 @@ backendErrorDetails = \case
       }
   DatasetTypeMismatch (ident, ps) file _datasetType expectedType actualType ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "Mismatch in the type of elements of"
             <+> prettyResource Dataset ident
@@ -301,7 +301,7 @@ backendErrorDetails = \case
       }
   DatasetTypeVariableSizeIndex (ident, ps) datasetType size ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           unsupportedAnnotationTypeDescription (pretty Dataset) ident datasetType
             <+> "as the size"
@@ -314,7 +314,7 @@ backendErrorDetails = \case
   -- Parameter errors
   ParameterValueUnparsable (ident, ps) value expectedType ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "The value"
             <+> squotes (pretty value)
@@ -331,7 +331,7 @@ backendErrorDetails = \case
       }
   ParameterTypeVariableSizeIndex (ident, ps) parameterType size ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           unsupportedAnnotationTypeDescription (pretty (ParameterDef NonInferable)) ident parameterType
             <+> "as the size"
@@ -343,7 +343,7 @@ backendErrorDetails = \case
       }
   ParameterValueInvalidIndex (ident, ps) value n ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "Mismatch in the type of"
             <+> prettyResource Parameter ident
@@ -363,7 +363,7 @@ backendErrorDetails = \case
       }
   ParameterValueInvalidNat (ident, ps) value ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "Mismatch in the type of"
             <+> prettyResource Parameter ident
@@ -382,7 +382,7 @@ backendErrorDetails = \case
       }
   ParameterTypeInferableParameterIndex (ident, ps) _varIndent ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "The use of an inferable parameter for the size of an"
             <+> pretty IndexType
@@ -394,9 +394,9 @@ backendErrorDetails = \case
             "either replace the inferable parameter with a concrete value or"
               <+> "open an issue on the Github tracker to request support."
       }
-  InferableParameterContradictory ident ((ident1, _p1), r1, v1) ((ident2, p2), r2, v2) ->
+  InferableParameterContradictory ident ((ident1, p1), r1, v1) ((ident2, p2), r2, v2) ->
     VehicleUserError
-      { provenances = NonEmpty.toList p2,
+      { provenances = [declTypeLine p1, declTypeLine p2],
         problem =
           "Found contradictory values for inferable parameter"
             <+> quotePretty ident
@@ -414,7 +414,7 @@ backendErrorDetails = \case
       }
   InferableParametersUninferrable ((ident, ps) :| _) ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "Unable to infer the value of"
             <+> prettyResource Parameter ident
@@ -450,7 +450,7 @@ backendErrorDetails = \case
       }
   UnsupportedAlternatingQuantifiers queryFormat (ident, ps) cause ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declBodyLine ps],
         problem =
           "The property"
             <+> prettyIdentName ident
@@ -477,7 +477,7 @@ backendErrorDetails = \case
             <> indent 2 (prettyPolarityProvenance pq q pp)
   UnsupportedNonLinearConstraint queryFormat (ident, ps) cause ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declBodyLine ps],
         problem =
           "The property"
             <+> prettyIdentName ident
@@ -520,7 +520,7 @@ backendErrorDetails = \case
               <> prettyLinearityProvenance lhs "exponent of the power"
   UnsupportedInequality queryFormat (identifier, ps) ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declBodyLine ps],
         problem =
           "After compilation, property"
             <+> prettyIdentName identifier
@@ -548,7 +548,7 @@ backendErrorDetails = \case
       }
   UnsupportedLossOperation (_, ps) maybeLocalProvenance op ->
     VehicleUserError
-      { provenances = maybe (NonEmpty.toList ps) (\p -> [p]) maybeLocalProvenance,
+      { provenances = [fromMaybe (declBodyLine ps) maybeLocalProvenance],
         problem =
           "Loss functions do not yet support compilation of"
             <+> squotes op
@@ -563,7 +563,7 @@ backendErrorDetails = \case
       }
   DuplicateQuantifierNames (identifier, ps) name ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declBodyLine ps],
         problem =
           "The property"
             <+> quotePretty identifier
@@ -574,7 +574,7 @@ backendErrorDetails = \case
       }
   UnableToLiftQuantifiersInProperty (ident, ps) ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declBodyLine ps],
         problem =
           "Unable to lift quantifiers in property"
             <+> quotePretty ident
@@ -583,13 +583,13 @@ backendErrorDetails = \case
       }
   UnsupportedMultipleNetworkApplications queryFormat (_, ps) ctx apps ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declBodyLine ps],
         problem = multipleNetworkErrorMessages (pretty queryFormat) ctx apps,
         fix = Just "this is on our road map to fix with VNNLib 2.0, but please open an issue on the Issue tracker with your use-case."
       }
   UnboundedNetworkInputVariables (ident, ps) ctx networks unboundedInputs ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declBodyLine ps],
         problem =
           "Cannot compile property"
             <+> quotePretty (nameOf ident)
@@ -619,7 +619,7 @@ backendErrorDetails = \case
       }
   UnreducableDifferentiableLogic (ident, ps) ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declBodyLine ps],
         problem =
           "Unable to compile differentiable logic"
             <+> quotePretty (nameOf ident)
@@ -632,7 +632,7 @@ backendErrorDetails = \case
       }
   UnorderableDifferentiableLogic (ident, ps) expr reason ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declBodyLine ps],
         problem =
           "Unable to compile differentiable logic"
             <+> quotePretty (nameOf ident)
@@ -660,7 +660,7 @@ backendErrorDetails = \case
       comp = pretty TruthityElement <+> "<" <+> pretty FalsityElement
   BackwardsDifferentiableLogic (ident, ps) expr ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declBodyLine ps],
         problem =
           "Unable to compile differentiable logic"
             <+> quotePretty (nameOf ident)
@@ -1030,7 +1030,7 @@ scopeErrorDetails = \case
         suggestionDoc = concatWith (\a b -> a <> line <> "and" <+> b) suggestionDocs
   ZeroFieldTensorLike (ident, ps) ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declBodyLine ps],
         problem =
           "annotating the record"
             <+> quotePretty (nameOf ident :: Name)
@@ -1039,7 +1039,7 @@ scopeErrorDetails = \case
       }
   ParameterisedTensorLike (ident, ps) ->
     VehicleUserError
-      { provenances = NonEmpty.toList ps,
+      { provenances = [declTypeLine ps],
         problem =
           "annotating the record"
             <+> quotePretty (nameOf ident :: Name)

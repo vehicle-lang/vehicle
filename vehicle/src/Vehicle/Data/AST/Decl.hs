@@ -129,6 +129,23 @@ declProvenanceOf = \case
   DefFunction p _ _ _ -> p
   DefRecord p _ _ _ _ -> p
 
+class HasSpecificDeclLines a where
+  -- | Get the provenance of the type line of a function
+  declTypeLine :: a -> Provenance
+
+  -- | Get the provenance of the body line of a function, if the provenance is split
+  declBodyLine :: a -> Provenance
+
+instance HasSpecificDeclLines (NonEmpty Provenance) where
+  declTypeLine (p :| _) = p
+
+  declBodyLine (p :| []) = p
+  declBodyLine (_ :| p : _) = p
+
+instance HasSpecificDeclLines DeclProvenance where
+  declTypeLine (_, ps) = declTypeLine ps
+  declBodyLine (_, ps) = declBodyLine ps
+
 --------------------------------------------------------------------------------
 -- DefAbstract
 
