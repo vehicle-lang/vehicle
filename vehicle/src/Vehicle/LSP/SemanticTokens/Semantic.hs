@@ -31,6 +31,7 @@ import Vehicle.Prelude
     Identifier,
     Provenance,
     binderNamingForm,
+    declProvenanceOf,
     typeOf,
     wasInsertedByCompiler,
   )
@@ -81,9 +82,11 @@ collectDeclsTokens (d : ds) = do
 
 collectDeclTokens :: (MonadCollectTokens m) => GenericDecl (Expr Builtin) -> m [IntermediateSemTok]
 collectDeclTokens decl = do
-  headTok <- emitAt (provenanceOf decl) =<< classifyDeclHead decl
+  let (_, declProvs) = declProvenanceOf decl
+  headClass <- classifyDeclHead decl
+  headToks <- NonEmpty.toList <$> traverse (flip emitAt headClass) declProvs
   bodyToks <- getBodyToks
-  return $ headTok : bodyToks
+  return $ headToks ++ bodyToks
   where
     getBodyToks = case decl of
       DefAbstract _ _ t -> collectExprTokens t
