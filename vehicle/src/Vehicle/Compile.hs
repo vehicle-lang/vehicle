@@ -218,7 +218,7 @@ hoistInferableParameters (Main ds) =
     goDecls (decl : decls) = do
       decls' <- goDecls decls
       case decl of
-        DefAbstract _ _ (ParameterDef Inferable) _ -> do
+        DefAbstract _ (ParameterDef Inferable) _ -> do
           tell [decl]
           return decls'
         _ -> return $ decl : decls'

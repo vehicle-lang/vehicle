@@ -6,6 +6,7 @@ module Vehicle.Data.Builtin.Linearity.Type
   )
 where
 
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Bidirectional (createFreshUnificationConstraint)
@@ -251,7 +252,7 @@ restrictLinearityNetworkType ::
   DeclProvenance ->
   Type LinearityBuiltin ->
   m (Type LinearityBuiltin)
-restrictLinearityNetworkType origin (ident, p) networkType = do
+restrictLinearityNetworkType origin (ident, p :| _) networkType = do
   inputLin <- freshLinearityMeta p
   outputLin <- freshLinearityMeta p
 
@@ -276,7 +277,7 @@ assertConstantLinearity ::
   DeclProvenance ->
   Type LinearityBuiltin ->
   m (Type LinearityBuiltin)
-assertConstantLinearity origin (_, p) t = do
+assertConstantLinearity origin (_, p :| _) t = do
   createFreshUnificationConstraint p mempty (CheckingInstanceType origin) (LinearityExpr p Constant) t
   return t
 

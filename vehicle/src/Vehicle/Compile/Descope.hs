@@ -30,11 +30,11 @@ descopeDecl :: (PrintableBuiltin builtin) => Decl builtin -> S.Decl Builtin
 descopeDecl decl = do
   let builtinDecl = fmap convertExprBuiltins decl
   case builtinDecl of
-    DefFunction p ident sort t e -> DefFunction p ident sort (descopeExprInEmptyCtx t) (descopeExprInEmptyCtx e)
-    DefAbstract p ident sort t -> DefAbstract p ident sort (descopeExprInEmptyCtx t)
-    DefRecord p ident sort t f s -> do
+    DefFunction p sort t e -> DefFunction p sort (descopeExprInEmptyCtx t) (descopeExprInEmptyCtx e)
+    DefAbstract p sort t -> DefAbstract p sort (descopeExprInEmptyCtx t)
+    DefRecord p sort t f s -> do
       let (t', f') = descopeRecordTelescope t f
-      DefRecord p ident sort t' f' s
+      DefRecord p sort t' f' s
 
 descopeRecordTelescope ::
   (PrintableBuiltin Builtin) =>

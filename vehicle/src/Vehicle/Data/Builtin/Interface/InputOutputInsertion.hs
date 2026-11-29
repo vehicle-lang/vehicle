@@ -4,6 +4,7 @@ module Vehicle.Data.Builtin.Interface.InputOutputInsertion
 where
 
 import Control.Monad.State (MonadState (..), evalStateT, modify)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Core (InstanceConstraintOrigin (..), InstanceTypeRestrictionOrigin (..))
@@ -34,11 +35,11 @@ addFunctionAuxiliaryInputOutputConstraints ::
   Decl builtin ->
   m (Decl builtin)
 addFunctionAuxiliaryInputOutputConstraints mkConstraint = \case
-  DefFunction p ident anns t e
+  DefFunction dp anns t e
     | not (isTypeSynonym t) -> do
         logCompilerSection2 MaxDetail "insertion of input/output constraints" $ do
-          t' <- evalStateT (decomposePiType mkConstraint (ident, p) 0 t) mempty
-          return $ DefFunction p ident anns t' e
+          t' <- evalStateT (decomposePiType mkConstraint dp 0 t) mempty
+          return $ DefFunction dp anns t' e
   d -> return d
 
 decomposePiType ::
@@ -72,7 +73,7 @@ addFunctionConstraint ::
   FunctionPosition ->
   Expr builtin ->
   m (Expr builtin)
-addFunctionConstraint constraint declProv@(_, declP) position existingExpr = do
+addFunctionConstraint constraint declProv@(_, declP :| _) position existingExpr = do
   let p = provenanceOf existingExpr
   newExpr <- case existingExpr of
     Meta _ metaID -> do

@@ -41,12 +41,12 @@ instance Delaborate (V.Module V.Builtin) B.Module where
 -- | Elaborate declarations.
 instance Delaborate (V.Decl V.Builtin) B.Decl where
   delabM = \case
-    V.DefFunction _ n _ t e ->
+    V.DefFunction (n, _) _ t e ->
       B.DefFun (delabIdentifier n) <$> delabM t <*> delabM e
-    V.DefAbstract _ n s t -> do
+    V.DefAbstract (n, _) s t -> do
       constructor <- delabM s
       constructor (delabIdentifier n) <$> delabM t
-    V.DefRecord _ n _ t f _ -> do
+    V.DefRecord (n, _) _ t f _ -> do
       B.DefRecord (delabIdentifier n) <$> traverse delabM t <*> traverse delabM f
 
 instance Delaborate V.DefAbstractSort (B.NameToken -> B.Expr -> B.Decl) where

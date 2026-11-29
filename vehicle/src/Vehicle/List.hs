@@ -8,6 +8,7 @@ import Control.Monad.State (MonadState, execStateT, modify)
 import Control.Monad.Writer.Strict (MonadWriter (tell), execWriterT)
 import Data.Aeson (ToJSON (..), genericToJSON)
 import Data.Foldable (traverse_)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Proxy (Proxy (..))
 import Data.Text (Text, pack)
 import GHC.Generics
@@ -166,23 +167,23 @@ searchDecls = \case
 searchDecl :: (MonadList m) => Decl Builtin -> m ()
 searchDecl decl = do
   case decl of
-    DefAbstract p ident sort typ -> do
+    DefAbstract dp sort typ -> do
       let normType = Unforced emptyBoundEnv typ
       case sort of
-        NetworkDef -> addNetwork p ident normType
-        DatasetDef -> addDataset p ident normType
-        ParameterDef s -> addParameter p ident normType s
+        NetworkDef -> addNetwork dp normType
+        DatasetDef -> addDataset dp normType
+        ParameterDef s -> addParameter dp normType s
         BuiltinDef -> return ()
-    DefFunction p ident sort typ body
+    DefFunction dp sort typ body
       | not $ isAnnotatedAsProperty sort -> return ()
       | otherwise -> do
           let normType = Unforced emptyBoundEnv typ
           let normBody = Unforced emptyBoundEnv body
-          addProperty p ident normType normBody
+          addProperty dp normType normBody
     DefRecord {} -> return ()
 
-addNetwork :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
-addNetwork p ident typ = do
+addNetwork :: (MonadList m) => DeclProvenance -> UnforcedType Builtin -> m ()
+addNetwork (ident, p :| _) typ = do
   let summary =
         NetworkSummary
           { provenance = p,
@@ -191,8 +192,8 @@ addNetwork p ident typ = do
           }
   modify $ \s -> s {networks = summary : networks s}
 
-addDataset :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
-addDataset p ident typ = do
+addDataset :: (MonadList m) => DeclProvenance -> UnforcedType Builtin -> m ()
+addDataset (ident, p :| _) typ = do
   let summary =
         DatasetSummary
           { provenance = p,
@@ -201,8 +202,8 @@ addDataset p ident typ = do
           }
   modify $ \s -> s {datasets = summary : datasets s}
 
-addParameter :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> ParameterSort -> m ()
-addParameter p ident typ sort = do
+addParameter :: (MonadList m) => DeclProvenance -> UnforcedType Builtin -> ParameterSort -> m ()
+addParameter (ident, p :| _) typ sort = do
   let summary =
         ParameterSummary
           { provenance = p,
@@ -212,9 +213,9 @@ addParameter p ident typ sort = do
           }
   modify $ \s -> s {parameters = summary : parameters s}
 
-addProperty :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> Thunk Builtin -> m ()
-addProperty p ident typ body = do
-  quantifiedVariables <- searchPropertyDecl (ident, p) typ body
+addProperty :: (MonadList m) => DeclProvenance -> UnforcedType Builtin -> Thunk Builtin -> m ()
+addProperty dp@(ident, p :| _) typ body = do
+  quantifiedVariables <- searchPropertyDecl dp typ body
   let summary =
         PropertySummary
           { provenance = p,

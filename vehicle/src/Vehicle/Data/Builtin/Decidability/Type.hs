@@ -5,6 +5,7 @@ module Vehicle.Data.Builtin.Decidability.Type
   )
 where
 
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Core
@@ -285,7 +286,7 @@ restrictDecidabilityDeclType ::
   DeclProvenance ->
   Type DecidabilityBuiltin ->
   m (Type DecidabilityBuiltin)
-restrictDecidabilityDeclType declSort (ident, p) declType = do
+restrictDecidabilityDeclType declSort (ident, p :| _) declType = do
   let maybeTypeClass = case declSort of
         RestrictedProperty -> Just ValidPropertyType
         _ -> Nothing
@@ -295,7 +296,7 @@ restrictDecidabilityDeclType declSort (ident, p) declType = do
     Just tc -> do
       freeEnv <- getFreeCtx (Proxy @DecidabilityBuiltin)
       let expr = App (Builtin p (DecidabilityBuiltinTypeClass tc)) [explicit declType]
-      let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf declType) (Left declSort) declType
+      let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf declType :| []) (Left declSort) declType
       _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
       return ()
 

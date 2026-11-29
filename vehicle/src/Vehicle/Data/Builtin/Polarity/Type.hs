@@ -6,6 +6,7 @@ module Vehicle.Data.Builtin.Polarity.Type
   )
 where
 
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Error (unsupportedTensorLikeQuantifier)
 import Vehicle.Compile.Prelude
@@ -269,7 +270,7 @@ restrictPolarityNetworkType ::
   DeclProvenance ->
   Type PolarityBuiltin ->
   m (Type PolarityBuiltin)
-restrictPolarityNetworkType origin (_, p) networkType = do
+restrictPolarityNetworkType origin (_, p :| _) networkType = do
   let inputPol = PolarityExpr p Unquantified
   let outputPol = PolarityExpr p Unquantified
 
@@ -284,7 +285,7 @@ assertUnquantifiedPolarity ::
   DeclProvenance ->
   Type PolarityBuiltin ->
   m (Type PolarityBuiltin)
-assertUnquantifiedPolarity origin (_, p) t = do
+assertUnquantifiedPolarity origin (_, p :| _) t = do
   createFreshUnificationConstraint p mempty (CheckingInstanceType origin) (PolarityExpr p Unquantified) t
   return t
 

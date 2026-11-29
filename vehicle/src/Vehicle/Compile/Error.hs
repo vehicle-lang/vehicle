@@ -38,6 +38,7 @@ import Data.Text (Text)
 import Data.Void (Void)
 import GHC.Generics (Generic)
 import GHC.Stack (HasCallStack)
+import Prettyprinter (semi, surround)
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Resource (NetworkIOType, NetworkName)
@@ -254,7 +255,7 @@ deriving stock instance Show BlockingReason
 
 -- | Errors that are the user's responsibility to fix.
 data VehicleUserError a = VehicleUserError
-  { provenance :: Maybe Provenance,
+  { provenances :: [Provenance],
     problem :: a,
     fix :: Maybe a
   }
@@ -266,7 +267,10 @@ instance Pretty (VehicleUserError UnAnnDoc) where
   pretty VehicleUserError {..} =
     unAnnotate $
       "Error"
-        <> maybe "" (\p -> " in" <+> pretty p) provenance
+        <> ( if length provenances > 0
+               then " in" <+> concatWith (surround semi) (map pretty provenances)
+               else ""
+           )
         <> ":"
           <+> problem
         <> maybe "" (\f -> line <> "Fix:" <+> f) fix
@@ -275,7 +279,7 @@ instance ToJSON (VehicleUserError UnAnnDoc) where
   toJSON VehicleUserError {..} =
     genericToJSON jsonOptions $
       VehicleUserError
-        { provenance = provenance,
+        { provenances = provenances,
           problem = layoutAsText problem,
           fix = fmap layoutAsText fix
         }

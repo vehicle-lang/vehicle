@@ -134,7 +134,7 @@ handleUsedDecl applications decl = do
       <> indent 2 (prettyMultiLineList $ NonEmpty.toList (fmap prettyVerbose applications))
 
   case decl of
-    DefFunction p ident anns typ body -> do
+    DefFunction dp@(ident, _) anns typ body -> do
       let monomorphisations = calculateMonomorphisations typ applications
 
       logDebug MaxDetail $
@@ -145,7 +145,7 @@ handleUsedDecl applications decl = do
       let numberOfApplications = length monomorphisations
       let allFreeVarsInArgs = Set.unions (freeVarsIn . argExpr <$> concat monomorphisations)
       let createNewName = numberOfApplications > 1 || ident `Set.member` allFreeVarsInArgs
-      monomorphisationResults <- traverse (performMonomorphisation (p, ident, anns, typ, body) createNewName) monomorphisations
+      monomorphisationResults <- traverse (performMonomorphisation (dp, anns, typ, body) createNewName) monomorphisations
       let (newDecls, substitutions) = unzip monomorphisationResults
       tell (Map.singleton ident (typ, HashMap.fromList substitutions))
       return newDecls
@@ -166,7 +166,7 @@ handleUnusedDecl keepDecl decl = do
       -- Work out if the unused declaration needs to be monomorphised
       let fakeArgs = explicit (Hole mempty "fakeArg") : fakeArgs
       let argsToMono = case decl of
-            DefFunction _ _ _ t _ -> fst $ obtainArgsToMonomorphise t fakeArgs
+            DefFunction _ _ t _ -> fst $ obtainArgsToMonomorphise t fakeArgs
             _ -> mempty
       let needsToBeMonomorphised = not (null argsToMono)
 
@@ -197,17 +197,17 @@ calculateMonomorphisations declType allApplications = do
 
 performMonomorphisation ::
   (MonadCollect builtin m) =>
-  (Provenance, Identifier, DefFunctionSort, Type builtin, Expr builtin) ->
+  (DeclProvenance, DefFunctionSort, Type builtin, Expr builtin) ->
   Bool ->
   [Arg builtin] ->
   m (Decl builtin, ([Arg builtin], Identifier))
-performMonomorphisation (p, ident, sort, typ, body) createNewName args = do
+performMonomorphisation ((ident, ps), sort, typ, body) createNewName args = do
   newIdent <-
     if createNewName
       then changeName ident <$> getMonomorphisedName (nameOf ident) args
       else return ident
   (newType, newBody) <- substituteArgsThrough (typ, body, args)
-  let newDecl = DefFunction p newIdent sort newType newBody
+  let newDecl = DefFunction (newIdent, ps) sort newType newBody
   logDebug MaxDetail $ "Result:" <> lineIndent (prettyFriendly newDecl)
   return (newDecl, (args, newIdent))
 

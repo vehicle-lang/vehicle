@@ -122,13 +122,12 @@ compileDecls settings = \case
   [] -> return []
   (d : ds) -> do
     property <- case d of
-      DefFunction p ident anns typ body
+      DefFunction declProv@(ident, _) anns typ body
         | isAnnotatedAsProperty anns ->
             Just <$> do
               let name = nameOf ident
-              let prov = (ident, p)
               logCompilerSection2 MinDetail ("property" <+> quotePretty name) $ do
-                multiProperty <- compilePropertyDecl settings prov typ body `catchError` handlePropertyCompileError settings prov
+                multiProperty <- compilePropertyDecl settings declProv typ body `catchError` handlePropertyCompileError settings declProv
                 return (name, multiProperty)
       _ -> return Nothing
 

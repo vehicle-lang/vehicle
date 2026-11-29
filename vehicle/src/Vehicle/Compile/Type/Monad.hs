@@ -222,9 +222,9 @@ addInstanceToInstanceDatabase ::
   m ()
 addInstanceToInstanceDatabase decl priority =
   case decl of
-    DefFunction p ident _ t _ -> do
+    DefFunction dp@(ident, p :| _) _ t _ -> do
       let candidate = InstanceCandidate t (FreeVar p ident) priority
-      instanceHead <- findValidInstanceHead (identifierOf decl, provenanceOf decl) candidate
+      instanceHead <- findValidInstanceHead dp candidate
       modifyTypeCheckerState $ \state ->
         state
           { currentModuleInterface =

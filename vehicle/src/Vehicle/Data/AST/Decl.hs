@@ -2,6 +2,7 @@ module Vehicle.Data.AST.Decl where
 
 import Control.DeepSeq (NFData)
 import Data.Hashable (Hashable)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..))
@@ -14,25 +15,27 @@ import Vehicle.Prelude.Error (developerError)
 --------------------------------------------------------------------------------
 -- Declarations
 
+type DeclProvenance =
+  ( Identifier, -- Name of the definition
+    NonEmpty Provenance -- Locations where the name is mentioned in the definition
+  )
+
 -- | Type of top-level declarations.
 data GenericDecl expr
   = -- | Abstract definitions that require no body
     DefAbstract
-      Provenance -- Location in source file.
-      Identifier -- Name of definition.
+      DeclProvenance -- Location in source file.
       DefAbstractSort -- The sort of abstract definition.
       expr -- Type of the definition.
   | -- | Function definitions with a body
     DefFunction
-      Provenance -- Location in source file.
-      Identifier -- Name of definition.
+      DeclProvenance -- Location in source file.
       DefFunctionSort -- List of annotations.
       expr -- Type of the definition.
       expr -- Body of the definition.
   | -- | A declaration of a new type of record
     DefRecord
-      Provenance -- Location in source file.
-      Identifier -- Name of definition.
+      DeclProvenance -- Location in source file.
       (Maybe DefRecordSort) -- List of annotations.
       (GenericTelescope expr) -- Type parameters.
       (GenericRecordFields expr) -- Fields.
@@ -42,15 +45,15 @@ data GenericDecl expr
 
 instance HasProvenance (GenericDecl expr) where
   provenanceOf = \case
-    DefAbstract p _ _ _ -> p
-    DefFunction p _ _ _ _ -> p
-    DefRecord p _ _ _ _ _ -> p
+    DefAbstract (_, p :| _) _ _ -> p
+    DefFunction (_, p :| _) _ _ _ -> p
+    DefRecord (_, p :| _) _ _ _ _ -> p
 
 instance HasIdentifier (GenericDecl expr) where
   identifierOf = \case
-    DefAbstract _ i _ _ -> i
-    DefFunction _ i _ _ _ -> i
-    DefRecord _ i _ _ _ _ -> i
+    DefAbstract (i, _) _ _ -> i
+    DefFunction (i, _) _ _ _ -> i
+    DefRecord (i, _) _ _ _ _ -> i
 
 instance HasName (GenericDecl expr) Name where
   nameOf = nameOf . identifierOf
@@ -60,35 +63,35 @@ mapIdentifier ::
   GenericDecl expr ->
   GenericDecl expr
 mapIdentifier f = \case
-  DefAbstract p n r t -> DefAbstract p (f n) r t
-  DefFunction p n b t e -> DefFunction p (f n) b t e
-  DefRecord p n b t e s -> DefRecord p (f n) b t e s
+  DefAbstract (n, p) r t -> DefAbstract (f n, p) r t
+  DefFunction (n, p) b t e -> DefFunction (f n, p) b t e
+  DefRecord (n, p) b t e s -> DefRecord (f n, p) b t e s
 
 isPropertyDecl :: GenericDecl expr -> Bool
 isPropertyDecl = \case
   DefAbstract {} -> False
-  DefFunction _ _ anns _ _ -> isAnnotatedAsProperty anns
+  DefFunction _ anns _ _ -> isAnnotatedAsProperty anns
   DefRecord {} -> False
 
 isTypeClassDecl :: GenericDecl expr -> Bool
 isTypeClassDecl = \case
   DefAbstract {} -> False
   DefFunction {} -> False
-  DefRecord _ _ anns _ _ _ -> isAnnotatedAsTypeClass anns
+  DefRecord _ anns _ _ _ -> isAnnotatedAsTypeClass anns
 
 isInstanceDecl :: GenericDecl expr -> Bool
 isInstanceDecl = \case
-  DefFunction _ _ (FunctionDecl _ (Just (AnnInstance {}))) _ _ -> True
+  DefFunction _ (FunctionDecl _ (Just (AnnInstance {}))) _ _ -> True
   _ -> False
 
 isProjectionDecl :: GenericDecl expr -> Bool
 isProjectionDecl = \case
-  DefFunction _ _ ProjectionDecl {} _ _ -> True
+  DefFunction _ ProjectionDecl {} _ _ -> True
   _ -> False
 
 isTensorCoercionDecl :: GenericDecl expr -> Bool
 isTensorCoercionDecl = \case
-  DefFunction _ _ TensorCoercionDecl {} _ _ -> True
+  DefFunction _ TensorCoercionDecl {} _ _ -> True
   _ -> False
 
 isAbstractDecl :: GenericDecl expr -> Bool
@@ -99,7 +102,7 @@ isAbstractDecl = \case
 
 isExternalResourceDecl :: GenericDecl expr -> Bool
 isExternalResourceDecl = \case
-  DefAbstract _ _ sort _ -> case sort of
+  DefAbstract _ sort _ -> case sort of
     NetworkDef -> True
     DatasetDef -> True
     ParameterDef parameterType -> parameterType == NonInferable
@@ -109,8 +112,14 @@ isExternalResourceDecl = \case
 
 getRecordFieldsFromDecl :: GenericDecl expr -> GenericRecordFields expr
 getRecordFieldsFromDecl = \case
-  DefRecord _p _ident _sort _telescope fields _supportedOps -> fields
+  DefRecord _p _sort _telescope fields _supportedOps -> fields
   _ -> developerError "Record declaration is not of expected format."
+
+declProvenanceOf :: GenericDecl expr -> DeclProvenance
+declProvenanceOf = \case
+  DefAbstract p _ _ -> p
+  DefFunction p _ _ _ -> p
+  DefRecord p _ _ _ _ -> p
 
 --------------------------------------------------------------------------------
 -- DefAbstract

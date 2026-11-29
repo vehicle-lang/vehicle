@@ -60,7 +60,7 @@ instance Delaborate V.ImportStatement B.ImportStatement where
 
 instance Delaborate (V.Decl V.Builtin) [B.Decl] where
   delabM = \case
-    V.DefAbstract _ n a t -> do
+    V.DefAbstract (n, _) a t -> do
       defFun <- B.DefFunType (delabIdentifier n) tokElemOf <$> delabM t
 
       defAnn <- case a of
@@ -72,12 +72,12 @@ instance Delaborate (V.Decl V.Builtin) [B.Decl] where
           V.Inferable -> delabAnn parameterAnn [mkBoolAnnOption InferableOption True]
 
       return [defAnn, defFun]
-    V.DefFunction _ n sort t e -> case sort of
+    V.DefFunction (n, _) sort t e -> case sort of
       V.TypeDecl binderCount -> delabTypeDecl n binderCount e
       V.FunctionDecl binderCount ann -> delabFunctionDecl n binderCount ann t e
       V.ProjectionDecl binderCount -> delabFunctionDecl n binderCount Nothing t e
       V.TensorCoercionDecl binderCount -> delabFunctionDecl n binderCount Nothing t e
-    V.DefRecord _ n sort t e s -> do
+    V.DefRecord (n, _) sort t e s -> do
       delabRecordDecl n sort t e s
 
 instance Delaborate (V.Expr V.Builtin) B.Expr where

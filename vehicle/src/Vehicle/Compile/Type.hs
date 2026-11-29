@@ -75,9 +75,9 @@ typeCheckDecl uncheckedDecl isUnused =
     setCurrentDecl $ Just (convertedDecl, isUnused)
 
     decl <- case convertedDecl of
-      DefAbstract p n s t -> typeCheckAbstractDef p n s t isUnused
-      DefFunction p n s t e -> typeCheckFunctionDef p n s t e isUnused
-      DefRecord p n s t f o -> typeCheckRecordDef p n s t f o isUnused
+      DefAbstract dp s t -> typeCheckAbstractDef dp s t isUnused
+      DefFunction dp s t e -> typeCheckFunctionDef dp s t e isUnused
+      DefRecord dp s t f o -> typeCheckRecordDef dp s t f o isUnused
     checkAllUnknownsSolved (Proxy @builtin)
     resetDeclState (Proxy @builtin)
     finalDecl <- substMetaVariables decl
@@ -88,19 +88,18 @@ typeCheckDecl uncheckedDecl isUnused =
 typeCheckAbstractDef ::
   forall builtin m.
   (TCM builtin m) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   DefAbstractSort ->
   Type builtin ->
   DeclIsUnused ->
   m (Decl builtin)
-typeCheckAbstractDef p ident defSort uncheckedType isUnused = do
+typeCheckAbstractDef dp@(ident, _) defSort uncheckedType isUnused = do
   checkedType <- checkDeclType ident uncheckedType
-  finalCheckedType <- restrictAbstractDefType defSort (ident, p) checkedType
-  setCurrentDecl $ Just (DefAbstract p ident defSort finalCheckedType, isUnused)
+  finalCheckedType <- restrictAbstractDefType defSort dp checkedType
+  setCurrentDecl $ Just (DefAbstract dp defSort finalCheckedType, isUnused)
 
   solveConstraints (Proxy @builtin)
-  let substDecl = DefAbstract p ident defSort finalCheckedType
+  let substDecl = DefAbstract dp defSort finalCheckedType
 
   logUnsolvedUnknowns (Proxy @builtin)
 
@@ -114,19 +113,18 @@ typeCheckAbstractDef p ident defSort uncheckedType isUnused = do
 typeCheckFunctionDef ::
   forall builtin m.
   (TCM builtin m) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   DefFunctionSort ->
   Type builtin ->
   Expr builtin ->
   DeclIsUnused ->
   m (Decl builtin)
-typeCheckFunctionDef p ident anns typ body isUnused = do
+typeCheckFunctionDef dp@(ident, _) anns typ body isUnused = do
   checkedType <- checkDeclType ident typ
   finalCheckedType <-
     if isAnnotatedAsProperty anns
       then logCompilerSection2 MaxDetail "checking suitability of type as @property" $ do
-        restrictDeclType RestrictedProperty (ident, p) checkedType
+        restrictDeclType RestrictedProperty dp checkedType
       else return checkedType
 
   -- Type check the body.
@@ -136,7 +134,7 @@ typeCheckFunctionDef p ident anns typ body isUnused = do
       checkExprType mempty Relevant finalCheckedType body
 
   -- Reconstruct the function.
-  let checkedDecl = DefFunction p ident anns finalCheckedType checkedBody
+  let checkedDecl = DefFunction dp anns finalCheckedType checkedBody
 
   -- Solve constraints and substitute through.
   setCurrentDecl $ Just (checkedDecl, isUnused)
@@ -167,15 +165,14 @@ typeCheckFunctionDef p ident anns typ body isUnused = do
 typeCheckRecordDef ::
   forall builtin m.
   (TCM builtin m) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   Maybe DefRecordSort ->
   Telescope builtin ->
   RecordFields builtin ->
   [DerivableRecordOperation] ->
   DeclIsUnused ->
   m (Decl builtin)
-typeCheckRecordDef p ident anns uncheckedTelescope uncheckedFields operations isUnused = do
+typeCheckRecordDef dp@(ident, _) anns uncheckedTelescope uncheckedFields operations isUnused = do
   -- Type check the body.
   let pass = bidirectionalPassDoc <+> "fields of" <+> quotePretty ident
   (checkedTelescope, checkedFields) <-
@@ -184,10 +181,10 @@ typeCheckRecordDef p ident anns uncheckedTelescope uncheckedFields operations is
 
   when (isAnnotatedAsTensor anns) $
     logCompilerSection2 MaxDetail "checking suitability of type as @tensor" $ do
-      restrictRecordAnnotatedAsTensor (ident, p) checkedFields
+      restrictRecordAnnotatedAsTensor dp checkedFields
 
   -- Reconstruct the function.
-  let checkedDecl = DefRecord p ident anns checkedTelescope checkedFields operations
+  let checkedDecl = DefRecord dp anns checkedTelescope checkedFields operations
 
   -- Solve constraints and substitute through.
   setCurrentDecl $ Just (checkedDecl, isUnused)

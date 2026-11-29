@@ -36,7 +36,7 @@ import Vehicle.Verify.Specification (Property, QuerySet (..))
 -- and leaves corresponding to expressions which need to be searched to find a counter-example or
 -- witness for the overall property
 data BooleanTree
-  = BooleanTree Provenance Identifier (Property Name)
+  = BooleanTree DeclProvenance (Property Name)
   deriving stock (Show, Generic)
 
 type MonadSearch m =
@@ -77,17 +77,16 @@ convertDecl ::
   m (Maybe BooleanTree, Maybe [Decl Builtin], Maybe [Decl Builtin])
 convertDecl decl = case decl of
   DefAbstract {} -> return (Nothing, Nothing, Just [decl])
-  DefFunction p ident sort typ expr
+  DefFunction declProv sort typ expr
     | isAnnotatedAsProperty sort ->
         logCompilerPass LossQuantifierLifting $ do
           let normExpr = Unforced emptyBoundEnv expr
-          let declProv = (ident, p)
           booleanTreeLifted <-
             runFreshNameBoundContextT $
               flip runReaderT declProv $
                 compileHardBooleanTree normExpr
-          (booleanTreeNames@(BooleanTree _ _ tree), boolDecls, domainExtractedDecls) <-
-            reconstructProperty p ident sort typ booleanTreeLifted
+          (booleanTreeNames@(BooleanTree _ tree), boolDecls, domainExtractedDecls) <-
+            reconstructProperty declProv sort typ booleanTreeLifted
           logDebug MaxDetail $ prettyFriendlyEmptyCtx tree
           return (Just booleanTreeNames, Just boolDecls, Just domainExtractedDecls)
     | otherwise -> return (Nothing, Nothing, Just [decl])
@@ -95,36 +94,34 @@ convertDecl decl = case decl of
 
 reconstructProperty ::
   (MonadSearch m) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   DefFunctionSort ->
   Type Builtin ->
   Property LiftedData ->
   m (BooleanTree, [Decl Builtin], [Decl Builtin])
-reconstructProperty p ident sort typ = \case
+reconstructProperty declProv sort typ = \case
   NonTrivial expr -> do
-    reconstructed <- runSupplyT [0 :: Int ..] (traverse (reconstructQuerySet p ident sort typ) expr)
+    reconstructed <- runSupplyT [0 :: Int ..] (traverse (reconstructQuerySet declProv sort typ) expr)
     let expr' = fmap (\(e, _, _) -> e) reconstructed
     let boolDecls = foldMap (\(_, b, _) -> b) reconstructed
     let domainExtractedDecls = foldMap (\(_, _, d) -> d) reconstructed
-    let booleanTree = BooleanTree p ident (NonTrivial expr')
+    let booleanTree = BooleanTree declProv (NonTrivial expr')
     return (booleanTree, boolDecls, domainExtractedDecls)
   Trivial bool -> do
-    let booleanTree = BooleanTree p ident (Trivial bool)
+    let booleanTree = BooleanTree declProv (Trivial bool)
     return (booleanTree, [], [])
 
 reconstructQuerySet ::
   ( MonadSearch m,
     MonadSupply Int m
   ) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   DefFunctionSort ->
   Type Builtin ->
   QuerySet LiftedData ->
   m (QuerySet Name, [Decl Builtin], [Decl Builtin])
-reconstructQuerySet p ident sort typ (QuerySet negated (DisjunctAll liftedData)) = do
-  reconstructedDisjuncts <- traverse (reconstructQueryDisjunct p ident sort typ) liftedData
+reconstructQuerySet declProv sort typ (QuerySet negated (DisjunctAll liftedData)) = do
+  reconstructedDisjuncts <- traverse (reconstructQueryDisjunct declProv sort typ) liftedData
   let (domainExtractedNames, boolDecls, domainExtractedDecls) = unzip3 $ toList reconstructedDisjuncts
   return (QuerySet negated (DisjunctAll $ fromList $ concat domainExtractedNames), concat boolDecls, concat domainExtractedDecls)
 
@@ -132,13 +129,12 @@ reconstructQueryDisjunct ::
   ( MonadSearch m,
     MonadSupply Int m
   ) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   DefFunctionSort ->
   Type Builtin ->
   LiftedData ->
   m ([Name], [Decl Builtin], [Decl Builtin])
-reconstructQueryDisjunct p ident sort typ liftedData = do
+reconstructQueryDisjunct declProv sort typ liftedData = do
   (quantifiedBoolExpr, unquantifiedBoolExpr) <- runFreshNameBoundContextT $ reconstructExpr liftedData
   logDebug MaxDetail $ prettyFriendlyEmptyCtx quantifiedBoolExpr
   domainExtractedExprs <- runFreshTensorBoundContextT $ do
@@ -146,10 +142,10 @@ reconstructQueryDisjunct p ident sort typ liftedData = do
     -- Separate VQuantifyRecord case not handled yet
     case toBoolValue forcedValue of
       VQuantifyRatTensor args -> do
-        domainExtracted <- runReaderT (compileQuantifier mempty args) (ident, p)
+        domainExtracted <- runReaderT (compileQuantifier mempty args) declProv
         return $ toList $ unDisjunctAll domainExtracted
       _ -> return [unnormalise 0 quantifiedBoolExpr]
-  (domainExtractedNames, boolDecls, domainExtractedDecls) <- reconstructDecls p ident sort typ (unnormalise 0 unquantifiedBoolExpr) domainExtractedExprs
+  (domainExtractedNames, boolDecls, domainExtractedDecls) <- reconstructDecls declProv sort typ (unnormalise 0 unquantifiedBoolExpr) domainExtractedExprs
   return (domainExtractedNames, boolDecls, domainExtractedDecls)
 
 -- Returns a Thunk representing a quantified expression, and
@@ -184,25 +180,24 @@ reconstructDecls ::
   ( MonadSearch m,
     MonadSupply Int m
   ) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   DefFunctionSort ->
   Type Builtin ->
   Expr Builtin ->
   [Expr Builtin] ->
   m ([Name], [Decl Builtin], [Decl Builtin])
-reconstructDecls p ident sort typ boolExpr domainExtractedExprs = case domainExtractedExprs of
+reconstructDecls declProv@(ident, ps) sort typ boolExpr domainExtractedExprs = case domainExtractedExprs of
   [] -> return ([], [], [])
   e : es -> do
     exprCount <- demand @Int
     let newNameDomainExtracted = nameOf ident <> "_" <> T.pack (show exprCount)
     let newIdentDomainExtracted = changeName ident newNameDomainExtracted
-    let domainExtractedDecl = DefFunction p newIdentDomainExtracted sort typ e
+    let domainExtractedDecl = DefFunction (newIdentDomainExtracted, ps) sort typ e
     let newNameBool = newNameDomainExtracted <> "_bool"
     let newIdentBool = changeName ident newNameBool
     finalBoolExpr <- traverseBuiltinsM replaceDerivedApplication boolExpr
-    let boolDecl = DefFunction p newIdentBool sort typ finalBoolExpr
-    (newDomainExtractedNames, boolDecls, domainExtractedDecls) <- reconstructDecls p ident sort typ boolExpr es
+    let boolDecl = DefFunction (newIdentBool, ps) sort typ finalBoolExpr
+    (newDomainExtractedNames, boolDecls, domainExtractedDecls) <- reconstructDecls declProv sort typ boolExpr es
     return (newNameDomainExtracted : newDomainExtractedNames, boolDecl : boolDecls, domainExtractedDecl : domainExtractedDecls)
 
 replaceDerivedApplication ::
@@ -214,5 +209,5 @@ replaceDerivedApplication p b args = do
     Just ident -> do
       decl <- getDeclEntry (Proxy @Builtin) ident
       case decl of
-        DefFunction _ _ _ _ value -> return $ normAppList value args
+        DefFunction _ _ _ value -> return $ normAppList value args
         _ -> developerError $ "found invalid derived builtin" <+> quotePretty ident

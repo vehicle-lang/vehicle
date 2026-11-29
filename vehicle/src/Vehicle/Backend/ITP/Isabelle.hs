@@ -353,11 +353,11 @@ typedefDependencies ds = fixpoint (foldMap seedFor ds)
   where
     seedFor :: Decl DecidabilityBuiltin -> Set Identifier
     seedFor = \case
-      DefFunction _ _ (TypeDecl _) _ e -> freeVarsIn e
+      DefFunction _ (TypeDecl _) _ e -> freeVarsIn e
       _ -> Set.empty
 
     functionBodies :: [(Identifier, Expr DecidabilityBuiltin)]
-    functionBodies = [(identifierOf d, e) | d@(DefFunction _ _ _ _ e) <- ds]
+    functionBodies = [(identifierOf d, e) | d@(DefFunction _ _ _ e) <- ds]
 
     reachable :: Set Identifier -> (Identifier, Expr DecidabilityBuiltin) -> Set Identifier
     reachable seen (n, e)
@@ -387,14 +387,14 @@ compileProg opts typedefDeps localeAssms (Main ds) =
 
 gatherLocaleNetworks :: (MonadIsabelleCompile m) => IsabelleOptions -> Decl DecidabilityBuiltin -> m [LocaleDef]
 gatherLocaleNetworks _opts = \case
-  DefAbstract _ n _ t -> do
+  DefAbstract (n, _) _ t -> do
     cExpr <- compileExpr False [] t
     pure [(compilePostulate (compileIdentifier n) cExpr)]
   _ -> pure []
 
 gatherLocaleStatements :: (MonadIsabelleCompile m) => IsabelleOptions -> [LocaleDef] -> Decl DecidabilityBuiltin -> m [LocaleDef]
 gatherLocaleStatements _opts localeNets = \case
-  DefFunction _ n funSort _ e -> case funSort of
+  DefFunction (n, _) funSort _ e -> case funSort of
     FunctionDecl _ (Just AnnProperty) -> do
       cExpr <- compileExpr False localeNets e
       pure [(compileProperty (compileIdentifier n) cExpr)]
@@ -409,7 +409,7 @@ gatherLocaleDefines ::
   Decl DecidabilityBuiltin ->
   m [LocaleDef]
 gatherLocaleDefines typedefDeps localeNets = \case
-  DefFunction _ n funSort t e
+  DefFunction (n, _) funSort t e
     | n `Set.member` typedefDeps -> pure []
     | otherwise -> case funSort of
         FunctionDecl binderCount Nothing -> emit binderCount
@@ -441,21 +441,21 @@ gatherLocaleDefines typedefDeps localeNets = \case
 
 compileDecl :: (MonadIsabelleCompile m) => IsabelleOptions -> [LocaleDef] -> Decl DecidabilityBuiltin -> m Code
 compileDecl _opts localeAssms = \case
-  DefAbstract _ _ _ _ -> do
+  DefAbstract _ _ _ -> do
     developerError "DefAbstract should have been filtered out"
-  DefFunction p n funSort t e -> case funSort of
+  DefFunction (n, p :| _) funSort t e -> case funSort of
     TypeDecl binderCount -> compileFunctionDecl localeAssms n binderCount t e
     FunctionDecl binderCount Nothing -> compileTermDef localeAssms n binderCount t e
     FunctionDecl _ (Just AnnProperty) -> developerError "Properties should have been filtered out"
     FunctionDecl _ (Just AnnInstance {}) -> throwError $ UnimplementedFeature p "Compiling instances to Isabelle"
     ProjectionDecl {} -> developerError "ProjectionDecl should have been filtered out"
     TensorCoercionDecl binderCount -> compileTermDef localeAssms n binderCount t e
-  DefRecord p n _ telescope fields _supports -> compileRecordDecl localeAssms p n telescope fields
+  DefRecord (n, p :| _) _ telescope fields _supports -> compileRecordDecl localeAssms p n telescope fields
 
 filterRelevantDecls :: Set Identifier -> Decl DecidabilityBuiltin -> Bool
 filterRelevantDecls typedefDeps = \case
-  DefAbstract _ _ _ _ -> False
-  DefFunction _ n funSort _ _ -> case funSort of
+  DefAbstract _ _ _ -> False
+  DefFunction (n, _) funSort _ _ -> case funSort of
     TypeDecl {} -> True
     FunctionDecl _ Nothing -> n `Set.member` typedefDeps
     TensorCoercionDecl _ -> n `Set.member` typedefDeps

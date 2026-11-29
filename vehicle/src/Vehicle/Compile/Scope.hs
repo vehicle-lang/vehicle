@@ -9,6 +9,7 @@ where
 import Control.Monad (forM)
 import Control.Monad.Except (MonadError (..))
 import Data.Foldable (traverse_)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -40,21 +41,21 @@ scopeDecl :: (MonadScope builtin m) => S.Decl builtin -> m [Decl builtin]
 scopeDecl decl =
   logCompileDecl "scoping" decl $ do
     scopedDecls <- case decl of
-      DefAbstract p ident r t -> do
+      DefAbstract dp r t -> do
         t' <- runMonadScopeExprT $ scopeExpr t
-        return [DefAbstract p ident r t']
-      DefFunction p ident anns t e -> do
+        return [DefAbstract dp r t']
+      DefFunction dp anns t e -> do
         t' <-
           if isAnnotatedAsProperty anns
             then return t
             else runMonadScopeExprT $ generaliseType t
         t'' <- runMonadScopeExprT $ scopeExpr =<< generaliseType t'
         e' <- runMonadScopeExprT $ scopeExpr e
-        return [DefFunction p ident anns t'' e']
-      DefRecord p ident sort telescope fields supports -> do
+        return [DefFunction dp anns t'' e']
+      DefRecord dp@(ident, p :| _) sort telescope fields supports -> do
         (telescope', fields') <- runMonadScopeExprT $ scopeRecordDefinition ident telescope fields
         auxiliaryDeclarations <- generateAuxiliaryRecordDefinitions p ident sort telescope' fields' supports
-        let defFun = DefRecord p ident sort telescope' fields' supports
+        let defFun = DefRecord dp sort telescope' fields' supports
         return $ defFun : auxiliaryDeclarations
 
     traverse_ addNewDecl scopedDecls

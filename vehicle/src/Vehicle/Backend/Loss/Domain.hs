@@ -75,9 +75,9 @@ processDecl decl =
     case decl of
       DefAbstract {} -> return decl
       DefRecord {} -> return decl
-      DefFunction p n b t e -> do
-        e' <- runFreshTensorBoundContextT $ runReaderT (processExpr e) (n, p)
-        return $ DefFunction p n b t e'
+      DefFunction dp b t e -> do
+        e' <- runFreshTensorBoundContextT $ runReaderT (processExpr e) dp
+        return $ DefFunction dp b t e'
 
 type MonadDomain m =
   ( MonadBackend m,

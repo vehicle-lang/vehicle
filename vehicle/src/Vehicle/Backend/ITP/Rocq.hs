@@ -296,16 +296,16 @@ compileProg opts (Main ds) = do
 
 compileDecl :: (MonadRocqCompile m) => RocqOptions -> Decl DecidabilityBuiltin -> m (Maybe Code)
 compileDecl opts = \case
-  DefAbstract _ n _ t ->
+  DefAbstract (n, _) _ t ->
     Just <$> compilePostulate n t
-  DefFunction p n funSort t e -> case funSort of
+  DefFunction (n, p :| _) funSort t e -> case funSort of
     TypeDecl binderCount -> Just <$> compileFunctionDecl n binderCount t e
     FunctionDecl binderCount Nothing -> Just <$> compileFunctionDecl n binderCount t e
     FunctionDecl _ (Just AnnProperty) -> Just <$> compileProperty opts n e
     FunctionDecl _ (Just AnnInstance {}) -> throwError $ UnimplementedFeature p "Compiling instances to Rocq"
     ProjectionDecl {} -> return Nothing
     TensorCoercionDecl binderCount -> Just <$> compileFunctionDecl n binderCount t e
-  DefRecord p n _ telescope fields _supports ->
+  DefRecord (n, p :| _) _ telescope fields _supports ->
     Just <$> compileRecordDecl p n telescope fields
 
 compileFunctionDecl ::

@@ -9,7 +9,7 @@ module Vehicle.Data.Variable.Free.Context
   )
 where
 
-import Data.List.NonEmpty (NonEmpty)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Normalise.Core (NormalisableBuiltin)
@@ -38,7 +38,7 @@ getRecordFields ::
 getRecordFields ident = do
   decl <- getDeclEntry (Proxy @Builtin) ident
   case decl of
-    DefRecord _ _ _ _ fields _ -> return fields
+    DefRecord _ _ _ fields _ -> return fields
     _ -> developerError "Record declaration is not of expected format."
 
 getRecordFieldNames ::
@@ -60,7 +60,7 @@ getRecordProvenance ::
 getRecordProvenance ident = do
   decl <- getDeclEntry (Proxy @Builtin) ident
   case decl of
-    (DefRecord p _ _ _ _ _) -> return p
+    (DefRecord (_, p :| _) _ _ _ _) -> return p
     _ -> developerError "Record declaration is not of expected format."
 
 traverseProgDecls ::
@@ -92,7 +92,7 @@ isFunctionWhoseReturnType ::
 isFunctionWhoseReturnType predicate decl = case decl of
   DefAbstract {} -> return False
   DefRecord {} -> return False
-  DefFunction _ _ _ t _ -> runFreshNameBoundContextT $ go $ Unforced emptyBoundEnv t
+  DefFunction _ _ t _ -> runFreshNameBoundContextT $ go $ Unforced emptyBoundEnv t
   where
     go :: Thunk builtin -> NameBoundContextT m Bool
     go t = do

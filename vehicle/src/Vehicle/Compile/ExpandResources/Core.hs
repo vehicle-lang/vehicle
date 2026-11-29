@@ -5,6 +5,7 @@ import Control.Monad.Except (MonadError (..))
 import Control.Monad.State
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as ByteString
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Proxy (Proxy (..))
@@ -35,7 +36,7 @@ lookupNetworkInfo name ctx = do
 
 type InferableParameterEntry = (DeclProvenance, ExternalResource, Int)
 
-type InferableParameterContext = Map Identifier (Provenance, Type Builtin, Maybe InferableParameterEntry)
+type InferableParameterContext = Map Identifier (NonEmpty Provenance, Type Builtin, Maybe InferableParameterEntry)
 
 type ExplicitParameterContext = Map Identifier (Thunk Builtin)
 
@@ -100,23 +101,22 @@ isInferableParameter ident =
 
 noteInferableParameter ::
   (MonadExpandResources m) =>
-  Provenance ->
+  NonEmpty Provenance ->
   Identifier ->
   Type Builtin ->
   m ()
-noteInferableParameter p ident paramType =
+noteInferableParameter ps ident paramType =
   modify $ \ExpandResourcesState {..} ->
     ExpandResourcesState
-      { inferableParamCtx = Map.insert ident (p, paramType, Nothing) inferableParamCtx,
+      { inferableParamCtx = Map.insert ident (ps, paramType, Nothing) inferableParamCtx,
         ..
       }
 
 findNonInferableParameterValue ::
   (MonadExpandResources m) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   m (Maybe String)
-findNonInferableParameterValue p ident = do
+findNonInferableParameterValue dp@(ident, _) = do
   ExpandResourcesState {unusedResources = Resources {..}, ..} <- get
   let (maybeResult, unusedParameters) = deleteAndGet (nameOf ident) parameters
   case maybeResult of
@@ -124,7 +124,7 @@ findNonInferableParameterValue p ident = do
       put $
         ExpandResourcesState
           { unusedResources = Resources {..},
-            missingResources = (Parameter, (ident, p)) : missingResources,
+            missingResources = (Parameter, dp) : missingResources,
             ..
           }
       return Nothing
@@ -150,10 +150,9 @@ noteNonInferableParameter ident value =
 
 findDatasetValue ::
   (MonadExpandResources m) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   m (Maybe FilePath)
-findDatasetValue p ident = do
+findDatasetValue dp@(ident, _) = do
   ExpandResourcesState {unusedResources = Resources {..}, ..} <- get
   let (maybeResult, unusedDatasets) = deleteAndGet (nameOf ident) datasets
   case maybeResult of
@@ -161,7 +160,7 @@ findDatasetValue p ident = do
       put $
         ExpandResourcesState
           { unusedResources = Resources {..},
-            missingResources = (Dataset, (ident, p)) : missingResources,
+            missingResources = (Dataset, dp) : missingResources,
             ..
           }
       return Nothing
@@ -175,10 +174,9 @@ findDatasetValue p ident = do
 
 findNetworkValue ::
   (MonadExpandResources m) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   m (Maybe FilePath)
-findNetworkValue p ident = do
+findNetworkValue dp@(ident, _) = do
   ExpandResourcesState {unusedResources = Resources {..}, ..} <- get
   let (maybeResult, unusedNetworks) = deleteAndGet (nameOf ident) networks
   case maybeResult of
@@ -186,7 +184,7 @@ findNetworkValue p ident = do
       put $
         ExpandResourcesState
           { unusedResources = Resources {..},
-            missingResources = (Network, (ident, p)) : missingResources,
+            missingResources = (Network, dp) : missingResources,
             ..
           }
       return Nothing
@@ -201,14 +199,14 @@ findNetworkValue p ident = do
 addPossibleInferableParameterSolution ::
   (MonadExpandResources m) =>
   Identifier ->
-  Provenance ->
+  NonEmpty Provenance ->
   Type Builtin ->
   InferableParameterEntry ->
   m ()
-addPossibleInferableParameterSolution ident p declType entry =
+addPossibleInferableParameterSolution ident ps declType entry =
   modify $ \ExpandResourcesState {..} ->
     ExpandResourcesState
-      { inferableParamCtx = Map.insert ident (p, declType, Just entry) inferableParamCtx,
+      { inferableParamCtx = Map.insert ident (ps, declType, Just entry) inferableParamCtx,
         ..
       }
 

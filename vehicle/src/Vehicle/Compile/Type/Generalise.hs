@@ -249,6 +249,7 @@ prependBinderAndSolve ::
 prependBinderAndSolve decl (meta, binder) =
   logCompilerSection2 MaxDetail ("generalising" <+> pretty meta <+> ":" <+> prettyVerbose binder) $ do
     let p = provenanceOf decl
+    let (_, ps) = declProvenanceOf decl
 
     -- Create a new meta with dependencies on the telescope and solve the previous one in terms of it.
     metaInfo <- getMetaInfo meta
@@ -268,8 +269,8 @@ prependBinderAndSolve decl (meta, binder) =
     let alterType t = return $ Pi p typeBinder t
     let alterBody e = return $ Lam p bodyBinder e
     finalDecl <- case substDecl of
-      DefFunction _ i s t e -> DefFunction p i (incrLHSBinderCount 1 s) <$> alterType t <*> alterBody e
-      DefAbstract _ i s t -> DefAbstract p i s <$> alterType t
+      DefFunction (i, _) s t e -> DefFunction (i, ps) (incrLHSBinderCount 1 s) <$> alterType t <*> alterBody e
+      DefAbstract (i, _) s t -> DefAbstract (i, ps) s <$> alterType t
       _ ->
         developerError $
           "Unsupported definition type in generalistion:"

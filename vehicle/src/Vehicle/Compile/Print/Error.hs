@@ -80,9 +80,9 @@ backendErrorDetails = \case
   ---------------
   -- Resources --
   ---------------
-  ResourcesNotProvided ((resourceType, (ident, p)) :| _) ->
+  ResourcesNotProvided ((resourceType, (ident, ps)) :| _) ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "No"
             <+> entity
@@ -104,9 +104,9 @@ backendErrorDetails = \case
       (entity, var) = case resourceType of
         Parameter -> ("value", "VALUE")
         _ -> ("file", "FILEPATH")
-  UnsupportedResourceFormat (ident, p) resourceType fileExtension ->
+  UnsupportedResourceFormat (ident, ps) resourceType fileExtension ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "The"
             <+> quotePretty fileExtension
@@ -122,9 +122,9 @@ backendErrorDetails = \case
               <> githubIssues
               <> ") to discuss adding support."
       }
-  ResourceIOError (ident, p) resourceType ioException ->
+  ResourceIOError (ident, ps) resourceType ioException ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "The following exception occured when trying to read the file"
             <+> "provided for"
@@ -134,9 +134,9 @@ backendErrorDetails = \case
             <> indent 2 (pretty (show ioException)),
         fix = Nothing
       }
-  UnableToParseResource (ident, p) resourceType value ->
+  UnableToParseResource (ident, ps) resourceType value ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Unable to parse the"
             <+> entity
@@ -148,9 +148,9 @@ backendErrorDetails = \case
     where
       entity = if resourceType == Parameter then "value" else "file"
   -- Network errors
-  NetworkTypeHasVariableSizeTensor (ident, _p) networkType tDim io ->
+  NetworkTypeHasVariableSizeTensor (ident, _ps) networkType tDim io ->
     VehicleUserError
-      { provenance = Just $ provenanceOf networkType,
+      { provenances = [provenanceOf networkType],
         problem =
           unsupportedAnnotationTypeDescription (pretty NetworkDef) ident networkType
             <+> "as the size of the"
@@ -165,9 +165,9 @@ backendErrorDetails = \case
               <+> pretty io
               <+> "tensor is constant."
       }
-  NetworkTypeHasImplicitSizeTensor (ident, p) networkType implIdent _io ->
+  NetworkTypeHasImplicitSizeTensor (ident, ps) networkType implIdent _io ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           unsupportedAnnotationTypeDescription (pretty NetworkDef) ident networkType
             <+> "as the use of the inferable parameter"
@@ -180,9 +180,9 @@ backendErrorDetails = \case
               <+> "to an explicit value"
       }
   -- Dataset errors
-  DatasetVariableSizeTensor (ident, p) datasetType variableDim ->
+  DatasetVariableSizeTensor (ident, ps) datasetType variableDim ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           unsupportedAnnotationTypeDescription (pretty DatasetDef) ident datasetType
             <+> "as the dimension size"
@@ -192,9 +192,9 @@ backendErrorDetails = \case
             <> "is not a constant.",
         fix = Just "make sure the dimensions of the dataset are all constants."
       }
-  DatasetDimensionsMismatch (ident, p) file expectedType actualDims ->
+  DatasetDimensionsMismatch (ident, ps) file expectedType actualDims ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Mismatch in the dimensions of"
             <+> prettyResource Dataset ident
@@ -228,9 +228,9 @@ backendErrorDetails = \case
       dimLength dims = do
         let result = run $ getDimsExprs dims
         either (const Nothing) (Just . length) result
-  DatasetDimensionSizeMismatch (ident, p) file expectedSize actualSize wrongDimensionIndex ->
+  DatasetDimensionSizeMismatch (ident, ps) file expectedSize actualSize wrongDimensionIndex ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Mismatch in the size of"
             <+> prettyOrdinal "dimension" (wrongDimensionIndex + 1) Nothing
@@ -247,9 +247,9 @@ backendErrorDetails = \case
             <> ".",
         fix = Just $ datasetDimensionsFix "dimensions" ident file
       }
-  DatasetInvalidNat (ident, p) file v ->
+  DatasetInvalidNat (ident, ps) file v ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Mismatch in the type of elements of"
             <+> prettyResource Dataset ident
@@ -264,9 +264,9 @@ backendErrorDetails = \case
             <> ".",
         fix = Just $ datasetDimensionsFix "type" ident file
       }
-  DatasetInvalidIndex (ident, p) file v n ->
+  DatasetInvalidIndex (ident, ps) file v n ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Mismatch in the type of elements of"
             <+> prettyResource Dataset ident
@@ -282,9 +282,9 @@ backendErrorDetails = \case
             <> ".",
         fix = Just $ datasetDimensionsFix "type" ident file
       }
-  DatasetTypeMismatch (ident, p) file _datasetType expectedType actualType ->
+  DatasetTypeMismatch (ident, ps) file _datasetType expectedType actualType ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Mismatch in the type of elements of"
             <+> prettyResource Dataset ident
@@ -299,9 +299,9 @@ backendErrorDetails = \case
             <> ".",
         fix = Just $ datasetDimensionsFix "type" ident file
       }
-  DatasetTypeVariableSizeIndex (ident, p) datasetType size ->
+  DatasetTypeVariableSizeIndex (ident, ps) datasetType size ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           unsupportedAnnotationTypeDescription (pretty Dataset) ident datasetType
             <+> "as the size"
@@ -312,9 +312,9 @@ backendErrorDetails = \case
         fix = Just "make sure the dimensions of the indices are all constants."
       }
   -- Parameter errors
-  ParameterValueUnparsable (ident, p) value expectedType ->
+  ParameterValueUnparsable (ident, ps) value expectedType ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "The value"
             <+> squotes (pretty value)
@@ -329,9 +329,9 @@ backendErrorDetails = \case
               <+> prettyIdentName ident
               <+> "in the specification or change the value provided."
       }
-  ParameterTypeVariableSizeIndex (ident, p) parameterType size ->
+  ParameterTypeVariableSizeIndex (ident, ps) parameterType size ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           unsupportedAnnotationTypeDescription (pretty (ParameterDef NonInferable)) ident parameterType
             <+> "as the size"
@@ -341,9 +341,9 @@ backendErrorDetails = \case
             <+> "type is not a constant.",
         fix = Just "make sure the dimensions of the indices are all constants."
       }
-  ParameterValueInvalidIndex (ident, p) value n ->
+  ParameterValueInvalidIndex (ident, ps) value n ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Mismatch in the type of"
             <+> prettyResource Parameter ident
@@ -361,9 +361,9 @@ backendErrorDetails = \case
               <+> squotes ("0..." <> pretty (n - 1))
               <+> "(inclusive)."
       }
-  ParameterValueInvalidNat (ident, p) value ->
+  ParameterValueInvalidNat (ident, ps) value ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Mismatch in the type of"
             <+> prettyResource Parameter ident
@@ -380,9 +380,9 @@ backendErrorDetails = \case
               <+> prettyIdentName ident
               <+> "or ensure the value provided is non-negative."
       }
-  ParameterTypeInferableParameterIndex (ident, p) _varIndent ->
+  ParameterTypeInferableParameterIndex (ident, ps) _varIndent ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "The use of an inferable parameter for the size of an"
             <+> pretty IndexType
@@ -396,7 +396,7 @@ backendErrorDetails = \case
       }
   InferableParameterContradictory ident ((ident1, _p1), r1, v1) ((ident2, p2), r2, v2) ->
     VehicleUserError
-      { provenance = Just p2,
+      { provenances = NonEmpty.toList p2,
         problem =
           "Found contradictory values for inferable parameter"
             <+> quotePretty ident
@@ -412,9 +412,9 @@ backendErrorDetails = \case
             <> ".",
         fix = Just "make sure the provided resources are consistent with each other."
       }
-  InferableParametersUninferrable ((ident, p) :| _) ->
+  InferableParametersUninferrable ((ident, ps) :| _) ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Unable to infer the value of"
             <+> prettyResource Parameter ident
@@ -432,7 +432,7 @@ backendErrorDetails = \case
   VariableSizeTensorQuantification (ident, _p) ctx binder dims -> do
     let (name, p) = getNamedBinderInfo binder
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "whilst compiling property"
             <+> quotePretty ident
@@ -448,9 +448,9 @@ backendErrorDetails = \case
               <+> quotePretty (nameOf binder)
               <+> "are known at compile time."
       }
-  UnsupportedAlternatingQuantifiers queryFormat (ident, p) cause ->
+  UnsupportedAlternatingQuantifiers queryFormat (ident, ps) cause ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "The property"
             <+> prettyIdentName ident
@@ -475,9 +475,9 @@ backendErrorDetails = \case
           "In particular:"
             <> line
             <> indent 2 (prettyPolarityProvenance pq q pp)
-  UnsupportedNonLinearConstraint queryFormat (ident, p) cause ->
+  UnsupportedNonLinearConstraint queryFormat (ident, ps) cause ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "The property"
             <+> prettyIdentName ident
@@ -518,9 +518,9 @@ backendErrorDetails = \case
               <+> pretty opProv
               <+> "involves"
               <> prettyLinearityProvenance lhs "exponent of the power"
-  UnsupportedInequality queryFormat (identifier, p) ->
+  UnsupportedInequality queryFormat (identifier, ps) ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "After compilation, property"
             <+> prettyIdentName identifier
@@ -531,7 +531,7 @@ backendErrorDetails = \case
       }
   UnimplementedFeature p feature ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           feature
             <+> "is not currently implemented",
@@ -542,13 +542,13 @@ backendErrorDetails = \case
       }
   NoPropertiesFound ->
     VehicleUserError
-      { provenance = Nothing,
+      { provenances = [],
         problem = "No properties found in file.",
         fix = Just $ "an expression is labelled as a property by giving it type" <+> squotes (pretty BoolType) <+> "."
       }
-  UnsupportedLossOperation (_, p) maybeLocalProvenance op ->
+  UnsupportedLossOperation (_, ps) maybeLocalProvenance op ->
     VehicleUserError
-      { provenance = Just (fromMaybe p maybeLocalProvenance),
+      { provenances = maybe (NonEmpty.toList ps) (\p -> [p]) maybeLocalProvenance,
         problem =
           "Loss functions do not yet support compilation of"
             <+> squotes op
@@ -557,13 +557,13 @@ backendErrorDetails = \case
       }
   UnsupportedIfLossOperation p ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem = "Cannot compile `if` statements whose condition contains useful gradient information",
         fix = Just "rewrite the specification to avoid using an `if` or move it to a location where it can be be lifted automatically to the Boolean level and eliminated."
       }
-  DuplicateQuantifierNames (identifier, p) name ->
+  DuplicateQuantifierNames (identifier, ps) name ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "The property"
             <+> quotePretty identifier
@@ -572,24 +572,24 @@ backendErrorDetails = \case
             <> ".",
         fix = Just "change the specification so that all quantified variables have unique names"
       }
-  UnableToLiftQuantifiersInProperty (ident, p) ->
+  UnableToLiftQuantifiersInProperty (ident, ps) ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Unable to lift quantifiers in property"
             <+> quotePretty ident
             <> ".",
         fix = Nothing
       }
-  UnsupportedMultipleNetworkApplications queryFormat (_, p) ctx apps ->
+  UnsupportedMultipleNetworkApplications queryFormat (_, ps) ctx apps ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem = multipleNetworkErrorMessages (pretty queryFormat) ctx apps,
         fix = Just "this is on our road map to fix with VNNLib 2.0, but please open an issue on the Issue tracker with your use-case."
       }
-  UnboundedNetworkInputVariables (ident, p) ctx networks unboundedInputs ->
+  UnboundedNetworkInputVariables (ident, ps) ctx networks unboundedInputs ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Cannot compile property"
             <+> quotePretty (nameOf ident)
@@ -605,7 +605,7 @@ backendErrorDetails = \case
       }
   UnknownDifferentiableLogic name possibleNames ->
     VehicleUserError
-      { provenance = Nothing,
+      { provenances = [],
         problem =
           "Unable to find a differentiable logic named"
             <+> quotePretty name,
@@ -617,9 +617,9 @@ backendErrorDetails = \case
               <> "or declare your own logic called" <+> quotePretty name
               <> "."
       }
-  UnreducableDifferentiableLogic (ident, p) ->
+  UnreducableDifferentiableLogic (ident, ps) ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Unable to compile differentiable logic"
             <+> quotePretty (nameOf ident)
@@ -630,9 +630,9 @@ backendErrorDetails = \case
           Just
             "declare the logic directly as a record literal."
       }
-  UnorderableDifferentiableLogic (ident, p) expr reason ->
+  UnorderableDifferentiableLogic (ident, ps) expr reason ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Unable to compile differentiable logic"
             <+> quotePretty (nameOf ident)
@@ -658,9 +658,9 @@ backendErrorDetails = \case
       }
     where
       comp = pretty TruthityElement <+> "<" <+> pretty FalsityElement
-  BackwardsDifferentiableLogic (ident, p) expr ->
+  BackwardsDifferentiableLogic (ident, ps) expr ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Unable to compile differentiable logic"
             <+> quotePretty (nameOf ident)
@@ -683,7 +683,7 @@ backendErrorDetails = \case
       comp = pretty TruthityElement <+> "<" <+> pretty FalsityElement
   QuantifierWithNoGradients p binder ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "The body of the quantification over variable"
             <+> quotePretty (nameOf binder)
@@ -723,7 +723,7 @@ frontendErrorDetails = \case
   ---------------------------
   MissingRequestedDeclarations names ->
     VehicleUserError
-      { provenance = Nothing,
+      { provenances = [],
         -- TODO can use Levenschtein distance to search contexts/builtins
         problem =
           "Requested to compile the declaration"
@@ -738,13 +738,13 @@ parseErrorDetails :: ParseError -> VehicleError
 parseErrorDetails = \case
   RawParseError text ->
     VehicleUserError
-      { provenance = Nothing,
+      { provenances = [],
         problem = pretty text,
         fix = Nothing
       }
   UnannotatedAbstractDef p name ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "no definition provided for the declaration"
             <+> prettyIdentName name
@@ -763,7 +763,7 @@ parseErrorDetails = \case
       }
   MultiplyAnnotatedDef p name ann1 ann2 ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "declaration"
             <+> prettyIdentName name
@@ -777,7 +777,7 @@ parseErrorDetails = \case
       }
   AbstractDefWithNonAbstractAnnotation p name ann ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "missing definition for"
             <+> ann
@@ -791,7 +791,7 @@ parseErrorDetails = \case
       }
   TypeDefWithAnnotation p name ann ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "cannot add a"
             <+> ann
@@ -807,7 +807,7 @@ parseErrorDetails = \case
       }
   FunctionDefWithRecordAnnotation p name ann ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "cannot add a"
             <+> ann
@@ -824,7 +824,7 @@ parseErrorDetails = \case
       }
   RecordDefWithFunctionAnnotation p name ann ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "cannot add a"
             <+> ann
@@ -841,7 +841,7 @@ parseErrorDetails = \case
       }
   NonAbstractDefWithAbstractAnnotation p name ann ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "The declaration"
             <+> prettyIdentName name
@@ -859,31 +859,31 @@ parseErrorDetails = \case
       }
   AnnotationWithNoDef p ann ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem = "unattached annotation" <+> quotePretty ann,
         fix = Just "either attach the annotation to a declaration or remove it entirely"
       }
   FunctionWithMismatchedNames p name1 name2 ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem = "mismatch in function declaration names:" <+> prettyIdentName name1 <+> "and" <+> prettyIdentName name2 <> ".",
         fix = Just "ensure the function definition has the same name as the declaration it follows."
       }
   MissingVariables p symbol ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem = "expected at least one variable name after" <+> quotePretty symbol,
         fix = Just $ "add one or more names after" <+> quotePretty symbol
       }
   MultipleVariablesInSingleBinder p ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem = "only a single variable may be bound here",
         fix = Just "split the binder into separate declarations"
       }
   UnchainableComparisons p prevOrder currentOrder ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "cannot chain"
             <+> quotePretty prevOrder
@@ -893,7 +893,7 @@ parseErrorDetails = \case
       }
   InvalidAnnotationOption p annotationName parameterName suggestions ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "unknown option"
             <+> quotePretty parameterName
@@ -907,7 +907,7 @@ parseErrorDetails = \case
       }
   InvalidAnnotationOptionValue p parameterName parameterValue ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "unable to parse the value"
             <+> squotes (pretty parameterValue)
@@ -917,7 +917,7 @@ parseErrorDetails = \case
       }
   DuplicateAnnotationOption p annotation name ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "the annotation"
             <+> quotePretty annotation
@@ -927,7 +927,7 @@ parseErrorDetails = \case
       }
   MissingAnnotationOption p annotation name ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "the annotation"
             <+> quotePretty annotation
@@ -937,7 +937,7 @@ parseErrorDetails = \case
       }
   UnknownBuiltin p symbol ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem = "Unknown symbol" <+> quotePretty symbol,
         fix =
           Just $
@@ -946,7 +946,7 @@ parseErrorDetails = \case
       }
   UnknownSupportsOperation p name ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem = "unknown record operation" <+> quotePretty name,
         fix = Just $ do
           let supportedOperations = fmap pretty (enumerate @DerivableRecordOperation)
@@ -957,19 +957,19 @@ scopeErrorDetails :: ScopeError -> VehicleError
 scopeErrorDetails = \case
   UnboundName p name suggestions ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem = "the name" <+> quotePretty name <+> "is not in scope.",
         fix = prettySuggestions suggestions
       }
   UnboundRecordAccessor p name suggestions ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem = "there is no record with the field" <+> quotePretty name <+> "in scope.",
         fix = prettySuggestions suggestions
       }
   DeclarationDeclarationShadowing p name existingDecl@(existingIdent, _) ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "multiple"
             <+> typDoc
@@ -987,9 +987,9 @@ scopeErrorDetails = \case
       recordDoc = case name of
         Left {} -> " in the record" <+> quotePretty (nameOf existingIdent :: Name)
         Right {} -> ""
-  DeclarationBoundShadowing p name existingDecl@(_, existingProv) ->
+  DeclarationBoundShadowing p name existingDecl@(_, existingProv :| _) ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem =
           "cannot use the name"
             <+> quotePretty name
@@ -1006,13 +1006,13 @@ scopeErrorDetails = \case
   UnmatchedRecord p fields maybeBestMatch -> case maybeBestMatch of
     Nothing ->
       VehicleUserError
-        { provenance = Just p,
+        { provenances = [p],
           problem = "unable to find a record declaration with matching fields.",
           fix = Just $ "declare a record with the fields:" <> lineIndent (vsep $ fmap pretty fields)
         }
     Just (ident, RecordMatch {..}) -> do
       VehicleUserError
-        { provenance = Just p,
+        { provenances = [p],
           problem = "unable to find a record declaration with matching fields.",
           fix =
             Just $
@@ -1028,18 +1028,18 @@ scopeErrorDetails = \case
         extraDoc = (["remove the unneeded fields:" <> lineIndent (vsep $ fmap pretty extraFields) | not (null extraFields)])
         suggestionDocs = misspellingDoc <> missingDoc <> extraDoc
         suggestionDoc = concatWith (\a b -> a <> line <> "and" <+> b) suggestionDocs
-  ZeroFieldTensorLike (ident, p) ->
+  ZeroFieldTensorLike (ident, ps) ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "annotating the record"
             <+> quotePretty (nameOf ident :: Name)
             <+> "with @tensor is not currently supported as it has no fields.",
         fix = Just "remove the @tensor annotation or add fields to the record."
       }
-  ParameterisedTensorLike (ident, p) ->
+  ParameterisedTensorLike (ident, ps) ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "annotating the record"
             <+> quotePretty (nameOf ident :: Name)
@@ -1345,7 +1345,7 @@ prettySuggestions suggestions = case take maxSuggestions (nubOrd suggestions) of
 -- | Describes the location of an existing declaration relative to the location
 -- of the error. Returns an empty document if the location is unknown.
 prettyDeclarationLocation :: Provenance -> DeclProvenance -> Doc a
-prettyDeclarationLocation errorProv (ident, declProv)
+prettyDeclarationLocation errorProv (ident, declProv :| _)
   | file declProv == file noProvenance = moduleDoc
   | isInSameFile errorProv declProv = " at" <+> pretty (range declProv)
   | otherwise = moduleDoc <+> "(" <> pretty declProv <> ")"

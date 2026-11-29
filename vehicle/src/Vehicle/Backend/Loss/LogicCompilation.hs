@@ -128,7 +128,7 @@ searchLogicDecl ::
   m ()
 searchLogicDecl logicID decl =
   case decl of
-    DefFunction p ident _ann typ body -> do
+    DefFunction declProv@(ident, _) _ann typ body -> do
       isLogic <- isLogicDecl typ
       if not isLogic
         then return ()
@@ -137,10 +137,9 @@ searchLogicDecl logicID decl =
             then registerUnmatchedLogic ident
             else case body of
               Record _ _ fields -> do
-                let declProv = (identifierOf decl, provenanceOf decl)
                 checkLogicDirection declProv fields
                 registerMatchedLogic decl
-              _ -> throwError $ UnreducableDifferentiableLogic (ident, p)
+              _ -> throwError $ UnreducableDifferentiableLogic declProv
           return ()
     _ -> return ()
 

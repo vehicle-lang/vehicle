@@ -22,8 +22,6 @@ import Vehicle.Resource as X
 --------------------------------------------------------------------------------
 -- Type synonyms
 
-type DeclProvenance = (Identifier, Provenance)
-
 instance HasName DeclProvenance Name where
   nameOf = nameOf . fst
 

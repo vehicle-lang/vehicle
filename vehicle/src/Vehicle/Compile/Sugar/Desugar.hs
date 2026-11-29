@@ -200,7 +200,7 @@ elabDefAbstract annotations n t = do
       throwError $ AbstractDefWithNonAbstractAnnotation p ident (pretty ann)
 
   typ <- elabDeclType t
-  return $ V.DefAbstract p ident annotation typ
+  return $ V.DefAbstract (ident, p :| []) annotation typ
 
 elabTypeDef ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
@@ -221,7 +221,7 @@ elabTypeDef annotations name binders expr = do
   typeTyp <- elabTelescopeType binders (tokType 0)
   let sort = V.TypeDecl (length binders)
 
-  elabGenericDefFun p ident sort typeTyp binders expr
+  elabGenericDefFun (ident, p :| []) sort typeTyp binders expr
 
 elabFunctionDef ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
@@ -233,12 +233,13 @@ elabFunctionDef ::
   B.Expr ->
   m (V.Decl Builtin)
 elabFunctionDef annotations name1 name2 maybeType binders expr = do
-  p <- mkProvenance name1
+  p1 <- mkProvenance name1
+  p2 <- mkProvenance name2
   ident1 <- elabName name1
   ident2 <- elabName name2
 
   unless (ident1 == ident2) $ do
-    throwError $ FunctionWithMismatchedNames p ident1 ident2
+    throwError $ FunctionWithMismatchedNames p1 ident1 ident2
 
   sort <-
     V.FunctionDecl (length binders) <$> case annotations of
@@ -247,17 +248,22 @@ elabFunctionDef annotations name1 name2 maybeType binders expr = do
       [] ->
         return Nothing
       ann1 : ann2 : _ ->
-        throwError $ MultiplyAnnotatedDef p ident1 (pretty ann1) (pretty ann2)
+        throwError $ MultiplyAnnotatedDef p1 ident1 (pretty ann1) (pretty ann2)
       [AbstractDeclAnn absAnn] ->
-        throwError $ NonAbstractDefWithAbstractAnnotation p ident1 (pretty absAnn)
+        throwError $ NonAbstractDefWithAbstractAnnotation p1 ident1 (pretty absAnn)
       [RecordDeclAnn absAnn] ->
-        throwError $ FunctionDefWithRecordAnnotation p ident1 (pretty absAnn)
+        throwError $ FunctionDefWithRecordAnnotation p1 ident1 (pretty absAnn)
 
   typ <- case maybeType of
     Just t -> elabDeclType t
     Nothing -> constructUnknownDefType name1 binders
 
-  elabGenericDefFun p ident1 sort typ binders expr
+  let ps =
+        if p1 == p2
+          then p1 :| []
+          else p1 :| [p2]
+
+  elabGenericDefFun (ident1, ps) sort typ binders expr
 
 elabRecordDefinition ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
@@ -287,25 +293,24 @@ elabRecordDefinition annotations name telescope fields supports = do
   fields' <- traverse elabRecordFieldDef fields
   supports' <- elabSupportedOperations supports
 
-  return $ V.DefRecord p ident sort telescope' fields' supports'
+  return $ V.DefRecord (ident, p :| []) sort telescope' fields' supports'
 
 elabGenericDefFun ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
-  V.Provenance ->
-  V.Identifier ->
+  V.DeclProvenance ->
   V.DefFunctionSort ->
   V.Expr Builtin ->
   [B.NameBinder] ->
   B.Expr ->
   m (V.Decl Builtin)
-elabGenericDefFun p ident sort t' binders e = do
+elabGenericDefFun dp sort t' binders e = do
   -- This is a bit evil, we don't normally store possibly empty set of
   -- binders, but we will use this to indicate the set of LHS variables.
   let body = case binders of
         [] -> e
         _ -> B.Lam tokLambda binders tokArrow e
   e' <- elabDeclType body
-  return $ V.DefFunction p ident sort t' e'
+  return $ V.DefFunction dp sort t' e'
 
 elabSupportedOperations ::
   forall m.

@@ -17,7 +17,7 @@ import Data.Text (unpack)
 import GHC.Conc (forkIO)
 import Language.LSP.Protocol.Types
 import Language.LSP.Server
-import Vehicle.Compile.Error (FrontendError (..), ParseError (..), VehicleError, provenance)
+import Vehicle.Compile.Error (FrontendError (..), ParseError (..), VehicleError, provenances)
 import Vehicle.Compile.Prelude (ModulePath, MonadStdIO, Prog, userModulePath)
 import Vehicle.Compile.Print.Error
 import Vehicle.Data.AST.Provenance qualified as P
@@ -183,10 +183,12 @@ resultWorker resultQueue = forever $ do
     (Just version)
     [(Nothing, maybe [] (\err -> [errorDiagnostic err]) typeError)]
 
+-- TODO: We should be making separate diagnostics for each provenance in the error,
+-- rather than just taking the first provenance.
 errorDiagnostic :: VehicleError -> Diagnostic
 errorDiagnostic err =
   Diagnostic
-    { _range = maybe defaultRange v2lRange (P.range <$> provenance err),
+    { _range = maybe defaultRange v2lRange (P.range <$> firstProvenance),
       _severity = Just DiagnosticSeverity_Error,
       _code = Nothing,
       _codeDescription = Nothing,
@@ -198,6 +200,11 @@ errorDiagnostic err =
     }
   where
     defaultRange = Range (Position 0 0) (Position 0 0)
+
+    firstProvenance =
+      case provenances err of
+        [] -> Nothing
+        p : _ -> Just p
 
     v2lRange :: P.Range -> Range
     v2lRange r = Range (v2lPosition $ P.start r) (v2lPosition $ P.end r)

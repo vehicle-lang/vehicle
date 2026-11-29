@@ -186,8 +186,8 @@ checkDimension ctx currentDim expectedDimValue actualDim = do
       let newEntry = (declProv ctx, Dataset, actualDim)
       case Map.lookup dimIdent implicitParams of
         Nothing -> variableSizeError ctx expectedDimValue
-        Just (p, declType, entry) -> case entry of
-          Nothing -> addPossibleInferableParameterSolution dimIdent p declType newEntry
+        Just (dp, declType, entry) -> case entry of
+          Nothing -> addPossibleInferableParameterSolution dimIdent dp declType newEntry
           Just existingEntry@(_, _, value)
             | value == actualDim -> return ()
             | otherwise -> throwError $ InferableParameterContradictory dimIdent existingEntry newEntry

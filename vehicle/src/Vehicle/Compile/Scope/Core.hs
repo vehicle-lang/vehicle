@@ -27,6 +27,7 @@ import Data.Bifunctor (Bifunctor (..))
 import Data.Foldable (maximumBy)
 import Data.List (elemIndex)
 import Data.List qualified as List
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map qualified as Map
 import Data.Maybe (catMaybes)
 import Data.Ord (comparing)
@@ -94,11 +95,12 @@ addNewRecordDefField ident telescope newField = do
       -- Note that we retrieve the key stored in the map, rather than using
       -- `newField`, as the former contains the provenance of the original field.
       let (existingField, (existingIdentifier, _)) = Map.elemAt index recordIdentifiersByField
+      let p = provenanceOf existingField
       throwError $
         DeclarationDeclarationShadowing
           (provenanceOf newField)
           (Left newField)
-          (existingIdentifier, provenanceOf existingField)
+          (existingIdentifier, p :| [])
 
   put $
     ModuleScopingInterface
@@ -137,7 +139,7 @@ addNewDecl decl = do
 
   put $
     ModuleScopingInterface
-      { declsProvenanceByName = Map.insert name (ident, provenanceOf decl) declsProvenanceByName,
+      { declsProvenanceByName = Map.insert name (declProvenanceOf decl) declsProvenanceByName,
         ..
       }
 

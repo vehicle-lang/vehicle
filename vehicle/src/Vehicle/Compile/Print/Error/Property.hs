@@ -3,6 +3,7 @@ module Vehicle.Compile.Print.Error.Property
   )
 where
 
+import Data.List.NonEmpty qualified as NonEmpty
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendlyEmptyCtx)
@@ -19,9 +20,9 @@ propertyTraversalErrorDetails declProv = \case
   UnreducableTensorValue value -> unreducableValue declProv "tensor" (prettyFriendlyEmptyCtx value)
 
 nonConcreteType :: DeclProvenance -> UnAnnDoc -> VehicleError
-nonConcreteType (ident, p) problem =
+nonConcreteType (ident, ps) problem =
   VehicleUserError
-    { provenance = Just p,
+    { provenances = NonEmpty.toList ps,
       problem =
         "unable to compile property"
           <+> quotePretty ident
@@ -32,9 +33,9 @@ nonConcreteType (ident, p) problem =
     }
 
 unreducableValue :: DeclProvenance -> UnAnnDoc -> UnAnnDoc -> VehicleError
-unreducableValue (ident, p) typ value =
+unreducableValue (ident, ps) typ value =
   VehicleUserError
-    { provenance = Just p,
+    { provenances = NonEmpty.toList ps,
       problem =
         "unable to compile property"
           <+> quotePretty ident

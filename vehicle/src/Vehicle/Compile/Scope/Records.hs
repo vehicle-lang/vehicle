@@ -113,7 +113,7 @@ createRecordProjectionFn p ident telescope visibility (field, fieldType) = do
   let fnSort = ProjectionDecl (length telescope + 1)
 
   -- Create the declaration
-  return $ DefFunction p fnIdent fnSort fnType fnBody
+  return $ DefFunction (fnIdent, p :| []) fnSort fnType fnBody
 
 --------------------------------------------------------------------------------
 -- ValidNetworkIOType instance generation
@@ -172,7 +172,7 @@ createRecordHasValidIOTypeInstance p recordIdent telescope fields = do
   let functionBody = foldr (Lam p) (Record p resultType instanceMethods) binderList
   let functionSort = FunctionDecl 1 (Just (AnnInstance Nothing))
 
-  DefFunction p instanceIdent functionSort functionType functionBody
+  DefFunction (instanceIdent, p :| []) functionSort functionType functionBody
 
 createRecordComparisonInstance ::
   Provenance ->
@@ -265,7 +265,7 @@ createRecordComparisonInstance p recordIdent telescope fields = do
   let functionType = foldr (Pi p) resultType binderList
   let functionBody = foldr (Lam p) (Record p resultType instanceMethods) binderList
   let functionSort = FunctionDecl 1 (Just (AnnInstance Nothing))
-  DefFunction p instanceIdent functionSort functionType functionBody
+  DefFunction (instanceIdent, p :| []) functionSort functionType functionBody
 
 --------------------------------------------------------------------------------
 -- @tensor annotations
@@ -281,10 +281,10 @@ createTensorRecordConversionFunctions ::
 createTensorRecordConversionFunctions p ident telescope fields = do
   unless (null telescope) $
     throwError $
-      ParameterisedTensorLike (ident, p)
+      ParameterisedTensorLike (ident, p :| [])
 
   nonEmptyFields <- case fields of
-    [] -> throwError $ ZeroFieldTensorLike (ident, p)
+    [] -> throwError $ ZeroFieldTensorLike (ident, p :| [])
     f : fs -> return $ f :| fs
 
   -- We can't actually know the element and the field types at scope checking
@@ -334,7 +334,7 @@ createValidNetworkFieldInstance p recordIdent = do
   let functionName = Text.pack "_" <> nameOf recordIdent <> "HasValidNetworkFieldType"
   let functionIdent = Identifier (modulePath recordIdent) functionName
 
-  DefFunction p functionIdent (FunctionDecl 1 (Just (AnnInstance Nothing))) recordType functionBody
+  DefFunction (functionIdent, p :| []) (FunctionDecl 1 (Just (AnnInstance Nothing))) recordType functionBody
 
 createValidDatasetTypeInstance ::
   Provenance ->
@@ -347,7 +347,7 @@ createValidDatasetTypeInstance p recordIdent = do
   let functionName = Text.pack "_" <> nameOf recordIdent <> "HasValidDatasetType"
   let functionIdent = Identifier (modulePath recordIdent) functionName
 
-  DefFunction p functionIdent (FunctionDecl 1 (Just (AnnInstance Nothing))) recordType functionBody
+  DefFunction (functionIdent, p :| []) (FunctionDecl 1 (Just (AnnInstance Nothing))) recordType functionBody
 
 createValidDatasetListElementTypeInstance ::
   Provenance ->
@@ -360,7 +360,7 @@ createValidDatasetListElementTypeInstance p recordIdent = do
   let functionName = Text.pack "_" <> nameOf recordIdent <> "HasValidDatasetListElementType"
   let functionIdent = Identifier (modulePath recordIdent) functionName
 
-  DefFunction p functionIdent (FunctionDecl 1 (Just (AnnInstance Nothing))) recordType functionBody
+  DefFunction (functionIdent, p :| []) (FunctionDecl 1 (Just (AnnInstance Nothing))) recordType functionBody
 
 createTensorToRecord ::
   Provenance ->
@@ -388,7 +388,7 @@ createTensorToRecord p recordIdent fieldElementType fieldDimensions fields = do
         let fieldContents = fmap (\index -> atTensor fieldElementType firstDimension fieldDimensions tensor index) tensorIndices
         record recordType (zip fieldNames fieldContents)
 
-  DefFunction p functionIdent (TensorCoercionDecl 1) functionType functionBody
+  DefFunction (functionIdent, p :| []) (TensorCoercionDecl 1) functionType functionBody
 
 createRecordToTensor ::
   Provenance ->
@@ -413,7 +413,7 @@ createRecordToTensor p recordIdent fieldElementType fieldDimensions fields = do
         let tensorElements = fmap (\(fieldName, _) -> recordProj (freeVar recordIdent) r fieldName) fields
         stackTensor fieldElementType firstDimension fieldDimensions tensorElements
 
-  DefFunction p functionIdent (TensorCoercionDecl 1) functionType functionBody
+  DefFunction (functionIdent, p :| []) (TensorCoercionDecl 1) functionType functionBody
 
 createTensorLikeHasQuantifierInstance ::
   Provenance ->
@@ -436,7 +436,7 @@ createTensorLikeHasQuantifierInstance p recordIdent = do
             (existsTCFieldName, fromDSL mempty (builtinFunction (QuantifyRecord Exists)))
           ]
 
-  DefFunction p functionIdent (FunctionDecl 1 (Just (AnnInstance Nothing))) recordType functionBody
+  DefFunction (functionIdent, p :| []) (FunctionDecl 1 (Just (AnnInstance Nothing))) recordType functionBody
 
 --------------------------------------------------------------------------------
 -- Derivable operations
@@ -512,7 +512,7 @@ deriveArithmeticOp2 typeclassIdent typeclassOp p recordIdent telescope fields = 
 
           record (mkInstanceType args) [(FieldName p (nameOf typeclassOp), operation)]
 
-  DefFunction p instanceIdent (FunctionDecl 1 (Just (AnnInstance Nothing))) instanceType instanceBody
+  DefFunction (instanceIdent, p :| []) (FunctionDecl 1 (Just (AnnInstance Nothing))) instanceType instanceBody
 
 -- -----------------------------------------------------------------------------------------------
 -- Record/Tensorisable util functions

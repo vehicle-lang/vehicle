@@ -12,7 +12,7 @@ import Control.Monad.Except (MonadError (..))
 import Control.Monad.Reader (MonadReader, ReaderT (..))
 import Data.Aeson (ToJSON (..), genericToJSON)
 import Data.List (elemIndex)
-import Data.List.NonEmpty (fromList, toList)
+import Data.List.NonEmpty (NonEmpty (..), fromList, toList)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Maybe (catMaybes)
 import Data.Proxy
@@ -24,7 +24,7 @@ import Prettyprinter (Pretty (..), (<+>))
 import Vehicle.Backend.LossSearch qualified as L (BooleanTree (..))
 import Vehicle.Compile.Arity
 import Vehicle.Compile.Error
-import Vehicle.Compile.Prelude (DeclProvenance, HasProvenance (..), Ix (..), LHSBinderCount, getBinderName)
+import Vehicle.Compile.Prelude (DeclProvenance, Ix (..), LHSBinderCount, declProvenanceOf, getBinderName)
 import Vehicle.Compile.Prelude qualified as S (Arg, Binder, Decl, Expr (..), GenericDecl (..), GenericProg (..), Prog, mapBinderNamingForm, mapBindingNamingFormName)
 import Vehicle.Compile.Prelude.Utils (getNamedBinderInfo)
 import Vehicle.Compile.Print
@@ -48,7 +48,7 @@ import Vehicle.Data.MaybeTrivial
 import Vehicle.Data.Tensor (ExtendedRatTensor, Tensor)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Free.Context (runFreshFreeContextT)
-import Vehicle.Prelude (Doc, GenericArg (..), HasIdentifier (..), HasName (..), HasType (..), Identifier (..), Name, Provenance, explicit, indent, jsonOptions, line, mkExplicitBinder, resolutionError, stdlibIdentifier, userModulePath)
+import Vehicle.Prelude (Doc, GenericArg (..), HasName (..), HasType (..), Identifier (..), Name, Provenance, explicit, indent, jsonOptions, line, mkExplicitBinder, resolutionError, stdlibIdentifier, userModulePath)
 import Vehicle.Prelude.Error (developerError)
 import Vehicle.Prelude.Logging.Class
 import Vehicle.Verify.Specification (Property, QuerySet (..))
@@ -91,7 +91,7 @@ data JSearchProg = SearchMain
   deriving stock (Generic)
 
 data JBooleanTree
-  = BooleanTree Provenance Name JBooleanExpr
+  = BooleanTree (NonEmpty Provenance) Name JBooleanExpr
   deriving stock (Generic)
 
 data JBooleanExpr
@@ -224,7 +224,7 @@ type MonadJSON m =
   )
 
 unsupportedError :: (MonadJSON m, Pretty a) => a -> m b
-unsupportedError a = throwError $ UnsupportedLossOperation (stdlibIdentifier "unknown", mempty) Nothing (pretty a)
+unsupportedError a = throwError $ UnsupportedLossOperation (stdlibIdentifier "unknown", mempty :| []) Nothing (pretty a)
 
 dependentTypesError :: (Pretty a) => a -> b
 dependentTypesError b = developerError $ "Conversion of" <+> pretty b <+> "is not yet implemented"
@@ -250,8 +250,8 @@ convertDecls = \case
     return $ maybe decls' (: decls') decl'
 
 convertDecl :: (MonadJSON m) => S.Decl Builtin -> m (Maybe JDecl)
-convertDecl decl = flip runReaderT (identifierOf decl, provenanceOf decl) $ case decl of
-  S.DefAbstract _ ident sort typ -> do
+convertDecl decl = flip runReaderT (declProvenanceOf decl) $ case decl of
+  S.DefAbstract (ident, _) sort typ -> do
     typ' <- convertTypeValue typ
     return $ Just $ case sort of
       NetworkDef -> DefAbstract (nameOf ident) Network typ'
@@ -259,14 +259,14 @@ convertDecl decl = flip runReaderT (identifierOf decl, provenanceOf decl) $ case
       ParameterDef _ -> DefAbstract (nameOf ident) Parameter typ'
       BuiltinDef -> developerError "DefAbstractSort BuiltinDef is not yet implemented"
   S.DefRecord {} -> return Nothing
-  S.DefFunction _ ident sort typ body -> do
+  S.DefFunction (ident, _) sort typ body -> do
     typ' <- convertTypeValue typ
     expr' <- convertExpr body
     return $ Just $ DefFunction (nameOf ident) (lhsBinderCount sort) (isAnnotatedAsProperty sort) typ' expr'
 
 convertBooleanTree :: (MonadJSON m) => L.BooleanTree -> m JBooleanTree
 convertBooleanTree = \case
-  L.BooleanTree p ident expr -> do
+  L.BooleanTree (ident, p) expr -> do
     expr' <- convertProperty expr
     return $ BooleanTree p (nameOf ident) expr'
 
@@ -712,12 +712,12 @@ fromJSearchProg = \case
 
 fromJBooleanTree :: JBooleanTree -> L.BooleanTree
 fromJBooleanTree = \case
-  BooleanTree p name expr ->
+  BooleanTree ps name expr ->
     let ident = Identifier userModulePath name
         expr' = case expr of
           TrivialQuery bool -> Trivial bool
           _ -> NonTrivial $ fromJBooleanExpr expr
-     in L.BooleanTree p ident expr'
+     in L.BooleanTree (ident, ps) expr'
 
 fromJBooleanExpr :: JBooleanExpr -> P.BooleanExpr (QuerySet Name)
 fromJBooleanExpr = \case
@@ -734,15 +734,15 @@ fromJDecl = \case
       body' <- fromJExpr body
       let ident = Identifier userModulePath name
       let sort = FunctionDecl binderCount (if isProperty then Just AnnProperty else Nothing)
-      return $ S.DefFunction mempty ident sort typ' body'
+      return $ S.DefFunction (ident, mempty :| []) sort typ' body'
   DefAbstract name sort typ ->
     runFreshNameBoundContext $ do
       typ' <- fromJType typ
       let ident = Identifier userModulePath name
       case sort of
-        Network -> return $ S.DefAbstract mempty ident NetworkDef typ'
-        Dataset -> return $ S.DefAbstract mempty ident DatasetDef typ'
-        Parameter -> return $ S.DefAbstract mempty ident (ParameterDef Inferable) typ'
+        Network -> return $ S.DefAbstract (ident, mempty :| []) NetworkDef typ'
+        Dataset -> return $ S.DefAbstract (ident, mempty :| []) DatasetDef typ'
+        Parameter -> return $ S.DefAbstract (ident, mempty :| []) (ParameterDef Inferable) typ'
         Builtin -> developerError "DefAbstractSort BuiltinDef is not yet implemented"
 
 fromJType :: (MonadNameContext m) => JType -> m (S.Expr Builtin)

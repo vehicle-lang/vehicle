@@ -86,9 +86,9 @@ collectDeclTokens decl = do
   return $ headTok : bodyToks
   where
     getBodyToks = case decl of
-      DefAbstract _ _ _ t -> collectExprTokens t
-      DefFunction _ _ _ t e -> concat <$> traverse collectExprTokens ([t, e] :: [Expr Builtin])
-      DefRecord _ _ _ t e _ -> go t
+      DefAbstract _ _ t -> collectExprTokens t
+      DefFunction _ _ t e -> concat <$> traverse collectExprTokens ([t, e] :: [Expr Builtin])
+      DefRecord _ _ t e _ -> go t
         where
           go [] = collectFieldsTokens e
           go (binder : binders) = do
@@ -192,7 +192,7 @@ classifyTokenOfType depth = \case
     decl <- getDeclEntry (Proxy @Builtin) ident
     case decl of
       DefAbstract {} -> return $ Just (SemanticTokenTypes_Variable, [])
-      DefFunction _ _ _ _ e -> classifyTokenOfType depth e
+      DefFunction _ _ _ e -> classifyTokenOfType depth e
       DefRecord {} -> return $ Just (SemanticTokenTypes_Variable, [])
   Hole _ _name -> return $ Just (SemanticTokenTypes_Macro, [])
   Meta _ _metaId -> return $ Just (SemanticTokenTypes_Macro, [])
@@ -204,8 +204,8 @@ classifyTokenOfType depth = \case
 
 classifyDeclHead :: (MonadCollectTokens m) => GenericDecl (Expr Builtin) -> m (Maybe TokenClass)
 classifyDeclHead = \case
-  DefAbstract _ _ _ t -> classifyTokenOfType 0 t
-  DefFunction _ _ s t _ -> do
+  DefAbstract _ _ t -> classifyTokenOfType 0 t
+  DefFunction _ s t _ -> do
     -- Record accesses (e.g. `pair.left`) should render the `.left` part as a Method, not a Function
     let fixProjectionTokenType tok@(_typ, mods) = case s of
           ProjectionDecl {} -> (Lsp.SemanticTokenTypes_Method, mods)

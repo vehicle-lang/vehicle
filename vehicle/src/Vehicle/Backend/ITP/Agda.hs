@@ -365,26 +365,25 @@ compileProg opts (Main ds) = do
 
 compileDecl :: (MonadAgdaCompile m) => AgdaOptions -> Decl DecidabilityBuiltin -> m (Maybe Code)
 compileDecl opts = \case
-  DefAbstract _ n _ t ->
+  DefAbstract (n, _) _ t ->
     Just <$> compilePostulate n t
-  DefFunction _ n funSort t e -> case funSort of
+  DefFunction (n, _) funSort t e -> case funSort of
     TypeDecl binderCount -> Just <$> compileFunctionDecl n binderCount t e
     FunctionDecl binderCount Nothing -> Just <$> compileFunctionDecl n binderCount t e
     FunctionDecl _ (Just AnnProperty) -> Just <$> compileProperty opts n e
     FunctionDecl binderCount (Just AnnInstance {}) -> Just <$> compileFunctionDecl n binderCount t e
     ProjectionDecl _ -> return Nothing
     TensorCoercionDecl binderCount -> Just <$> compileFunctionDecl n binderCount t e
-  DefRecord p n _sort telescope fields _supports ->
-    Just <$> compileRecordDecl p n telescope fields
+  DefRecord dp _sort telescope fields _supports ->
+    Just <$> compileRecordDecl dp telescope fields
 
 compileRecordDecl ::
   (MonadAgdaCompile m) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   Telescope DecidabilityBuiltin ->
   RecordFields DecidabilityBuiltin ->
   m Code
-compileRecordDecl p ident telescope fields = do
+compileRecordDecl (ident, p :| _) telescope fields = do
   t' <-
     if null telescope
       then return (compileType 0)

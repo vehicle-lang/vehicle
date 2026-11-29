@@ -44,7 +44,7 @@ typingErrorDetails = \case
   RelevantUseOfIrrelevantVariable err -> relevantUseOfIrrelevantVariableError err
   FailedIndexConstraintTooBig ctx v n ->
     VehicleUserError
-      { provenance = Just $ provenanceOf ctx,
+      { provenances = [provenanceOf ctx],
         problem =
           "the value"
             <+> squotes (pretty v)
@@ -56,7 +56,7 @@ typingErrorDetails = \case
       }
   FailedIndexConstraintUnknown ctx v t ->
     VehicleUserError
-      { provenance = Just $ provenanceOf ctx,
+      { provenances = [provenanceOf ctx],
         problem =
           "unable to determine if"
             <+> squotes (prettyFriendly (WithContext v (namedBoundCtxOf ctx)))
@@ -67,7 +67,7 @@ typingErrorDetails = \case
       }
   UnsolvedConstraints cs ->
     VehicleUserError
-      { provenance = Just $ provenanceOf ctx,
+      { provenances = [provenanceOf ctx],
         problem = constraintOriginMessage,
         fix = Just "try adding more type annotations"
       }
@@ -100,15 +100,15 @@ typingErrorDetails = \case
         InstanceTypeRestrictionOrigin {} -> developerError "Unexpected type-restriction error"
   UnsolvedMetas _ ms ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = [p],
         problem = "Unable to infer type of bound variable",
         fix = Just "add more type annotations"
       }
     where
       (_, p) = NonEmpty.head ms
-  InvalidInstanceHead (ident, p) expr ->
+  InvalidInstanceHead (ident, ps) expr ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Cannot add"
             <+> prettyIdentName ident
@@ -118,9 +118,9 @@ typingErrorDetails = \case
             <+> "is not a valid shape.",
         fix = Just "add more type annotations"
       }
-  NonTypeClassInstanceHead _ (ident, p) typeClassIdent ->
+  NonTypeClassInstanceHead _ (ident, ps) typeClassIdent ->
     VehicleUserError
-      { provenance = Just p,
+      { provenances = NonEmpty.toList ps,
         problem =
           "Cannot add"
             <+> prettyIdentName ident
@@ -134,7 +134,7 @@ typingErrorDetails = \case
       }
   QuantifiedIfCondition ctx ->
     VehicleUserError
-      { provenance = Just $ provenanceOf ctx,
+      { provenances = [provenanceOf ctx],
         problem = "cannot currently use quantifiers in `if` conditions.",
         fix = Just $ implementationLimitation Nothing
       }
@@ -162,7 +162,7 @@ missingExplicitArgError (MissingExplicitArgError ctx explicitBinder nonExplicitA
   let argTypeDoc = prettyFriendly $ WithContext (typeOf explicitBinder) ctx
   let argDoc = prettyFriendly $ WithContext (argExpr nonExplicitArg) ctx
   VehicleUserError
-    { provenance = Just $ provenanceOf nonExplicitArg,
+    { provenances = [provenanceOf nonExplicitArg],
       problem =
         "expected an"
           <+> pretty Explicit
@@ -185,7 +185,7 @@ functionTypeMismatchError ::
   VehicleError
 functionTypeMismatchError (FunctionTypeMismatchError ctx fun nonPiType args) = do
   VehicleUserError
-    { provenance = Just $ provenanceOf fun,
+    { provenances = [provenanceOf fun],
       problem =
         "expected"
           <+> squotes (prettyFriendly $ WithContext fun ctx)
@@ -213,7 +213,7 @@ relevantUseOfIrrelevantVariableError ::
   VehicleError
 relevantUseOfIrrelevantVariableError (RelevantUseOfIrrelevantVariableError _ p name) =
   VehicleUserError
-    { provenance = Just p,
+    { provenances = [p],
       problem = "cannot use irrelevant variable" <+> quotePretty name <+> "in an relevant context",
       fix = Nothing
     }
@@ -246,7 +246,7 @@ typeMismatchError ::
   VehicleError
 typeMismatchError freeCtx ctx CheckingExpr {..} e1 e2 =
   VehicleUserError
-    { provenance = Just $ provenanceOf ctx,
+    { provenances = [provenanceOf ctx],
       problem =
         subject
           <+> "does not have the expected type."
@@ -360,7 +360,7 @@ instanceTypeMismatchError ctx origin e1 e2 = do
           "check your types"
 
   VehicleUserError
-    { provenance = Just $ provenanceOf ctx,
+    { provenances = [provenanceOf ctx],
       problem = originMessage <> problemDescription,
       fix = Just fixDescription
     }
@@ -384,9 +384,9 @@ typeRestrictionError ::
   InstanceTypeRestrictionOrigin builtin ->
   [FailedInstanceCandidate builtin] ->
   VehicleError
-typeRestrictionError _ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort typ) _candidates = do
+typeRestrictionError _ctx (TypeRestrictionOrigin _freeEnv (ident, ps) sort typ) _candidates = do
   VehicleUserError
-    { provenance = Just p,
+    { provenances = NonEmpty.toList ps,
       problem = problemDescription,
       fix =
         Just $
@@ -452,7 +452,7 @@ instanceArgOriginError ::
   VehicleError
 instanceArgOriginError freeCtx ctx (ArgOrigin tcOp tcOpArgs tcOpType tc) candidates =
   VehicleUserError
-    { provenance = Just $ provenanceOf ctx,
+    { provenances = [provenanceOf ctx],
       -- If the type class gives a specific explanation then the candidates
       -- are omitted, as the explanation is more precise than they are.
       problem = case typeClassExplanation of
@@ -760,7 +760,7 @@ prettyDisplayType freeCtx ctx typ = do
 -- abstract definitions, which normalisation does not unfold.
 abstractUserDefinitions :: FreeCtx builtin -> FreeCtx builtin
 abstractUserDefinitions = fmap $ \case
-  decl@(DefFunction p ident _ typ _) | isUserCode decl -> DefAbstract p ident BuiltinDef typ
+  decl@(DefFunction dp _ typ _) | isUserCode decl -> DefAbstract dp BuiltinDef typ
   decl -> decl
 
 unsupportedAnnotationTypeDescription ::

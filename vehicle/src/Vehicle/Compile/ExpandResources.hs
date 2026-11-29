@@ -50,15 +50,14 @@ expandResources resources prog =
     return (finalProg, networkCtx, integrityInfo, missingResources, uninferableParameters)
 
 mkFunctionDefFromResource ::
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   Type Builtin ->
   Thunk Builtin ->
   Decl Builtin
-mkFunctionDefFromResource p ident typ normValue = do
+mkFunctionDefFromResource dp typ normValue = do
   let sort = FunctionDecl 0 Nothing
   let body = unnormalise 0 normValue
-  DefFunction p ident sort typ body
+  DefFunction dp sort typ body
 
 --------------------------------------------------------------------------------
 -- 1st pass - reading in resources
@@ -79,60 +78,57 @@ readResourcesInDecls = \case
 
 readResourceInDecl :: (MonadIO m, MonadExpandResources m) => Decl Builtin -> m (Decl Builtin)
 readResourceInDecl decl = case decl of
-  DefAbstract p ident defType declType -> do
+  DefAbstract dp defType declType -> do
     maybeNewDecl <- case defType of
       BuiltinDef {} -> return Nothing
-      ParameterDef sort -> readParameter p ident declType sort
-      DatasetDef -> readDataset p ident declType
-      NetworkDef -> readNetwork p ident declType
+      ParameterDef sort -> readParameter dp declType sort
+      DatasetDef -> readDataset dp declType
+      NetworkDef -> readNetwork dp declType
     return $ fromMaybe decl maybeNewDecl
   _ -> return decl
 
 readParameter ::
   (MonadIO m, MonadExpandResources m) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   Type Builtin ->
   ParameterSort ->
   m (Maybe (Decl Builtin))
-readParameter p ident typ = \case
+readParameter dp@(ident, ps) typ = \case
   Inferable -> do
-    noteInferableParameter p ident typ
+    noteInferableParameter ps ident typ
     return Nothing
   NonInferable -> do
-    maybeParameterString <- findNonInferableParameterValue p ident
+    maybeParameterString <- findNonInferableParameterValue dp
     forM maybeParameterString $ \parameterString -> do
-      parameterValue <- parseParameterValue (ident, p) typ parameterString
+      parameterValue <- parseParameterValue dp typ parameterString
       noteNonInferableParameter ident parameterValue
-      return $ mkFunctionDefFromResource p ident typ parameterValue
+      return $ mkFunctionDefFromResource dp typ parameterValue
 
 readDataset ::
   (MonadIO m, MonadExpandResources m) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   Type Builtin ->
   m (Maybe (Decl Builtin))
-readDataset p ident typ = do
-  maybeFile <- findDatasetValue p ident
+readDataset dp typ = do
+  maybeFile <- findDatasetValue dp
   forM maybeFile $ \file -> do
-    datasetExpr <- parseDataset (ident, p) typ file
-    return $ mkFunctionDefFromResource p ident typ datasetExpr
+    datasetExpr <- parseDataset dp typ file
+    return $ mkFunctionDefFromResource dp typ datasetExpr
 
 readNetwork ::
   (MonadIO m, MonadExpandResources m) =>
-  Provenance ->
-  Identifier ->
+  DeclProvenance ->
   Type Builtin ->
   m (Maybe (Decl Builtin))
-readNetwork p ident typ = do
-  maybeFile <- findNetworkValue p ident
+readNetwork dp@(ident, _) typ = do
+  maybeFile <- findNetworkValue dp
   case maybeFile of
     Nothing -> return Nothing
     Just file -> do
       -- We doen't currently use the contents of the network itself, but reading it
       -- here both checks that it exists and generates its integrity hash.
-      _ <- readResourceFile (ident, p) Network file
-      networkType <- checkNetwork (ident, p) typ file
+      _ <- readResourceFile dp Network file
+      networkType <- checkNetwork dp typ file
       noteNetwork ident networkType
       return Nothing
 
@@ -153,13 +149,13 @@ fillInInferableParametersInDecl ::
   Decl Builtin ->
   m (Decl Builtin)
 fillInInferableParametersInDecl ctx decl = case decl of
-  DefAbstract p ident (ParameterDef Inferable) declType -> do
+  DefAbstract dp@(ident, _) (ParameterDef Inferable) declType -> do
     case Map.lookup ident ctx of
       Just (_, _, Just ((_, inferProv), _, v)) -> do
         logDebug MaxDetail $ "Inferred" <+> quotePretty ident <+> "as" <+> quotePretty v
-        return $ mkFunctionDefFromResource inferProv ident declType (Forced $ INatLiteral v)
+        return $ mkFunctionDefFromResource (ident, inferProv) declType (Forced $ INatLiteral v)
       _ -> do
-        tell [(ident, p)]
+        tell [dp]
         return decl
   _ -> return decl
 

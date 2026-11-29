@@ -7,6 +7,7 @@ import Control.Monad (when)
 import Control.Monad.Reader (MonadReader (..), ReaderT (..))
 import Control.Monad.Writer.Strict (MonadWriter (..), execWriterT)
 import Data.Bifunctor (Bifunctor (..))
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
 import Data.Map qualified as Map (fromList, insert, lookup)
 import Data.Map.Ordered (OMap)
@@ -93,32 +94,37 @@ functionaliseDecl ::
   m (FuncState builtin -> FuncState builtin, Maybe (Decl builtin))
 functionaliseDecl d =
   logCompilerSection2 MaxDetail ("functionalising" <+> quotePretty (nameOf d)) $ case d of
-    DefAbstract p i s initialType -> do
+    DefAbstract dp@(i, p :| _) s initialType -> do
       typeResourceUsage <- findResourceUses initialType
       (mkBinder, binders, binderNames) <- createBinders True p typeResourceUsage
       finalType <- replaceResourceUses (mkBinder, binders, binderNames) initialType
 
       return $ case s of
-        BuiltinDef {} -> (addResourceUsage i binderNames, Just (DefAbstract p i s finalType))
+        BuiltinDef {} -> (addResourceUsage i binderNames, Just (DefAbstract dp s finalType))
         _ -> (addResourceUsage i binderNames . addResourceDeclaration i finalType, Nothing)
-    DefFunction p i anns initialType initialBody -> do
+    DefFunction dp@(i, typeLineProvenance :| ps) anns initialType initialBody -> do
       typeResourceUsage <- findResourceUses initialType
       bodyResourceUsage <- findResourceUses initialBody
       let resourceUsage = typeResourceUsage <> bodyResourceUsage
       logDebug MidDetail $ pretty i <+> prettySet pretty resourceUsage
 
-      (mkTypeBinder, typeBinders, _) <- createBinders True p resourceUsage
-      (mkBodyBinder, bodyBinders, binderNames) <- createBinders False p resourceUsage
+      let bodyLineProvenance =
+            case ps of
+              [] -> typeLineProvenance
+              (p : _) -> p
+
+      (mkTypeBinder, typeBinders, _) <- createBinders True typeLineProvenance resourceUsage
+      (mkBodyBinder, bodyBinders, binderNames) <- createBinders False bodyLineProvenance resourceUsage
 
       finalType <- replaceResourceUses (mkTypeBinder, typeBinders, binderNames) initialType
       finalBody <- replaceResourceUses (mkBodyBinder, bodyBinders, binderNames) initialBody
       let finalAnns = incrLHSBinderCount (length bodyBinders) anns
 
-      let fun = DefFunction p i finalAnns finalType finalBody
+      let fun = DefFunction dp finalAnns finalType finalBody
       logDebug MaxDetail $ "Prepending resources" <+> pretty binderNames
       logDebug MaxDetail $ prettyFriendly fun
       return (addResourceUsage i binderNames, Just fun)
-    DefRecord _ i _ _ _ _ ->
+    DefRecord (i, _) _ _ _ _ ->
       return (addResourceUsage i mempty, Just d)
 
 findResourceUses ::

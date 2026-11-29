@@ -59,7 +59,7 @@ getDefaultableConstraints ::
 getDefaultableConstraints proxy possibleConstraints = do
   maybeDecl <- getCurrentDeclAndUnused @builtin
   result <- case maybeDecl of
-    Just (DefFunction _ _ _ t _, declIsUnused) | not declIsUnused -> do
+    Just (DefFunction _ _ t _, declIsUnused) | not declIsUnused -> do
       -- We only want to generate default solutions for constraints
       -- that *don't* appear in the type of the declaration, as those will be
       -- quantified over later. However, if the declaration is unused then

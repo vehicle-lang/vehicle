@@ -332,20 +332,20 @@ compileProg opts moduleDefs (Main ds) = do
 
 isTypeLevelDecl :: Decl DecidabilityBuiltin -> Bool
 isTypeLevelDecl = \case
-  DefFunction _ _ (TypeDecl _) _ _ -> True
+  DefFunction _ (TypeDecl _) _ _ -> True
   DefRecord {} -> True
   _ -> False
 
 gatherModuleNetworks :: (MonadImandraCompile m) => ImandraOptions -> Decl DecidabilityBuiltin -> m [ModuleDef]
 gatherModuleNetworks _opts = \case
-  DefAbstract _ n _ t -> do
+  DefAbstract (n, _) _ t -> do
     cExpr <- compileExpr False [] t
     pure [compilePostulate (compileIdentifier n) cExpr]
   _ -> pure []
 
 gatherModuleProperties :: (MonadImandraCompile m) => ImandraOptions -> [ModuleDef] -> Decl DecidabilityBuiltin -> m [ModuleDef]
 gatherModuleProperties _opts moduleDefs = \case
-  DefFunction _ n funSort _ e -> case funSort of
+  DefFunction (n, _) funSort _ e -> case funSort of
     FunctionDecl _ (Just AnnProperty) -> do
       cExpr <- compilePropertyExpr moduleDefs n e
       pure [PropertyDefStmt cExpr]
@@ -354,21 +354,21 @@ gatherModuleProperties _opts moduleDefs = \case
 
 compileDecl :: (MonadImandraCompile m) => ImandraOptions -> [ModuleDef] -> Decl DecidabilityBuiltin -> m Code
 compileDecl _opts moduleDefs = \case
-  DefAbstract _ _ _ _ -> do
+  DefAbstract _ _ _ -> do
     developerError "DefAbstract should have been filtered out"
-  DefFunction p n funSort t e -> case funSort of
+  DefFunction (n, p :| _) funSort t e -> case funSort of
     TypeDecl binderCount -> compileFunctionDecl moduleDefs n binderCount t e
     FunctionDecl binderCount Nothing -> compileFunctionDecl moduleDefs n binderCount t e
     FunctionDecl _ (Just AnnProperty) -> developerError "Properties should have been filtered out"
     FunctionDecl _ (Just AnnInstance {}) -> throwError $ UnimplementedFeature p "Compiling instances to Imandra"
     ProjectionDecl {} -> developerError "ProjectionDecl should have been filtered out"
     TensorCoercionDecl binderCount -> compileFunctionDecl moduleDefs n binderCount t e
-  DefRecord p n _ telescope fields _supports -> compileRecordDecl moduleDefs p n telescope fields
+  DefRecord (n, p :| _) _ telescope fields _supports -> compileRecordDecl moduleDefs p n telescope fields
 
 filterRelevantDecls :: Decl DecidabilityBuiltin -> Bool
 filterRelevantDecls = \case
-  DefAbstract _ _ _ _ -> False
-  DefFunction _ _ funSort _ _ -> case funSort of
+  DefAbstract _ _ _ -> False
+  DefFunction _ funSort _ _ -> case funSort of
     FunctionDecl _ (Just AnnProperty) -> False
     ProjectionDecl {} -> False
     _ -> True

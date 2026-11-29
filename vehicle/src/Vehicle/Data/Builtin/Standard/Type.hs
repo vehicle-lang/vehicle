@@ -4,6 +4,7 @@ module Vehicle.Data.Builtin.Standard.Type () where
 
 import Data.Foldable (traverse_)
 import Data.Foldable qualified as Foldable
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Scope.Core
@@ -159,7 +160,7 @@ restrictStandardDeclType ::
   DeclProvenance ->
   Type Builtin ->
   m (Type Builtin)
-restrictStandardDeclType declSort (ident, p) typ = do
+restrictStandardDeclType declSort (ident, p :| _) typ = do
   env <- getFreeCtx (Proxy @Builtin)
   let tc = case declSort of
         RestrictedProperty -> FreeVar p validPropertyTypeIdent
@@ -169,7 +170,7 @@ restrictStandardDeclType declSort (ident, p) typ = do
         RestrictedNetwork -> FreeVar p validNetworkTypeIdent
 
   let expr = App tc [explicit typ]
-  let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env (ident, provenanceOf typ) (Left declSort) typ
+  let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env (ident, provenanceOf typ :| []) (Left declSort) typ
   _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
   return typ
 
@@ -179,16 +180,16 @@ restrictStandardRecordAnnotatedAsTensorType ::
   DeclProvenance ->
   [RecordField Builtin] ->
   m ()
-restrictStandardRecordAnnotatedAsTensorType (ident, p) fields = case fields of
+restrictStandardRecordAnnotatedAsTensorType dp@(_, p :| _) fields = case fields of
   [] -> return ()
   (firstFieldName, firstFieldType) : restFields -> do
     env <- getFreeCtx (Proxy @Builtin)
     let expr = App (FreeVar p validTensorLikeTypeIdent) [explicit firstFieldType]
     let restrictionDetails = Right (FieldTypeIsAllowed firstFieldName)
-    let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env (ident, p) restrictionDetails firstFieldType
+    let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env dp restrictionDetails firstFieldType
     _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
 
-    traverse_ (checkRecordFieldTypesMatch (ident, p) (firstFieldName, firstFieldType)) restFields
+    traverse_ (checkRecordFieldTypesMatch dp (firstFieldName, firstFieldType)) restFields
     return ()
 
 checkRecordFieldTypesMatch ::
@@ -198,10 +199,10 @@ checkRecordFieldTypesMatch ::
   RecordField Builtin ->
   RecordField Builtin ->
   m ()
-checkRecordFieldTypesMatch (ident, p) (firstFieldName, firstFieldType) (currFieldName, currFieldType) = do
+checkRecordFieldTypesMatch dp@(_, p :| _) (firstFieldName, firstFieldType) (currFieldName, currFieldType) = do
   env <- getFreeCtx (Proxy @Builtin)
   let restrictionDetails = Right (FieldTypesMatch firstFieldName currFieldName)
-  let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env (ident, p) restrictionDetails firstFieldType
+  let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env dp restrictionDetails firstFieldType
   _ <- createFreshUnificationConstraint p mempty (CheckingInstanceType origin) firstFieldType currFieldType
   return ()
 

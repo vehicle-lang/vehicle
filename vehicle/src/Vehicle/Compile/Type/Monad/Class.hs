@@ -9,6 +9,7 @@ import Control.Monad.Trans.Maybe (MaybeT)
 import Control.Monad.Writer.Strict (WriterT (..))
 import Data.IntSet (IntSet)
 import Data.IntSet qualified as IntSet
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Maybe (fromMaybe)
@@ -344,7 +345,7 @@ getRecordDefinition ::
 getRecordDefinition proxy ident = do
   decl <- getDecl proxy ident
   case decl of
-    DefRecord _ _ _ telescope fields _ ->
+    DefRecord _ _ telescope fields _ ->
       return (telescope, fields)
     _ ->
       developerError $
@@ -358,9 +359,9 @@ getDeclType ::
 getDeclType proxy ident = do
   decl <- getDecl proxy ident
   return $ case decl of
-    DefAbstract _ _ _ t -> t
-    DefFunction _ _ _ t _ -> t
-    DefRecord p _ _ telescope _ _ -> foldr (Pi p) (Universe p 0) telescope
+    DefAbstract _ _ t -> t
+    DefFunction _ _ t _ -> t
+    DefRecord (_, p :| _) _ telescope _ _ -> foldr (Pi p) (Universe p 0) telescope
 
 addTypedDeclToContext ::
   (MonadTypeChecker builtin m) =>

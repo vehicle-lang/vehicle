@@ -5,6 +5,7 @@ module Vehicle.Data.Builtin.Loss.Type
   )
 where
 
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Proxy (Proxy (..))
 import Vehicle.Backend.ITP.Core (ComparisonType (..), decideIfPointwiseOrReductionComparison)
 import Vehicle.Compile.Prelude
@@ -404,7 +405,7 @@ convertToLossBuiltins decl = do
     -- The exception is the record declaration of a DifferentiableLogic whose operations we know
     -- will only be applied to places with gradient information and therefore `Real` is
     -- replaced with `Real WithGradients` and `Real WithoutGradients` otherwise.
-    DefRecord p ident sort telescope fields ops | identifierOf decl == differentiableTensorLogicIdent -> do
+    DefRecord dp sort telescope fields ops | identifierOf decl == differentiableTensorLogicIdent -> do
       let mkRealTypeArgWithGradients p' = Builtin p' (LossBuiltinConstructor WithGradients)
       let mkRealTypeArgWithoutGradients p' = Builtin p' (LossBuiltinConstructor WithoutGradients)
       telescope' <- traverse (traverse (updateBuiltins mkRealTypeArg mkPropositionType)) telescope
@@ -416,10 +417,10 @@ convertToLossBuiltins decl = do
             return (fieldName, fieldType')
 
       fields' <- traverse updateField fields
-      return $ DefRecord p ident sort telescope' fields' ops
+      return $ DefRecord dp sort telescope' fields' ops
     -- In a resource a `Bool` is data supplied from outside rather than a proposition, so it stays
     -- a `Bool`.
-    DefAbstract _ _ sort _ | isAnnotatedAsExternalResource sort -> do
+    DefAbstract _ sort _ | isAnnotatedAsExternalResource sort -> do
       let mkBoolType p' = Builtin p' (StandardBuiltinType BoolType)
       traverse (updateBuiltins mkRealTypeArg mkBoolType) decl
     _ -> traverse (updateBuiltins mkRealTypeArg mkPropositionType) decl
@@ -541,7 +542,7 @@ restrictDecidabilityDeclType ::
   DeclProvenance ->
   Type (LossBuiltin mode) ->
   m (Type (LossBuiltin mode))
-restrictDecidabilityDeclType declSort (ident, p) declType = do
+restrictDecidabilityDeclType declSort (ident, p :| _) declType = do
   maybeTypeClass <- case declSort of
     RestrictedNetwork -> return (Just ValidNetworkType)
     RestrictedDataset -> return (Just ValidDatasetType)
@@ -553,7 +554,7 @@ restrictDecidabilityDeclType declSort (ident, p) declType = do
     Just tc -> do
       freeEnv <- getFreeCtx (Proxy @(LossBuiltin mode))
       let expr = App (Builtin p (LossBuiltinTypeClass tc)) [explicit declType]
-      let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf declType) (Left declSort) declType
+      let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf declType :| []) (Left declSort) declType
       _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
       return ()
 

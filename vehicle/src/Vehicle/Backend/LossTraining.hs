@@ -111,7 +111,7 @@ missingLogicError prog = \case
   BuiltinLogic name -> developerError $ "No logic record found for builtin logic" <+> quotePretty name
   CustomLogic name -> do
     availableLogics <- execWriterT $ traverseProgDecls prog $ \d -> case d of
-      DefFunction _ i _ t _ -> do
+      DefFunction (i, _) _ t _ -> do
         whenM (isLogicDecl t) $ do
           lift $ tell [nameOf i]
         return $ Just d
@@ -175,6 +175,6 @@ expandTypeSynonymsAndDerivedBuiltins (Main decls) = do
         then do
           result <- getDeclEntry (Proxy @_) ident
           case result of
-            DefFunction _ _ _ _ e -> return $ substArgs e args'
+            DefFunction _ _ _ e -> return $ substArgs e args'
             _ -> developerError $ "Unexpected form of derived builtin" <+> pretty ident
         else return $ normAppList (FreeVar p ident) args'
