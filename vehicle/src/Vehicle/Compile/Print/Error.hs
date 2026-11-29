@@ -863,9 +863,9 @@ parseErrorDetails = \case
         problem = "unattached annotation" <+> quotePretty ann,
         fix = Just "either attach the annotation to a declaration or remove it entirely"
       }
-  FunctionWithMismatchedNames p name1 name2 ->
+  FunctionWithMismatchedNames p1 p2 name1 name2 ->
     VehicleUserError
-      { provenances = [p],
+      { provenances = [p1, p2],
         problem = "mismatch in function declaration names:" <+> prettyIdentName name1 <+> "and" <+> prettyIdentName name2 <> ".",
         fix = Just "ensure the function definition has the same name as the declaration it follows."
       }

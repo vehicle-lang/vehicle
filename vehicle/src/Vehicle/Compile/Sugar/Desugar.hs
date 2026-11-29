@@ -239,7 +239,7 @@ elabFunctionDef annotations name1 name2 maybeType binders expr = do
   ident2 <- elabName name2
 
   unless (ident1 == ident2) $ do
-    throwError $ FunctionWithMismatchedNames p1 ident1 ident2
+    throwError $ FunctionWithMismatchedNames p1 p2 ident1 ident2
 
   sort <-
     V.FunctionDecl (length binders) <$> case annotations of
