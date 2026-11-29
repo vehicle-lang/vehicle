@@ -1,6 +1,6 @@
 {
   "tag": "VehicleUserError",
-  "provenance": null,
+  "provenances": [],
   "problem": "syntax error at line 6, column 23 before `;'",
   "fix": null
 }
