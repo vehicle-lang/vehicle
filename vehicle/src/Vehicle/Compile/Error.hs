@@ -38,7 +38,6 @@ import Data.Text (Text)
 import Data.Void (Void)
 import GHC.Generics (Generic)
 import GHC.Stack (HasCallStack)
-import Prettyprinter (semi, surround)
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Resource (NetworkIOType, NetworkName)
@@ -268,7 +267,7 @@ instance Pretty (VehicleUserError UnAnnDoc) where
     unAnnotate $
       "Error"
         <> ( if length provenances > 0
-               then " in" <+> concatWith (surround semi) (map pretty provenances)
+               then " in" <+> pretty provenances
                else ""
            )
         <> ":"

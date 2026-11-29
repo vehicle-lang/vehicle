@@ -15,11 +15,11 @@ where
 import Control.DeepSeq (NFData (..))
 import Data.Aeson.Types (KeyValue ((.=)), Options (..), ToJSON (..), defaultOptions, genericToJSON, object)
 import Data.Hashable (Hashable (..))
-import Data.List.NonEmpty (NonEmpty)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Serialize (Serialize)
 import GHC.Generics (Generic (..))
-import Prettyprinter (Pretty (..), squotes, (<+>))
+import Prettyprinter (Pretty (..), hsep, punctuate, squotes, (<+>))
 import System.FilePath (takeFileName)
 import Vehicle.Prelude.Misc (unzipF)
 import Vehicle.Syntax.Token
@@ -135,6 +135,15 @@ instance Hashable Provenance where
 
 instance Pretty Provenance where
   pretty (Provenance origin file) = "file" <+> squotes (pretty (takeFileName file)) <+> "at" <+> pretty origin
+
+  prettyList provs =
+    hsep $ punctuate ";" (prettyGroup <$> NonEmpty.groupAllWith file provs)
+    where
+      prettyGroup grp@(p :| _) =
+        "file"
+          <+> squotes (pretty (takeFileName (file p)))
+          <+> "at"
+          <+> hsep (punctuate ";" (pretty . range <$> NonEmpty.toList grp))
 
 instance Semigroup Provenance where
   Provenance origin1 owner1 <> Provenance origin2 _owner2 =
