@@ -1,5 +1,3 @@
-{-# OPTIONS_GHC -Wno-orphans #-}
-
 module Vehicle.Compile.Prelude
   ( module X,
     module Vehicle.Compile.Prelude,
@@ -18,15 +16,6 @@ import Vehicle.Data.Variable.Free.Context.Core as X
 import Vehicle.Prelude as X
 import Vehicle.Prelude.Logging.Class as X
 import Vehicle.Resource as X
-
---------------------------------------------------------------------------------
--- Type synonyms
-
-instance HasName DeclProvenance Name where
-  nameOf = nameOf . fst
-
---------------------------------------------------------------------------------
--- Other
 
 data Contextualised object context = WithContext
   { objectIn :: object,

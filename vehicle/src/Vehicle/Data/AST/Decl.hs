@@ -1,3 +1,5 @@
+{-# OPTIONS_GHC -Wno-orphans #-}
+
 module Vehicle.Data.AST.Decl where
 
 import Control.DeepSeq (NFData)
@@ -14,11 +16,6 @@ import Vehicle.Prelude.Error (developerError)
 
 --------------------------------------------------------------------------------
 -- Declarations
-
-type DeclProvenance =
-  ( Identifier, -- Name of the definition
-    NonEmpty Provenance -- Locations where the name is mentioned in the definition
-  )
 
 -- | Type of top-level declarations.
 data GenericDecl expr
@@ -114,6 +111,17 @@ getRecordFieldsFromDecl :: GenericDecl expr -> GenericRecordFields expr
 getRecordFieldsFromDecl = \case
   DefRecord _p _sort _telescope fields _supportedOps -> fields
   _ -> developerError "Record declaration is not of expected format."
+
+--------------------------------------------------------------------------------
+-- DeclProvenance
+
+type DeclProvenance =
+  ( Identifier, -- Name of the definition
+    NonEmpty Provenance -- Locations where the name is mentioned in the definition
+  )
+
+instance HasName DeclProvenance Name where
+  nameOf = nameOf . fst
 
 declProvenanceOf :: GenericDecl expr -> DeclProvenance
 declProvenanceOf = \case
