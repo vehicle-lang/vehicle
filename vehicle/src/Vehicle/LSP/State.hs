@@ -13,6 +13,7 @@ import Control.Monad (forever, when)
 import Control.Monad.IO.Class (MonadIO (..))
 import Data.Map (Map)
 import Data.Map qualified as Map
+import Data.SortedList (SortedList, toSortedList)
 import Data.Text (unpack)
 import GHC.Conc (forkIO)
 import Language.LSP.Protocol.Types
@@ -181,30 +182,30 @@ resultWorker resultQueue = forever $ do
     100
     uri
     (Just version)
-    [(Nothing, maybe [] (\err -> [errorDiagnostic err]) typeError)]
+    [(Nothing, maybe [] (\err -> errorDiagnostics err) typeError)]
 
--- TODO: We should be making separate diagnostics for each provenance in the error,
--- rather than just taking the first provenance.
-errorDiagnostic :: VehicleError -> Diagnostic
-errorDiagnostic err =
-  Diagnostic
-    { _range = maybe defaultRange v2lRange (P.range <$> firstProvenance),
-      _severity = Just DiagnosticSeverity_Error,
-      _code = Nothing,
-      _codeDescription = Nothing,
-      _source = Nothing,
-      _message = layoutAsText $ pretty err,
-      _tags = Nothing,
-      _relatedInformation = Nothing,
-      _data_ = Nothing
-    }
+errorDiagnostics :: VehicleError -> SortedList Diagnostic
+errorDiagnostics err =
+  if length provs > 0
+    then toSortedList $ map diagnosticFromRange (map P.range provs)
+    else [diagnosticFromRange defaultRange]
   where
-    defaultRange = Range (Position 0 0) (Position 0 0)
+    defaultRange = P.Range (P.Position 1 1) (P.Position 1 2)
 
-    firstProvenance =
-      case provenances err of
-        [] -> Nothing
-        p : _ -> Just p
+    diagnosticFromRange range =
+      Diagnostic
+        { _range = v2lRange range,
+          _severity = Just DiagnosticSeverity_Error,
+          _code = Nothing,
+          _codeDescription = Nothing,
+          _source = Nothing,
+          _message = layoutAsText $ pretty err,
+          _tags = Nothing,
+          _relatedInformation = Nothing,
+          _data_ = Nothing
+        }
+
+    provs = provenances err
 
     v2lRange :: P.Range -> Range
     v2lRange r = Range (v2lPosition $ P.start r) (v2lPosition $ P.end r)
