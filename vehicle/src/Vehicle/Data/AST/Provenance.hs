@@ -5,6 +5,7 @@ module Vehicle.Data.AST.Provenance
     HasProvenance (..),
     expandProvenance,
     fillInProvenance,
+    provenancesEqual,
     Position (..),
     Range (..),
     isInSameFile,
@@ -164,6 +165,13 @@ expandProvenance w (Provenance range o) = Provenance (expandRange w range) o
 
 isInSameFile :: Provenance -> Provenance -> Bool
 isInSameFile p1 p2 = file p1 == file p2
+
+-- | Provenance equality is always True so that derived `Expr` equality ignores provenance.
+-- However, sometimes we actually want to compare provenance values directly.
+provenancesEqual :: Provenance -> Provenance -> Bool
+provenancesEqual x y =
+  range x == range y
+    && file x == file y
 
 --------------------------------------------------------------------------------
 -- Type-classes

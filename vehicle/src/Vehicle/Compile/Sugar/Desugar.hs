@@ -259,7 +259,7 @@ elabFunctionDef annotations name1 name2 maybeType binders expr = do
     Nothing -> constructUnknownDefType name1 binders
 
   let ps =
-        if p1 == p2
+        if provenancesEqual p1 p2
           then p1 :| []
           else p1 :| [p2]
 
