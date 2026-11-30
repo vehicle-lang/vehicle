@@ -348,7 +348,7 @@ checkAllBoundsPresent allPartialbounds assertions = do
     i : is -> do
       nameCtx <- getCompleteNamedCtx
       let networkNames = Set.fromList [n | (n, _, _) <- Map.elems inputVariableMapping]
-      throwError $ UnboundedNetworkInputVariables propertyProvenance nameCtx networkNames (i :| is)
+      throwError [UnboundedNetworkInputVariables propertyProvenance nameCtx networkNames (i :| is)]
 
   -- If Marabou, then warn if all inputs are constant.
   -- See https://github.com/NeuralNetworkVerification/Marabou/issues/670

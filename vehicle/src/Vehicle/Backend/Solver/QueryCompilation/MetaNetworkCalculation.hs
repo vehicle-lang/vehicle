@@ -364,4 +364,4 @@ checkIfMetaNetworkSupported metaNetworkApps = do
         let formatID = queryFormatID queryFormat
         let appsWithValues = fmap (second inputValue) apps
         nameCtx <- getCompleteNamedCtx
-        throwError $ UnsupportedMultipleNetworkApplications formatID propertyProvenance nameCtx appsWithValues
+        throwError [UnsupportedMultipleNetworkApplications formatID propertyProvenance nameCtx appsWithValues]

@@ -4,6 +4,7 @@ module Vehicle.Backend.Loss.Core where
 
 import Control.Monad.Error.Class (MonadError (..))
 import Control.Monad.Reader (MonadReader (..), ReaderT (..))
+import Data.List.NonEmpty (NonEmpty)
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Prettyprinter
@@ -36,7 +37,7 @@ type MonadLogicCore mode m =
 
 type MonadLogic mode m =
   ( MonadLogicCore mode m,
-    MonadError BackendError m,
+    MonadError (NonEmpty BackendError) m,
     MonadFreeContext (LossBuiltin mode) m
   )
 

@@ -73,7 +73,7 @@ convertBackFromLossBuiltins = traverse $ traverseBuiltinsM $ \p b args -> do
     LossBuiltinConstructor {} -> gradientOpErr
     LossBuiltinCast {} -> gradientOpErr
     LossBuiltinFunction f -> case f of
-      IfWhoseConditionHasGradients -> throwError $ UnsupportedIfLossOperation p
+      IfWhoseConditionHasGradients -> throwError [UnsupportedIfLossOperation p]
       StackRatTensor -> case args of
         _arity : d : ds : xs ->
           return $
@@ -103,7 +103,7 @@ convertBackFromLossBuiltins = traverse $ traverseBuiltinsM $ \p b args -> do
       case getExpr accessSpine args of
         Just SearchRatTensorArgs {..} -> do
           let (binder, _) = accessLambda searchPredicate
-          throwError $ QuantifierWithNoGradients p binder
+          throwError [QuantifierWithNoGradients p binder]
         Nothing -> developerError "Malformed quantifier produced by loss backend"
 
 missingLogicError :: (MonadBackend m) => Prog Builtin -> DifferentiableLogicID -> m a
@@ -116,7 +116,7 @@ missingLogicError prog = \case
           lift $ tell [nameOf i]
         return $ Just d
       _ -> return $ Just d
-    throwError $ UnknownDifferentiableLogic name availableLogics
+    throwError [UnknownDifferentiableLogic name availableLogics]
 
 -- | Substitutes through the definition so all derived builtins + type synonyms and
 -- removes the corresponding declarations from the program.

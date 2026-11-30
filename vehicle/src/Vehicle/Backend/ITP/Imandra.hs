@@ -360,7 +360,7 @@ compileDecl _opts moduleDefs = \case
     TypeDecl binderCount -> compileFunctionDecl moduleDefs n binderCount t e
     FunctionDecl binderCount Nothing -> compileFunctionDecl moduleDefs n binderCount t e
     FunctionDecl _ (Just AnnProperty) -> developerError "Properties should have been filtered out"
-    FunctionDecl _ (Just AnnInstance {}) -> throwError $ UnimplementedFeature p "Compiling instances to Imandra"
+    FunctionDecl _ (Just AnnInstance {}) -> throwError [UnimplementedFeature p "Compiling instances to Imandra"]
     ProjectionDecl {} -> developerError "ProjectionDecl should have been filtered out"
     TensorCoercionDecl binderCount -> compileFunctionDecl moduleDefs n binderCount t e
   DefRecord p n _ telescope fields _supports -> compileRecordDecl moduleDefs p n telescope fields
@@ -420,7 +420,7 @@ compileRecordDecl moduleDefs p ident telescope fields = do
           <> indent 2 ((vsep :: [Code] -> Code) $ fmap (\(field, fieldType) -> pretty field <+> ":" <+> fieldType <> ";") fs')
           <> line
           <> "}"
-    else throwError $ UnimplementedFeature p "Compiling parameterized records to Imandra"
+    else throwError [UnimplementedFeature p "Compiling parameterized records to Imandra"]
 
 -- | Compile a 'network' declaration as an opaque let binding
 compilePostulate :: Code -> Code -> ModuleDef
@@ -516,9 +516,10 @@ idxBasedOp moduleDefs p op args = case args of
   _ -> unsupported
   where
     unsupported =
-      throwError $
-        UnimplementedFeature p $
-          "Compiling" <+> squotes (unAnnotate op) <+> "to Imandra when its argument is not an explicit lambda over an `Index` type"
+      throwError
+        [ UnimplementedFeature p $
+            "Compiling" <+> squotes (unAnnotate op) <+> "to Imandra when its argument is not an explicit lambda over an `Index` type"
+        ]
 
 --------------------------------------------------------------------------------
 -- Expression Compilation
@@ -529,7 +530,7 @@ compileExpr isOutType moduleDefs expr = do
   result <- case expr of
     Hole {} -> resolutionError currentPhase "Hole"
     Meta {} -> resolutionError currentPhase "Meta"
-    Universe p _ -> throwError $ UnimplementedFeature p "Compiling types as values to Imandra"
+    Universe p _ -> throwError [UnimplementedFeature p "Compiling types as values to Imandra"]
     FreeVar _ n -> return $ annotateConstant [] (pretty (toSnakeCase (nameOf n)))
     BoundVar p ix -> do
       n <- ixToProperName p ix
@@ -733,9 +734,8 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
   DecidabilityBuiltinTypeClassOp {} -> monoError
   StandardBuiltinDerivedFunction f -> compileDerivedFunction moduleDefs p f args
   where
-    unsupportedError = throwError $ UnimplementedFeature p (unsupportedBuiltinFeature b "Imandra")
-
-    unsupportedArgsError = throwError $ UnimplementedFeature p (unsupportedQuantifierArgsFeature b "Imandra")
+    unsupportedError = throwError [UnimplementedFeature p (unsupportedBuiltinFeature b "Imandra")]
+    unsupportedArgsError = throwError [UnimplementedFeature p (unsupportedQuantifierArgsFeature b "Imandra")]
 
     monoError :: a
     monoError =
@@ -761,7 +761,7 @@ compileDerivedFunction moduleDefs p fn args = case fn of
   QuantifyInList {} -> unsupported
   TypeAnn -> annotateNotation moduleDefs [] minPrecedence "($1 : $0)" Nothing args
   where
-    unsupported = throwError $ UnimplementedFeature p (unsupportedBuiltinFeature fn "Imandra")
+    unsupported = throwError [UnimplementedFeature p (unsupportedBuiltinFeature fn "Imandra")]
 
 compileTypeLevelQuantifier ::
   (MonadImandraCompile m) =>
@@ -866,6 +866,7 @@ toVec xs = annotate ([], maxPrecedence) "[" <> concatWith (surround "; ") xs <> 
 
 unsupportedTypeSynonym :: (MonadBackend m) => Provenance -> UnAnnDoc -> m a
 unsupportedTypeSynonym p backend =
-  throwError $
-    UnimplementedFeature p $
-      "Compiling type synonyms other than `Tensor` and `Index` types to" <+> backend
+  throwError
+    [ UnimplementedFeature p $
+        "Compiling type synonyms other than `Tensor` and `Index` types to" <+> backend
+    ]

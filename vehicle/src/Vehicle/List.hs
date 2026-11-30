@@ -16,7 +16,7 @@ import Vehicle.Compile.ExpandResources (expandResources)
 import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Prelude hiding (Dataset, Network, Parameter, datasets, name, networks, parameters)
 import Vehicle.Compile.Print
-import Vehicle.Compile.Print.Error (prettyCompileError)
+import Vehicle.Compile.Print.Error (prettyCompileErrors)
 import Vehicle.Compile.Property (traverseMultiProperty)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard (Builtin (..), Quantifier)
@@ -237,7 +237,7 @@ searchPropertyDecl prov@(ident, _) declType declBody = do
   case traversalErrorOrResult of
     Right result -> return $ Just result
     Left err -> do
-      let mkActualError = fatalError $ prettyCompileError True $ MultiPropertyTraveralError prov err
+      let mkActualError = fatalError $ prettyCompileErrors True [MultiPropertyTraveralError prov err]
       case err of
         UnsupportedVectorDimension {} -> return Nothing
         UnsupportedTensorDimensions {} -> return Nothing

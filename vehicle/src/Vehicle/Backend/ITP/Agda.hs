@@ -388,7 +388,7 @@ compileRecordDecl p ident telescope fields = do
   t' <-
     if null telescope
       then return (compileType 0)
-      else throwError $ UnimplementedFeature p "Compiling parameterised records to Agda"
+      else throwError [UnimplementedFeature p "Compiling parameterised records to Agda"]
   fs' <- traverseRecordFields compileExpr fields
 
   let recordName = compileIdentifier ident
@@ -652,7 +652,7 @@ compileBuiltinFunction p f args = case f of
   Exp {} -> unsupportedError
   where
     unsupportedError :: m a
-    unsupportedError = throwError $ UnimplementedFeature p (unsupportedBuiltinFeature f "Agda")
+    unsupportedError = throwError [UnimplementedFeature p (unsupportedBuiltinFeature f "Agda")]
 
 compileDecidabilityBuiltinFunction ::
   (MonadAgdaCompile m) =>
@@ -689,7 +689,7 @@ compileQuantifierFunction ::
   m Code
 compileQuantifierFunction p q args = case reverse args of
   (ExplicitArg _ (Lam _ binder body)) : _ -> compileTypeLevelQuantifier q [binder] body
-  _ -> throwError $ UnimplementedFeature p (unsupportedQuantifierArgsFeature q "Agda")
+  _ -> throwError [UnimplementedFeature p (unsupportedQuantifierArgsFeature q "Agda")]
 
 compileStack :: (MonadAgdaCompile m) => [Arg DecidabilityBuiltin] -> m Code
 compileStack stackArgs = do

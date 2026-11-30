@@ -68,8 +68,8 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
   (resourceFreeProg, networkCtx, integrityInfo, missingResources, uninferableParameters) <-
     expandResources resources typedProg
   case (missingResources, uninferableParameters) of
-    (r : rs, _) -> throwError $ ResourcesNotProvided (r :| rs)
-    (_, r : rs) -> throwError $ InferableParametersUninferrable (r :| rs)
+    (r : rs, _) -> throwError [ResourcesNotProvided (r :| rs)]
+    (_, r : rs) -> throwError [InferableParametersUninferrable (r :| rs)]
     ([], []) -> return ()
 
   -- Create the global settings object
@@ -85,7 +85,8 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
   properties <- compileProg settings resourceFreeProg
 
   -- Check that there were actually properties in the specification.
-  when (null properties) $ throwError NoPropertiesFound
+  when (null properties) $
+    throwError [NoPropertiesFound]
 
   -- Write out the folder
   case maybeVerificationFolder of
@@ -149,7 +150,7 @@ compilePropertyDecl settings prov typ body = do
   let normBody = Unforced emptyBoundEnv body
   errorOrResult <- traverseMultiProperty compilePropertyFn (nameOf prov) normType normBody
   case errorOrResult of
-    Left err -> throwError $ MultiPropertyTraveralError prov err
+    Left err -> throwError [MultiPropertyTraveralError prov err]
     Right result -> return result
 
 -- | Compiles an individual property of type `Bool`
@@ -189,7 +190,7 @@ type MonadCompileQuery m =
   ( MonadPropertyStructure m,
     MonadSupply QueryID m,
     MonadStdIO m,
-    MonadError BackendError m
+    MonadError (NonEmpty BackendError) m
   )
 
 -- | Compiles the top-level structure of a property until it hits the first quantifier.
@@ -276,7 +277,7 @@ compileNot args = do
   compileQueries =<< runFreshNameBoundContextT (lowerNot topLevelUnblockingActions args)
 
 compileQuantifiedQuerySet ::
-  (MonadPropertyStructure m, MonadSupply QueryID m, MonadStdIO m, MonadError BackendError m) =>
+  (MonadPropertyStructure m, MonadSupply QueryID m, MonadStdIO m, MonadError (NonEmpty BackendError) m) =>
   Bool ->
   Either (QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin)) (QuantifyRecordArgs (Thunk Builtin) (Closure Builtin)) ->
   m PropertyPlan
@@ -291,7 +292,7 @@ compileQuantifiedQuerySet isPropertyNegated args =
 
 -- | We only need this because we can't evaluate networks in the compiler.
 compileUnquantifiedQuerySet ::
-  (MonadPropertyStructure m, MonadSupply QueryID m, MonadStdIO m, MonadError BackendError m) =>
+  (MonadPropertyStructure m, MonadSupply QueryID m, MonadStdIO m, MonadError (NonEmpty BackendError) m) =>
   Thunk Builtin ->
   m PropertyPlan
 compileUnquantifiedQuerySet value =
@@ -302,7 +303,7 @@ compileUnquantifiedQuerySet value =
       compileQuerySetPartitions globalCtx False maybePartitions
 
 compileQuerySetPartitions ::
-  (MonadPropertyStructure m, MonadSupply QueryID m, MonadTensorBoundContext m, MonadStdIO m, MonadError BackendError m) =>
+  (MonadPropertyStructure m, MonadSupply QueryID m, MonadTensorBoundContext m, MonadStdIO m, MonadError (NonEmpty BackendError) m) =>
   GlobalCtx ->
   QuerySetNegationStatus ->
   MaybeTrivial Partitions ->
@@ -337,13 +338,13 @@ handlePropertyCompileError ::
   (MonadIO m, MonadBackend m) =>
   CompilationSettings ->
   DeclProvenance ->
-  BackendError ->
+  NonEmpty BackendError ->
   m a
 handlePropertyCompileError CompilationSettings {..} declProv err = do
   let formatID = queryFormatID queryFormat
   throwError =<< case err of
-    UnsupportedNonLinearConstraint _ _ Undiagnosed -> diagnoseNonLinearity formatID originalProg declProv
-    UnsupportedAlternatingQuantifiers _ _ Undiagnosed -> diagnoseAlternatingQuantifiers formatID originalProg declProv
+    UnsupportedNonLinearConstraint _ _ Undiagnosed :| [] -> diagnoseNonLinearity formatID originalProg declProv
+    UnsupportedAlternatingQuantifiers _ _ Undiagnosed :| [] -> diagnoseAlternatingQuantifiers formatID originalProg declProv
     _ -> return err
 
 showTopLevelEntry :: (MonadLogger m) => Thunk Builtin -> m ()

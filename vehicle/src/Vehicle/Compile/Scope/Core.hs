@@ -82,7 +82,7 @@ runMonadScopeT modulePath importedCtx action =
 -- | Called when parsing a record definition field-by-field so that
 -- earlier fields are in scope for later fields.
 addNewRecordDefField ::
-  (MonadState (ModuleScopingInterface builtin) m, MonadWriter [ScopeError] m) =>
+  (MonadLogger m, MonadState (ModuleScopingInterface builtin) m, MonadWriter [ScopeError] m) =>
   Identifier ->
   Telescope builtin ->
   FieldName ->
@@ -95,6 +95,7 @@ addNewRecordDefField ident telescope newField = do
       -- Note that we retrieve the key stored in the map, rather than using
       -- `newField`, as the former contains the provenance of the original field.
       let (existingField, (existingIdentifier, _)) = Map.elemAt index recordIdentifiersByField
+      logDebug MidDetail "Hit"
       tell
         [ DeclarationDeclarationShadowing
             (provenanceOf newField)
@@ -135,6 +136,7 @@ addNewDecl decl = do
   case Map.lookup name declsProvenanceByName of
     Nothing -> return ()
     Just existingDecl -> do
+      logDebug MidDetail "Hit2"
       tell [DeclarationDeclarationShadowing (provenanceOf decl) (Right name) existingDecl]
       return ()
 
