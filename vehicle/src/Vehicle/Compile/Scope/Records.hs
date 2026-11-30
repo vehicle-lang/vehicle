@@ -12,6 +12,7 @@ import Vehicle.Compile.Prelude
 import Vehicle.Data.Builtin.Core.StdlibTypeClassOp
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.DSL
+import Vehicle.Data.Code.Interface.Patterns
 import Vehicle.Data.DSL
 import Vehicle.Libraries.Stdlib
 import Prelude hiding (pi)
@@ -258,7 +259,7 @@ createRecordComparisonInstance p recordIdent telescope fields = do
         -- Join all of our comparisons together with logical 'and' then use the resulting expression as our method body:
         --    \(r1 : Pair T1 T2) (r2 : Pair T1 T2) -> (compT1.method r1.f1 r2.f1) and (compT2.method r1.f2 r2.f2)
         let and' l r = normAppList (Builtin mempty $ BuiltinFunction And) [explicit l, explicit r]
-        let methodFn = Lam mempty lhsRecord $ Lam mempty rhsRecord $ foldr1 and' individualComparisons
+        let methodFn = Lam mempty lhsRecord $ Lam mempty rhsRecord $ foldr and' (IBoolLiteral True) individualComparisons
         (FieldName mempty methodName, methodFn)
 
   let functionType = foldr (Pi p) resultType binderList
