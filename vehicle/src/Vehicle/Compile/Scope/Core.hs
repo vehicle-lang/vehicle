@@ -9,8 +9,10 @@ module Vehicle.Compile.Scope.Core
     addNewRecordDefField,
     isScopingBuiltinModule,
     MonadScopeExpr,
+    LocalCtx,
     runMonadScopeExprT,
     addBinder,
+    checkShadowing,
     lookupRecordDefinitionByField,
     lookupRecordDefinitionByFields,
     lookupVariable,
@@ -19,10 +21,9 @@ module Vehicle.Compile.Scope.Core
   )
 where
 
-import Control.Monad.Except (MonadError (..))
 import Control.Monad.Reader (MonadReader (..), ReaderT, asks, runReaderT)
 import Control.Monad.State (MonadState (..), StateT (..))
-import Control.Monad.Trans.Except (ExceptT, runExceptT)
+import Control.Monad.Writer.Strict (MonadWriter (..), WriterT (..))
 import Data.Bifunctor (Bifunctor (..))
 import Data.Foldable (maximumBy)
 import Data.List (elemIndex)
@@ -43,7 +44,7 @@ import Vehicle.Libraries.Stdlib (isBuiltinModule)
 
 class (PrintableBuiltin builtin, Ord builtin) => ScopableBuiltin builtin where
   generateAuxiliaryRecordDefinitions ::
-    (MonadLogger m, MonadError ScopeError m) =>
+    (MonadLogger m, MonadWriter [ScopeError] m) =>
     Provenance ->
     Identifier ->
     Maybe DefRecordSort ->
@@ -57,7 +58,7 @@ class (PrintableBuiltin builtin, Ord builtin) => ScopableBuiltin builtin where
 
 type MonadScope builtin m =
   ( MonadLogger m,
-    MonadError ScopeError m,
+    MonadWriter [ScopeError] m,
     ScopableBuiltin builtin,
     MonadReader (ModulePath, ImportedModuleContext builtin) m,
     MonadState (ModuleScopingInterface builtin) m
@@ -67,21 +68,21 @@ type MonadScope builtin m =
 type ScopeT builtin m =
   ReaderT
     (ModulePath, ImportedModuleContext builtin)
-    (StateT (ModuleScopingInterface builtin) (ExceptT ScopeError m))
+    (StateT (ModuleScopingInterface builtin) (WriterT [ScopeError] m))
 
 runMonadScopeT ::
   (Monad m) =>
   ModulePath ->
   ImportedModuleContext builtin ->
   ScopeT builtin m a ->
-  m (Either ScopeError (a, ModuleScopingInterface builtin))
+  m ((a, ModuleScopingInterface builtin), [ScopeError])
 runMonadScopeT modulePath importedCtx action =
-  runExceptT $ runStateT (runReaderT action (modulePath, importedCtx)) emptyModuleScopingInterface
+  runWriterT $ runStateT (runReaderT action (modulePath, importedCtx)) emptyModuleScopingInterface
 
 -- | Called when parsing a record definition field-by-field so that
 -- earlier fields are in scope for later fields.
 addNewRecordDefField ::
-  (MonadState (ModuleScopingInterface builtin) m, MonadError ScopeError m) =>
+  (MonadState (ModuleScopingInterface builtin) m, MonadWriter [ScopeError] m) =>
   Identifier ->
   Telescope builtin ->
   FieldName ->
@@ -94,11 +95,12 @@ addNewRecordDefField ident telescope newField = do
       -- Note that we retrieve the key stored in the map, rather than using
       -- `newField`, as the former contains the provenance of the original field.
       let (existingField, (existingIdentifier, _)) = Map.elemAt index recordIdentifiersByField
-      throwError $
-        DeclarationDeclarationShadowing
-          (provenanceOf newField)
-          (Left newField)
-          (existingIdentifier, provenanceOf existingField)
+      tell
+        [ DeclarationDeclarationShadowing
+            (provenanceOf newField)
+            (Left newField)
+            (existingIdentifier, provenanceOf existingField)
+        ]
 
   put $
     ModuleScopingInterface
@@ -132,8 +134,9 @@ addNewDecl decl = do
   let name = nameOf ident
   case Map.lookup name declsProvenanceByName of
     Nothing -> return ()
-    Just existingDecl ->
-      throwError $ DeclarationDeclarationShadowing (provenanceOf decl) (Right name) existingDecl
+    Just existingDecl -> do
+      tell [DeclarationDeclarationShadowing (provenanceOf decl) (Right name) existingDecl]
+      return ()
 
   put $
     ModuleScopingInterface
@@ -153,7 +156,7 @@ data LocalCtx builtin = LocalCtx
 
 type MonadScopeExpr builtin m =
   ( MonadLogger m,
-    MonadError ScopeError m,
+    MonadWriter [ScopeError] m,
     ScopableBuiltin builtin,
     MonadState (ModuleScopingInterface builtin) m,
     MonadReader (LocalCtx builtin) m
@@ -181,20 +184,22 @@ runMonadScopeExprT action = do
         boundCtx = mempty
       }
 
-addBinder :: (MonadScopeExpr builtin m) => GenericBinder expr -> m a -> m a
-addBinder binder continuation = do
-  case getMaybeNamedBinderInfo binder of
-    Nothing -> return ()
-    Just (name, p) -> do
-      maybeFreeVar <- lookupFreeVariable name
-      case maybeFreeVar of
-        Just existingDecl ->
-          -- This restriction is needed so that
-          -- `Vehicle.Compile.ResourceFunctionalisation`
-          -- doesn't accidentally capture variables.
-          throwError $ DeclarationBoundShadowing p name existingDecl
-        Nothing -> return ()
+checkShadowing :: (MonadScopeExpr builtin m) => GenericBinder expr -> m ()
+checkShadowing binder = case getMaybeNamedBinderInfo binder of
+  Nothing -> return ()
+  Just (name, p) -> do
+    maybeFreeVar <- lookupFreeVariable name
+    case maybeFreeVar of
+      Just existingDecl -> do
+        -- This restriction is needed so that
+        -- `Vehicle.Compile.ResourceFunctionalisation`
+        -- doesn't accidentally capture variables.
+        tell [DeclarationBoundShadowing p name existingDecl]
+        return ()
+      Nothing -> return ()
 
+addBinder :: (MonadReader (LocalCtx builtin) m) => GenericBinder expr -> m a -> m a
+addBinder binder continuation =
   flip local continuation $ \LocalCtx {..} ->
     LocalCtx
       { boundCtx = nameOf binder : boundCtx,
@@ -210,9 +215,11 @@ lookupVariable p name = do
       nonLocalNames <- concatInNonLocalCtx (Map.keys . declsProvenanceByName)
       localNames <- asks (catMaybes . boundCtx)
       let closestMatches = misspellingsSortedByLikelihood name (localNames <> nonLocalNames)
-      throwError $ UnboundName p name closestMatches
+      tell [UnboundName p name closestMatches]
+      -- Return it as an identifier for now, the error will be picked up later.
+      return $ Left $ Identifier userModulePath name
 
-lookupMaybeVariable :: (MonadScopeExpr builtin m) => Name -> m (Maybe (Either Identifier Ix))
+lookupMaybeVariable :: (MonadReader (LocalCtx builtin) m) => Name -> m (Maybe (Either Identifier Ix))
 lookupMaybeVariable name = do
   maybeFreeVar <- lookupFreeVariable name
   case maybeFreeVar of
@@ -223,12 +230,12 @@ lookupMaybeVariable name = do
         Just ix -> return $ Just $ Right ix
         Nothing -> return Nothing
 
-lookupFreeVariable :: (MonadScopeExpr builtin m) => Name -> m (Maybe DeclProvenance)
+lookupFreeVariable :: (MonadReader (LocalCtx builtin) m) => Name -> m (Maybe DeclProvenance)
 lookupFreeVariable name = do
   LocalCtx {..} <- ask
   return $ lookupInCombinedContext scopingInterface (Map.lookup name . declsProvenanceByName) currentModuleCtx importedCtx
 
-lookupBoundVariable :: (MonadScopeExpr builtin m) => Name -> m (Maybe Ix)
+lookupBoundVariable :: (MonadReader (LocalCtx builtin) m) => Name -> m (Maybe Ix)
 lookupBoundVariable name = do
   boundCtx <- asks boundCtx
   return (Ix <$> elemIndex (Just name) boundCtx)
@@ -242,7 +249,8 @@ lookupRecordDefinitionByField field = do
       allFieldsInScope <- concatInNonLocalCtx (Map.keys . recordIdentifiersByField)
       let fieldName = nameOf field
       let suggestions = misspellingsSortedByLikelihood fieldName (fmap nameOf allFieldsInScope)
-      throwError $ UnboundRecordAccessor (provenanceOf field) fieldName suggestions
+      tell [UnboundRecordAccessor (provenanceOf field) fieldName suggestions]
+      return (Identifier userModulePath "unknownRecord", mempty)
 
 lookupRecordDefinitionByFields ::
   (MonadScopeExpr builtin m) =>
@@ -257,7 +265,8 @@ lookupRecordDefinitionByFields p fields = do
     Nothing -> do
       allFieldsByIdentifier <- concatInNonLocalCtx (Map.toList . fieldsByRecordIdentifier)
       let bestMatch = findBestRecordMatch fields allFieldsByIdentifier
-      throwError $ UnmatchedRecord p fields bestMatch
+      tell [UnmatchedRecord p fields bestMatch]
+      return (Identifier userModulePath "unknownRecord", mempty)
 
 isScopingBuiltinModule :: (MonadScopeExpr builtin m) => m Bool
 isScopingBuiltinModule = asks $ isBuiltinModule . currentModulePath

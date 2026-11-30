@@ -30,11 +30,11 @@ scopeModuleDecls ::
   m ([Decl builtin], ModuleScopingInterface builtin)
 scopeModuleDecls modulePath initialState decls = do
   logCompilerPass Scoping $ do
-    result <- runMonadScopeT modulePath initialState $ do
+    (result, errors) <- runMonadScopeT modulePath initialState $ do
       concat <$> traverse scopeDecl decls
-    case result of
-      Left err -> throwError $ ScopeError err
-      Right value -> return value
+    case errors of
+      err : _ -> throwError $ ScopeError err
+      [] -> return result
 
 scopeDecl :: (MonadScope builtin m) => S.Decl builtin -> m [Decl builtin]
 scopeDecl decl =
@@ -146,6 +146,7 @@ scopeBinder ::
   m a
 scopeBinder binder update = do
   binder' <- traverse scopeExpr binder
+  checkShadowing binder
   addBinder binder (update binder')
 
 -- | Find the index for a given name of a given sort.
