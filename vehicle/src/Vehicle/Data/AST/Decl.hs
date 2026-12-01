@@ -38,7 +38,7 @@ data GenericDecl expr
       (GenericRecordFields expr) -- Fields.
       [DerivableRecordOperation] -- Operations
   deriving stock (Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize)
+  deriving anyclass (NFData, Serialize, HasProvenances)
 
 instance HasProvenance (GenericDecl expr) where
   provenanceOf = \case
@@ -121,7 +121,7 @@ data DefAbstractSort
   | ParameterDef ParameterSort
   | BuiltinDef
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData, Serialize)
+  deriving anyclass (NFData, Serialize, HasProvenances)
 
 instance Pretty DefAbstractSort where
   pretty t =
@@ -135,7 +135,7 @@ data ParameterSort
   = Inferable
   | NonInferable
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData, Serialize, Hashable)
+  deriving anyclass (NFData, Serialize, Hashable, HasProvenances)
 
 instance Pretty ParameterSort where
   pretty = \case
@@ -179,7 +179,7 @@ data DefFunctionSort
   | -- | The function was generated as a tensor coercion
     TensorCoercionDecl LHSBinderCount
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData, Serialize)
+  deriving anyclass (NFData, Serialize, HasProvenances)
 
 incrLHSBinderCount :: Int -> DefFunctionSort -> DefFunctionSort
 incrLHSBinderCount amount = \case
@@ -207,7 +207,7 @@ data FunctionDeclAnnotation
   | -- | The function was annotated with @instance..
     AnnInstance (Maybe InstancePriority)
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData, Serialize)
+  deriving anyclass (NFData, Serialize, HasProvenances)
 
 instance Pretty FunctionDeclAnnotation where
   pretty = \case
@@ -229,7 +229,7 @@ data DefRecordSort
   | -- | The record definition was annotated with @typeclass
     AnnTypeClass
   deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData, Serialize)
+  deriving anyclass (NFData, Serialize, HasProvenances)
 
 instance Pretty DefRecordSort where
   pretty = \case
@@ -253,7 +253,7 @@ data DerivableRecordOperation
   = Addition
   | Multiplication
   deriving stock (Show, Eq, Ord, Bounded, Enum, Generic)
-  deriving anyclass (NFData, Serialize)
+  deriving anyclass (NFData, Serialize, HasProvenances)
 
 instance Pretty DerivableRecordOperation where
   pretty = pretty . show

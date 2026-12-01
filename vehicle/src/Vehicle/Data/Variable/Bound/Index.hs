@@ -22,7 +22,7 @@ newtype Ix = InnerIx
   }
   deriving stock (Eq, Ord, Show, Generic)
   deriving newtype (Num, Enum)
-  deriving anyclass (NFData, Hashable, Serialize)
+  deriving anyclass (NFData, Hashable, Serialize, HasProvenances)
 
 pattern Ix :: (HasCallStack) => Int -> Ix
 pattern Ix i <- InnerIx i

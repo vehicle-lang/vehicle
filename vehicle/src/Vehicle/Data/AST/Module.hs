@@ -6,6 +6,7 @@ import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Vehicle.Data.AST.Decl (GenericDecl)
 import Vehicle.Data.AST.Name (ModulePath)
+import Vehicle.Data.AST.Provenance (HasProvenances)
 
 --------------------------------------------------------------------------------
 -- Module
@@ -14,7 +15,7 @@ newtype ImportStatement = ImportStatement
   { importPath :: ModulePath
   }
   deriving stock (Show, Generic)
-  deriving anyclass (NFData, Serialize)
+  deriving anyclass (NFData, Serialize, HasProvenances)
 
 --------------------------------------------------------------------------------
 -- Module
@@ -27,7 +28,7 @@ data GenericModule expr = Module
     moduleDeclarations :: [GenericDecl expr]
   }
   deriving stock (Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize)
+  deriving anyclass (NFData, Serialize, HasProvenances)
 
 mapModuleDecls ::
   (GenericDecl expr1 -> GenericDecl expr2) ->
