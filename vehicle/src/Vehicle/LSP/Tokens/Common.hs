@@ -1,4 +1,4 @@
-module Vehicle.LSP.SemanticTokens.Common
+module Vehicle.LSP.Tokens.Common
   ( AllNames,
     DeclHeadMap,
     IntermediateSemTok,
@@ -21,7 +21,7 @@ import Vehicle.Prelude
     Range (..),
   )
 
--- | Inherited from `Language.LSP.Protocol.Types.SemanticTokens.makeSemanticTokens`,
+-- | Inherited from `Language.LSP.Protocol.Types.Tokens.makeSemanticTokens`,
 -- type-aliased for readability.
 type LspErrorMessage = Text
 

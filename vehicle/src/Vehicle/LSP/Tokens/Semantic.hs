@@ -1,6 +1,5 @@
-module Vehicle.LSP.SemanticTokens.Semantic
+module Vehicle.LSP.Tokens.Semantic
   ( collectSemanticTokens,
-    mkTokPure,
   )
 where
 
@@ -30,7 +29,7 @@ import Vehicle.Data.Variable.Bound.Context.Core (lookupIx)
 import Vehicle.Data.Variable.Bound.Context.Generic (MonadBoundContext (..), runFreshBoundContextT)
 import Vehicle.Data.Variable.Bound.Index (Ix (..))
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext, addDeclToContext, getDeclEntry, runFreshFreeContextT)
-import Vehicle.LSP.SemanticTokens.Common
+import Vehicle.LSP.Tokens.Common
 import Vehicle.Prelude
   ( DefFunctionSort (..),
     GenericArg (..),

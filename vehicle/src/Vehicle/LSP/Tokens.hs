@@ -1,4 +1,4 @@
-module Vehicle.LSP.SemanticTokens
+module Vehicle.LSP.Tokens
   ( collectTokens,
     LspErrorMessage,
   )
@@ -18,11 +18,11 @@ import Language.LSP.Protocol.Types as Lsp
     makeSemanticTokens,
   )
 import Vehicle.Compile.Print.Error (FormattableError (..))
-import Vehicle.LSP.SemanticTokens.Comments (collectCommentsTokens)
-import Vehicle.LSP.SemanticTokens.Common (LspErrorMessage)
-import Vehicle.LSP.SemanticTokens.Semantic (collectSemanticTokens)
-import Vehicle.LSP.SemanticTokens.Syntax (collectSyntaxTokens)
 import Vehicle.LSP.State (MonadVehicleLsp)
+import Vehicle.LSP.Tokens.Comments (collectCommentsTokens)
+import Vehicle.LSP.Tokens.Common (LspErrorMessage)
+import Vehicle.LSP.Tokens.Semantic (collectSemanticTokens)
+import Vehicle.LSP.Tokens.Syntax (collectSyntaxTokens)
 import Vehicle.Prelude.Prettyprinter (Pretty (..), layoutAsText)
 
 --------------------------------------------------------------------------------

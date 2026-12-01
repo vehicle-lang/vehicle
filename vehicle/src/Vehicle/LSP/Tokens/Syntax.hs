@@ -1,6 +1,6 @@
 {-# LANGUAGE CPP #-}
 
-module Vehicle.LSP.SemanticTokens.Syntax
+module Vehicle.LSP.Tokens.Syntax
   ( collectSyntaxTokens,
     SyntaxTokensResult,
   )
@@ -31,7 +31,7 @@ import Vehicle.Data.AST.Provenance
     tkProvenance,
     zeroBasedToOneBased,
   )
-import Vehicle.LSP.SemanticTokens.Common
+import Vehicle.LSP.Tokens.Common
 import Vehicle.Prelude
   ( mapHead,
     mapTail,

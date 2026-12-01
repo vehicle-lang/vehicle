@@ -21,8 +21,8 @@ import Language.LSP.Protocol.Types as Lsp
     pattern InL,
   )
 import Language.LSP.Server qualified as Lsp
-import Vehicle.LSP.SemanticTokens (collectTokens)
 import Vehicle.LSP.State (MonadVehicleLsp, Server, fileUpdated)
+import Vehicle.LSP.Tokens (collectTokens)
 
 handlers ::
   forall m.
