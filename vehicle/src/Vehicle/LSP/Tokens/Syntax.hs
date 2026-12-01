@@ -12,6 +12,7 @@ import Control.Applicative (liftA2)
 
 import Control.Lens (uncons, unsnoc, (^.))
 import Control.Monad.Writer
+import Data.List (singleton)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map qualified as Map
@@ -47,8 +48,7 @@ import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification, readSpecifi
 
 type SyntaxTokensResult =
   ( [SemanticTokenAbsolute],
-    DeclHeadMap,
-    AllNames
+    DeclHeadMap
   )
 
 -- | Collect tokens from static syntax constructs (i.e. those that don't require semantic info to identify).
@@ -58,17 +58,15 @@ collectSyntaxTokens filePath = do
   case parseExternalModule moduleText of
     Left err -> return $ Left (T.pack err)
     Right modul -> do
-      (maybeToks, (searchTokenRanges, declMapEntries, allNames)) <- runWriterT $ collect modul
+      (maybeToks, (searchTokenRanges, declMapEntries)) <- runWriterT $ collect modul
       let searchToks = map (findSearchToken moduleText) searchTokenRanges
       let allToks = removeFakeToks $ catMaybes $ (maybeToks ++ searchToks)
 
       let declMap =
             Map.fromListWith (++) $
               map (\(name, tkProv) -> (name, [tkProv filePath])) declMapEntries
-      let allNames' =
-            map (\(name, tkProv) -> (name, tkProv filePath)) allNames
 
-      return $ Right (allToks, declMap, allNames')
+      return $ Right (allToks, declMap)
 
 --------------------------------------------------------------------------------
 -- Token creation
@@ -159,19 +157,15 @@ removeFakeToks = filter $ \tok ->
 type MonadTokenCollection m =
   MonadWriter
     ( [SearchTokenRange], -- search tokens
-      [(Text, TokenProvenance)], -- decl heads
-      [(Text, TokenProvenance)] -- all names
+      [(Text, TokenProvenance)] -- decl heads
     )
     m
 
 tellSearchToken :: (MonadTokenCollection m) => [SearchTokenRange] -> m ()
-tellSearchToken x = tell (x, [], [])
+tellSearchToken x = tell (x, [])
 
 tellDeclHead :: (MonadTokenCollection m) => [(Text, TokenProvenance)] -> m ()
-tellDeclHead x = tell ([], x, [])
-
-tellName :: (MonadTokenCollection m) => [(Text, TokenProvenance)] -> m ()
-tellName x = tell ([], [], x)
+tellDeclHead x = tell ([], x)
 
 tellDeclHeadToken :: (MonadTokenCollection m) => Name -> m ()
 tellDeclHeadToken tk = tellDeclHead [(tkSymbol tk, tkProvenance tk)]
@@ -222,16 +216,7 @@ instance TokenCollectable DeclAnnOption where
   collect = collectSyntaxTokensFromDeclAnnOpt
 
 instance TokenCollectable Name where
-  collect tk = do
-    tellName [(tkSymbol tk, tkProvenance tk)]
-    return [mkFakeTok tk]
-
-instance TokenCollectable FieldAccess where
-  collect tk = do
-    -- Leading `.` is removed during elaboration, but provenance is unchanged
-    -- see `Vehicle.Compile.Sugar.Desugar.elabRecordAcc`
-    tellName [(T.tail $ tkSymbol tk, tkProvenance tk)]
-    return [mkFakeTok tk]
+  collect = return . singleton . mkFakeTok
 
 (<:>) :: (Monad m) => a -> m [a] -> m [a]
 x <:> mxs = do
@@ -324,10 +309,7 @@ collectSyntaxTokensFromExpr = \case
       <++> collect arg
   Record recordFieldAssigns ->
     collectMany recordFieldAssigns
-  RecordAcc e fieldAccess -> do
-    -- Leading `.` is removed during elaboration, but provenance is unchanged,
-    -- see `Vehicle.Compile.Sugar.Desugar.elabRecordAcc`
-    tellName [(T.tail $ tkSymbol fieldAccess, tkProvenance fieldAccess)]
+  RecordAcc e _fieldAccess ->
     collect e
   Var name -> collect name
   Literal lit -> collect lit

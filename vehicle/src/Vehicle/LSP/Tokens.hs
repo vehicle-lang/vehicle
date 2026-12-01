@@ -42,8 +42,8 @@ collectTokens logger filePath = do
     Left err -> do
       logger <& (layoutAsText $ pretty err) `WithSeverity` Warning
       return $ makeLspSemanticTokens commentsToks
-    Right (syntaxToks, declMap, allNames) -> do
-      errorOrSemanticToks <- collectSemanticTokens filePath declMap allNames
+    Right (syntaxToks, declMap) -> do
+      errorOrSemanticToks <- collectSemanticTokens filePath declMap
 
       case errorOrSemanticToks of
         Left (err :| _errs) -> do

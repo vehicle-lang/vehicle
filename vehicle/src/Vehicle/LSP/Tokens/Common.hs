@@ -1,6 +1,5 @@
 module Vehicle.LSP.Tokens.Common
-  ( AllNames,
-    DeclHeadMap,
+  ( DeclHeadMap,
     IntermediateSemTok,
     LspErrorMessage,
     TokenClass,
@@ -38,12 +37,6 @@ type TokenClass = (Lsp.SemanticTokenTypes, [Lsp.SemanticTokenModifiers])
 --
 -- After elaboration, we only keep the provenance of the first `foo`, not the second.
 type DeclHeadMap = Map Text [Provenance]
-
--- | All names to be populated by semantic pass, as identified by the syntax pass.
--- Used as a filter to avoid generating tokens for compiler-inserted tokens.
--- Note: Cannot use a `Set` here because `instance Ord Provenance` is no-op defined
--- so that expression comparisons ignore provenance.
-type AllNames = [(Text, Provenance)]
 
 mkTokPure :: FilePath -> Provenance -> TokenClass -> IntermediateSemTok
 mkTokPure filePath (Provenance (Range (Position sl sc) (Position _el ec)) provFilePath) (tType, modifiers)

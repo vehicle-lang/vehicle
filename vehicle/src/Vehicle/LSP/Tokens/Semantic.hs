@@ -9,11 +9,9 @@ import Data.Functor ((<&>))
 import Data.List
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
-import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Maybe (catMaybes, fromMaybe)
 import Data.Proxy (Proxy (..))
-import Data.Text (Text)
 import Language.LSP.Protocol.Types as Lsp
   ( SemanticTokenAbsolute,
     SemanticTokenTypes (..),
@@ -53,10 +51,9 @@ import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
 collectSemanticTokens ::
   (MonadReadSpecification m, MonadIO m) =>
   FilePath ->
-  Map Text [Provenance] ->
-  [(Text, Provenance)] ->
+  DeclHeadMap ->
   m (Either (NonEmpty FrontendError) [SemanticTokenAbsolute])
-collectSemanticTokens filePath declMap allNames = do
+collectSemanticTokens filePath declMap = do
   (errorOrToks, _warnings) <-
     runSilentLoggerT $ logCompileErrors $ do
       -- TODO: This means a specification has to successfully type check before we can
@@ -65,13 +62,11 @@ collectSemanticTokens filePath declMap allNames = do
       (Main userDecls, builtinModules, _) <- loadUserSpecification filePath
       let builtinDecls = concat (Map.elems builtinModules)
 
-      -- TODO: use allNames
-
       maybeToks <-
         runFreshFreeContextT (Proxy @Builtin) $
           populateFreeContext builtinDecls $
             runFreshBoundContextT (Proxy @(Expr Builtin)) $
-              flip runReaderT (filePath, declMap, allNames) $
+              flip runReaderT (filePath, declMap) $
                 collectDeclsTokens userDecls
 
       return $ catMaybes maybeToks
@@ -85,7 +80,7 @@ collectSemanticTokens filePath declMap allNames = do
 --------------------------------------------------------------------------------
 -- Internal types and utilities
 
-type MonadEmitTokens m = MonadReader (FilePath, DeclHeadMap, AllNames) m
+type MonadEmitTokens m = MonadReader (FilePath, DeclHeadMap) m
 
 type MonadCollectTokens m =
   ( MonadFreeContext Builtin m,
@@ -107,7 +102,7 @@ emitAt p = \case
 
 mkTok :: (MonadEmitTokens m) => Provenance -> TokenClass -> m IntermediateSemTok
 mkTok p tok = do
-  (filePath, _, _) <- ask
+  (filePath, _) <- ask
   return $ mkTokPure filePath p tok
 
 handledBySyntaxPass :: (Monad m) => m [IntermediateSemTok]
@@ -128,7 +123,7 @@ collectDeclsTokens (d : ds) = do
 
 collectDeclTokens :: (MonadCollectTokens m) => GenericDecl (Expr Builtin) -> m [IntermediateSemTok]
 collectDeclTokens decl = do
-  (_, declMap, _) <- ask
+  (_, declMap) <- ask
   let maybeHeadProvs = Map.lookup (nameOf decl) declMap
   let headProvs = fromMaybe [provenanceOf decl] maybeHeadProvs
   headClass <- classifyDeclHead decl
