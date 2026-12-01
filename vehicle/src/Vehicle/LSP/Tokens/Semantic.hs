@@ -11,7 +11,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
-import Data.Maybe (catMaybes)
+import Data.Maybe (catMaybes, fromMaybe)
 import Data.Proxy (Proxy (..))
 import Data.Text (Text)
 import Language.LSP.Protocol.Types as Lsp
@@ -39,6 +39,7 @@ import Vehicle.Prelude
     Identifier,
     Provenance,
     binderNamingForm,
+    nameOf,
     typeOf,
     wasInsertedByCompiler,
   )
@@ -64,7 +65,7 @@ collectSemanticTokens filePath declMap allNames = do
       (Main userDecls, builtinModules, _) <- loadUserSpecification filePath
       let builtinDecls = concat (Map.elems builtinModules)
 
-      -- TODO: actually use declMap and allNames
+      -- TODO: use allNames
 
       maybeToks <-
         runFreshFreeContextT (Proxy @Builtin) $
@@ -127,9 +128,14 @@ collectDeclsTokens (d : ds) = do
 
 collectDeclTokens :: (MonadCollectTokens m) => GenericDecl (Expr Builtin) -> m [IntermediateSemTok]
 collectDeclTokens decl = do
-  headTok <- emitAt (provenanceOf decl) =<< classifyDeclHead decl
+  (_, declMap, _) <- ask
+  let maybeHeadProvs = Map.lookup (nameOf decl) declMap
+  let headProvs = fromMaybe [provenanceOf decl] maybeHeadProvs
+  headClass <- classifyDeclHead decl
+  headToks <- traverse (flip emitAt headClass) headProvs
+
   bodyToks <- getBodyToks
-  return $ headTok : bodyToks
+  return $ headToks ++ bodyToks
   where
     getBodyToks = case decl of
       DefAbstract _ _ _ t -> collectExprTokens t
