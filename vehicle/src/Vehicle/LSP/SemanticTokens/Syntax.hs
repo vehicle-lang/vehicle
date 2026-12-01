@@ -19,9 +19,16 @@ import Vehicle.Data.AST.Provenance
   ( Position (..),
     Provenance (..),
     Range (..),
+    oneBasedToZeroBased,
     tkProvenance,
+    zeroBasedToOneBased,
   )
 import Vehicle.LSP.SemanticTokens.Common (IntermediateSemTok, LspErrorMessage, TokenClass, mkTokPure)
+import Vehicle.Prelude
+  ( mapHead,
+    mapTail,
+    slice,
+  )
 import Vehicle.Syntax.External.Abs
 import Vehicle.Syntax.Parse (parseExternalModule)
 import Vehicle.Syntax.Token
@@ -536,21 +543,17 @@ findSearchToken moduleText (SearchToken str cls (Range start endOrEof) direction
               then Position (length moduleLines) (T.length $ last moduleLines)
               else endOrEof
 
-      let zstart = oneToZero start
-      let zend = oneToZero end
+      let zstart = oneBasedToZeroBased start
+      let zend = oneBasedToZeroBased end
       let searchLines = slice moduleLines (posLine zstart) (posLine zend)
       case searchLines of
         [] -> Nothing
         l : ls -> do
           let searchLines' = sliceStartAndEndLines (l :| ls) (posColumn zstart) (posColumn zend)
           let maybeFound = find zstart zend (NonEmpty.toList searchLines')
-          maybe Nothing (flip mkTok cls . Provenance . zeroToOneR) maybeFound
+          maybe Nothing (flip mkTok cls . Provenance . zeroBasedToOneBasedRange) maybeFound
   where
-    oneToZero (Position l c) = Position (l - 1) (c - 1)
-    zeroToOne (Position l c) = Position (l + 1) (c + 1)
-    zeroToOneR (Range s e) = Range (zeroToOne s) (zeroToOne e)
-
-    slice xs from to = take (to - from + 1) (drop from xs)
+    zeroBasedToOneBasedRange (Range s e) = Range (zeroBasedToOneBased s) (zeroBasedToOneBased e)
 
     find startPos endPos = case direction of
       Forwards -> findForwards (posLine startPos)
@@ -582,18 +585,11 @@ findSearchToken moduleText (SearchToken str cls (Range start endOrEof) direction
 
     sliceStartAndEndLines :: (NonEmpty Text) -> Int -> Int -> (NonEmpty Text)
     sliceStartAndEndLines xs startColumn endColumn = do
-      let xs' = editFirst (hideFirstNChars startColumn) xs
-      editLast (\x -> hideLastNChars (T.length x - endColumn) x) xs'
+      let xs' = mapHead (hideFirstNChars startColumn) xs
+      mapTail (\x -> hideLastNChars (T.length x - endColumn) x) xs'
 
     hideFirstNChars n s = T.replicate n " " <> T.drop n s
     hideLastNChars n s = T.dropEnd n s <> T.replicate n " "
-
-    editFirst :: (a -> a) -> (NonEmpty a) -> (NonEmpty a)
-    editFirst f (x :| xs) = f x :| xs
-
-    editLast :: (a -> a) -> (NonEmpty a) -> (NonEmpty a)
-    editLast f (x :| []) = f x :| []
-    editLast f (x :| (y : ys)) = x :| (NonEmpty.toList $ editLast f (y :| ys))
 
 mkSearchToken :: (MonadTokenCollection m) => Text -> TokenClass -> [IntermediateSemTok] -> [IntermediateSemTok] -> m ()
 mkSearchToken s cls beforeToks afterToks =

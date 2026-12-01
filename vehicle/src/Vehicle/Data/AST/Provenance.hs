@@ -8,6 +8,8 @@ module Vehicle.Data.AST.Provenance
     Position (..),
     Range (..),
     isInSameFile,
+    zeroBasedToOneBased,
+    oneBasedToZeroBased,
   )
 where
 
@@ -57,6 +59,12 @@ tkPosition t = let (l, c) = tkLocation t in Position l c
 
 alterColumn :: (Int -> Int) -> Position -> Position
 alterColumn f (Position l c) = Position l (f c)
+
+zeroBasedToOneBased :: Position -> Position
+zeroBasedToOneBased (Position l c) = Position (l - 1) (c - 1)
+
+oneBasedToZeroBased :: Position -> Position
+oneBasedToZeroBased (Position l c) = Position (l + 1) (c + 1)
 
 --------------------------------------------------------------------------------
 -- Position ranges
