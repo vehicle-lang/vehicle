@@ -14,7 +14,7 @@ import Vehicle.Prelude
 newtype UniverseLevel = UniverseLevel Int
   deriving stock (Eq, Ord, Show, Generic)
   deriving newtype (Num)
-  deriving anyclass (NFData, Hashable, Serialize)
+  deriving anyclass (NFData, Hashable, Serialize, HasProvenances)
 
 instance Pretty UniverseLevel where
   pretty (UniverseLevel l) = "Type" <+> pretty l

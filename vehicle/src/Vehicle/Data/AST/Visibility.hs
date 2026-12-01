@@ -23,7 +23,7 @@ data Visibility
   | -- | Inferred via instance search/type class resolution
     Instance InsertedByCompiler
   deriving stock (Show, Generic)
-  deriving anyclass (NFData, ToJSON, Serialize)
+  deriving anyclass (NFData, ToJSON, Serialize, HasProvenances)
 
 instance Eq Visibility where
   Explicit {} == Explicit {} = True

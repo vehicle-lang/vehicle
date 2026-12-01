@@ -43,6 +43,10 @@ data Builtin
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (NFData, Hashable, Serialize)
 
+-- | Builtins never contain provenance.
+instance HasProvenances Builtin where
+  traverseProvenances _ = pure
+
 -- TODO all the show instances should really be obtainable from the grammar
 -- somehow.
 instance Pretty Builtin where

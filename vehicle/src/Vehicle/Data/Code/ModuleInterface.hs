@@ -25,6 +25,8 @@ data ModuleScopingInterface builtin = ModuleScopingInterface
 
 instance Serialize (ModuleScopingInterface Builtin)
 
+instance HasProvenances (ModuleScopingInterface Builtin)
+
 emptyModuleScopingInterface :: ModuleScopingInterface builtin
 emptyModuleScopingInterface =
   ModuleScopingInterface
@@ -41,6 +43,8 @@ data ModuleTypingInterface builtin = ModuleTypingInterface
   deriving stock (Generic)
 
 instance Serialize (ModuleTypingInterface Builtin)
+
+instance HasProvenances (ModuleTypingInterface Builtin)
 
 emptyModuleTypingInterface :: (Ord builtin) => ModuleTypingInterface builtin
 emptyModuleTypingInterface =
@@ -61,6 +65,8 @@ data ModuleInterface builtin = ModuleInterface
   deriving stock (Generic)
 
 instance Serialize (ModuleInterface Builtin)
+
+instance HasProvenances (ModuleInterface Builtin)
 
 --------------------------------------------------------------------------------
 -- ModuleContext

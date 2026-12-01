@@ -22,7 +22,7 @@ data GenericArg expr = Arg
     argExpr :: expr
   }
   deriving stock (Eq, Ord, Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize)
+  deriving anyclass (NFData, Serialize, HasProvenances)
 
 instance (HasProvenance expr) => HasProvenance (GenericArg expr) where
   provenanceOf Arg {..} =
