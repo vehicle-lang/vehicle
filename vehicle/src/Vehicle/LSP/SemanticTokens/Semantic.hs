@@ -1,27 +1,36 @@
 module Vehicle.LSP.SemanticTokens.Semantic
-  ( collectDeclsTokens,
+  ( collectSemanticTokens,
     mkTokPure,
   )
 where
 
 import Control.Monad (forM)
-import Control.Monad.Reader (MonadReader, ask)
+import Control.Monad.Reader (MonadIO, MonadReader, ask, runReaderT)
 import Data.Functor ((<&>))
 import Data.List
-import Data.List.NonEmpty qualified as NonEmpty (toList)
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty qualified as NonEmpty
+import Data.Map (Map)
+import Data.Map qualified as Map
+import Data.Maybe (catMaybes)
 import Data.Proxy (Proxy (..))
+import Data.Text (Text)
 import Language.LSP.Protocol.Types as Lsp
-  ( SemanticTokenTypes (..),
+  ( SemanticTokenAbsolute,
+    SemanticTokenTypes (..),
   )
+import Vehicle.Compile.Error (FrontendError)
+import Vehicle.Compile.Print.Error (logCompileErrors)
 import Vehicle.Data.AST.Expr.Scoped
+import Vehicle.Data.AST.Prog (GenericProg (..))
 import Vehicle.Data.Builtin.Standard
   ( Builtin (..),
   )
 import Vehicle.Data.Variable.Bound.Context.Core (lookupIx)
-import Vehicle.Data.Variable.Bound.Context.Generic (MonadBoundContext (..))
+import Vehicle.Data.Variable.Bound.Context.Generic (MonadBoundContext (..), runFreshBoundContextT)
 import Vehicle.Data.Variable.Bound.Index (Ix (..))
-import Vehicle.Data.Variable.Free.Context (MonadFreeContext, addDeclToContext, getDeclEntry)
-import Vehicle.LSP.SemanticTokens.Common (IntermediateSemTok, TokenClass, mkTokPure)
+import Vehicle.Data.Variable.Free.Context (MonadFreeContext, addDeclToContext, getDeclEntry, runFreshFreeContextT)
+import Vehicle.LSP.SemanticTokens.Common
 import Vehicle.Prelude
   ( DefFunctionSort (..),
     GenericArg (..),
@@ -34,11 +43,49 @@ import Vehicle.Prelude
     typeOf,
     wasInsertedByCompiler,
   )
+import Vehicle.Prelude.Logging (runSilentLoggerT)
+import Vehicle.TypeCheck (loadUserSpecification)
+import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
+
+--------------------------------------------------------------------------------
+-- API
+
+collectSemanticTokens ::
+  (MonadReadSpecification m, MonadIO m) =>
+  FilePath ->
+  Map Text [Provenance] ->
+  [(Text, Provenance)] ->
+  m (Either (NonEmpty FrontendError) [SemanticTokenAbsolute])
+collectSemanticTokens filePath declMap allNames = do
+  (errorOrToks, _warnings) <-
+    runSilentLoggerT $ logCompileErrors $ do
+      -- TODO: This means a specification has to successfully type check before we can
+      -- produce semantic tokens for it, which sucks. We should just do scope checking
+      -- here instead.
+      (Main userDecls, builtinModules, _) <- loadUserSpecification filePath
+      let builtinDecls = concat (Map.elems builtinModules)
+
+      -- TODO: actually use declMap and allNames
+
+      maybeToks <-
+        runFreshFreeContextT (Proxy @Builtin) $
+          populateFreeContext builtinDecls $
+            runFreshBoundContextT (Proxy @(Expr Builtin)) $
+              flip runReaderT (filePath, declMap, allNames) $
+                collectDeclsTokens userDecls
+
+      return $ catMaybes maybeToks
+
+  return $ errorOrToks
+  where
+    populateFreeContext :: (MonadFreeContext Builtin n) => [Decl Builtin] -> n a -> n a
+    populateFreeContext [] f = f
+    populateFreeContext (d : ds) f = addDeclToContext d $ populateFreeContext ds f
 
 --------------------------------------------------------------------------------
 -- Internal types and utilities
 
-type MonadEmitTokens m = MonadReader FilePath m
+type MonadEmitTokens m = MonadReader (FilePath, DeclHeadMap, AllNames) m
 
 type MonadCollectTokens m =
   ( MonadFreeContext Builtin m,
@@ -60,7 +107,7 @@ emitAt p = \case
 
 mkTok :: (MonadEmitTokens m) => Provenance -> TokenClass -> m IntermediateSemTok
 mkTok p tok = do
-  filePath <- ask
+  (filePath, _, _) <- ask
   return $ mkTokPure filePath p tok
 
 handledBySyntaxPass :: (Monad m) => m [IntermediateSemTok]
