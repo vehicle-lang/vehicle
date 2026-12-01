@@ -50,9 +50,9 @@ collectTokens logger filePath = do
           -- TODO: log all errors
           logger <& (layoutAsText $ pretty $ formatError err) `WithSeverity` Warning
           return $ makeLspSemanticTokens (syntaxToks ++ commentsToks)
-        Right toks ->
+        Right semanticToks ->
           -- Note: Put semantic tokens before syntax tokens so if they overlap, the former takes precedence.
-          return $ makeLspSemanticTokens (toks ++ syntaxToks ++ commentsToks)
+          return $ makeLspSemanticTokens (semanticToks ++ syntaxToks ++ commentsToks)
   where
     makeLspSemanticTokens :: [Lsp.SemanticTokenAbsolute] -> Either LspErrorMessage Lsp.SemanticTokens
     makeLspSemanticTokens tokens = do
