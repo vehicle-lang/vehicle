@@ -245,6 +245,7 @@ convertToDecidabilityBuiltins p b args = return $
         ConstTensor -> sameFunction f
         SearchRatTensor {} -> developerError "Should not encounter SearchRatTensor as only created internally"
         WhereTensor {} -> developerError "Should not encounter WhereTensor as only created internally"
+        Differentiate {} -> developerError "TODO: ask. Should not appear in decidability typing" -- probs a diff error too
     BuiltinConstructor c -> do
       let original = normAppList (Builtin p (StandardBuiltinConstructor c)) args
       case c of

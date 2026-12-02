@@ -95,6 +95,7 @@ typeOfBuiltinFunction = \case
   Transpose -> forAllPolarities $ \pol -> pol ~> pol
   SearchRatTensor {} -> developerError "SearchRatTensor should not appear in polarity typing"
   WhereTensor {} -> developerError "WhereTensor should not appear in polarity typing"
+  Differentiate {} -> developerError "TODO: figure out. Differentiate should not appear in polarity typing"
 
 typeOfConstructor :: BuiltinConstructor -> PolarityDSLExpr
 typeOfConstructor = \case
