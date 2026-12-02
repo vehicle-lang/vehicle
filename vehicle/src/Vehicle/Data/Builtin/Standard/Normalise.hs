@@ -59,6 +59,8 @@ instance NormalisableBuiltin Builtin where
       WhereTensor {} -> None
       QuantifyRatTensor {} -> None
       QuantifyRecord {} -> None
+      -- TODO: I don't think this will have any normalisation?
+      Differentiate {} -> None
     BuiltinCast c -> case c of
       FromNat FromNatToNat -> Eval forcedEvalFromNatToNat
       FromNat FromNatToIndex -> Eval forcedEvalFromNatToIndex

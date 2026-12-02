@@ -511,6 +511,7 @@ instance NormalisableBuiltin (LossBuiltin mode) where
       S.Iterate -> Eval evalIterate
       S.WhereTensor -> None
       S.SearchRatTensor -> None
+      S.Differentiate -> None
     LossBuiltinTypeClassOp {} -> TypeClassOperation
     _ -> None
 

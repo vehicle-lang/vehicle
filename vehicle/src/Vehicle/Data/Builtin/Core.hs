@@ -125,6 +125,8 @@ data BuiltinFunction
   | MapList
   | ReverseList
   | AppendList
+  | -- TODO: decide classification
+    Differentiate
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (NFData, Hashable, Serialize)
 
@@ -172,6 +174,7 @@ instance Pretty BuiltinFunction where
     Transpose -> "transpose"
     SearchRatTensor -> "search"
     WhereTensor -> "where"
+    Differentiate -> "differentiate"
 
 data BuiltinCast
   = -- Cast operations

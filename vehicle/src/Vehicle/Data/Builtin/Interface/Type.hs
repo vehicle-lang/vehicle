@@ -113,6 +113,7 @@ typeOfBuiltinFunction = \case
         ~> tBoolTensor dims
         ~> tRatTensor dimNil
         ~> tRatTensor dims
+  Differentiate -> typeOfDifferentiate
 
 typeOfBuiltinConstructor :: (HasStandardBuiltins builtin) => BuiltinConstructor -> DSLExpr builtin
 typeOfBuiltinConstructor = \case
@@ -201,6 +202,16 @@ typeOfTranspose =
   forAll "A" type0 $ \tElem ->
     forAllDims $ \ds ->
       tTensor tElem ds ~> tTensor tElem (reverseDims ds)
+
+typeOfDifferentiate :: (HasStandardBuiltins builtin) => DSLExpr builtin
+typeOfDifferentiate =
+  forAllDim Irrelevant $ \n ->
+    forAllDim Irrelevant $ \m ->
+      let input = tRatTensor (dimCons n dimNil)
+          output = tRatTensor (dimCons m dimNil)
+          jacobianEntry = input ~> tRatTensor dimNil
+          jacobianShape = dimCons m (dimCons n dimNil)
+       in (input ~> output) ~> tTensor jacobianEntry jacobianShape
 
 typeOfVecLiteralCast :: (HasStandardBuiltins builtin) => DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin
 typeOfVecLiteralCast tCont tElem d =

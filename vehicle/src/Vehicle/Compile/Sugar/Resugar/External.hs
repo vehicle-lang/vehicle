@@ -296,6 +296,8 @@ delabBuiltinFunction fun args = case fun of
   V.SearchRatTensor {} -> rawDelab
   V.WhereTensor {} -> rawDelab
   V.ReverseList -> rawDelab
+  -- TODO: probably move when it gets surface syntax?
+  V.Differentiate -> rawDelab
   where
     rawDelab = cheatDelabPretty fun args
 

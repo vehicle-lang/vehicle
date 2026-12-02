@@ -514,6 +514,8 @@ convertBuiltin b spine = case b of
     B.AtVector -> convertAtVector spine
     B.SearchRatTensor -> convertSearch spine
     B.WhereTensor -> convertWhere spine
+    -- TODO:
+    B.Differentiate -> unsupportedError b
     -- Dimension operations, not yet converted
     B.Add B.AddNat -> unsupportedError b
     B.Mul B.MulNat -> unsupportedError b

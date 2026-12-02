@@ -646,6 +646,7 @@ compileBuiltinFunction p f args = case f of
   Transpose -> unsupportedError
   SearchRatTensor {} -> unsupportedError
   WhereTensor {} -> unsupportedError
+  Differentiate {} -> unsupportedError
   Iterate -> unsupportedError
   Pow {} -> unsupportedError
   Log {} -> unsupportedError
