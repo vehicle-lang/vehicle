@@ -94,6 +94,7 @@ typeOfBuiltinFunction p = \case
   ForeachVector -> typeOfForeach
   Iterate -> typeOfIterate
   Transpose -> typeOfOp1
+  Differentiate -> developerError "Differentiate should not appear in linearity typing"
   SearchRatTensor {} -> developerError "SearchRatTensor should not appear in linearity typing"
   WhereTensor {} -> developerError "WhereTensor should not appear in linearity typing"
 
