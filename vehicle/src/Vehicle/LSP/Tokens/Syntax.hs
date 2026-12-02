@@ -10,6 +10,7 @@ where
 import Control.Applicative (liftA2)
 #endif
 
+import Control.Exception
 import Control.Lens (uncons, unsnoc, (^.))
 import Control.Monad.Writer
 import Data.List (singleton)
@@ -52,12 +53,14 @@ type SyntaxTokensResult =
   )
 
 -- | Collect tokens from static syntax constructs (i.e. those that don't require semantic info to identify).
-collectSyntaxTokens :: (MonadReadSpecification m) => FilePath -> m (Either LspErrorMessage SyntaxTokensResult)
+collectSyntaxTokens :: (MonadReadSpecification m, MonadIO m) => FilePath -> m (Either LspErrorMessage SyntaxTokensResult)
 collectSyntaxTokens filePath = do
   moduleText <- readSpecification filePath
-  case parseExternalModule moduleText of
-    Left err -> return $ Left (T.pack err)
-    Right modul -> do
+  result <- liftIO $ try $ evaluate $ parseExternalModule moduleText
+  case result of
+    Left (ErrorCall lexError) -> return $ Left (T.pack lexError)
+    Right (Left parseError) -> return $ Left (T.pack parseError)
+    Right (Right modul) -> do
       (maybeToks, (searchTokenRanges, declMapEntries)) <- runWriterT $ collect modul
       let searchToks = map (findSearchToken moduleText) searchTokenRanges
       let allToks = removeFakeToks $ catMaybes $ (maybeToks ++ searchToks)

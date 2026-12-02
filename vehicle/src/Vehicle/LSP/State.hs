@@ -9,26 +9,28 @@ module Vehicle.LSP.State
 where
 
 import Control.Concurrent.STM
+import Control.Exception
 import Control.Monad (forever, when)
 import Control.Monad.IO.Class (MonadIO (..))
-import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
+import Data.SortedList (toSortedList)
 import Data.Text (unpack)
 import GHC.Conc (forkIO)
 import Language.LSP.Protocol.Types
 import Language.LSP.Server
 import Vehicle.Compile.Error (FrontendError (..), ParseError (..), VehicleError, provenance)
-import Vehicle.Compile.Prelude (ModulePath, MonadStdIO, Prog, userModulePath)
+import Vehicle.Compile.Prelude (MonadStdIO, userModulePath)
 import Vehicle.Compile.Print.Error
 import Vehicle.Data.AST.Provenance qualified as P
-import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.LSP.Config (Config)
 import Vehicle.Prelude.Error
 import Vehicle.Prelude.Logging (runSilentLoggerT)
 import Vehicle.Prelude.Prettyprinter
-import Vehicle.TypeCheck (TypeCheckOptions (..), typeCheckUserProg)
-import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
+import Vehicle.Syntax.Parse (parseExternalModule)
+import Vehicle.TypeCheck (loadUserSpecification)
+import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification, readSpecification)
 
 type MonadVehicleLsp m =
   ( MonadLsp Config m,
@@ -45,18 +47,11 @@ data Server = Server
 -- ServerState --
 -----------------
 
-data ServerState = ServerState
-  { sourceFiles :: Map NormalizedUri FileState,
-    availableModules :: Map ModulePath FilePath
-  }
+type ServerState = Map NormalizedUri FileVersion
 
 initialServerState :: (MonadIO m) => m ServerState
 initialServerState = do
-  return $
-    ServerState
-      { sourceFiles = mempty,
-        availableModules = mempty
-      }
+  return mempty
 
 newServer :: (MonadIO m) => m Server
 newServer = do
@@ -74,11 +69,6 @@ initialiseServer server@Server {..} env = do
 
 type FileVersion = Int32
 
-data FileState = FileState
-  { fileVersion :: FileVersion,
-    fileResult :: Maybe (Either (NonEmpty FrontendError) (Prog Builtin))
-  }
-
 fileUpdated ::
   (MonadIO m) =>
   Server ->
@@ -87,15 +77,8 @@ fileUpdated ::
   m ()
 fileUpdated Server {..} ver uri =
   liftIO $ atomically $ do
-    modifyTVar' stateRef $ \serverState@ServerState {..} -> do
-      let newFileState =
-            FileState
-              { fileVersion = ver,
-                fileResult = Nothing
-              }
-      serverState
-        { sourceFiles = Map.insert uri newFileState sourceFiles
-        }
+    modifyTVar' stateRef $ \serverState ->
+      Map.insert uri ver serverState
 
     writeTQueue jobQueue (Job ver uri)
 
@@ -107,61 +90,89 @@ data Job = Job FileVersion NormalizedUri
 
 type JobQueue = TQueue Job
 
-lspTypeCheck :: (MonadReadSpecification m, MonadStdIO m) => NormalizedUri -> m (Either (NonEmpty FrontendError) (Prog Builtin))
+lspTypeCheck :: (MonadReadSpecification m, MonadStdIO m) => NormalizedUri -> m [Diagnostic]
 lspTypeCheck uri = do
   case maybeFilePath of
     Nothing ->
-      pure $
-        Left
-          [ ParseError
-              (userModulePath, "") -- TODO: what can we do if the LSP is handed a bad file path?
-              (RawParseError ("invalid file path! " <> unpack (getUri rawUri)))
-          ]
+      return
+        [ errorDiagnostic $
+            formatError $
+              ParseError
+                (userModulePath, "") -- TODO: what can we do if the LSP is handed a bad file path?
+                (RawParseError ("invalid file path! " <> unpack (getUri rawUri)))
+        ]
     Just filePath -> do
-      (result, _warnings) <-
-        runSilentLoggerT
-          ( logCompileErrors
-              ( typeCheckUserProg
-                  TypeCheckOptions
-                    { specification = filePath,
-                      secondaryTypeSystem = Nothing, -- TODO: run all type systems
-                      declarationsToCompile = []
-                    }
-              )
-          )
-      pure result
+      maybePreflightError <- preflightParseCheck filePath
+      case maybePreflightError of
+        Just err -> return [diagnosticFromLexError err]
+        Nothing -> do
+          (result, _warnings) <-
+            runSilentLoggerT $
+              logCompileErrors $
+                loadUserSpecification filePath
+          case result of
+            -- TODO: Also return warnings as diagnostics
+            -- (Can't do that currently because they do not carry provenance)
+            Left errs -> return $ NonEmpty.toList $ fmap (errorDiagnostic . formatError) errs
+            Right _ -> return []
   where
     rawUri = fromNormalizedUri uri
     maybeFilePath = uriToFilePath rawUri
 
+    diagnosticFromLexError :: String -> Diagnostic
+    diagnosticFromLexError err =
+      -- TODO: Ideally we would use the actual position, but it is mangled with the
+      -- error string. Perhaps we could use regex to extract it?
+      Diagnostic
+        { _range = defaultRange,
+          _severity = Just DiagnosticSeverity_Error,
+          _code = Nothing,
+          _codeDescription = Nothing,
+          _source = Nothing,
+          _message = layoutAsText $ pretty err,
+          _tags = Nothing,
+          _relatedInformation = Nothing,
+          _data_ = Nothing
+        }
+
+preflightParseCheck :: (MonadReadSpecification m, MonadIO m) => FilePath -> m (Maybe String)
+preflightParseCheck filePath = do
+  -- `try` only works in `IO`, but `readSpecification` must be invoked outside of `IO`,
+  -- otherwise it will try to read files from disk instead of VFS.
+  moduleText <- readSpecification filePath
+  result <- liftIO $ try $ evaluate $ parseExternalModule moduleText
+  return $ either (\(ErrorCall e) -> Just e) (const Nothing) result
+
 jobWorker :: (MonadReadSpecification m, MonadStdIO m) => Server -> m ()
 jobWorker (Server stateVar jobQueue resultQueue) = forever $ do
-  Job version uri <- liftIO $ atomically $ readTQueue jobQueue
+  (Job jobVersion uri, beforeState) <-
+    liftIO $ atomically $ do
+      job <- readTQueue jobQueue
+      state <- readTVar stateVar
+      return (job, state)
 
-  result <- lspTypeCheck uri
+  beforeVersion <- case Map.lookup uri beforeState of
+    Nothing -> developerError "Missing file"
+    Just v -> return v
 
-  liftIO $ atomically $ do
-    oldState@ServerState {..} <- readTVar stateVar
-    oldFileState <- case Map.lookup uri sourceFiles of
-      Nothing -> developerError "Missing file"
-      Just oldFileState -> return oldFileState
+  when (beforeVersion == jobVersion) $ do
+    -- Type checking might take a while, so we need to check that the user hasn't
+    -- changed the file in the meantime.
+    diags <- lspTypeCheck uri
 
-    when (fileVersion oldFileState == version) $ do
-      let newFileState =
-            oldFileState
-              { fileResult = Just result
-              }
-      writeTVar stateVar $
-        oldState
-          { sourceFiles = Map.insert uri newFileState sourceFiles
-          }
+    liftIO $ atomically $ do
+      afterState <- readTVar stateVar
+      afterVersion <- case Map.lookup uri afterState of
+        Nothing -> developerError "Missing file"
+        Just v -> return v
 
-      writeTQueue resultQueue $
-        Result
-          { version = version,
-            uri = uri,
-            typeError = either (\(err :| _errs) -> Just (formatError err)) (const Nothing) result
-          }
+      when (afterVersion == jobVersion) $ do
+        writeTQueue resultQueue $
+          Result
+            { version = jobVersion,
+              uri = uri,
+              diagnostics = diags
+            }
 
 -------------
 -- Results --
@@ -170,7 +181,7 @@ jobWorker (Server stateVar jobQueue resultQueue) = forever $ do
 data Result = Result
   { version :: Int32,
     uri :: NormalizedUri,
-    typeError :: Maybe VehicleError
+    diagnostics :: [Diagnostic]
   }
 
 type ResultQueue = TQueue Result
@@ -183,7 +194,7 @@ resultWorker resultQueue = forever $ do
     100
     uri
     (Just version)
-    [(Nothing, maybe [] (\err -> [errorDiagnostic err]) typeError)]
+    [(Nothing, toSortedList diagnostics)]
 
 errorDiagnostic :: VehicleError -> Diagnostic
 errorDiagnostic err =
@@ -199,8 +210,6 @@ errorDiagnostic err =
       _data_ = Nothing
     }
   where
-    defaultRange = Range (Position 0 0) (Position 0 0)
-
     v2lRange :: P.Range -> Range
     v2lRange r = Range (v2lPosition $ P.start r) (v2lPosition $ P.end r)
 
@@ -210,3 +219,6 @@ errorDiagnostic err =
     -- LSP uses 0-based indexing for lines and columns while our Position uses 1-based indexing.
     v2lInt :: Int -> UInt
     v2lInt = subtract 1 . fromIntegral
+
+defaultRange :: Range
+defaultRange = Range (Position 0 0) (Position 0 0)

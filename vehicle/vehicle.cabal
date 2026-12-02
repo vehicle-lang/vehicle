@@ -372,6 +372,7 @@ library
     , prettyprinter          >=1.7      && <2
     , process                >=1.6.13   && <1.7
     , random                 >=1.2
+    , sorted-list            >=0.2.1    && <0.4
     , split                  >=0.2.3    && <0.3
     , sscript                >=0.1.0.2  && <1
     , stm                    >=2.5      && <2.6
