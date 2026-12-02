@@ -176,7 +176,7 @@ type MonadQueryStructure m =
     MonadTensorBoundContext m,
     MonadReadableNameContext m,
     MonadState GlobalCtx m,
-    MonadError BackendError m
+    MonadError (NonEmpty BackendError) m
   )
 
 addNetworkApplicationToGlobalCtx ::

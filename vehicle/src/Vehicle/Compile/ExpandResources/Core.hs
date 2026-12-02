@@ -236,7 +236,7 @@ readResourceFile ::
 readResourceFile decl@(ident, _) resourceType file = do
   result <- liftIO $ try @IOException (ByteString.readFile file)
   case result of
-    Left ioExcept -> throwError $ ResourceIOError decl resourceType ioExcept
+    Left ioExcept -> throwError [ResourceIOError decl resourceType ioExcept]
     Right contents -> do
       info <- mkResourceIntegrityInfo (nameOf ident) file contents
       let record = Map.insert (nameOf ident) info

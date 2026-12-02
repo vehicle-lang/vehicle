@@ -100,9 +100,7 @@ checkDeclarationNamesPresent (Main decls) requestedDeclNames = do
   let missingNames = Set.toList $ Set.fromList requestedDeclNames `Set.difference` actualDeclNames
   case missingNames of
     [] -> return ()
-    n : ns ->
-      throwError $
-        MissingRequestedDeclarations (n :| ns)
+    n : ns -> throwError [MissingRequestedDeclarations (n :| ns)]
 
   let isRootDecl :: Decl Builtin -> Bool
       isRootDecl
@@ -120,10 +118,10 @@ checkDeclarationNamesPresent (Main decls) requestedDeclNames = do
 
 printPropertyTypes ::
   (MonadStdIO m, MonadFrontend m, PrintableBuiltin builtin) =>
-  Either FrontendError (Prog builtin) ->
+  Either (NonEmpty FrontendError) (Prog builtin) ->
   m ()
 printPropertyTypes = \case
-  Left err -> throwError err
+  Left errs -> throwError errs
   Right (Main decls) -> do
     let propertyDocs = mapMaybe toPropertySummary decls
     let outputDoc = concatWith (\a b -> a <> line <> b) propertyDocs
@@ -142,12 +140,12 @@ runCompileMonad ::
   (MonadStdIO IO, FormattableError e) =>
   LoggingSettings ->
   OutputAsJSON ->
-  ExceptT e (LoggerT IO) a ->
+  ExceptT (NonEmpty e) (LoggerT IO) a ->
   IO a
 runCompileMonad loggingSettings outputAsJSON x = do
-  errorOrResult <- runLoggerT loggingSettings (logCompileError x)
+  errorOrResult <- runLoggerT loggingSettings (logCompileErrors x)
   case errorOrResult of
-    Left err -> fatalError $ prettyCompileError outputAsJSON err
+    Left err -> fatalError $ prettyCompileErrors outputAsJSON err
     Right val -> return val
 
 --------------------------------------------------------------------------------
@@ -222,6 +220,10 @@ newtype ModuleLoaderT m a = ModuleLoaderT
   { unModuleLoaderT :: ReaderT ModuleStack (StateT ProgramContext m) a
   }
   deriving newtype (Functor, Applicative, Monad, MonadReader ModuleStack, MonadState ProgramContext, MonadLogger)
+
+instance (MonadError e m) => MonadError e (ModuleLoaderT m) where
+  throwError = lift . throwError
+  catchError m f = ModuleLoaderT (catchError (unModuleLoaderT m) (unModuleLoaderT . f))
 
 instance MonadTrans ModuleLoaderT where
   lift = ModuleLoaderT . lift . lift
@@ -401,7 +403,12 @@ parseAndTypeCheckModule moduleFile implicitImports moduleText = do
         if modulePath == stdlibDefinitionsModulePath
           then standardBuiltinInstances
           else emptyInstanceDatabase
-  (scopedDecls, scopingInterface) <- lift $ scopeModuleDecls modulePath importedCtx decls
+
+  ((scopedDecls, scopingInterface), scopingErrors) <- lift $ scopeModuleDecls modulePath importedCtx decls
+  case scopingErrors of
+    [] -> return ()
+    e : es -> throwError $ fmap ScopeError (e :| es)
+
   (typedDecls, typingInterface, moduleEnv) <- lift $ typeCheckModuleDecls modulePath instances importedCtx scopedDecls
   let typedModule = Module finalImports typedDecls
 

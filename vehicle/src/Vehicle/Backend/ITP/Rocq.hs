@@ -302,7 +302,7 @@ compileDecl opts = \case
     TypeDecl binderCount -> Just <$> compileFunctionDecl n binderCount t e
     FunctionDecl binderCount Nothing -> Just <$> compileFunctionDecl n binderCount t e
     FunctionDecl _ (Just AnnProperty) -> Just <$> compileProperty opts n e
-    FunctionDecl _ (Just AnnInstance {}) -> throwError $ UnimplementedFeature p "Compiling instances to Rocq"
+    FunctionDecl _ (Just AnnInstance {}) -> throwError [UnimplementedFeature p "Compiling instances to Rocq"]
     ProjectionDecl {} -> return Nothing
     TensorCoercionDecl binderCount -> Just <$> compileFunctionDecl n binderCount t e
   DefRecord p n _ telescope fields _supports ->
@@ -333,7 +333,7 @@ compileRecordDecl p ident telescope fields = do
   t' <-
     if null telescope
       then return (compileType 0)
-      else throwError $ UnimplementedFeature p "Compiling parameterised records to Rocq"
+      else throwError [UnimplementedFeature p "Compiling parameterised records to Rocq"]
   fs' <- traverseRecordFields compileExpr fields
   return $
     "Record"
@@ -379,7 +379,7 @@ compileExpr expr = do
     Meta {} -> resolutionError currentPhase "Meta"
     Universe p l
       | l == 0 -> return $ compileType l
-      | otherwise -> throwError $ UnimplementedFeature p "Compiling higher-level universes to Rocq"
+      | otherwise -> throwError [UnimplementedFeature p "Compiling higher-level universes to Rocq"]
     FreeVar _ n -> return $ annotateConstant [] (pretty (nameOf n))
     BoundVar p ix -> do
       n <- ixToProperName p ix
@@ -611,7 +611,7 @@ compileBuiltin p b args = case b of
   DecidabilityBuiltinTypeClassOp {} -> monoError
   StandardBuiltinDerivedFunction f -> compileDerivedFunction p f args
   where
-    unsupportedError = throwError $ UnimplementedFeature p (unsupportedBuiltinFeature b "Rocq")
+    unsupportedError = throwError [UnimplementedFeature p (unsupportedBuiltinFeature b "Rocq")]
 
     monoError :: a
     monoError =
@@ -646,7 +646,7 @@ compileDerivedFunction p fn args = case fn of
     _ ->
       compileNotationAndArgs [] NotAssociative (Just 99) "$1 : $0" Nothing args
   where
-    unsupported = throwError $ UnimplementedFeature p (unsupportedBuiltinFeature fn "Rocq")
+    unsupported = throwError [UnimplementedFeature p (unsupportedBuiltinFeature fn "Rocq")]
     isIndexTypeExpr :: Expr DecidabilityBuiltin -> Bool
     isIndexTypeExpr = \case
       Builtin _ (StandardBuiltinType IndexType) -> True
@@ -661,7 +661,7 @@ compileDerivedFunction p fn args = case fn of
 compileQuantifierFunction :: (MonadRocqCompile m) => Provenance -> Quantifier -> [Arg DecidabilityBuiltin] -> m Code
 compileQuantifierFunction p q args = case reverse args of
   (ExplicitArg _ (Lam _ binder body)) : _ -> compileTypeLevelQuantifier q [binder] body
-  _ -> throwError $ UnimplementedFeature p (unsupportedQuantifierArgsFeature q "Rocq")
+  _ -> throwError [UnimplementedFeature p (unsupportedQuantifierArgsFeature q "Rocq")]
 
 compileTypeLevelQuantifier ::
   (MonadRocqCompile m) =>

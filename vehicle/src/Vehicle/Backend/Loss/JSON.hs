@@ -224,7 +224,7 @@ type MonadJSON m =
   )
 
 unsupportedError :: (MonadJSON m, Pretty a) => a -> m b
-unsupportedError a = throwError $ UnsupportedLossOperation (stdlibIdentifier "unknown", mempty) Nothing (pretty a)
+unsupportedError a = throwError [UnsupportedLossOperation (stdlibIdentifier "unknown", mempty) Nothing (pretty a)]
 
 dependentTypesError :: (Pretty a) => a -> b
 dependentTypesError b = developerError $ "Conversion of" <+> pretty b <+> "is not yet implemented"

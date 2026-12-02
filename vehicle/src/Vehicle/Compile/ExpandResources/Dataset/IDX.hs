@@ -15,6 +15,7 @@ import Data.IDX
     idxIntContent,
     isIDXIntegral,
   )
+import Data.List.NonEmpty (NonEmpty)
 import Data.Map qualified as Map
 import Data.Map.Ordered qualified as OMap
 import Data.Vector.Generic qualified as V
@@ -56,7 +57,7 @@ readIDX ::
 readIDX file decl rawDatasetType expectedType = do
   contents <- readIDXFile decl file
   case contents of
-    Nothing -> throwError $ UnableToParseResource decl Dataset file
+    Nothing -> throwError [UnableToParseResource decl Dataset file]
     Just idxData -> do
       let actualDimensions = Vector.toList $ idxDimensions idxData
       let gluedType = Glued rawDatasetType (fromDatasetType expectedType)
@@ -180,7 +181,7 @@ checkDimension ctx currentDim expectedDimValue actualDim = do
     VNatLiteral expectedDim
       | expectedDim == actualDim -> return ()
       | otherwise -> do
-          throwError $ DatasetDimensionSizeMismatch (declProv ctx) (datasetFile ctx) expectedDim actualDim currentDim
+          throwError [DatasetDimensionSizeMismatch (declProv ctx) (datasetFile ctx) expectedDim actualDim currentDim]
     VNatParameter dimIdent -> do
       implicitParams <- getInferableParameterContext
       let newEntry = (declProv ctx, Dataset, actualDim)
@@ -190,7 +191,7 @@ checkDimension ctx currentDim expectedDimValue actualDim = do
           Nothing -> addPossibleInferableParameterSolution dimIdent p declType newEntry
           Just existingEntry@(_, _, value)
             | value == actualDim -> return ()
-            | otherwise -> throwError $ InferableParameterContradictory dimIdent existingEntry newEntry
+            | otherwise -> throwError [InferableParameterContradictory dimIdent existingEntry newEntry]
     _ -> variableSizeError ctx expectedDimValue
 
 parseList ::
@@ -244,7 +245,7 @@ doubleElemParser decl datasetType file dims values expectedElementType =
     DatasetRealType {} -> do
       return $ Forced $ IRatTensor (mapTensor (Finite . toRational) (toTensor dims values))
     _ -> do
-      throwError $ DatasetTypeMismatch decl file datasetType (fromDatasetElementType expectedElementType) "Rat"
+      throwError [DatasetTypeMismatch decl file datasetType (fromDatasetElementType expectedElementType) "Rat"]
 
 intElemParser ::
   forall m.
@@ -263,16 +264,16 @@ intElemParser decl datasetType file dims values expectedElementType = do
             ([], [value]) -> do
               if 0 <= value && value < n
                 then return $ Forced $ IIndexLiteral value dim
-                else throwError $ DatasetInvalidIndex decl file value n
+                else throwError [DatasetInvalidIndex decl file value n]
             _ -> developerError "Should not be parsing tensors of indices"
-        _ -> throwError $ DatasetTypeVariableSizeIndex decl datasetType forcedDim
+        _ -> throwError [DatasetTypeVariableSizeIndex decl datasetType forcedDim]
     DatasetNatType {} -> do
       let invalid = Vector.filter (< 0) values
       if Vector.null invalid
         then return $ Forced $ INatTensor (toTensor dims values)
-        else throwError $ DatasetInvalidNat decl file (Vector.head invalid)
+        else throwError [DatasetInvalidNat decl file (Vector.head invalid)]
     _ ->
-      throwError $ DatasetTypeMismatch decl file datasetType (fromDatasetElementType expectedElementType) "Int"
+      throwError [DatasetTypeMismatch decl file datasetType (fromDatasetElementType expectedElementType) "Int"]
 
 -- | Split data by the first dimension of the C-Array.
 partitionData :: (Vector.Unbox a) => Int -> TensorShape -> Vector a -> [Vector a]
@@ -284,10 +285,10 @@ partitionData dim dims content = do
 toTensor :: (Eq a, Vector.Unbox a) => TensorShape -> Vector a -> Tensor a
 toTensor shape values = Tensor.fromVector shape (V.convert values)
 
-variableSizeError :: (MonadError BackendError m) => ParseContext m a -> UnforcedType Builtin -> m b
+variableSizeError :: (MonadError (NonEmpty BackendError) m) => ParseContext m a -> UnforcedType Builtin -> m b
 variableSizeError ParseContext {..} dim =
-  throwError $ DatasetVariableSizeTensor declProv expectedDatasetType dim
+  throwError [DatasetVariableSizeTensor declProv expectedDatasetType dim]
 
-dimensionMismatchError :: (MonadError BackendError m) => ParseContext m a -> m b
+dimensionMismatchError :: (MonadError (NonEmpty BackendError) m) => ParseContext m a -> m b
 dimensionMismatchError ParseContext {..} =
-  throwError $ DatasetDimensionsMismatch declProv datasetFile expectedDatasetType actualDims
+  throwError [DatasetDimensionsMismatch declProv datasetFile expectedDatasetType actualDims]

@@ -46,10 +46,10 @@ parseParameterValue decl parameterType providedValue = do
           parseIndex n decl providedValue
         VNatParameter varIdent
           | Map.member varIdent implicitParams ->
-              throwError $ ParameterTypeInferableParameterIndex decl varIdent
+              throwError [ParameterTypeInferableParameterIndex decl varIdent]
         _ -> do
           let gluedType = Glued parameterType (fromParameterType parameterSort)
-          throwError $ ParameterTypeVariableSizeIndex decl gluedType forcedSize
+          throwError [ParameterTypeVariableSizeIndex decl gluedType forcedSize]
 
 getParameterType ::
   forall m.
@@ -74,24 +74,24 @@ getParameterType typ = do
 parseBool :: (MonadBackend m) => DeclProvenance -> String -> m (Thunk Builtin)
 parseBool decl value = case readMaybe value of
   Just v -> return $ Forced $ IBoolLiteral v
-  Nothing -> throwError $ ParameterValueUnparsable decl value BoolType
+  Nothing -> throwError [ParameterValueUnparsable decl value BoolType]
 
 parseNat :: (MonadBackend m) => DeclProvenance -> String -> m (Thunk Builtin)
 parseNat decl value = case readMaybe value of
   Just v
     | v >= 0 -> return $ Forced $ INatLiteral v
-    | otherwise -> throwError $ ParameterValueInvalidNat decl v
-  Nothing -> throwError $ ParameterValueUnparsable decl value NatType
+    | otherwise -> throwError [ParameterValueInvalidNat decl v]
+  Nothing -> throwError [ParameterValueUnparsable decl value NatType]
 
 parseRat :: (MonadBackend m) => DeclProvenance -> String -> m (Thunk Builtin)
 parseRat decl value = case rational (pack value) of
-  Left _err -> throwError $ ParameterValueUnparsable decl value RatType
+  Left _err -> throwError [ParameterValueUnparsable decl value RatType]
   Right (v, _) -> return $ Forced $ IRatLiteral $ Finite v
 
 parseIndex :: (MonadBackend m) => Int -> DeclProvenance -> String -> m (Thunk Builtin)
 parseIndex n decl value = case readMaybe value of
-  Nothing -> throwError $ ParameterValueUnparsable decl value IndexType
+  Nothing -> throwError [ParameterValueUnparsable decl value IndexType]
   Just v ->
     if v >= 0 && v < n
       then return $ Forced $ IIndexLiteral v (Forced $ INatLiteral n)
-      else throwError $ ParameterValueInvalidIndex decl v n
+      else throwError [ParameterValueInvalidIndex decl v n]

@@ -33,7 +33,7 @@ parseDataset decl@(ident, _) expectedType filePath = do
   logDebug MinDetail $ "Reading" <+> squotes (pretty ident)
   value <- case takeExtension filePath of
     ".idx" -> readIDX filePath decl expectedType datasetType
-    ext -> throwError $ UnsupportedResourceFormat decl Dataset ext
+    ext -> throwError [UnsupportedResourceFormat decl Dataset ext]
   return value
 
 getDatasetType ::
