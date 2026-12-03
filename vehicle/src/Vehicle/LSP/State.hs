@@ -9,7 +9,6 @@ module Vehicle.LSP.State
 where
 
 import Control.Concurrent.STM
-import Control.Exception
 import Control.Monad (forever, when)
 import Control.Monad.IO.Class (MonadIO (..))
 import Data.List.NonEmpty qualified as NonEmpty
@@ -23,13 +22,13 @@ import Vehicle.Compile.Error (FrontendError (..), ParseError (..), VehicleError,
 import Vehicle.Compile.Prelude (MonadStdIO, userModulePath)
 import Vehicle.Compile.Print.Error
 import Vehicle.Data.AST.Provenance qualified as P
+import Vehicle.LSP.Common
 import Vehicle.LSP.Config (Config)
 import Vehicle.Prelude.Error
 import Vehicle.Prelude.Logging (runSilentLoggerT)
 import Vehicle.Prelude.Prettyprinter
-import Vehicle.Syntax.Parse (parseExternalModule)
 import Vehicle.TypeCheck (loadUserSpecification)
-import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification, readSpecification)
+import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
 
 type MonadVehicleLsp m =
   ( MonadLsp Config m,
@@ -81,6 +80,9 @@ fileUpdated Server {..} ver uri =
 
     writeTQueue jobQueue (Job ver uri)
 
+    -- Clear diagnostics immediately
+    writeTQueue resultQueue (Result ver uri [])
+
 ----------
 -- Jobs --
 ----------
@@ -101,10 +103,10 @@ lspTypeCheck uri = do
                 (RawParseError $ "invalid file path: " ++ show uri)
         ]
     Just filePath -> do
-      maybePreflightError <- preflightParseCheck filePath
-      case maybePreflightError of
-        Just err -> return [diagnosticFromLexError err]
-        Nothing -> do
+      maybeParseError <- safeParseSpecification filePath
+      case maybeParseError of
+        Left err -> return $ diagnosticsFromParseError err
+        Right _ -> do
           (result, _warnings) <-
             runSilentLoggerT $
               logCompileErrors $
@@ -117,12 +119,14 @@ lspTypeCheck uri = do
   where
     maybeFilePath = uriToFilePath $ fromNormalizedUri uri
 
-    diagnosticFromLexError :: String -> Diagnostic
-    diagnosticFromLexError err =
-      -- TODO: Ideally we would use the actual position, but it is mangled with the
-      -- error string. Perhaps we could use regex to extract it?
+    diagnosticsFromParseError :: ([P.Position], String) -> [Diagnostic]
+    diagnosticsFromParseError ([], err) = [diagnosticFromParseError (Nothing, err)]
+    diagnosticsFromParseError (ps, err) = fmap (\p -> diagnosticFromParseError (Just p, err)) ps
+
+    diagnosticFromParseError :: (Maybe P.Position, String) -> Diagnostic
+    diagnosticFromParseError (maybePos, err) =
       Diagnostic
-        { _range = defaultRange,
+        { _range = maybe defaultRange mkSingleCharRange maybePos,
           _severity = Just DiagnosticSeverity_Error,
           _code = Nothing,
           _codeDescription = Nothing,
@@ -133,13 +137,8 @@ lspTypeCheck uri = do
           _data_ = Nothing
         }
 
-preflightParseCheck :: (MonadReadSpecification m, MonadIO m) => FilePath -> m (Maybe String)
-preflightParseCheck filePath = do
-  -- `try` only works in `IO`, but `readSpecification` must be invoked outside of `IO`,
-  -- otherwise it will try to read files from disk instead of VFS.
-  moduleText <- readSpecification filePath
-  result <- liftIO $ try $ evaluate $ parseExternalModule moduleText
-  return $ either (\(ErrorCall e) -> Just e) (const Nothing) result
+    mkSingleCharRange :: P.Position -> Range
+    mkSingleCharRange pos = v2lRange $ P.expandRange (0, 1) $ P.Range pos pos
 
 jobWorker :: (MonadReadSpecification m, MonadStdIO m) => Server -> m ()
 jobWorker (Server stateVar jobQueue resultQueue) = forever $ do
@@ -207,16 +206,16 @@ errorDiagnostic err =
       _relatedInformation = Nothing,
       _data_ = Nothing
     }
-  where
-    v2lRange :: P.Range -> Range
-    v2lRange r = Range (v2lPosition $ P.start r) (v2lPosition $ P.end r)
 
-    v2lPosition :: P.Position -> Position
-    v2lPosition p = Position (v2lInt $ P.posLine p) (v2lInt $ P.posColumn p)
+v2lRange :: P.Range -> Range
+v2lRange r = Range (v2lPosition $ P.start r) (v2lPosition $ P.end r)
 
-    -- LSP uses 0-based indexing for lines and columns while our Position uses 1-based indexing.
-    v2lInt :: Int -> UInt
-    v2lInt = subtract 1 . fromIntegral
+v2lPosition :: P.Position -> Position
+v2lPosition p = Position (v2lInt $ P.posLine p) (v2lInt $ P.posColumn p)
+
+-- LSP uses 0-based indexing for lines and columns while our Position uses 1-based indexing.
+v2lInt :: Int -> UInt
+v2lInt = subtract 1 . fromIntegral
 
 defaultRange :: Range
 defaultRange = Range (Position 0 0) (Position 0 0)

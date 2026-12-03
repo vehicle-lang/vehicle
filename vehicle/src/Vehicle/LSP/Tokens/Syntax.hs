@@ -10,7 +10,6 @@ where
 import Control.Applicative (liftA2)
 #endif
 
-import Control.Exception
 import Control.Lens (uncons, unsnoc, (^.))
 import Control.Monad.Writer
 import Data.List (singleton)
@@ -33,6 +32,7 @@ import Vehicle.Data.AST.Provenance
     tkProvenance,
     zeroBasedToOneBased,
   )
+import Vehicle.LSP.Common
 import Vehicle.LSP.Tokens.Common
 import Vehicle.Prelude
   ( mapHead,
@@ -40,7 +40,6 @@ import Vehicle.Prelude
     slice,
   )
 import Vehicle.Syntax.External.Abs
-import Vehicle.Syntax.Parse (parseExternalModule)
 import Vehicle.Syntax.Token
 import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification, readSpecification)
 
@@ -56,11 +55,10 @@ type SyntaxTokensResult =
 collectSyntaxTokens :: (MonadReadSpecification m, MonadIO m) => FilePath -> m (Either LspErrorMessage SyntaxTokensResult)
 collectSyntaxTokens filePath = do
   moduleText <- readSpecification filePath
-  result <- liftIO $ try $ evaluate $ parseExternalModule moduleText
+  result <- safeParseSpecificationFromText moduleText
   case result of
-    Left (ErrorCall lexError) -> return $ Left (T.pack lexError)
-    Right (Left parseError) -> return $ Left (T.pack parseError)
-    Right (Right modul) -> do
+    Left (_, err) -> return $ Left (T.pack err)
+    Right modul -> do
       (maybeToks, (searchTokenRanges, declMapEntries)) <- runWriterT $ collect modul
       let searchToks = map (findSearchToken moduleText) searchTokenRanges
       let allToks = removeFakeToks $ catMaybes $ (maybeToks ++ searchToks)
