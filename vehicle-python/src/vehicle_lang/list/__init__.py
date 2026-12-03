@@ -7,7 +7,6 @@ from typing import Generic, List, Optional
 
 from typing_extensions import TypeAlias
 from typing_extensions import TypeVar as TypingTypeVar
-
 from vehicle_lang.verify import PropertyAddress
 
 from .. import session
