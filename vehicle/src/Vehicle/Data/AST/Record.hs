@@ -10,7 +10,7 @@ import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..), squotes, (<+>))
 import Vehicle.Data.AST.Name (HasName (..), Identifier (..), Name)
-import Vehicle.Data.AST.Provenance (HasProvenance (..), Provenance)
+import Vehicle.Data.AST.Provenance (HasProvenance (..), HasProvenances, Provenance)
 import Vehicle.Prelude.Error (developerError)
 
 --------------------------------------------------------------------------------
@@ -18,7 +18,7 @@ import Vehicle.Prelude.Error (developerError)
 
 data FieldName = FieldName Provenance Name
   deriving stock (Show, Generic)
-  deriving anyclass (NFData, Serialize, Hashable, ToJSON)
+  deriving anyclass (NFData, Serialize, Hashable, ToJSON, HasProvenances)
 
 instance Eq FieldName where
   FieldName _ n1 == FieldName _ n2 = n1 == n2

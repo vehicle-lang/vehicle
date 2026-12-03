@@ -119,7 +119,7 @@ decodeCachedModuleInterface specificationFile CachedModule {..} =
       return Nothing
     Right moduleInterface -> do
       logDebug MinDetail $ "Loaded interface file for" <+> quotePretty specificationFile
-      return $ Just moduleInterface
+      return $ Just (mapProvenances (restoreFile specificationFile) moduleInterface)
 
 --------------------------------------------------------------------------------
 -- Writing
@@ -137,6 +137,25 @@ writeObjectFile specificationFile spec result = do
         ObjectFileContents
           { fileHash = hash spec,
             fileImports = imports,
-            encodedInterface = encode result
+            encodedInterface = encode (mapProvenances (stripFile specificationFile) result)
           }
   encodeAndWriteVersioned interfaceFile contents
+
+--------------------------------------------------------------------------------
+-- Provenance files
+
+-- Most provenances in an interface refer to the specification file itself.
+-- We do not store this file path in the object file, because it is redundant
+-- and it depends on the working directory. Instead we store the empty path,
+-- and we restore the path of the specification file when we read it.
+-- Provenances that refer to other files keep their file path.
+
+stripFile :: FilePath -> Provenance -> Provenance
+stripFile specificationFile p
+  | file p == specificationFile = p {file = ""}
+  | otherwise = p
+
+restoreFile :: FilePath -> Provenance -> Provenance
+restoreFile specificationFile p
+  | null (file p) = p {file = specificationFile}
+  | otherwise = p
