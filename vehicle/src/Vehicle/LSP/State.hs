@@ -16,7 +16,6 @@ import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.SortedList (toSortedList)
-import Data.Text (unpack)
 import GHC.Conc (forkIO)
 import Language.LSP.Protocol.Types
 import Language.LSP.Server
@@ -98,8 +97,8 @@ lspTypeCheck uri = do
         [ errorDiagnostic $
             formatError $
               ParseError
-                (userModulePath, "") -- TODO: what can we do if the LSP is handed a bad file path?
-                (RawParseError ("invalid file path! " <> unpack (getUri rawUri)))
+                (userModulePath, "unknown")
+                (RawParseError $ "invalid file path: " ++ show uri)
         ]
     Just filePath -> do
       maybePreflightError <- preflightParseCheck filePath
@@ -116,8 +115,7 @@ lspTypeCheck uri = do
             Left errs -> return $ NonEmpty.toList $ fmap (errorDiagnostic . formatError) errs
             Right _ -> return []
   where
-    rawUri = fromNormalizedUri uri
-    maybeFilePath = uriToFilePath rawUri
+    maybeFilePath = uriToFilePath $ fromNormalizedUri uri
 
     diagnosticFromLexError :: String -> Diagnostic
     diagnosticFromLexError err =
