@@ -60,13 +60,13 @@ import Vehicle.Verify.QueryFormat.Core
 -- and type-checking) is run.
 type MonadFrontend m =
   ( MonadLogger m,
-    MonadError FrontendError m
+    MonadError (NonEmpty FrontendError) m
   )
 
 -- | The monad in which the back end of the compiler is run.
 type MonadBackend m =
   ( MonadLogger m,
-    MonadError BackendError m
+    MonadError (NonEmpty BackendError) m
   )
 
 --------------------------------------------------------------------------------
@@ -237,7 +237,7 @@ data Diagnosis a
   = -- | No diagnosis has been attempted yet.
     Undiagnosed
   | -- | Diagnosis was attempted but itself failed with the given error.
-    DiagnosisFailed FrontendError
+    DiagnosisFailed (NonEmpty FrontendError)
   | -- | Diagnosis succeeded and found the original source.
     Diagnosed a
   deriving (Show)

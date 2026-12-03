@@ -64,7 +64,7 @@ compileHardBooleanTree value = do
       case errorOrResult of
         Left _ -> do
           declProv <- ask
-          throwError $ UnableToLiftQuantifiersInProperty declProv
+          throwError [UnableToLiftQuantifiersInProperty declProv]
         Right result -> compileHardBooleanTree result
     VQuantifyRatTensor (quantifier, args) -> do
       case quantifier of
@@ -113,7 +113,7 @@ compileHardBooleanTree value = do
       case errorOrResult of
         Left _ -> do
           declProv <- ask
-          throwError $ UnableToLiftQuantifiersInProperty declProv
+          throwError [UnableToLiftQuantifiersInProperty declProv]
         Right result -> compileHardBooleanTree result
 
 andResult ::
@@ -178,13 +178,13 @@ liftQuantifiers (value, liftedBinders) = logEntryAndExit value $ do
       case errorOrResult of
         Left _ -> do
           declProv <- ask
-          throwError $ UnableToLiftQuantifiersInProperty declProv
+          throwError [UnableToLiftQuantifiersInProperty declProv]
         Right result -> liftQuantifiers (result, liftedBinders)
     VQuantifyRatTensor (quantifier, QuantifyRatTensorArgs pDims bDims binder closure) -> do
       case quantifier of
         Forall -> do
           declProv <- ask
-          throwError $ UnableToLiftQuantifiersInProperty declProv
+          throwError [UnableToLiftQuantifiersInProperty declProv]
         Exists -> do
           lv <- getBinderDepth
           let normBody = extendClosureWithBound closure binder lv
@@ -197,7 +197,7 @@ liftQuantifiers (value, liftedBinders) = logEntryAndExit value $ do
       case quantifier of
         Forall -> do
           declProv <- ask
-          throwError $ UnableToLiftQuantifiersInProperty declProv
+          throwError [UnableToLiftQuantifiersInProperty declProv]
         Exists -> do
           lv <- getBinderDepth
           let normBody = extendClosureWithBound closure binder lv

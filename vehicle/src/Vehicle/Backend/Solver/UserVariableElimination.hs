@@ -14,6 +14,9 @@ import Control.Monad.Reader (MonadReader (..), asks)
 import Control.Monad.State (MonadState (..), gets, modify)
 import Control.Monad.Trans.Writer.CPS (runWriterT)
 import Control.Monad.Writer.Class (MonadWriter (..))
+-- Needed as Applicative is exported by Prelude in GHC 9.6 and above.
+
+import Data.List.NonEmpty (NonEmpty)
 import Data.Map qualified as Map
 import Data.Set (Set)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
@@ -49,7 +52,6 @@ import Vehicle.Data.Variable.Free.Context (getRecordFieldNames, getRecordFields,
 import Vehicle.Verify.Core
 import Vehicle.Verify.QueryFormat (QueryFormat (..), QueryFormatID, supportsStrictInequalities)
 import Vehicle.Verify.Specification (CompilationStep (..))
--- Needed as Applicative is exported by Prelude in GHC 9.6 and above.
 import Prelude hiding (Applicative (..))
 
 eliminateExistsRecord ::
@@ -125,7 +127,7 @@ eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure) = do
     maybeShape <- getDims userVarShapeValue
     userVarShape <- case maybeShape of
       Just shape -> return shape
-      _ -> throwError $ VariableSizeTensorQuantification propertyProv namedCtx binder userVarShapeValue
+      _ -> throwError [VariableSizeTensorQuantification propertyProv namedCtx binder userVarShapeValue]
 
     -- Update the global context
     globalCtx <- get
@@ -391,7 +393,7 @@ eliminateNotEqualRatTensor ::
 eliminateNotEqualRatTensor args = do
   PropertyMetaData {..} <- ask
   if supportsStrictInequalities queryFormat
-    then throwError $ UnsupportedInequality (queryFormatID queryFormat) propertyProvenance
+    then throwError [UnsupportedInequality (queryFormatID queryFormat) propertyProvenance]
     else do
       let leq = Forced $ mkExpr accessCompareRatTensor (Le, args)
       let geq = Forced $ mkExpr accessCompareRatTensor (Ge, args)
@@ -482,12 +484,12 @@ networkEqualitiesToPartition = go mempty
 -- the query compilation process, where the original source of the problem
 -- can be located by re-analysing the original program.
 throwUndiagnosed ::
-  (MonadPropertyStructure m, MonadError BackendError m) =>
+  (MonadPropertyStructure m, MonadError (NonEmpty BackendError) m) =>
   (QueryFormatID -> DeclProvenance -> Diagnosis a -> BackendError) ->
   m b
 throwUndiagnosed mkError = do
   PropertyMetaData {..} <- ask
-  throwError $ mkError (queryFormatID queryFormat) propertyProvenance Undiagnosed
+  throwError [mkError (queryFormatID queryFormat) propertyProvenance Undiagnosed]
 
 showEntry :: (MonadQueryStructure m) => Thunk Builtin -> m ()
 showEntry v = do

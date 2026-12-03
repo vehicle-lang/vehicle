@@ -11,6 +11,7 @@ where
 import Control.Monad.Except (MonadError (..), runExcept, runExceptT)
 import Control.Monad.IO.Class (MonadIO)
 import Control.Monad.Trans (lift)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Proxy (Proxy (..))
 import Data.Set (Set)
@@ -55,7 +56,7 @@ polarityTypeCheck ::
   (MonadIO m, MonadLogger m) =>
   Prog Builtin ->
   Set Identifier ->
-  m (Either FrontendError (Prog PolarityBuiltin))
+  m (Either (NonEmpty FrontendError) (Prog PolarityBuiltin))
 polarityTypeCheck prog declarationsToCompile = do
   let keepUnused = if Set.null declarationsToCompile then isUserCode else (\d -> identifierOf d `Set.member` declarationsToCompile)
   monomorphisedProg <- monomorphise prog keepUnused
@@ -68,7 +69,7 @@ linearityTypeCheck ::
   (MonadIO m, MonadLogger m) =>
   Prog Builtin ->
   Set Identifier ->
-  m (Either FrontendError (Prog LinearityBuiltin))
+  m (Either (NonEmpty FrontendError) (Prog LinearityBuiltin))
 linearityTypeCheck prog declarationsToCompile = do
   let keepUnused = if Set.null declarationsToCompile then isUserCode else (\d -> identifierOf d `Set.member` declarationsToCompile)
   monomorphisedProg <- monomorphise prog keepUnused
@@ -85,7 +86,11 @@ decidabilityTypeCheck prog = do
   prunedProg <- pruneUnusedDeclarations isUserCode prog
   errorOrDecProg <- typeCheckWithSubsystem DecidabilityTypes decidabilityBuiltinInstances prunedProg
   decProg <- case errorOrDecProg of
-    Left err -> developerError $ errorInSubsystemMessage "determine the decidability of the program for export to ITP" err
+    Left errs -> do
+      developerError $
+        errorInSubsystemMessage
+          "determine the decidability of the program for export to ITP"
+          errs
     Right decProg -> return decProg
 
   monoDecProg <- monomorphise decProg isUserCode
@@ -100,7 +105,11 @@ gradientTypeCheck ::
 gradientTypeCheck lossMode differentiableLogic prog = do
   errorOrGradProg <- typeCheckWithSubsystem GradientCarryingTypes (lossBuiltinInstances lossMode differentiableLogic) prog
   gradProg <- case errorOrGradProg of
-    Left err -> developerError $ errorInSubsystemMessage "determining the parts of the program with gradients for export to a loss function" err
+    Left errs ->
+      developerError $
+        errorInSubsystemMessage
+          "determining the parts of the program with gradients for export to a loss function"
+          errs
     Right gradProg -> return gradProg
 
   let isGradientType = \case
@@ -121,16 +130,16 @@ typeCheckWithSubsystem ::
   SecondaryTypeSystem ->
   InstanceDatabase builtin ->
   Prog Builtin ->
-  m (Either FrontendError (Prog builtin))
+  m (Either (NonEmpty FrontendError) (Prog builtin))
 typeCheckWithSubsystem typingSystem instanceCandidates prog = do
   callDepth <- getCallDepth
   logCompilerSection2 MinDetail ("typing using" <+> quotePretty typingSystem <+> "type subsystem") $ do
     logCompilerPass TypingSubsystem $ do
       builtinModuleCtx <- loadTypeSystemBuiltins typingSystem instanceCandidates
-      errorOrResult <- runExceptT $ typeCheckModuleDecls userModulePath instanceCandidates builtinModuleCtx (programDeclarations prog)
+      errorsOrResult <- runExceptT $ typeCheckModuleDecls userModulePath instanceCandidates builtinModuleCtx (programDeclarations prog)
       -- Need to reset the call depth explicitly as type-checking may have errored.
       setCallDepth (callDepth + 1)
-      return $ case errorOrResult of
+      return $ case errorsOrResult of
         Left err -> Left err
         Right (decls, _, _) -> Right $ Main decls
 
@@ -280,7 +289,7 @@ removeImplicitArgs prog =
 parseModuleText :: (MonadFrontend m) => ParseLocation -> Text -> m (S.Module Builtin)
 parseModuleText location txt = do
   case runExcept (readAndParseModule location txt) of
-    Left err -> throwError $ ParseError location err
+    Left err -> throwError [ParseError location err]
     Right modul -> return modul
 
 readAndParseModule :: (MonadError ParseError m) => ParseLocation -> Text -> m (S.Module Builtin)

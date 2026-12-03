@@ -82,7 +82,7 @@ getNetworkType decl networkType = do
       case toDimensionsValue forcedDims of
         VDimsNil -> return []
         VDimsCons d ds -> (:) <$> tensorDimension io d <*> tensorDimensions io ds
-        _ -> throwError $ NetworkTypeHasVariableSizeTensor decl gluedType dims io
+        _ -> throwError [NetworkTypeHasVariableSizeTensor decl gluedType dims io]
 
     tensorDimension :: InputOrOutput -> UnforcedDims Builtin -> m Int
     tensorDimension io dim = do
@@ -92,11 +92,11 @@ getNetworkType decl networkType = do
         VFreeVar varIdent _ -> do
           implicitParameters <- getInferableParameterContext
           case Map.lookup varIdent implicitParameters of
-            Just (_, _, Nothing) -> throwError $ NetworkTypeHasImplicitSizeTensor decl gluedType varIdent io
+            Just (_, _, Nothing) -> throwError [NetworkTypeHasImplicitSizeTensor decl gluedType varIdent io]
             Just (_, _, Just (_, _, d)) -> return d
             Nothing -> do
               explicitParameters <- getExplicitParameterContext
               case Map.lookup varIdent explicitParameters of
-                Nothing -> throwError $ NetworkTypeHasVariableSizeTensor decl gluedType dim io
+                Nothing -> throwError [NetworkTypeHasVariableSizeTensor decl gluedType dim io]
                 Just value -> tensorDimension io value
-        _ -> throwError $ NetworkTypeHasVariableSizeTensor decl gluedType dim io
+        _ -> throwError [NetworkTypeHasVariableSizeTensor decl gluedType dim io]

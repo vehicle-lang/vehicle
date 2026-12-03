@@ -5,6 +5,7 @@ module Vehicle.Backend.Solver.UserVariableElimination.Error
 where
 
 import Control.Monad.IO.Class (MonadIO)
+import Data.List.NonEmpty (NonEmpty)
 import Data.Set (Set)
 import Data.Set qualified as Set (singleton)
 import Vehicle.Compile.Error
@@ -23,7 +24,7 @@ diagnoseNonLinearity ::
   QueryFormatID ->
   Prog Builtin ->
   DeclProvenance ->
-  m BackendError
+  m (NonEmpty BackendError)
 diagnoseNonLinearity queryFormat prog propertyProv@(propertyIdentifier, _) = do
   errorOrOrigin <- diagnoseSpecIncompatiblility prog propertyIdentifier linearityTypeCheck
   let origin = case errorOrOrigin of
@@ -31,7 +32,7 @@ diagnoseNonLinearity queryFormat prog propertyProv@(propertyIdentifier, _) = do
         Right originType -> case originType of
           Builtin _ (Linearity (NonLinear source)) -> Diagnosed source
           _ -> unexpectedOriginType propertyIdentifier
-  return $ UnsupportedNonLinearConstraint queryFormat propertyProv origin
+  return [UnsupportedNonLinearConstraint queryFormat propertyProv origin]
 
 diagnoseAlternatingQuantifiers ::
   forall m.
@@ -39,7 +40,7 @@ diagnoseAlternatingQuantifiers ::
   QueryFormatID ->
   Prog Builtin ->
   DeclProvenance ->
-  m BackendError
+  m (NonEmpty BackendError)
 diagnoseAlternatingQuantifiers queryFormat prog propertyProv@(propertyIdentifier, _) = do
   errorOrOrigin <- diagnoseSpecIncompatiblility prog propertyIdentifier polarityTypeCheck
   let origin = case errorOrOrigin of
@@ -47,14 +48,14 @@ diagnoseAlternatingQuantifiers queryFormat prog propertyProv@(propertyIdentifier
         Right originType -> case originType of
           Builtin _ (Polarity (MixedSequential q p pp2)) -> Diagnosed (q, p, pp2)
           _ -> unexpectedOriginType propertyIdentifier
-  return $ UnsupportedAlternatingQuantifiers queryFormat propertyProv origin
+  return [UnsupportedAlternatingQuantifiers queryFormat propertyProv origin]
 
 diagnoseSpecIncompatiblility ::
   (MonadLogger m) =>
   Prog Builtin ->
   Identifier ->
-  (Prog Builtin -> Set Identifier -> m (Either FrontendError (Prog builtin))) ->
-  m (Either FrontendError (Type builtin))
+  (Prog Builtin -> Set Identifier -> m (Either (NonEmpty FrontendError) (Prog builtin))) ->
+  m (Either (NonEmpty FrontendError) (Type builtin))
 diagnoseSpecIncompatiblility prog propertyIdentifier typeCheckFn = do
   setCallDepth 0
   logDebug MinDetail $

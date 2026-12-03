@@ -8,6 +8,7 @@ import Colog.Core (LogAction, Severity (..), WithSeverity (..), (<&))
 import Control.Lens ((^.))
 import Control.Monad.Reader (runReaderT)
 import Data.List
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (elems)
 import Data.Maybe (catMaybes)
 import Data.Proxy (Proxy (..))
@@ -19,7 +20,7 @@ import Language.LSP.Protocol.Types as Lsp
     defaultSemanticTokensLegend,
     makeSemanticTokens,
   )
-import Vehicle.Compile.Print.Error (FormattableError (..), logCompileError)
+import Vehicle.Compile.Print.Error (FormattableError (..), logCompileErrors)
 import Vehicle.Data.AST.Expr.Scoped
 import Vehicle.Data.AST.Prog (GenericProg (..))
 import Vehicle.Data.Builtin.Standard
@@ -55,7 +56,7 @@ collectSemanticTokens logger filePath = do
       return $ makeLspSemanticTokens commentsToks
     Right syntaxToks -> do
       (errorOrToks, _warnings) <-
-        runSilentLoggerT $ logCompileError $ do
+        runSilentLoggerT $ logCompileErrors $ do
           -- TODO: This means a specification has to successfully type check before we can
           -- produce semantic tokens for it, which sucks. We should just do scope checking
           -- here instead.
@@ -72,7 +73,7 @@ collectSemanticTokens logger filePath = do
           return $ catMaybes maybeToks
 
       case errorOrToks of
-        Left err -> do
+        Left (err :| _errs) -> do
           logger <& (layoutAsText $ pretty $ formatError err) `WithSeverity` Warning
           return $ makeLspSemanticTokens (syntaxToks ++ commentsToks)
         Right toks ->

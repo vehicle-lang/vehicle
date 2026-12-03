@@ -43,8 +43,9 @@ checkUserVariableNameIsUnique ::
 checkUserVariableNameIsUnique propertyProvenance namedCtx varName = do
   let isDuplicateName = Just varName `elem` namedCtx
   when isDuplicateName $
-    throwError $
-      DuplicateQuantifierNames propertyProvenance varName
+    throwError
+      [ DuplicateQuantifierNames propertyProvenance varName
+      ]
 
 checkUserVariableType ::
   forall m.
