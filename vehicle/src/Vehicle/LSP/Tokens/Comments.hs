@@ -3,6 +3,7 @@ module Vehicle.LSP.Tokens.Comments
   )
 where
 
+import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Language.LSP.Protocol.Types as Lsp
@@ -33,10 +34,10 @@ blockCommentEnd = "-}"
 -- comments are removed during lexing and are not given to the parser. Note that this also means
 -- the comment tokens (`--`, `{-`, `-}`) are hardcoded in this file, since they are not accessible
 -- from the generated parser code.
-collectCommentsTokens :: (MonadReadSpecification m) => FilePath -> m [IntermediateSemTok]
+collectCommentsTokens :: (MonadReadSpecification m) => FilePath -> m [SemanticTokenAbsolute]
 collectCommentsTokens filePath = do
   moduleText <- readSpecification filePath
-  return $ collectCommentsTokensFromModuleText moduleText
+  return $ catMaybes $ collectCommentsTokensFromModuleText moduleText
 
 --------------------------------------------------------------------------------
 -- Token creation
