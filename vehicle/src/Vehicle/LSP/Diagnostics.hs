@@ -31,43 +31,49 @@ generateDiagnostics :: (MonadReadSpecification m, MonadUnliftIO m) => Normalized
 generateDiagnostics uri = do
   case maybeFilePath of
     Nothing ->
-      return
-        [ errorDiagnostic $
-            formatError $
-              ParseError
-                (userModulePath, "unknown")
-                (RawParseError $ "invalid file path: " ++ show uri)
-        ]
+      return $
+        errorDiagnostics $
+          formatError $
+            ParseError
+              (userModulePath, "unknown")
+              (RawParseError $ "invalid file path: " ++ show uri)
     Just filePath -> do
-      parseResult <- safeInvokeAction filePath $ do
+      parseResult <- safeInvokeAction $ do
         runSilentLoggerT $
           logCompileErrors $
             loadUserSpecification filePath
       case parseResult of
-        Left err -> return [diagnosticFromParseError err]
+        Left err -> return $ diagnosticsFromParseError err
         Right (typeCheckResult, _warnings) -> do
           -- TODO: Also return warnings as diagnostics
           -- (Can't do that currently because they do not carry provenance)
           case typeCheckResult of
-            Left errs -> return $ NonEmpty.toList $ fmap (errorDiagnostic . formatError) errs
+            Left errs -> return $ concatMap (errorDiagnostics . formatError) $ NonEmpty.toList errs
             Right _ -> return []
   where
     maybeFilePath = uriToFilePath $ fromNormalizedUri uri
 
-    diagnosticFromParseError :: ParseSpecificationError -> Diagnostic
-    diagnosticFromParseError (p, err) = mkDiagnostic p err
+    diagnosticsFromParseError :: ParseSpecificationError -> [Diagnostic]
+    diagnosticsFromParseError (ps, err) = mkDiagnostics (fmap mkSingleCharRange ps) err
 
-    errorDiagnostic :: VehicleError -> Diagnostic
-    errorDiagnostic err = mkDiagnostic prov err
+    mkSingleCharRange :: Position -> Range
+    mkSingleCharRange pos = expandRange (0, 1) $ Range pos pos
+
+    errorDiagnostics :: VehicleError -> [Diagnostic]
+    errorDiagnostics err = mkDiagnostics rs err
       where
-        prov = case provenance err of
-          Just p -> Just p
-          Nothing -> extractBNFCErrorProvenance mempty (show $ pretty $ problem err)
+        rs = case provenance err of
+          Just p -> [range p]
+          Nothing -> fmap mkSingleCharRange $ extractBNFCErrorPositions (show $ pretty $ problem err)
 
-    mkDiagnostic :: (Pretty a) => Maybe Provenance -> a -> Diagnostic
-    mkDiagnostic p err =
+    mkDiagnostics :: (Pretty a) => [Range] -> a -> [Diagnostic]
+    mkDiagnostics [] err = [mkDiagnostic defaultRange err]
+    mkDiagnostics rs err = fmap (flip mkDiagnostic err . v2lRange) rs
+
+    mkDiagnostic :: (Pretty a) => Lsp.Range -> a -> Diagnostic
+    mkDiagnostic r err =
       Diagnostic
-        { _range = maybe defaultRange v2lRange (range <$> p),
+        { _range = r,
           _severity = Just DiagnosticSeverity_Error,
           _code = Nothing,
           _codeDescription = Nothing,

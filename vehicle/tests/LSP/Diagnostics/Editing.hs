@@ -47,7 +47,10 @@ test_diagnosticsEditing =
 
             -- identity : {t : Type) -> t -> t
             editLine0 doc (20, 20) ")"
-            expectDiagnostics [(range 22 23, "Layout error")]
+            expectDiagnostics
+              [ (range 20 21, "Layout error"),
+                (range 22 23, "Layout error")
+              ]
 
             -- identity : {t : Type} -> t -> t
             editLine0 doc (20, 21) "}"

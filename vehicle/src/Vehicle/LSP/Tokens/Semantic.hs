@@ -42,7 +42,7 @@ collectSemanticTokens ::
   DeclHeadMap ->
   m [SemanticTokenAbsolute]
 collectSemanticTokens filePath declMap = do
-  parseResult <- safeInvokeAction filePath $
+  parseResult <- safeInvokeAction $
     runSilentLoggerT $
       logCompileErrors $ do
         -- TODO: This means a specification has to successfully type check before we can
