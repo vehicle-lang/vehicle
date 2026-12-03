@@ -1,7 +1,13 @@
+{-# LANGUAGE CPP #-}
+
 module Vehicle.LSP.SemanticTokens.Syntax
   ( collectSyntaxTokens,
   )
 where
+
+#if !MIN_VERSION_base(4,18,0)
+import Control.Applicative (liftA2)
+#endif
 
 import Control.Lens (uncons, unsnoc, (^.))
 import Control.Monad.Writer
