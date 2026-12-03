@@ -1,29 +1,39 @@
 {
+  "types": [
+    {
+      "typeText": "Tensor Real [2]",
+      "tag": "TypeSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          4,
+          6,
+          4,
+          17
+        ]
+      },
+      "name": "InputVector"
+    },
+    {
+      "typeText": "Tensor Real [1]",
+      "tag": "TypeSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          9,
+          6,
+          9,
+          18
+        ]
+      },
+      "name": "OutputVector"
+    }
+  ],
   "tag": "SpecificationSummary",
   "properties": [
     {
       "typeText": "Bool",
       "tag": "PropertySummary",
-      "quantifiedVariables": {
-        "tag": "SingleProperty",
-        "contents": [
-          {
-            "typeText": "Tensor Real [2]",
-            "tag": "QuantifiedVariableSummary",
-            "quantifier": "Forall",
-            "provenance": {
-              "tag": "Provenance",
-              "contents": [
-                35,
-                15,
-                35,
-                16
-              ]
-            },
-            "name": "x"
-          }
-        ]
-      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -33,7 +43,8 @@
           5
         ]
       },
-      "name": "safe"
+      "name": "safe",
+      "dimensions": []
     }
   ],
   "parameters": [],
