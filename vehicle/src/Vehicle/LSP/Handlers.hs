@@ -85,7 +85,7 @@ handlers logger server clientCapabilities =
       case mFilePath of
         Nothing -> respondWithError "File not found"
         Just filePath -> do
-          toks <- collectTokens logger filePath
+          toks <- collectTokens filePath
           case toks of
             Left errorMessage -> respondWithError errorMessage
             Right tokens -> responder $ Right $ InL tokens

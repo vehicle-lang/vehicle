@@ -11,6 +11,7 @@ import Control.Applicative (liftA2)
 #endif
 
 import Control.Lens (uncons, unsnoc, (^.))
+import Control.Monad.IO.Unlift (MonadUnliftIO)
 import Control.Monad.Writer
 import Data.List (singleton)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -41,7 +42,7 @@ import Vehicle.Prelude
   )
 import Vehicle.Syntax.External.Abs
 import Vehicle.Syntax.Token
-import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification, readSpecification)
+import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
 
 --------------------------------------------------------------------------------
 -- API
@@ -52,13 +53,12 @@ type SyntaxTokensResult =
   )
 
 -- | Collect tokens from static syntax constructs (i.e. those that don't require semantic info to identify).
-collectSyntaxTokens :: (MonadReadSpecification m, MonadIO m) => FilePath -> m (Either LspErrorMessage SyntaxTokensResult)
+collectSyntaxTokens :: (MonadReadSpecification m, MonadUnliftIO m) => FilePath -> m (Maybe SyntaxTokensResult)
 collectSyntaxTokens filePath = do
-  moduleText <- readSpecification filePath
-  result <- safeParseSpecificationFromText moduleText
+  result <- safeParseSpecification filePath
   case result of
-    Left (_, err) -> return $ Left (T.pack err)
-    Right modul -> do
+    Left _ -> return Nothing
+    Right (moduleText, modul) -> do
       (maybeToks, (searchTokenRanges, declMapEntries)) <- runWriterT $ collect modul
       let searchToks = map (findSearchToken moduleText) searchTokenRanges
       let allToks = removeFakeToks $ catMaybes $ (maybeToks ++ searchToks)
@@ -67,7 +67,7 @@ collectSyntaxTokens filePath = do
             Map.fromListWith (++) $
               map (\(name, tkProv) -> (name, [tkProv filePath])) declMapEntries
 
-      return $ Right (allToks, declMap)
+      return $ Just (allToks, declMap)
 
 --------------------------------------------------------------------------------
 -- Token creation

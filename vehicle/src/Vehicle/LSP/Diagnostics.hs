@@ -36,50 +36,34 @@ generateDiagnostics uri = do
             formatError $
               ParseError
                 (userModulePath, "unknown")
-                (RawParseError $ "invalid file path: " ++ show uri)
+                (RawParseError mempty $ "invalid file path: " ++ show uri)
         ]
     Just filePath -> do
-      maybeParseError <- safeParseSpecification filePath
-      case maybeParseError of
-        Left err -> return $ diagnosticsFromParseError err
-        Right _ -> do
-          (result, _warnings) <-
-            runSilentLoggerT $
-              logCompileErrors $
-                loadUserSpecification filePath
-          case result of
-            -- TODO: Also return warnings as diagnostics
-            -- (Can't do that currently because they do not carry provenance)
+      parseResult <- safeInvokeAction filePath $ do
+        runSilentLoggerT $
+          logCompileErrors $
+            loadUserSpecification filePath
+      case parseResult of
+        Left err -> return [diagnosticFromParseError err]
+        Right (typeCheckResult, _warnings) -> do
+          -- TODO: Also return warnings as diagnostics
+          -- (Can't do that currently because they do not carry provenance)
+          case typeCheckResult of
             Left errs -> return $ NonEmpty.toList $ fmap (errorDiagnostic . formatError) errs
             Right _ -> return []
   where
     maybeFilePath = uriToFilePath $ fromNormalizedUri uri
 
-    diagnosticsFromParseError :: ParseSpecificationError -> [Diagnostic]
-    diagnosticsFromParseError ([], err) = [diagnosticFromParseError (Position 1 1, err)]
-    diagnosticsFromParseError (ps, err) = fmap (\p -> diagnosticFromParseError (p, err)) ps
-
-    diagnosticFromParseError :: (Position, String) -> Diagnostic
-    diagnosticFromParseError (pos, err) =
-      Diagnostic
-        { _range = mkSingleCharRange pos,
-          _severity = Just DiagnosticSeverity_Error,
-          _code = Nothing,
-          _codeDescription = Nothing,
-          _source = Nothing,
-          _message = layoutAsText $ pretty err,
-          _tags = Nothing,
-          _relatedInformation = Nothing,
-          _data_ = Nothing
-        }
-
-    mkSingleCharRange :: Position -> Lsp.Range
-    mkSingleCharRange pos = v2lRange $ expandRange (0, 1) $ Range pos pos
+    diagnosticFromParseError :: ParseSpecificationError -> Diagnostic
+    diagnosticFromParseError (p, err) = mkDiagnostic p err
 
     errorDiagnostic :: VehicleError -> Diagnostic
-    errorDiagnostic err =
+    errorDiagnostic err = mkDiagnostic (provenance err) err
+
+    mkDiagnostic :: (Pretty a) => Maybe Provenance -> a -> Diagnostic
+    mkDiagnostic p err =
       Diagnostic
-        { _range = maybe defaultRange v2lRange (range <$> provenance err),
+        { _range = maybe defaultRange v2lRange (range <$> p),
           _severity = Just DiagnosticSeverity_Error,
           _code = Nothing,
           _codeDescription = Nothing,
