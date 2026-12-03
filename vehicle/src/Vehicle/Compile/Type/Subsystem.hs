@@ -293,9 +293,9 @@ parseModuleText location txt = do
     Right modul -> return modul
 
 readAndParseModule :: (MonadError ParseError m) => ParseLocation -> Text -> m (S.Module Builtin)
-readAndParseModule modul txt = castBNFCError (elabModule modul) (parseExternalModule txt)
+readAndParseModule modul txt = castBNFCError modul (elabModule modul) (parseExternalModule txt)
 
-castBNFCError :: (MonadError ParseError m) => (a -> m b) -> Either String a -> m b
-castBNFCError f = \case
-  Left err -> throwError $ RawParseError err
+castBNFCError :: (MonadError ParseError m) => ParseLocation -> (a -> m b) -> Either String a -> m b
+castBNFCError (_, moduleFile) f = \case
+  Left err -> throwError $ RawParseError (extractBNFCErrorProvenance moduleFile err) err
   Right value -> f value
