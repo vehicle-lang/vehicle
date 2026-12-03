@@ -4,30 +4,27 @@ module Vehicle.List
   )
 where
 
+import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.State (MonadState, execStateT, modify)
-import Control.Monad.Writer.Strict (MonadWriter (tell), execWriterT)
 import Data.Aeson (ToJSON (..), genericToJSON)
-import Data.Foldable (traverse_)
 import Data.Proxy (Proxy (..))
 import Data.Text (Text, pack)
 import GHC.Generics
 import Vehicle.Compile.Error (BackendError (MultiPropertyTraveralError), MultiPropertyTraveralError (..))
 import Vehicle.Compile.ExpandResources (expandResources)
-import Vehicle.Compile.Normalise.Force
+import Vehicle.Compile.Normalise.Builtin
+import Vehicle.Compile.Normalise.Force (forceThunk)
+import Vehicle.Compile.Normalise.TypedValue (TypeValue (..), toTypeValue)
 import Vehicle.Compile.Prelude hiding (Dataset, Network, Parameter, datasets, name, networks, parameters)
 import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error (prettyCompileErrors)
-import Vehicle.Compile.Property (traverseMultiProperty)
-import Vehicle.Data.Builtin.Interface (Accessor (..))
-import Vehicle.Data.Builtin.Standard (Builtin (..), Quantifier)
+import Vehicle.Data.Builtin.Standard (Builtin (..))
 import Vehicle.Data.Code.ForcedValue
-import Vehicle.Data.Code.Interface (QuantifyRatTensorArgs (..), accessQuantifyRatTensor)
+import Vehicle.Data.Tensor (TensorShape)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext, addDeclEntryToContext, runFreshFreeContextT)
 import Vehicle.Prelude.Logging.Instance
 import Vehicle.TypeCheck (TypeCheckOptions (..), runCompileMonad, typeCheckUserProg)
-import Vehicle.Verify.Core (PropertyAddress)
-import Vehicle.Verify.Specification (MultiProperty)
 
 --------------------------------------------------------------------------------
 -- List mode
@@ -70,7 +67,8 @@ list loggingSettings outputAsJSON ListOptions {..} = do
 --------------------------------------------------------------------------------
 
 data SpecificationSummary = SpecificationSummary
-  { networks :: [NetworkSummary],
+  { types :: [TypeSummary],
+    networks :: [NetworkSummary],
     datasets :: [DatasetSummary],
     parameters :: [ParameterSummary],
     properties :: [PropertySummary]
@@ -103,15 +101,14 @@ data PropertySummary = PropertySummary
   { provenance :: Provenance,
     name :: Text,
     typeText :: Text,
-    quantifiedVariables :: Maybe (MultiProperty [QuantifiedVariableSummary])
+    dimensions :: Maybe TensorShape
   }
   deriving stock (Generic)
 
-data QuantifiedVariableSummary = QuantifiedVariableSummary
+data TypeSummary = TypeSummary
   { provenance :: Provenance,
     name :: Text,
-    typeText :: Text,
-    quantifier :: Quantifier
+    typeText :: Text
   }
   deriving stock (Generic)
 
@@ -130,7 +127,7 @@ instance ToJSON ParameterSummary where
 instance ToJSON PropertySummary where
   toJSON = genericToJSON jsonOptions
 
-instance ToJSON QuantifiedVariableSummary where
+instance ToJSON TypeSummary where
   toJSON = genericToJSON jsonOptions
 
 --------------------------------------------------------------------------------
@@ -146,11 +143,12 @@ type MonadList m =
 -- | Print all the listable entities in the program
 searchProg :: (MonadLogger m, MonadStdIO m) => Prog Builtin -> m SpecificationSummary
 searchProg (Main decls) = do
-  let initialSummary = SpecificationSummary mempty mempty mempty mempty
+  let initialSummary = SpecificationSummary mempty mempty mempty mempty mempty
   summary <- runFreshFreeContextT (Proxy @Builtin) $ execStateT (searchDecls decls) initialSummary
   return $
     SpecificationSummary
-      { networks = reverse $ networks summary,
+      { types = reverse $ types summary,
+        networks = reverse $ networks summary,
         datasets = reverse $ datasets summary,
         parameters = reverse $ parameters summary,
         properties = reverse $ properties summary
@@ -174,12 +172,20 @@ searchDecl decl = do
         ParameterDef s -> addParameter p ident normType s
         BuiltinDef -> return ()
     DefFunction p ident sort typ body
-      | not $ isAnnotatedAsProperty sort -> return ()
-      | otherwise -> do
-          let normType = Unforced emptyBoundEnv typ
-          let normBody = Unforced emptyBoundEnv body
-          addProperty p ident normType normBody
+      | isAnnotatedAsProperty sort -> addProperty p ident (Unforced emptyBoundEnv typ)
+      | isTypeDeclSort sort -> addType p ident (Unforced emptyBoundEnv body)
+      | otherwise -> return ()
     DefRecord {} -> return ()
+
+addType :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
+addType p ident body = do
+  let summary =
+        TypeSummary
+          { provenance = p,
+            name = nameOf ident,
+            typeText = entityTypeText body
+          }
+  modify $ \s -> s {types = summary : types s}
 
 addNetwork :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
 addNetwork p ident typ = do
@@ -212,27 +218,21 @@ addParameter p ident typ sort = do
           }
   modify $ \s -> s {parameters = summary : parameters s}
 
-addProperty :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> Thunk Builtin -> m ()
-addProperty p ident typ body = do
-  quantifiedVariables <- searchPropertyDecl (ident, p) typ body
+addProperty :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
+addProperty p ident typ = do
+  dimensions <- searchPropertyDecl (ident, p) typ
   let summary =
         PropertySummary
           { provenance = p,
             name = nameOf ident,
             typeText = entityTypeText typ,
-            quantifiedVariables = quantifiedVariables
+            dimensions = dimensions
           }
   modify $ \s -> s {properties = summary : properties s}
 
-type MonadListProperty m =
-  ( MonadNameContext m,
-    MonadWriter [QuantifiedVariableSummary] m,
-    MonadFreeContext Builtin m
-  )
-
-searchPropertyDecl :: (MonadList m) => DeclProvenance -> UnforcedType Builtin -> Thunk Builtin -> m (Maybe (MultiProperty [QuantifiedVariableSummary]))
-searchPropertyDecl prov@(ident, _) declType declBody = do
-  traversalErrorOrResult <- runFreshNameBoundContextT $ traverseMultiProperty searchProperty (nameOf ident) declType declBody
+searchPropertyDecl :: (MonadList m) => DeclProvenance -> UnforcedType Builtin -> m (Maybe TensorShape)
+searchPropertyDecl prov declType = do
+  traversalErrorOrResult <- runFreshNameBoundContextT $ runExceptT $ go declType
 
   case traversalErrorOrResult of
     Right result -> return $ Just result
@@ -244,42 +244,22 @@ searchPropertyDecl prov@(ident, _) declType declBody = do
         UnsupportedVectorValue {} -> mkActualError
         UnreducableTensorValue {} -> mkActualError
         UnreducableType {} -> mkActualError
-
-searchProperty :: (MonadList m, MonadNameContext m) => PropertyAddress -> Thunk Builtin -> m [QuantifiedVariableSummary]
-searchProperty _address value = execWriterT (searchValue value)
-
--- | Traverse a value to find all quantified variables
-searchValue :: (MonadListProperty m) => Thunk Builtin -> m ()
-searchValue value = do
-  forcedValue <- forceThunk value
-  case forcedValue of
-    VBoundVar _ spine -> searchSpine spine
-    VFreeVar _ spine -> searchSpine spine
-    VBuiltin _ spine -> do
-      searchBuiltinForQuantifier value
-      searchSpine spine
-    VLam binder closure -> do
-      lv <- getBinderDepth
-      let body = extendClosureWithBound closure binder lv
-      addNameToContext binder $ searchValue body
-    VRecord _ fields -> traverse_ searchValue fields
-    VRecordAcc _ record _ spine -> do searchValue record; searchSpine spine
-    -- Never traverse into types so the following cases shouldn't happen!
-    VUniverse {} -> unexpectedExprError "list" "VUniverse"
-    VPi {} -> unexpectedExprError "list" "VPi"
-
-searchSpine :: (MonadListProperty m) => UnforcedSpine Builtin -> m ()
-searchSpine = traverse_ (traverse_ searchValue)
-
-searchBuiltinForQuantifier :: (MonadListProperty m) => Thunk Builtin -> m ()
-searchBuiltinForQuantifier value = do
-  forcedValue <- forceThunk value
-  case getExpr (accessQuantifyRatTensor @ForcedValue @Thunk @Builtin @Closure) forcedValue of
-    Just (q, args) -> do
-      let (name, p) = getNamedBinderInfo (quantifyBinder args)
-      let typeText = entityTypeText (typeOf $ quantifyBinder args)
-      tell [QuantifiedVariableSummary p name typeText q]
-    _ -> return ()
+  where
+    go :: (MonadNameContext m, MonadError MultiPropertyTraveralError m, MonadFreeContext Builtin m) => UnforcedType Builtin -> m [Int]
+    go typ = do
+      forcedType <- forceThunk typ
+      case toTypeValue forcedType of
+        VVectorType elemType dimValue -> do
+          maybeDim <- getDim dimValue
+          case maybeDim of
+            Nothing -> throwError $ UnsupportedVectorDimension dimValue
+            Just dim -> (dim :) <$> go elemType
+        VTensorType _elemType dimsValue -> do
+          maybeDims <- getDims dimsValue
+          case maybeDims of
+            Nothing -> throwError $ UnsupportedTensorDimensions dimsValue
+            Just dims -> return dims
+        _ -> throwError $ UnreducableType typ
 
 entityTypeText :: UnforcedType Builtin -> Text
 entityTypeText entityType = pack $ show $ prettyFriendlyEmptyCtx entityType

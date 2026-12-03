@@ -1,54 +1,39 @@
 {
+  "types": [
+    {
+      "typeText": "Tensor Real [28, 28]",
+      "tag": "TypeSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          5,
+          6,
+          5,
+          11
+        ]
+      },
+      "name": "Image"
+    },
+    {
+      "typeText": "Index 10",
+      "tag": "TypeSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          9,
+          6,
+          9,
+          11
+        ]
+      },
+      "name": "Label"
+    }
+  ],
   "tag": "SpecificationSummary",
   "properties": [
     {
       "typeText": "Vector Bool n",
       "tag": "PropertySummary",
-      "quantifiedVariables": {
-        "tag": "MultiProperty",
-        "contents": [
-          {
-            "tag": "SingleProperty",
-            "contents": [
-              {
-                "typeText": "Tensor Real [28, 28]",
-                "tag": "QuantifiedVariableSummary",
-                "quantifier": "Forall",
-                "provenance": {
-                  "tag": "Provenance",
-                  "contents": [
-                    49,
-                    35,
-                    49,
-                    47
-                  ]
-                },
-                "name": "perturbation"
-              }
-            ]
-          },
-          {
-            "tag": "SingleProperty",
-            "contents": [
-              {
-                "typeText": "Tensor Real [28, 28]",
-                "tag": "QuantifiedVariableSummary",
-                "quantifier": "Forall",
-                "provenance": {
-                  "tag": "Provenance",
-                  "contents": [
-                    49,
-                    35,
-                    49,
-                    47
-                  ]
-                },
-                "name": "perturbation"
-              }
-            ]
-          }
-        ]
-      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -58,7 +43,10 @@
           7
         ]
       },
-      "name": "robust"
+      "name": "robust",
+      "dimensions": [
+        2
+      ]
     }
   ],
   "parameters": [],

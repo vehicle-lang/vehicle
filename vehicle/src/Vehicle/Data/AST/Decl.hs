@@ -214,6 +214,11 @@ instance Pretty FunctionDeclAnnotation where
     AnnProperty -> "@property"
     AnnInstance {} -> "@instance"
 
+isTypeDeclSort :: DefFunctionSort -> Bool
+isTypeDeclSort = \case
+  TypeDecl {} -> True
+  _ -> False
+
 isAnnotatedAsProperty :: DefFunctionSort -> Bool
 isAnnotatedAsProperty = \case
   FunctionDecl _ (Just AnnProperty) -> True

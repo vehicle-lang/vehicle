@@ -1,18 +1,26 @@
 import json
 from abc import ABCMeta
 from dataclasses import dataclass
+from itertools import product
 from pathlib import Path
 from typing import Generic, List, Optional
 
 from typing_extensions import TypeAlias
 from typing_extensions import TypeVar as TypingTypeVar
 
+from vehicle_lang.verify import PropertyAddress
+
 from .. import session
 from .._ast._decode import JsonValue, decode
 from .._ast._nodes import Provenance
 from ..error import VehicleInternalError
 
-Quantifier: TypeAlias = str
+
+@dataclass(frozen=True)
+class TypeSummary:
+    provenance: Provenance
+    name: str
+    typeText: str
 
 
 @dataclass(frozen=True)
@@ -37,43 +45,28 @@ class ParameterSummary:
     inferable: bool
 
 
-_T = TypingTypeVar("_T")
-
-
-@dataclass(frozen=True, init=False)
-class MultiPropertyTree(Generic[_T], metaclass=ABCMeta):
-    def __init__(self) -> None:
-        raise TypeError("Cannot instantiate abstract class MultiPropertyTree")
-
-
-@dataclass(frozen=True)
-class SingleProperty(MultiPropertyTree[_T]):
-    value: _T
-
-
-@dataclass(frozen=True)
-class MultiProperty(MultiPropertyTree[_T]):
-    values: list[MultiPropertyTree[_T]]
-
-
-@dataclass(frozen=True)
-class QuantifiedVariableSummary:
-    provenance: Provenance
-    name: str
-    typeText: str
-    quantifier: Quantifier
-
-
 @dataclass(frozen=True)
 class PropertySummary:
     provenance: Provenance
     name: str
     typeText: str
-    quantifiedVariables: Optional[MultiPropertyTree[list[QuantifiedVariableSummary]]]
+    dimensions: Optional[List[int]]
+
+    def addresses(self) -> List[PropertyAddress]:
+        """Enumerate scalar addresses in a property with known dimensions."""
+        if self.dimensions is None:
+            raise VehicleInternalError(
+                f"Cannot enumerate property {self.name!r}: dimensions are unknown"
+            )
+        return [
+            PropertyAddress(self.name, tuple(indices))
+            for indices in product(*(range(dimension) for dimension in self.dimensions))
+        ]
 
 
 @dataclass(frozen=True)
 class SpecificationSummary:
+    types: List[TypeSummary]
     networks: List[NetworkSummary]
     datasets: List[DatasetSummary]
     parameters: List[ParameterSummary]
@@ -102,13 +95,10 @@ def list_entities(specification: str | Path) -> SpecificationSummary:
 
 __all__ = [
     "SpecificationSummary",
+    "TypeSummary",
     "NetworkSummary",
     "DatasetSummary",
     "ParameterSummary",
     "PropertySummary",
-    "SingleProperty",
-    "MultiProperty",
-    "MultiPropertyTree",
-    "QuantifiedVariableSummary",
     "list_entities",
 ]
