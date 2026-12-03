@@ -76,7 +76,7 @@ runTypeCheckerTInitially builtinInstances importedCtx e = do
   let initialState = emptyTypeCheckerState builtinInstances importedCtx
   (outcome, finalState) <- runTypeCheckerT initialState e
   case outcome of
-    Left err -> throwError $ TypingErrors $ pure err
+    Left err -> throwError [TypingErrors $ pure err]
     Right result ->
       return (result, currentModuleInterface finalState, currentFreeCtx finalState)
 

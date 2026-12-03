@@ -447,7 +447,7 @@ compileDecl _opts localeAssms = \case
     TypeDecl binderCount -> compileFunctionDecl localeAssms n binderCount t e
     FunctionDecl binderCount Nothing -> compileTermDef localeAssms n binderCount t e
     FunctionDecl _ (Just AnnProperty) -> developerError "Properties should have been filtered out"
-    FunctionDecl _ (Just AnnInstance {}) -> throwError $ UnimplementedFeature p "Compiling instances to Isabelle"
+    FunctionDecl _ (Just AnnInstance {}) -> throwError [UnimplementedFeature p "Compiling instances to Isabelle"]
     ProjectionDecl {} -> developerError "ProjectionDecl should have been filtered out"
     TensorCoercionDecl binderCount -> compileTermDef localeAssms n binderCount t e
   DefRecord p n _ telescope fields _supports -> compileRecordDecl localeAssms p n telescope fields
@@ -507,7 +507,7 @@ compileRecordDecl localeAssms p ident telescope fields = do
           <+> "="
           <> line
           <> indent 2 ((vsep :: [Code] -> Code) $ fmap (\(field, fieldType) -> pretty field <+> "::" <+> "\"" <> fieldType <> "\"") fs')
-    else throwError $ UnimplementedFeature p "Compiling parameterized records to Isabelle"
+    else throwError [UnimplementedFeature p "Compiling parameterized records to Isabelle"]
 
 -- | Compile a 'network' declaration
 compilePostulate :: Code -> Code -> LocaleDef
@@ -534,7 +534,7 @@ compileExpr isOutType localeAssms expr = do
   result <- case expr of
     Hole {} -> resolutionError currentPhase "Hole"
     Meta {} -> resolutionError currentPhase "Meta"
-    Universe p _ -> throwError $ UnimplementedFeature p "Compiling types as values to Isabelle"
+    Universe p _ -> throwError [UnimplementedFeature p "Compiling types as values to Isabelle"]
     FreeVar _ n -> return $ annotateConstant [] (pretty (nameOf n))
     BoundVar p ix -> do
       n <- ixToProperName p ix
@@ -740,7 +740,7 @@ compileTypeDef localeAssms name (Universe _ _) _ body = case body of
     maxI <- compileExpr False localeAssms (argExpr i)
     return $ compileIndexTypeDef name maxI cbody
   _ -> unsupportedTypeSynonym (provenanceOf body) "Isabelle"
-compileTypeDef _ _ t _ _ = throwError $ UnimplementedFeature (provenanceOf t) "Compiling parameterised type synonyms to Isabelle"
+compileTypeDef _ _ t _ _ = throwError [UnimplementedFeature (provenanceOf t) "Compiling parameterised type synonyms to Isabelle"]
 
 compileTermDef ::
   (MonadIsabelleCompile m) =>
@@ -783,9 +783,10 @@ idxBasedOp localeAssms p op args = case args of
   _ -> unsupported
   where
     unsupported =
-      throwError $
-        UnimplementedFeature p $
-          "Compiling" <+> squotes (unAnnotate op) <+> "to Isabelle when its argument is not an explicit lambda over an `Index` type"
+      throwError
+        [ UnimplementedFeature p $
+            "Compiling" <+> squotes (unAnnotate op) <+> "to Isabelle when its argument is not an explicit lambda over an `Index` type"
+        ]
 
 compileBuiltin :: (MonadIsabelleCompile m) => Bool -> [LocaleDef] -> Provenance -> DecidabilityBuiltin -> [Arg DecidabilityBuiltin] -> m Code
 compileBuiltin isOutType localeAssms p b args = case b of
@@ -903,9 +904,9 @@ compileBuiltin isOutType localeAssms p b args = case b of
   DecidabilityBuiltinTypeClassOp {} -> monoError
   StandardBuiltinDerivedFunction f -> compileDerivedFunction localeAssms p f args
   where
-    unsupportedError = throwError $ UnimplementedFeature p (unsupportedBuiltinFeature b "Isabelle")
+    unsupportedError = throwError [UnimplementedFeature p (unsupportedBuiltinFeature b "Isabelle")]
 
-    unsupportedArgsError = throwError $ UnimplementedFeature p (unsupportedQuantifierArgsFeature b "Isabelle")
+    unsupportedArgsError = throwError [UnimplementedFeature p (unsupportedQuantifierArgsFeature b "Isabelle")]
 
     monoError :: a
     monoError =
@@ -931,7 +932,7 @@ compileDerivedFunction localeAssms p fn args = case fn of
   QuantifyInList {} -> unsupported
   TypeAnn -> annotateNotation localeAssms [] minPrecedence "$1 :: $0" Nothing args
   where
-    unsupported = throwError $ UnimplementedFeature p (unsupportedBuiltinFeature fn "Isabelle")
+    unsupported = throwError [UnimplementedFeature p (unsupportedBuiltinFeature fn "Isabelle")]
 
 compileTypeLevelQuantifier ::
   (MonadIsabelleCompile m) =>
@@ -1047,6 +1048,7 @@ toVec xs = annotate ([], maxPrecedence) "[" <> concatWith (surround ",") xs <> "
 
 unsupportedTypeSynonym :: (MonadBackend m) => Provenance -> UnAnnDoc -> m a
 unsupportedTypeSynonym p backend =
-  throwError $
-    UnimplementedFeature p $
-      "Compiling type synonyms other than `Tensor` and `Index` types to" <+> backend
+  throwError
+    [ UnimplementedFeature p $
+        "Compiling type synonyms other than `Tensor` and `Index` types to" <+> backend
+    ]

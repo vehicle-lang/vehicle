@@ -140,7 +140,7 @@ searchLogicDecl logicID decl =
                 let declProv = (identifierOf decl, provenanceOf decl)
                 checkLogicDirection declProv fields
                 registerMatchedLogic decl
-              _ -> throwError $ UnreducableDifferentiableLogic (ident, p)
+              _ -> throwError [UnreducableDifferentiableLogic (ident, p)]
           return ()
     _ -> return ()
 
@@ -176,9 +176,9 @@ checkLogicDirection declProv fields = do
       Right (IBoolLiteral result) ->
         if result
           then return ()
-          else throwError $ BackwardsDifferentiableLogic declProv comparisonExpr
-      Left blockingErr -> throwError $ UnorderableDifferentiableLogic declProv comparisonExpr (Left blockingErr)
-      Right result -> throwError $ UnorderableDifferentiableLogic declProv comparisonExpr (Right result)
+          else throwError [BackwardsDifferentiableLogic declProv comparisonExpr]
+      Left blockingErr -> throwError [UnorderableDifferentiableLogic declProv comparisonExpr (Left blockingErr)]
+      Right result -> throwError [UnorderableDifferentiableLogic declProv comparisonExpr (Right result)]
 
 lookupLogicField :: TensorDifferentiableLogicField -> RecordFields Builtin -> Expr Builtin
 lookupLogicField field logicFields = do

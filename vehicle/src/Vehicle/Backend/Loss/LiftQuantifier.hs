@@ -102,7 +102,7 @@ compileHardBooleanTree value = do
       case errorOrResult of
         Left _ -> do
           declProv <- ask
-          throwError $ UnableToLiftQuantifiersInProperty declProv
+          throwError [UnableToLiftQuantifiersInProperty declProv]
         Right result -> compileHardBooleanTree result
 
 liftQuantifiers ::
@@ -160,7 +160,7 @@ notResult args = do
   case errorOrResult of
     Left _ -> do
       declProv <- ask
-      throwError $ UnableToLiftQuantifiersInProperty declProv
+      throwError [UnableToLiftQuantifiersInProperty declProv]
     Right result -> return result
 
 andResult ::
@@ -223,7 +223,7 @@ liftQuantifier ::
 liftQuantifier q quantifierType binder closure liftedBinders = case q of
   Forall -> do
     declProv <- ask
-    throwError $ UnableToLiftQuantifiersInProperty declProv
+    throwError [UnableToLiftQuantifiersInProperty declProv]
   Exists -> do
     lv <- getBinderDepth
     let normBody = extendClosureWithBound closure binder lv

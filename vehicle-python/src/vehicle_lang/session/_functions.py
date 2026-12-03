@@ -1,6 +1,6 @@
 import json
 import sys
-from typing import Optional, Sequence
+from typing import List, Optional, Sequence
 
 from .._ast._decode import DecodeError, decode
 from ..error import VehicleInternalError, VehicleUserError
@@ -52,7 +52,7 @@ def execute_command(
             raise VehicleInternalError("Vehicle command failed with no error message")
 
         try:
-            raise decode(VehicleUserError, json.loads(err))
+            raise decode(List[VehicleUserError], json.loads(err))[0]
         except (json.JSONDecodeError, DecodeError):
             raise VehicleInternalError(err)
 

@@ -1,12 +1,13 @@
 module Vehicle.Compile.Print.Error
   ( FormattableError (..),
-    prettyCompileError,
-    logCompileError,
+    prettyCompileErrors,
+    logCompileErrors,
     multipleNetworkErrorMessages,
     errorInSubsystemMessage,
   )
 where
 
+import Control.Monad (forM_)
 import Control.Monad.Except (ExceptT, runExceptT)
 import Control.Monad.Identity (Identity (..))
 import Data.Containers.ListUtils (nubOrd)
@@ -44,23 +45,25 @@ import Vehicle.Data.Variable.Free.Context (FreeContextT, runFreshFreeContextT)
 --------------------------------------------------------------------------------
 -- User errors
 
-logCompileError ::
+logCompileErrors ::
   (MonadLogger m, FormattableError e) =>
-  ExceptT e m a ->
-  m (Either e a)
-logCompileError x = do
+  ExceptT (NonEmpty e) m a ->
+  m (Either (NonEmpty e) a)
+logCompileErrors x = do
   e' <- runExceptT x
   case e' of
-    Left err -> logDebug MinDetail (pretty (formatError err))
+    Left errs ->
+      forM_ errs $ \err ->
+        logDebug MinDetail (pretty (formatError err))
     Right _ -> return ()
   return e'
 
-prettyCompileError :: (FormattableError e) => Bool -> e -> Doc a
-prettyCompileError outputAsJSON err = do
-  let vehicleUserError = formatError err
+prettyCompileErrors :: (FormattableError e) => Bool -> NonEmpty e -> Doc a
+prettyCompileErrors outputAsJSON errs = do
+  let vehicleUserErrors = fmap formatError errs
   if outputAsJSON
-    then prettyAsJSON vehicleUserError
-    else pretty vehicleUserError
+    then prettyAsJSON $ NonEmpty.toList vehicleUserErrors
+    else vsep $ fmap pretty vehicleUserErrors
 
 --------------------------------------------------------------------------------
 -- Meaningful error classes
@@ -1055,8 +1058,8 @@ scopeErrorDetails = \case
               <+> "to discuss adding support."
       }
 
-errorInSubsystemMessage :: Doc a -> FrontendError -> Doc a
-errorInSubsystemMessage task err =
+errorInSubsystemMessage :: Doc a -> NonEmpty FrontendError -> Doc a
+errorInSubsystemMessage task (err :| _errs) =
   "Unfortunately while trying to"
     <+> task
     <> ","

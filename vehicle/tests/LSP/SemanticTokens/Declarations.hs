@@ -1,7 +1,7 @@
 module SemanticTokens.Declarations where
 
 import Language.LSP.Protocol.Types (SemanticTokenTypes (..))
-import SemanticTokens.Common (OverlapMode (..), as, eventually, expectTokens)
+import SemanticTokens.Common (OverlapMode (..), as, expectTokens)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (testCase)
 
@@ -20,7 +20,7 @@ test_tokensDeclarations =
             " ",
             "Real" `as` (SemanticTokenTypes_Type, []),
             "\n",
-            "foo" `eventually` (SemanticTokenTypes_Function, []),
+            "foo" `as` (SemanticTokenTypes_Function, []),
             " ",
             "x" `as` (SemanticTokenTypes_Variable, []),
             " = ",

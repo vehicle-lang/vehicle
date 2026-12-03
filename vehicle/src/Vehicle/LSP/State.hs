@@ -11,6 +11,7 @@ where
 import Control.Concurrent.STM
 import Control.Monad (forever, when)
 import Control.Monad.IO.Class (MonadIO (..))
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Text (unpack)
@@ -75,7 +76,7 @@ type FileVersion = Int32
 
 data FileState = FileState
   { fileVersion :: FileVersion,
-    fileResult :: Maybe (Either FrontendError (Prog Builtin))
+    fileResult :: Maybe (Either (NonEmpty FrontendError) (Prog Builtin))
   }
 
 fileUpdated ::
@@ -106,19 +107,20 @@ data Job = Job FileVersion NormalizedUri
 
 type JobQueue = TQueue Job
 
-lspTypeCheck :: (MonadReadSpecification m, MonadStdIO m) => NormalizedUri -> m (Either FrontendError (Prog Builtin))
+lspTypeCheck :: (MonadReadSpecification m, MonadStdIO m) => NormalizedUri -> m (Either (NonEmpty FrontendError) (Prog Builtin))
 lspTypeCheck uri = do
   case maybeFilePath of
     Nothing ->
       pure $
-        Left $
-          ParseError
-            (userModulePath, "") -- TODO: what can we do if the LSP is handed a bad file path?
-            (RawParseError ("invalid file path! " <> unpack (getUri rawUri)))
+        Left
+          [ ParseError
+              (userModulePath, "") -- TODO: what can we do if the LSP is handed a bad file path?
+              (RawParseError ("invalid file path! " <> unpack (getUri rawUri)))
+          ]
     Just filePath -> do
       (result, _warnings) <-
         runSilentLoggerT
-          ( logCompileError
+          ( logCompileErrors
               ( typeCheckUserProg
                   TypeCheckOptions
                     { specification = filePath,
@@ -158,7 +160,7 @@ jobWorker (Server stateVar jobQueue resultQueue) = forever $ do
         Result
           { version = version,
             uri = uri,
-            typeError = either (Just . formatError) (const Nothing) result
+            typeError = either (\(err :| _errs) -> Just (formatError err)) (const Nothing) result
           }
 
 -------------

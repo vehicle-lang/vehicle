@@ -7,7 +7,7 @@ module Vehicle.Compile.Scope
 where
 
 import Control.Monad (forM)
-import Control.Monad.Except (MonadError (..))
+import Control.Monad.Writer.Strict (MonadWriter (..), WriterT (..))
 import Data.Foldable (traverse_)
 import Data.List.NonEmpty qualified as NonEmpty
 import Vehicle.Compile.Error
@@ -23,18 +23,15 @@ import Vehicle.Data.Universe (UniverseLevel (..))
 -- Decl scoping
 
 scopeModuleDecls ::
-  (MonadFrontend m, ScopableBuiltin builtin) =>
+  (MonadLogger m, ScopableBuiltin builtin) =>
   ModulePath ->
   ImportedModuleContext builtin ->
   [S.Decl builtin] ->
-  m ([Decl builtin], ModuleScopingInterface builtin)
+  m (([Decl builtin], ModuleScopingInterface builtin), [ScopeError])
 scopeModuleDecls modulePath initialState decls = do
   logCompilerPass Scoping $ do
-    result <- runMonadScopeT modulePath initialState $ do
+    runMonadScopeT modulePath initialState $ do
       concat <$> traverse scopeDecl decls
-    case result of
-      Left err -> throwError $ ScopeError err
-      Right value -> return value
 
 scopeDecl :: (MonadScope builtin m) => S.Decl builtin -> m [Decl builtin]
 scopeDecl decl =
@@ -52,8 +49,12 @@ scopeDecl decl =
         e' <- runMonadScopeExprT $ scopeExpr e
         return [DefFunction p ident anns t'' e']
       DefRecord p ident sort telescope fields supports -> do
-        (telescope', fields') <- runMonadScopeExprT $ scopeRecordDefinition ident telescope fields
-        auxiliaryDeclarations <- generateAuxiliaryRecordDefinitions p ident sort telescope' fields' supports
+        ((telescope', fields'), errs) <- runWriterT $ runMonadScopeExprT $ scopeRecordDefinition ident telescope fields
+        auxiliaryDeclarations <- case errs of
+          [] -> do
+            -- Only generate auxiliary definitions if there are no errors.
+            generateAuxiliaryRecordDefinitions p ident sort telescope' fields' supports
+          _ : _ -> do tell errs; return []
         let defFun = DefRecord p ident sort telescope' fields' supports
         return $ defFun : auxiliaryDeclarations
 
@@ -146,6 +147,7 @@ scopeBinder ::
   m a
 scopeBinder binder update = do
   binder' <- traverse scopeExpr binder
+  checkShadowing binder
   addBinder binder (update binder')
 
 -- | Find the index for a given name of a given sort.
