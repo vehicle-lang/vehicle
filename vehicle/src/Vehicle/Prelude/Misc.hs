@@ -353,6 +353,17 @@ foldrM1 f (x :| z : xs) = do
   y <- foldrM1 f (z :| xs)
   f x y
 
+-- | Inclusive list slice
+slice :: [a] -> Int -> Int -> [a]
+slice xs from to = take (to - from + 1) (drop from xs)
+
+mapHead :: (a -> a) -> NonEmpty a -> NonEmpty a
+mapHead f (x :| xs) = f x :| xs
+
+mapTail :: (a -> a) -> NonEmpty a -> NonEmpty a
+mapTail f (x :| []) = f x :| []
+mapTail f (x :| (y : ys)) = x :| (NonEmpty.toList $ mapTail f (y :| ys))
+
 --------------------------------------------------------------------------------
 -- Constants
 

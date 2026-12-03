@@ -21,8 +21,8 @@ import Language.LSP.Protocol.Types as Lsp
     pattern InL,
   )
 import Language.LSP.Server qualified as Lsp
-import Vehicle.LSP.SemanticTokens (collectSemanticTokens)
 import Vehicle.LSP.State (MonadVehicleLsp, Server, fileUpdated)
+import Vehicle.LSP.Tokens (collectTokens)
 
 handlers ::
   forall m.
@@ -85,7 +85,7 @@ handlers logger server clientCapabilities =
       case mFilePath of
         Nothing -> respondWithError "File not found"
         Just filePath -> do
-          toks <- collectSemanticTokens logger filePath
+          toks <- collectTokens logger filePath
           case toks of
             Left errorMessage -> respondWithError errorMessage
             Right tokens -> responder $ Right $ InL tokens

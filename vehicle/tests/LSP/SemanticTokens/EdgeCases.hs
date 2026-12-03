@@ -1,7 +1,7 @@
 module SemanticTokens.EdgeCases where
 
 import Language.LSP.Protocol.Types (SemanticTokenTypes (..))
-import SemanticTokens.Common (OverlapMode (..), as, eventually, expectTokens)
+import SemanticTokens.Common (OverlapMode (..), as, expectTokens)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (testCase)
 
@@ -22,7 +22,7 @@ test_tokenEdgeCases =
             " ",
             "Nat" `as` (SemanticTokenTypes_Type, []),
             "\n",
-            "choose" `eventually` (SemanticTokenTypes_Function, []),
+            "choose" `as` (SemanticTokenTypes_Function, []),
             " ",
             "condition" `as` (SemanticTokenTypes_Variable, []),
             " = ",
@@ -34,7 +34,7 @@ test_tokenEdgeCases =
             "1" `as` (SemanticTokenTypes_Number, []),
             "]" `as` (SemanticTokenTypes_Operator, []),
             " ",
-            "in" `eventually` (SemanticTokenTypes_Keyword, []),
+            "in" `as` (SemanticTokenTypes_Keyword, []),
             "\n  ",
             "if" `as` (SemanticTokenTypes_Keyword, []),
             " ",
@@ -71,7 +71,7 @@ test_tokenEdgeCases =
             " ",
             "t" `as` (SemanticTokenTypes_Type, []),
             "\n",
-            "identity1" `eventually` (SemanticTokenTypes_Function, []),
+            "identity1" `as` (SemanticTokenTypes_Function, []),
             " {",
             "t" `as` (SemanticTokenTypes_Type, []),
             "} ",
@@ -97,12 +97,50 @@ test_tokenEdgeCases =
             " ",
             "t" `as` (SemanticTokenTypes_Type, []),
             "\n",
-            "identity2" `eventually` (SemanticTokenTypes_Function, []),
+            "identity2" `as` (SemanticTokenTypes_Function, []),
             " ",
             "x" `as` (SemanticTokenTypes_Variable, []),
             " = ",
             "x" `as` (SemanticTokenTypes_Variable, []),
             "\n"
           ]
-          AllowLaxOverlaps
+          AllowLaxOverlaps,
+      testCase "search tokens" $
+        expectTokens
+          [ "f" `as` (SemanticTokenTypes_Variable, []),
+            " =\n  ",
+            "let" `as` (SemanticTokenTypes_Keyword, []),
+            " ",
+            "l" `as` (SemanticTokenTypes_Variable, []),
+            " = ",
+            "[" `as` (SemanticTokenTypes_Operator, []),
+            "5" `as` (SemanticTokenTypes_Number, []),
+            "]" `as` (SemanticTokenTypes_Operator, []),
+            " ",
+            "in" `as` (SemanticTokenTypes_Keyword, []),
+            "\n  (",
+            "forall" `as` (SemanticTokenTypes_Keyword, []),
+            " ",
+            "y" `as` (SemanticTokenTypes_Variable, []),
+            " ",
+            "in" `as` (SemanticTokenTypes_Keyword, []),
+            " ",
+            "l" `as` (SemanticTokenTypes_Variable, []),
+            " . ",
+            "True" `as` (SemanticTokenTypes_Keyword, []),
+            ") ",
+            "and" `as` (SemanticTokenTypes_Keyword, []),
+            " (",
+            "exists" `as` (SemanticTokenTypes_Keyword, []),
+            " ",
+            "y" `as` (SemanticTokenTypes_Variable, []),
+            " ",
+            "in" `as` (SemanticTokenTypes_Keyword, []),
+            " ",
+            "l" `as` (SemanticTokenTypes_Variable, []),
+            " . ",
+            "True" `as` (SemanticTokenTypes_Keyword, []),
+            ")\n"
+          ]
+          NoOverlaps
     ]

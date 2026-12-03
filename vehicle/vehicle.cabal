@@ -307,12 +307,12 @@ library
     Vehicle.LSP.Config
     Vehicle.LSP.Handlers
     Vehicle.LSP.Monad
-    Vehicle.LSP.SemanticTokens
-    Vehicle.LSP.SemanticTokens.Comments
-    Vehicle.LSP.SemanticTokens.Common
-    Vehicle.LSP.SemanticTokens.Semantic
-    Vehicle.LSP.SemanticTokens.Syntax
     Vehicle.LSP.State
+    Vehicle.LSP.Tokens
+    Vehicle.LSP.Tokens.Comments
+    Vehicle.LSP.Tokens.Common
+    Vehicle.LSP.Tokens.Semantic
+    Vehicle.LSP.Tokens.Syntax
     Vehicle.Prelude.Error
     Vehicle.Prelude.IO
     Vehicle.Prelude.Logging.Class
