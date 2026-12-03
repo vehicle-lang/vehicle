@@ -8,7 +8,6 @@ where
 import Control.Exception
 import Control.Monad.IO.Class (MonadIO (..))
 import Control.Monad.IO.Unlift (MonadUnliftIO (..))
-import Data.Text (Text)
 import Data.Text qualified as T
 import Text.Regex.TDFA
 import Vehicle.Prelude
@@ -26,7 +25,7 @@ safeParseSpecification filePath = do
     Left (ReadSpecificationException e) -> return $ Left ([], T.unpack e)
     Right moduleText -> safeParseSpecificationFromText moduleText
 
-safeParseSpecificationFromText :: (MonadIO m) => Text -> m (Either ParseSpecificationError Module)
+safeParseSpecificationFromText :: (MonadIO m) => ModuleText -> m (Either ParseSpecificationError Module)
 safeParseSpecificationFromText moduleText = do
   result <- liftIO $ try $ evaluate $ parseExternalModule moduleText
   case result of
