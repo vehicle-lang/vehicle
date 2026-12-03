@@ -1,6 +1,6 @@
 module Vehicle.LSP.Common
   ( ParseSpecificationError,
-    safeParseSpecification,
+    safeParseModule,
     safeInvokeAction,
   )
 where
@@ -18,8 +18,8 @@ type ParseSpecificationError = (Maybe Provenance, String)
 safeInvokeAction :: (MonadReadSpecification m, MonadUnliftIO m) => FilePath -> m a -> m (Either ParseSpecificationError a)
 safeInvokeAction filePath action = translateErrorCall filePath <$> (withRunInIO $ \runInIO -> try $ runInIO $ action)
 
-safeParseSpecification :: (MonadReadSpecification m, MonadUnliftIO m) => FilePath -> m (Either ParseSpecificationError (ModuleText, Module))
-safeParseSpecification filePath = do
+safeParseModule :: (MonadReadSpecification m, MonadUnliftIO m) => FilePath -> m (Either ParseSpecificationError (ModuleText, Module))
+safeParseModule filePath = do
   res <- safeInvokeAction filePath $ do
     moduleText <- readSpecification filePath
     result <- translateErrorCall filePath <$> (liftIO $ try $ evaluate $ parseExternalModule moduleText)

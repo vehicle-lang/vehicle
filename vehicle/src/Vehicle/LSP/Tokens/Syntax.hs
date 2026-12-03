@@ -55,7 +55,7 @@ type SyntaxTokensResult =
 -- | Collect tokens from static syntax constructs (i.e. those that don't require semantic info to identify).
 collectSyntaxTokens :: (MonadReadSpecification m, MonadUnliftIO m) => FilePath -> m (Maybe SyntaxTokensResult)
 collectSyntaxTokens filePath = do
-  result <- safeParseSpecification filePath
+  result <- safeParseModule filePath
   case result of
     Left _ -> return Nothing
     Right (moduleText, modul) -> do
