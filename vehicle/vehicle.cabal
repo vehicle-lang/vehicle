@@ -459,6 +459,7 @@ test-suite lsp-tests
   main-is:            Main.hs
   hs-source-dirs:     tests/LSP
   other-modules:
+    Diagnostics.Editing
     SemanticTokens.Binders
     SemanticTokens.Comments
     SemanticTokens.Common
@@ -479,5 +480,6 @@ test-suite lsp-tests
     , tasty
     , tasty-hunit
     , temporary
+    , text
 
   build-tool-depends: vehicle:vehicle
