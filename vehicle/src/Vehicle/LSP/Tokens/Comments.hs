@@ -1,4 +1,4 @@
-module Vehicle.LSP.SemanticTokens.Comments
+module Vehicle.LSP.Tokens.Comments
   ( collectCommentsTokens,
   )
 where
@@ -9,7 +9,7 @@ import Language.LSP.Protocol.Types as Lsp
   ( SemanticTokenAbsolute (..),
     SemanticTokenTypes (..),
   )
-import Vehicle.LSP.SemanticTokens.Common (IntermediateSemTok)
+import Vehicle.LSP.Tokens.Common (IntermediateSemTok)
 import Vehicle.Prelude
   ( Position (..),
     Provenance (..),
@@ -52,7 +52,7 @@ collectCommentsTokensFromModuleText moduleText = map makeToken commentProvs
 -- LSP uses 0-based lines and columns too.
 type CommentProvenance = FilePath -> Provenance
 
--- | See `CommentProvenance` -- we don't use Vehicle.LSP.SemanticTokens.Internal.mkTok
+-- | See `CommentProvenance` -- we don't use Vehicle.LSP.Tokens.Internal.mkTok
 -- because it assumes 1-based lines and columns.
 makeToken :: CommentProvenance -> IntermediateSemTok
 makeToken commentProv =

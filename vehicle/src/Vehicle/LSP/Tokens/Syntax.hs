@@ -1,7 +1,8 @@
 {-# LANGUAGE CPP #-}
 
-module Vehicle.LSP.SemanticTokens.Syntax
+module Vehicle.LSP.Tokens.Syntax
   ( collectSyntaxTokens,
+    SyntaxTokensResult,
   )
 where
 
@@ -11,8 +12,10 @@ import Control.Applicative (liftA2)
 
 import Control.Lens (uncons, unsnoc, (^.))
 import Control.Monad.Writer
+import Data.List (singleton)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
+import Data.Map qualified as Map
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -29,7 +32,7 @@ import Vehicle.Data.AST.Provenance
     tkProvenance,
     zeroBasedToOneBased,
   )
-import Vehicle.LSP.SemanticTokens.Common (IntermediateSemTok, LspErrorMessage, TokenClass, mkTokPure)
+import Vehicle.LSP.Tokens.Common
 import Vehicle.Prelude
   ( mapHead,
     mapTail,
@@ -43,16 +46,27 @@ import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification, readSpecifi
 --------------------------------------------------------------------------------
 -- API
 
+type SyntaxTokensResult =
+  ( [SemanticTokenAbsolute],
+    DeclHeadMap
+  )
+
 -- | Collect tokens from static syntax constructs (i.e. those that don't require semantic info to identify).
-collectSyntaxTokens :: (MonadReadSpecification m) => FilePath -> m (Either LspErrorMessage [SemanticTokenAbsolute])
+collectSyntaxTokens :: (MonadReadSpecification m) => FilePath -> m (Either LspErrorMessage SyntaxTokensResult)
 collectSyntaxTokens filePath = do
   moduleText <- readSpecification filePath
   case parseExternalModule moduleText of
     Left err -> return $ Left (T.pack err)
     Right modul -> do
-      (maybeToks, searchTokenRanges) <- runWriterT $ collect modul
+      (maybeToks, (searchTokenRanges, declMapEntries)) <- runWriterT $ collect modul
       let searchToks = map (findSearchToken moduleText) searchTokenRanges
-      return $ Right $ removeFakeToks $ catMaybes $ (maybeToks ++ searchToks)
+      let allToks = removeFakeToks $ catMaybes $ (maybeToks ++ searchToks)
+
+      let declMap =
+            Map.fromListWith (++) $
+              map (\(name, tkProv) -> (name, [tkProv filePath])) declMapEntries
+
+      return $ Right (allToks, declMap)
 
 --------------------------------------------------------------------------------
 -- Token creation
@@ -125,8 +139,6 @@ data SearchDirection
   | Backwards
   deriving stock (Show)
 
-type MonadTokenCollection m = MonadWriter [SearchTokenRange] m
-
 fakeTokenIdentifier :: Text
 fakeTokenIdentifier = "__FAKE_TOK__"
 
@@ -141,6 +153,22 @@ removeFakeToks = filter $ \tok ->
 
 --------------------------------------------------------------------------------
 -- Token collection
+
+type MonadTokenCollection m =
+  MonadWriter
+    ( [SearchTokenRange], -- search tokens
+      [(Text, TokenProvenance)] -- decl heads
+    )
+    m
+
+tellSearchToken :: (MonadTokenCollection m) => [SearchTokenRange] -> m ()
+tellSearchToken x = tell (x, [])
+
+tellDeclHead :: (MonadTokenCollection m) => [(Text, TokenProvenance)] -> m ()
+tellDeclHead x = tell ([], x)
+
+tellDeclHeadToken :: (MonadTokenCollection m) => Name -> m ()
+tellDeclHeadToken tk = tellDeclHead [(tkSymbol tk, tkProvenance tk)]
 
 class TokenCollectable a where
   collect :: (MonadTokenCollection m) => a -> m [IntermediateSemTok]
@@ -187,6 +215,9 @@ instance TokenCollectable RecordFieldDef where
 instance TokenCollectable DeclAnnOption where
   collect = collectSyntaxTokensFromDeclAnnOpt
 
+instance TokenCollectable Name where
+  collect = return . singleton . mkFakeTok
+
 (<:>) :: (Monad m) => a -> m [a] -> m [a]
 x <:> mxs = do
   xs <- mxs
@@ -216,17 +247,24 @@ collectSyntaxTokensFromDecl = \case
           DeclAnnWithOpts opts -> collectMany opts
           DeclAnnWithoutOpts -> return []
     annTok <:> optToks
-  DefType tk _name binders expr ->
+  DefType tk name binders expr -> do
+    tellDeclHeadToken name
     mkKeywordTok tk
       <:> collectMany binders
       <++> collect expr
-  DefFunType _name tkElemOf expr ->
+      <++> collect name
+  DefFunType name tkElemOf expr -> do
+    tellDeclHeadToken name
     mkElemOfTok tkElemOf
       <:> collect expr
-  DefFunExpr _name binders expr ->
+      <++> collect name
+  DefFunExpr name binders expr -> do
+    tellDeclHeadToken name
     collectMany binders
       <++> collect expr
-  DefRecord tkRecord _name binders tkWhere fields supports -> do
+      <++> collect name
+  DefRecord tkRecord name binders tkWhere fields supports -> do
+    tellDeclHeadToken name
     let supportsToks = return $ case supports of
           NoSupports -> []
           -- TODO: This maybe should be the responsibility of the semantic pass?
@@ -236,11 +274,13 @@ collectSyntaxTokensFromDecl = \case
       <:> collectMany binders
       <++> collectMany fields
       <++> supportsToks
+      <++> collect name
 
 collectSyntaxTokensFromRecordFieldDef :: (MonadTokenCollection m) => RecordFieldDef -> m [IntermediateSemTok]
-collectSyntaxTokensFromRecordFieldDef (FieldDef _ tk expr) =
+collectSyntaxTokensFromRecordFieldDef (FieldDef name tk expr) =
   mkElemOfTok tk
     <:> collect expr
+    <++> collect name
 
 collectSyntaxTokensFromExpr :: (MonadTokenCollection m) => Expr -> m [IntermediateSemTok]
 collectSyntaxTokensFromExpr = \case
@@ -271,7 +311,7 @@ collectSyntaxTokensFromExpr = \case
     collectMany recordFieldAssigns
   RecordAcc e _fieldAccess ->
     collect e
-  Var name -> return [mkFakeTok name]
+  Var name -> collect name
   Literal lit -> collect lit
   Hole holeToken -> return [mkTokFrom holeToken (SemanticTokenTypes_Macro, [])]
   Foreach tk binders e ->
@@ -462,17 +502,18 @@ collectSyntaxTokensFromBasicBinder :: (MonadTokenCollection m) => BasicBinder ->
 collectSyntaxTokensFromBasicBinder binder =
   mkElemOfTok tk
     <:> collect expr
+    <++> collectMany names
   where
-    (tk, expr) = case binder of
-      ExplicitBinder _ _ t e -> (t, e)
-      ImplicitBinder _ _ t e -> (t, e)
-      InstanceBinder _ _ t e -> (t, e)
+    (tk, expr, names) = case binder of
+      ExplicitBinder _ ns t e -> (t, e, ns)
+      ImplicitBinder _ ns t e -> (t, e, ns)
+      InstanceBinder _ ns t e -> (t, e, ns)
 
 collectSyntaxTokensFromNameBinder :: (MonadTokenCollection m) => NameBinder -> m [IntermediateSemTok]
 collectSyntaxTokensFromNameBinder = \case
-  ExplicitNameBinder n -> return [mkFakeTok n]
-  ImplicitNameBinder _ n -> return [mkFakeTok n]
-  InstanceNameBinder _ n -> return [mkFakeTok n]
+  ExplicitNameBinder n -> collect n
+  ImplicitNameBinder _ n -> collect n
+  InstanceNameBinder _ n -> collect n
   BasicNameBinder b -> collect b
 
 collectSyntaxTokensFromTypeBinder :: (MonadTokenCollection m) => TypeBinder -> m [IntermediateSemTok]
@@ -507,17 +548,18 @@ collectSyntaxTokensFromLiteral lit = case lit of
   InfLiteral inf -> return [mkKeywordTok inf]
 
 collectSyntaxTokensFromRecordFieldAssign :: (MonadTokenCollection m) => RecordFieldAssign -> m [IntermediateSemTok]
-collectSyntaxTokensFromRecordFieldAssign (FieldAssign _name expr) = collect expr
+collectSyntaxTokensFromRecordFieldAssign (FieldAssign name expr) =
+  collect expr
+    <++> collect name
 
 collectSyntaxTokensFromDeclAnnOpt :: (MonadTokenCollection m) => DeclAnnOption -> m [IntermediateSemTok]
 collectSyntaxTokensFromDeclAnnOpt = \case
   -- TODO: Need to deal with annotations containing names/exprs during semantic pass,
   -- but NameAnnOption and TypeAnnOption currently never make it to the desugared AST.
   -- (See: `Vehicle.Compile.Sugar.Desugar.parseAnnotation`)
-  NameAnnOption tk _name ->
-    return
-      [ mkTokFrom tk (SemanticTokenTypes_Parameter, [])
-      ]
+  NameAnnOption tk name ->
+    mkTokFrom tk (SemanticTokenTypes_Parameter, [])
+      <:> collect name
   InferAnnOption tk b ->
     return
       [ mkTokFrom tk (SemanticTokenTypes_Parameter, []),
@@ -605,7 +647,7 @@ mkSearchToken s cls beforeToks afterToks =
     (befores, []) -> go Forwards (maximum befores) endOfFile
     (befores, afters) -> go Forwards (maximum befores) (minimum afters)
   where
-    go d b a = tell [SearchToken s cls (Range b a) d]
+    go d b a = tellSearchToken [SearchToken s cls (Range b a) d]
 
     beforePositions = map endPosFromSemTok $ catMaybes beforeToks
     afterPositions = map startPosFromSemTok $ catMaybes afterToks
