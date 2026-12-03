@@ -6,6 +6,7 @@ where
 
 import Control.Exception
 import Control.Monad.IO.Class (MonadIO (..))
+import Control.Monad.IO.Unlift (MonadUnliftIO (..))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Text.Regex.TDFA
@@ -14,12 +15,13 @@ import Vehicle.Syntax.External.Abs (Module)
 import Vehicle.Syntax.Parse (parseExternalModule)
 import Vehicle.Verify.Specification.IO.Read
 
-safeParseSpecification :: (MonadReadSpecification m, MonadIO m) => FilePath -> m (Either ([Position], String) Module)
+safeParseSpecification :: (MonadReadSpecification m, MonadUnliftIO m) => FilePath -> m (Either ([Position], String) Module)
 safeParseSpecification filePath = do
-  -- `try` only works in `IO`, but `readSpecification` must be invoked outside of `IO`,
-  -- otherwise it will try to read files from disk instead of VFS.
-  moduleText <- readSpecification filePath
-  safeParseSpecificationFromText moduleText
+  -- Ensure we run `readSpecification` in `m` (not in `IO`) so it reads from the VFS
+  readResult <- withRunInIO $ \runInIO -> try $ runInIO $ readSpecification filePath
+  case readResult of
+    Left (ReadSpecificationException e) -> return $ Left ([], T.unpack e)
+    Right moduleText -> safeParseSpecificationFromText moduleText
 
 safeParseSpecificationFromText :: (MonadIO m) => Text -> m (Either ([Position], String) Module)
 safeParseSpecificationFromText moduleText = do

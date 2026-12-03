@@ -3,6 +3,7 @@ module Vehicle.LSP.Diagnostics
   )
 where
 
+import Control.Monad.IO.Unlift (MonadUnliftIO)
 import Data.List.NonEmpty qualified as NonEmpty
 import Language.LSP.Protocol.Types
   ( Diagnostic (..),
@@ -17,7 +18,7 @@ import Language.LSP.Protocol.Types qualified as Lsp
     Range (..),
   )
 import Vehicle.Compile.Error (FrontendError (..), ParseError (..), VehicleError, provenance)
-import Vehicle.Compile.Prelude (MonadStdIO, userModulePath)
+import Vehicle.Compile.Prelude (userModulePath)
 import Vehicle.Compile.Print.Error
 import Vehicle.Data.AST.Provenance
 import Vehicle.LSP.Common
@@ -26,7 +27,7 @@ import Vehicle.Prelude.Prettyprinter
 import Vehicle.TypeCheck (loadUserSpecification)
 import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
 
-generateDiagnostics :: (MonadReadSpecification m, MonadStdIO m) => NormalizedUri -> m [Diagnostic]
+generateDiagnostics :: (MonadReadSpecification m, MonadUnliftIO m) => NormalizedUri -> m [Diagnostic]
 generateDiagnostics uri = do
   case maybeFilePath of
     Nothing ->
