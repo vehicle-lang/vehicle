@@ -43,7 +43,7 @@ test_diagnosticsEditing =
 
             -- identity : {t : Type -> t -> t
             editLine0 doc (20, 21) ""
-            expectDiagnostics [(range 31 32, "Error in file 'test.vcl' at Line 1, Columns 32-33: syntax error")]
+            expectDiagnostics [(range 31 32, "Error: syntax error")]
 
             -- identity : {t : Type) -> t -> t
             editLine0 doc (20, 20) ")"

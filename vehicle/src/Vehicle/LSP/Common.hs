@@ -2,12 +2,14 @@ module Vehicle.LSP.Common
   ( ParseSpecificationError,
     safeParseModule,
     safeInvokeAction,
+    extractBNFCErrorProvenance,
   )
 where
 
 import Control.Exception
 import Control.Monad.IO.Unlift (MonadUnliftIO (..))
 import Control.Monad.Trans (liftIO)
+import Text.Regex.TDFA
 import Vehicle.Prelude
 import Vehicle.Syntax.External.Abs (Module)
 import Vehicle.Syntax.Parse (parseExternalModule)
@@ -47,3 +49,22 @@ translateErrorCall ::
   Either ErrorCall a ->
   Either ParseSpecificationError a
 translateErrorCall = translateError (\(ErrorCall e) -> e)
+
+-- | The location of a BNFC error is buried in the error text by the upstream parser.
+-- We try our best here to pull it back out with regex.
+extractBNFCErrorProvenance :: FilePath -> String -> Maybe Provenance
+extractBNFCErrorProvenance moduleFile str = mkProv <$> findPosition matches
+  where
+    mkProv :: Position -> Provenance
+    mkProv pos = Provenance (expandRange (0, 1) $ Range pos pos) moduleFile
+
+    matches :: [[String]]
+    matches = str =~ posRegex
+
+    posRegex :: String
+    posRegex = "line ([0-9]+), column ([0-9]+)"
+
+    findPosition :: [[String]] -> Maybe Position
+    findPosition ((_ : l : c : _) : _) = Just $ Position (read l) (read c)
+    findPosition (_ : rest) = findPosition rest
+    findPosition [] = Nothing

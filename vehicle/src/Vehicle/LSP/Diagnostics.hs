@@ -17,11 +17,11 @@ import Language.LSP.Protocol.Types qualified as Lsp
   ( Position (..),
     Range (..),
   )
-import Vehicle.Compile.Error (FrontendError (..), ParseError (..), VehicleError, provenance)
-import Vehicle.Compile.Prelude (userModulePath)
+import Vehicle.Compile.Error
 import Vehicle.Compile.Print.Error
 import Vehicle.Data.AST.Provenance
 import Vehicle.LSP.Common
+import Vehicle.Prelude (userModulePath)
 import Vehicle.Prelude.Logging (runSilentLoggerT)
 import Vehicle.Prelude.Prettyprinter
 import Vehicle.TypeCheck (loadUserSpecification)
@@ -36,7 +36,7 @@ generateDiagnostics uri = do
             formatError $
               ParseError
                 (userModulePath, "unknown")
-                (RawParseError mempty $ "invalid file path: " ++ show uri)
+                (RawParseError $ "invalid file path: " ++ show uri)
         ]
     Just filePath -> do
       parseResult <- safeInvokeAction filePath $ do
@@ -58,7 +58,11 @@ generateDiagnostics uri = do
     diagnosticFromParseError (p, err) = mkDiagnostic p err
 
     errorDiagnostic :: VehicleError -> Diagnostic
-    errorDiagnostic err = mkDiagnostic (provenance err) err
+    errorDiagnostic err = mkDiagnostic prov err
+      where
+        prov = case provenance err of
+          Just p -> Just p
+          Nothing -> extractBNFCErrorProvenance mempty (show $ pretty $ problem err)
 
     mkDiagnostic :: (Pretty a) => Maybe Provenance -> a -> Diagnostic
     mkDiagnostic p err =

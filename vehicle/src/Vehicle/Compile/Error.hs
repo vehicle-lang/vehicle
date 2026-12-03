@@ -74,7 +74,7 @@ type MonadBackend m =
 
 -- | Errors thrown during parsing
 data ParseError
-  = RawParseError (Maybe Provenance) String
+  = RawParseError String
   | FunctionWithMismatchedNames Provenance Identifier Identifier
   | -- Annotations
     UnannotatedAbstractDef Provenance Identifier

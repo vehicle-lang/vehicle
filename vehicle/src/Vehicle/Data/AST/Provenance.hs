@@ -5,7 +5,6 @@ module Vehicle.Data.AST.Provenance
     HasProvenance (..),
     expandProvenance,
     expandRange,
-    extractBNFCErrorProvenance,
     fillInProvenance,
     Position (..),
     Range (..),
@@ -24,7 +23,6 @@ import Data.Serialize (Serialize)
 import GHC.Generics (Generic (..))
 import Prettyprinter (Pretty (..), squotes, (<+>))
 import System.FilePath (takeFileName)
-import Text.Regex.TDFA
 import Vehicle.Prelude.Misc (unzipF)
 import Vehicle.Syntax.Token
 
@@ -175,25 +173,6 @@ expandProvenance w (Provenance range o) = Provenance (expandRange w range) o
 
 isInSameFile :: Provenance -> Provenance -> Bool
 isInSameFile p1 p2 = file p1 == file p2
-
--- | The location of a BNFC error is buried in the error text by the upstream parser.
--- We try our best here to pull it back out with regex.
-extractBNFCErrorProvenance :: FilePath -> String -> Maybe Provenance
-extractBNFCErrorProvenance moduleFile str = mkProv <$> findPosition matches
-  where
-    mkProv :: Position -> Provenance
-    mkProv pos = Provenance (expandRange (0, 1) $ Range pos pos) moduleFile
-
-    matches :: [[String]]
-    matches = str =~ posRegex
-
-    posRegex :: String
-    posRegex = "line ([0-9]+), column ([0-9]+)"
-
-    findPosition :: [[String]] -> Maybe Position
-    findPosition ((_ : l : c : _) : _) = Just $ Position (read l) (read c)
-    findPosition (_ : rest) = findPosition rest
-    findPosition [] = Nothing
 
 --------------------------------------------------------------------------------
 -- Type-classes

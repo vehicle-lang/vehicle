@@ -1,15 +1,7 @@
 [
   {
     "tag": "VehicleUserError",
-    "provenance": {
-      "tag": "Provenance",
-      "contents": [
-        6,
-        23,
-        6,
-        24
-      ]
-    },
+    "provenance": null,
     "problem": "syntax error at line 6, column 23 before `;'",
     "fix": null
   }
