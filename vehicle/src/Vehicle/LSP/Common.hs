@@ -1,5 +1,6 @@
 module Vehicle.LSP.Common
-  ( safeParseSpecification,
+  ( ParseSpecificationError,
+    safeParseSpecification,
     safeParseSpecificationFromText,
   )
 where
@@ -15,7 +16,9 @@ import Vehicle.Syntax.External.Abs (Module)
 import Vehicle.Syntax.Parse (parseExternalModule)
 import Vehicle.Verify.Specification.IO.Read
 
-safeParseSpecification :: (MonadReadSpecification m, MonadUnliftIO m) => FilePath -> m (Either ([Position], String) Module)
+type ParseSpecificationError = ([Position], String)
+
+safeParseSpecification :: (MonadReadSpecification m, MonadUnliftIO m) => FilePath -> m (Either ParseSpecificationError Module)
 safeParseSpecification filePath = do
   -- Ensure we run `readSpecification` in `m` (not in `IO`) so it reads from the VFS
   readResult <- withRunInIO $ \runInIO -> try $ runInIO $ readSpecification filePath
@@ -23,7 +26,7 @@ safeParseSpecification filePath = do
     Left (ReadSpecificationException e) -> return $ Left ([], T.unpack e)
     Right moduleText -> safeParseSpecificationFromText moduleText
 
-safeParseSpecificationFromText :: (MonadIO m) => Text -> m (Either ([Position], String) Module)
+safeParseSpecificationFromText :: (MonadIO m) => Text -> m (Either ParseSpecificationError Module)
 safeParseSpecificationFromText moduleText = do
   result <- liftIO $ try $ evaluate $ parseExternalModule moduleText
   case result of

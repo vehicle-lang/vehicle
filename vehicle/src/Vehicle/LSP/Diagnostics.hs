@@ -55,14 +55,14 @@ generateDiagnostics uri = do
   where
     maybeFilePath = uriToFilePath $ fromNormalizedUri uri
 
-    diagnosticsFromParseError :: ([Position], String) -> [Diagnostic]
-    diagnosticsFromParseError ([], err) = [diagnosticFromParseError (Nothing, err)]
-    diagnosticsFromParseError (ps, err) = fmap (\p -> diagnosticFromParseError (Just p, err)) ps
+    diagnosticsFromParseError :: ParseSpecificationError -> [Diagnostic]
+    diagnosticsFromParseError ([], err) = [diagnosticFromParseError (Position 1 1, err)]
+    diagnosticsFromParseError (ps, err) = fmap (\p -> diagnosticFromParseError (p, err)) ps
 
-    diagnosticFromParseError :: (Maybe Position, String) -> Diagnostic
-    diagnosticFromParseError (maybePos, err) =
+    diagnosticFromParseError :: (Position, String) -> Diagnostic
+    diagnosticFromParseError (pos, err) =
       Diagnostic
-        { _range = maybe defaultRange mkSingleCharRange maybePos,
+        { _range = mkSingleCharRange pos,
           _severity = Just DiagnosticSeverity_Error,
           _code = Nothing,
           _codeDescription = Nothing,
