@@ -208,6 +208,7 @@ typeStandardFunction f = case f of
   Pow PowRatTensor -> typeOfPowRatTensor
   Log LogRatTensor -> typeOfGenericGradOp1
   Exp ExpRatTensor -> typeOfGenericGradOp1
+  Differentiate -> typeOfLossDifferentiate
   ReduceAddRatTensor -> typeOfReductionGradOp1
   ReduceMulRatTensor -> typeOfReductionGradOp1
   ReduceMinRatTensor -> typeOfReductionGradOp1
@@ -245,6 +246,18 @@ typeStandardFunction f = case f of
   AppendList -> typeOfBuiltinFunction f
   where
     removed = developerError $ pretty f <+> "should have been removed prior to loss type-checking"
+
+typeOfLossDifferentiate :: DSLExpr (LossBuiltin mode)
+typeOfLossDifferentiate =
+  forAllGradients $ \gIn ->
+    forAllGradients $ \gOut ->
+      forAllDim Irrelevant $ \n ->
+        forAllDim Irrelevant $ \m ->
+          let input = tTensor (tRat .@@ [gIn]) (dimCons n dimNil)
+              output = tTensor (tRat .@@ [gOut]) (dimCons m dimNil)
+              jacobianEntry = input ~> tTensor (tRat .@@ [gOut]) dimNil
+              jacobianShape = dimCons m (dimCons n dimNil)
+           in (input ~> output) ~> tTensor jacobianEntry jacobianShape
 
 typeOfStackRatTensor :: DSLExpr (LossBuiltin mode)
 typeOfStackRatTensor =
@@ -462,6 +475,7 @@ convertToLossBuiltins decl = do
             Max MaxRatTensor -> convertTo 3 (StandardBuiltinFunction f)
             Pow PowRatTensor -> convertTo 1 (StandardBuiltinFunction f)
             Exp ExpRatTensor -> convertTo 1 (StandardBuiltinFunction f)
+            Differentiate -> convertTo 2 (StandardBuiltinFunction f)
             Log LogRatTensor -> convertTo 1 (StandardBuiltinFunction f)
             ReduceAddRatTensor -> convertTo 1 (StandardBuiltinFunction f)
             ReduceMulRatTensor -> convertTo 1 (StandardBuiltinFunction f)
