@@ -15,7 +15,7 @@ import System.FilePath ((<.>), (</>))
 import Vehicle.Compile.Resource
 import Vehicle.Data.Assertion (InequalityRelation (..), Relation (..))
 import Vehicle.Data.Builtin.Core
-import Vehicle.Data.Tensor (RatTensor, TensorIndices, TensorShape)
+import Vehicle.Data.Tensor (HasShape (..), RatTensor, TensorIndices, TensorShape)
 import Vehicle.Prelude
 
 --------------------------------------------------------------------------------
@@ -33,10 +33,10 @@ data NetworkContextInfo = NetworkContextInfo
 type MetaNetwork = [(Name, NetworkContextInfo, Int)]
 
 inputShape :: NetworkContextInfo -> NetworkModality TensorShape
-inputShape = fmap getIODims . networkInputType . networkType
+inputShape = fmap shapeOf . networkInputType . networkType
 
 outputShape :: NetworkContextInfo -> NetworkModality TensorShape
-outputShape = fmap getIODims . networkOutputType . networkType
+outputShape = fmap shapeOf . networkOutputType . networkType
 
 --------------------------------------------------------------------------------
 -- Queries misc

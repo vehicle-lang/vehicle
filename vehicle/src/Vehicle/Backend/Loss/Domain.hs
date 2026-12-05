@@ -92,18 +92,7 @@ processExpr expr = case expr of
   Hole {} -> unexpectedExprError currentPass "Hole"
   Meta {} -> unexpectedExprError currentPass "Meta"
   Universe {} -> unexpectedExprError currentPass "Universe"
-  (getExpr accessQuantifyRatTensor -> Just (q, QuantifyRatTensorArgs pDims bDims binder body)) -> do
-    boundEnv <- boundContextToEnv <$> getShrunkenContext
-    let vArgs =
-          QuantifyRatTensorArgs
-            { quantifyPointwiseDims = Unforced boundEnv pDims,
-              quantifyBaseDims = Unforced boundEnv bDims,
-              quantifyBinder = fmap (Unforced boundEnv) binder,
-              quantifyBody = Closure boundEnv body
-            }
-    result <- compileQuantifier (provenanceOf expr) (q, vArgs)
-    let mkOr x y = mkExpr accessOrTensor $ TensorOp2Args pDims x y
-    return $ foldr1 mkOr result
+  (getExpr accessQuantifyRatTensor -> Just (q, args)) -> compileTopLevelQuantifier (provenanceOf expr) (q, args)
   Builtin {} -> return expr
   FreeVar {} -> return expr
   BoundVar {} -> return expr
@@ -113,6 +102,24 @@ processExpr expr = case expr of
   Lam p binder body -> Lam p binder <$> addNonTensorBinderToContext binder (processExpr body)
   Record p t fs -> Record p t <$> traverseRecordFields processExpr fs
   RecordProj p t r field -> RecordProj p t <$> processExpr r <*> pure field
+
+compileTopLevelQuantifier ::
+  (MonadDomain m) =>
+  Provenance ->
+  (Quantifier, QuantifyRatTensorArgs (Expr Builtin) (Expr Builtin)) ->
+  m (Expr Builtin)
+compileTopLevelQuantifier p (q, QuantifyRatTensorArgs pDims bDims binder body) = do
+  boundEnv <- boundContextToEnv <$> getShrunkenContext
+  let vArgs =
+        QuantifyRatTensorArgs
+          { quantifyPointwiseDims = Unforced boundEnv pDims,
+            quantifyBaseDims = Unforced boundEnv bDims,
+            quantifyBinder = fmap (Unforced boundEnv) binder,
+            quantifyBody = Closure boundEnv body
+          }
+  result <- compileQuantifier p (q, vArgs)
+  let mkOr x y = mkExpr accessOrTensor $ TensorOp2Args pDims x y
+  return $ foldr1 mkOr result
 
 compileQuantifier ::
   (MonadDomain m) =>
@@ -134,8 +141,8 @@ checkFinalPartitionUnconstrained ::
   Partition ->
   m (Expr Builtin)
 checkFinalPartitionUnconstrained = \case
-  (Nothing, Nothing) -> developerError "Found unexpected trivial partition"
   (Nothing, Just value) -> return value
+  (Nothing, Nothing) -> developerError "Found unexpected trivial partition"
   (Just {}, _) -> developerError "Constraints still unexpected present after compiling top-level quantifier"
 
 compileQuantifierInternal ::
@@ -464,7 +471,7 @@ compileBoolValue value = logEntryAndExit value $ do
     VBoolParameter {} -> unblock forcedValue
     VBoolFoldList {} -> unblock forcedValue
     VBoolIf args -> compileBoolValue =<< unfoldIf args
-    VNot (TensorOp1Args dims xs) -> unblockWith (lowerNot unblockingActions $ TensorOp1Args dims xs) (Forced forcedValue)
+    VNot args -> unblockWith (lowerNot unblockingActions args) (Forced forcedValue)
 
   -- In the case where we only return one partition with no constraints then
   -- we can just return the unnormalised result.

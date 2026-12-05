@@ -89,26 +89,26 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     3,
                                     2
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     2
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             }
                           },

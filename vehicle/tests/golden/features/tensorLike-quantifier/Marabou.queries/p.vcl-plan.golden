@@ -175,41 +175,69 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "RecordIOType",
-                                "contents": {
-                                  "recordTypeIdent": {
+                                "tag": "RecordTensor",
+                                "contents": [
+                                  {
                                     "modulePath": "User",
                                     "identifierName": "Pair"
                                   },
-                                  "recordFields": [
-                                    "a",
-                                    "b"
-                                  ],
-                                  "recordDims": [
-                                    2
-                                  ],
-                                  "baseRecordType": []
-                                }
+                                  [
+                                    [
+                                      "a",
+                                      {
+                                        "tag": "PlainTensor",
+                                        "contents": [
+                                          [],
+                                          []
+                                        ]
+                                      }
+                                    ],
+                                    [
+                                      "b",
+                                      {
+                                        "tag": "PlainTensor",
+                                        "contents": [
+                                          [],
+                                          []
+                                        ]
+                                      }
+                                    ]
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "RecordIOType",
-                                "contents": {
-                                  "recordTypeIdent": {
+                                "tag": "RecordTensor",
+                                "contents": [
+                                  {
                                     "modulePath": "User",
                                     "identifierName": "Pair"
                                   },
-                                  "recordFields": [
-                                    "a",
-                                    "b"
-                                  ],
-                                  "recordDims": [
-                                    2
-                                  ],
-                                  "baseRecordType": []
-                                }
+                                  [
+                                    [
+                                      "a",
+                                      {
+                                        "tag": "PlainTensor",
+                                        "contents": [
+                                          [],
+                                          []
+                                        ]
+                                      }
+                                    ],
+                                    [
+                                      "b",
+                                      {
+                                        "tag": "PlainTensor",
+                                        "contents": [
+                                          [],
+                                          []
+                                        ]
+                                      }
+                                    ]
+                                  ]
+                                ]
                               }
                             }
                           },

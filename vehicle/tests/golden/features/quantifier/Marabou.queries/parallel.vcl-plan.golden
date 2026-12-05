@@ -108,21 +108,21 @@
                                   "networkOutputType": {
                                     "tag": "UniModal",
                                     "contents": {
-                                      "tag": "TensorIOType",
-                                      "contents": {
-                                        "dimensions": [],
-                                        "baseType": []
-                                      }
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        []
+                                      ]
                                     }
                                   },
                                   "networkInputType": {
                                     "tag": "UniModal",
                                     "contents": {
-                                      "tag": "TensorIOType",
-                                      "contents": {
-                                        "dimensions": [],
-                                        "baseType": []
-                                      }
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        []
+                                      ]
                                     }
                                   }
                                 },
@@ -243,21 +243,21 @@
                                   "networkOutputType": {
                                     "tag": "UniModal",
                                     "contents": {
-                                      "tag": "TensorIOType",
-                                      "contents": {
-                                        "dimensions": [],
-                                        "baseType": []
-                                      }
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        []
+                                      ]
                                     }
                                   },
                                   "networkInputType": {
                                     "tag": "UniModal",
                                     "contents": {
-                                      "tag": "TensorIOType",
-                                      "contents": {
-                                        "dimensions": [],
-                                        "baseType": []
-                                      }
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        []
+                                      ]
                                     }
                                   }
                                 },

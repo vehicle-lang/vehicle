@@ -30,7 +30,7 @@ import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error.Property (propertyTraversalErrorDetails)
 import Vehicle.Compile.Print.Error.Typing
-import Vehicle.Compile.Resource (NetworkIOBase (..), NetworkModality (..), NetworkName, NetworkRecordType (..))
+import Vehicle.Compile.Resource (NetworkModality (..), NetworkName, TensorRepresentation (..))
 import Vehicle.Data.Builtin.Linearity
 import Vehicle.Data.Builtin.Polarity
 import Vehicle.Data.Builtin.Standard.Core
@@ -1210,7 +1210,7 @@ data UnboundedInputDescription a = UnboundedInputDescription
 
 describeUnboundedInput :: CompleteNamedBoundCtx -> UnboundedNetworkInput -> UnboundedInputDescription a
 describeUnboundedInput ctx input@UnboundedNetworkInput {..} = case unboundedInputType of
-  UniModal (RecordIOType (NetworkRecordType _ _ _ fieldNames)) -> do
+  UniModal (RecordTensor _ fields) -> do
     -- Internally record inputs are reconstructed from a tensor variable, so
     -- where possible refer to the record by the user's quantified variable.
     let (recordDoc, isVariable) = case inputUserVariables ctx input of
@@ -1218,7 +1218,9 @@ describeUnboundedInput ctx input@UnboundedNetworkInput {..} = case unboundedInpu
           _ -> (valueDoc, valueIsVariable)
     let fieldDoc = \case
           [] -> recordDoc
-          i : is -> parensUnless isVariable recordDoc <> "." <> pretty (fieldNames !! i) <> indicesDoc is
+          i : is -> do
+            let fieldName = fst (NonEmpty.toList fields !! i)
+            parensUnless isVariable recordDoc <> "." <> pretty fieldName <> indicesDoc is
     UnboundedInputDescription
       { applicationDoc = pretty unboundedNetworkName <+> parensUnless isVariable recordDoc,
         inputDoc = recordDoc,

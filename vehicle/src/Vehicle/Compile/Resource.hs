@@ -3,11 +3,38 @@ module Vehicle.Compile.Resource where
 import Control.DeepSeq (NFData)
 import Data.Aeson (ToJSON)
 import Data.Aeson.Types (FromJSON)
+import Data.Bifunctor (Bifunctor (..))
+import Data.List.NonEmpty (NonEmpty)
+import Data.List.NonEmpty qualified as NonEmpty
 import GHC.Generics
 import Prettyprinter
 import Vehicle.Data.Builtin.Core (BuiltinType (..))
-import Vehicle.Data.Tensor (TensorShape)
+import Vehicle.Data.Tensor (HasShape (..), TensorShape)
 import Vehicle.Prelude
+
+--------------------------------------------------------------------------------
+-- Tensor representation
+
+data TensorRepresentation elementType
+  = PlainTensor elementType TensorShape
+  | RecordTensor Identifier (NonEmpty (Name, TensorRepresentation elementType))
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData, ToJSON, FromJSON)
+
+instance HasShape (TensorRepresentation elementType) where
+  shapeOf = \case
+    PlainTensor _ shape -> shape
+    RecordTensor _ fields -> length fields : shapeOf (snd $ NonEmpty.head fields)
+
+instance (Pretty elementType) => Pretty (TensorRepresentation elementType) where
+  pretty = \case
+    PlainTensor t shape -> "Tensor" <+> pretty t <+> pretty shape
+    RecordTensor ident fields ->
+      "Record"
+        <+> pretty ident
+        <+> ":"
+        <> line
+        <> prettyMapEntries (bimap pretty pretty <$> NonEmpty.toList fields)
 
 --------------------------------------------------------------------------------
 -- Parameters
@@ -50,7 +77,7 @@ instance Pretty NetworkType where
   pretty (NetworkType input output) =
     pretty input <+> "->" <+> pretty output
 
-type NetworkIOType = NetworkModality NetworkIOBase
+type NetworkIOType = NetworkModality (TensorRepresentation NetworkBaseType)
 
 data NetworkModality a
   = UniModal a
@@ -89,25 +116,6 @@ data NetworkIOBase
   | RecordIOType NetworkRecordType
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (NFData, ToJSON, FromJSON)
-
-instance Pretty NetworkIOBase where
-  pretty = \case
-    (TensorIOType (NetworkTensorType t dims)) -> "Tensor" <+> pretty t <+> pretty dims
-    (RecordIOType (NetworkRecordType t ident dims fields)) ->
-      "Record"
-        <+> pretty ident
-        <+> ":"
-        <> line
-        <> prettyMapEntries ((,typ) <$> map pretty fields)
-      where
-        typ = case dims of
-          [] -> pretty t
-          [_x] -> pretty t
-          (_x : xs) -> "Tensor" <+> pretty t <+> pretty xs
-
-getIODims :: NetworkIOBase -> TensorShape
-getIODims (TensorIOType (NetworkTensorType _ dims)) = dims
-getIODims (RecordIOType (NetworkRecordType _ _ dims _)) = dims
 
 data NetworkBaseType
   = NetworkRatType

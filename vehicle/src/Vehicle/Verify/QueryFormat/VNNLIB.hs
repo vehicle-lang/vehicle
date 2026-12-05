@@ -4,9 +4,9 @@ import Control.Monad (forM)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Version (Version (..))
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (NetworkModality (..), NetworkType (networkInputType), getIODims, networkOutputType)
+import Vehicle.Compile.Resource (NetworkModality (..), NetworkType (networkInputType), networkOutputType)
 import Vehicle.Data.Bound (BoundedValue (..), Domain (..), LowerBound (..), UpperBound (..))
-import Vehicle.Data.Tensor (TensorShape)
+import Vehicle.Data.Tensor (HasShape (..), TensorShape)
 import Vehicle.Verify.Core
 import Vehicle.Verify.QueryFormat.Core
 import Vehicle.Verify.QueryFormat.Interface
@@ -109,8 +109,8 @@ networkTensor :: Name -> NetworkType -> Int -> InputOrOutput -> (Name, NetworkMo
 networkTensor networkName networkType appIndex inputOrOutput = do
   let name = layoutAsText $ compileNetworkVariableName networkName appIndex inputOrOutput
   case inputOrOutput of
-    Input -> (name, getIODims <$> networkInputType networkType)
-    Output -> (name, getIODims <$> networkOutputType networkType)
+    Input -> (name, shapeOf <$> networkInputType networkType)
+    Output -> (name, shapeOf <$> networkOutputType networkType)
 
 -- | Compile network name. Prefixes an index to all subsequent network applications
 compileNetworkName :: Name -> Int -> Doc a
