@@ -45,12 +45,18 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
+                            "nestedTensorRep": {
                               "tag": "UniModal",
-                              "contents": [
-                                2,
-                                2
-                              ]
+                              "contents": {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
+                                    2,
+                                    2
+                                  ]
+                                ]
+                              }
                             },
                             "nestedStartingVariable": 0
                           },
@@ -61,12 +67,18 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
+                            "nestedTensorRep": {
                               "tag": "UniModal",
-                              "contents": [
-                                2,
-                                2
-                              ]
+                              "contents": {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
+                                    2,
+                                    2
+                                  ]
+                                ]
+                              }
                             },
                             "nestedStartingVariable": 7
                           },
