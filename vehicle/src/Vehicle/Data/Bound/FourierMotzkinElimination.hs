@@ -126,23 +126,23 @@ fourierMotzkinTensorBoundsElimination (fullKnownPrefix, remainingShape) bounds =
     go defaultBound getBound sliceRep sliceTensorBounds = do
       let (sliceBounds, childTensorBounds) = splitTensorBounds sliceTensorBounds
       maybeBounds <- andBoundList (getBound sliceBounds)
-      case (sliceChildren sliceRep, maybeBounds) of
-        _
-          | Map.null childTensorBounds -> case maybeBounds of
-              Just bound -> return bound
-              Nothing -> do
-                let knownPrefix = shapeOf sliceRep
-                let dims = foldr (\d ds -> Forced $ IDimCons (Forced (INatLiteral d)) ds) remainingShape knownPrefix
-                valueToBound (Strict, TensorConstantValue dims defaultBound Nothing)
-        (Just children, _) -> do
-          let goChild (op, childRep) =
-                go defaultBound getBound childRep (Map.findWithDefault emptyBounds op childTensorBounds)
-          childBounds <- traverse goChild children
-          childBound <- stackBounds childBounds
-          case maybeBounds of
-            Nothing -> return childBound
-            Just bound -> andBound bound childBound
-        (Nothing, _) -> developerError $ "malformed tensor prefix" <+> pretty fullKnownPrefix
+      if Map.null childTensorBounds
+        then case maybeBounds of
+          Just bound -> return bound
+          Nothing -> do
+            let knownPrefix = shapeOf sliceRep
+            let dims = foldr (\d ds -> Forced $ IDimCons (Forced (INatLiteral d)) ds) remainingShape knownPrefix
+            valueToBound (Strict, TensorConstantValue dims defaultBound Nothing)
+        else case sliceChildren sliceRep of
+          Just children -> do
+            let goChild (op, childRep) =
+                  go defaultBound getBound childRep (Map.findWithDefault emptyBounds op childTensorBounds)
+            childBounds <- traverse goChild children
+            childBound <- stackBounds childBounds
+            case maybeBounds of
+              Nothing -> return childBound
+              Just bound -> andBound bound childBound
+          Nothing -> developerError $ "malformed tensor prefix" <+> pretty fullKnownPrefix
 
 fourierMotzkinSliceBoundsElimination ::
   (MonadLogger m, MonadReadableNameContext m) =>
