@@ -21,7 +21,7 @@ import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core (lookupNetworkInfo)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (NetworkBaseType, NetworkIOType, NetworkModality (..), NetworkName, NetworkType (..), TensorRepresentation, TensorSlicePath (..), slicePathFromIndices, slicePathToIndices, sliceRepresentation)
+import Vehicle.Compile.Resource (NetworkBaseType, NetworkIOType, NetworkModality (..), NetworkName, NetworkType (..), TensorRepresentation, TensorSlicePath (..), slicePathToIndices, sliceRepresentation)
 import Vehicle.Data.Assertion (NormalisedRelation (..), Relation (..))
 import Vehicle.Data.Bound
 import Vehicle.Data.Bound.FourierMotzkinElimination (fourierMotzkinTensorBoundsEliminationWithErrors)
@@ -196,9 +196,7 @@ lookupInputVarLocation var = do
   return $ case maybeInputVar of
     Nothing -> Nothing
     Just inputVar -> do
-      let rep = lookupInputRepresentation state inputVar
-      let path = slicePathFromIndices rep (findSliceIndices nestedSliceVar var)
-      Just $ SliceLocation inputVar path
+      Just $ SliceLocation inputVar (findSlicePath nestedSliceVar var)
 
 --------------------------------------------------------------------------------
 -- Bound duplication
@@ -288,13 +286,13 @@ propagateBound lookupRep equalities (startLocation, startBounds) =
     step location bounds (location1, location2)
       -- The equality is at the same or a higher dimension than the bound.
       | ops1 `isPrefixOf` ops = do
-          -- The two sides of the equality may have different representations
-          -- (e.g. a record and a tensor of the same shape), so the remainder
-          -- of the path is translated via the underlying tensor indices.
-          let remainingIndices = slicePathToIndices (sliceRepAt location1) (TensorSlicePath (drop (length ops1) ops))
-          let TensorSlicePath remainingOps2 = slicePathFromIndices (sliceRepAt location2) remainingIndices
-          Just (location2 {locationSlicePath = TensorSlicePath (ops2 <> remainingOps2)}, bounds)
-      -- The equality is at a lower dimension than the bound.
+          -- The two sides of an equality have the same type, and therefore the
+          -- same representation, so the rest of the path carries straight over.
+          let remainingOps = drop (length ops1) ops
+          Just (location2 {locationSlicePath = TensorSlicePath (ops2 <> remainingOps)}, bounds)
+      -- The equality is at a lower dimension than the bound. The bound's
+      -- value is a raw tensor, so the remainder of the path must be converted
+      -- into indices into it.
       | ops `isPrefixOf` ops1 = do
           let remainingIndices = slicePathToIndices (sliceRepAt location) (TensorSlicePath (drop (length ops) ops1))
           let newBounds = mapSliceBounds (\t -> foldl at t remainingIndices) bounds

@@ -13,7 +13,7 @@ import Control.Monad.IO.Class
 import Control.Monad.Reader (MonadReader (..))
 import Control.Monad.State.Strict (MonadState (..), MonadTrans (..), StateT (..), evalStateT, gets, mapStateT, modify)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (NetworkModality (..))
+import Vehicle.Compile.Resource (NetworkModality (..), TensorRepresentation (..))
 import Vehicle.Data.Variable.Bound.Context.Name.Class (MonadNameContext (..), MonadReadableNameContext (..), getBinderDepth)
 import Vehicle.Data.Variable.Bound.Context.Tensor.Class
 import Vehicle.Data.Variable.Bound.Context.Tensor.Core
@@ -94,14 +94,14 @@ instance (Monad m) => MonadTensorBoundContext (TensorBoundContextT m) where
 
   addTensorBinderToContextLocally knownShapePrefix binder action =
     TensorBoundContextT $ do
-      localState (appendTensorVariableToNestedCtx (void binder) (UniModal knownShapePrefix)) $
+      localState (appendTensorVariableToNestedCtx (void binder) (UniModal (PlainTensor () knownShapePrefix))) $
         unTensorBoundContextT action
 
-  addTensorBinderToContextPermenantly p name shape = do
+  addTensorBinderToContextPermenantly p name rep = do
     lv <- getBinderDepth
     TensorBoundContextT $ do
-      modify (appendTensorVariableToNestedCtx (mkExplicitBinder () (Just (p, name))) shape)
-      return $ NestedSliceVariable shape (SliceVariable lv)
+      modify (appendTensorVariableToNestedCtx (mkExplicitBinder () (Just (p, name))) rep)
+      return $ NestedSliceVariable rep (SliceVariable lv)
 
 instance (Monad m) => MonadReadableNameContext (TensorBoundContextT m) where
   getNameContext = TensorBoundContextT $ gets $ fmap Just . nestedVariableCtxNames

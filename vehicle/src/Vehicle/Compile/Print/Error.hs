@@ -30,7 +30,7 @@ import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error.Property (propertyTraversalErrorDetails)
 import Vehicle.Compile.Print.Error.Typing
-import Vehicle.Compile.Resource (NetworkModality (..), NetworkName, TensorSlicePath (..))
+import Vehicle.Compile.Resource (NetworkModality (..), NetworkName, TensorRepresentation (..), TensorSlicePath (..))
 import Vehicle.Data.Builtin.Linearity
 import Vehicle.Data.Builtin.Polarity
 import Vehicle.Data.Builtin.Standard.Core
@@ -1209,21 +1209,24 @@ data UnboundedInputDescription a = UnboundedInputDescription
 
 describeUnboundedInput :: CompleteNamedBoundCtx -> UnboundedNetworkInput -> UnboundedInputDescription a
 describeUnboundedInput ctx input@UnboundedNetworkInput {..} = case unboundedInputType of
-  UniModal {} -> do
+  UniModal (RecordTensor {}) -> do
     -- Internally record inputs are reconstructed from a tensor variable, so
     -- where possible refer to the record by the user's quantified variable.
     let (inputDoc, isVariable) = case inputUserVariables ctx input of
           [v] | Just name <- lookupLv ctx v -> (pretty name, True)
           _ -> (valueDoc, valueIsVariable)
-
-    let subinputDoc = \case
-          TensorSlicePath [] -> inputDoc
-          slicePath -> parensUnless isVariable inputDoc <> pretty slicePath
     UnboundedInputDescription
       { applicationDoc = pretty unboundedNetworkName <+> parensUnless isVariable inputDoc,
         inputDoc = inputDoc,
         inputIsVariable = isVariable,
-        missingBoundRows = rowsWith subinputDoc unboundedIndices
+        missingBoundRows = rowsWith (subinputDoc inputDoc isVariable) unboundedIndices
+      }
+  UniModal PlainTensor {} ->
+    UnboundedInputDescription
+      { applicationDoc = prettyFriendly (WithContext (Forced.VFreeVar (Identifier userModulePath unboundedNetworkName) [explicit unboundedInputValue]) ctx),
+        inputDoc = valueDoc,
+        inputIsVariable = valueIsVariable,
+        missingBoundRows = rowsWith (subinputDoc valueDoc valueIsVariable) unboundedIndices
       }
   MultiModal _ -> developerError "MultiModal IO is not implmeneted yet"
   where
@@ -1231,6 +1234,11 @@ describeUnboundedInput ctx input@UnboundedNetworkInput {..} = case unboundedInpu
     valueIsVariable = case unnormalise (boundCtxLv ctx) unboundedInputValue :: Expr Builtin of
       BoundVar {} -> True
       _ -> False
+
+    subinputDoc :: Doc a -> Bool -> TensorSlicePath -> Doc a
+    subinputDoc inputDoc isVariable = \case
+      TensorSlicePath [] -> inputDoc
+      slicePath -> parensUnless isVariable inputDoc <> pretty slicePath
 
     rowsWith :: (TensorSlicePath -> Doc a) -> UnboundedIndices -> [(Doc a, Doc a)]
     rowsWith describeIndices indices =

@@ -29,7 +29,6 @@ import Vehicle.Compile.Normalise.RewriteRules (forceAndRewriteTensor)
 import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly)
-import Vehicle.Compile.Resource (TensorRepresentation (..), slicePathFromIndices)
 import Vehicle.Compile.Unblock (unblockBoolExpr)
 import Vehicle.Data.Assertion (Assertion, NormalisedRelation (..), Relation (..))
 import Vehicle.Data.Bound
@@ -233,7 +232,7 @@ compileConstraints p dims knownShape binder var (maybeConstraints, maybeRemainde
           <> lineIndent remainderDoc
 
     -- Find the bounds on the quantified variable from the constraints
-    disjunctedTensorBounds <- findTensorBounds var knownShape maybeConstraints
+    disjunctedTensorBounds <- findTensorBounds var maybeConstraints
     logDebug MaxDetail $ "number-of-constraint-partitions:" <+> pretty (length disjunctedTensorBounds)
 
     -- For each set of disjuncted bounds create a search expression.
@@ -284,10 +283,9 @@ findTensorBounds ::
   forall m.
   (MonadDomain m) =>
   NestedSliceVariable ->
-  (KnownPrefixOfTensorShape, Thunk Builtin) ->
   Maybe UserVariableConstraintTree ->
   m (DisjunctAll (TensorBounds TensorConstantValue, Maybe UserVariableConstraintTree))
-findTensorBounds parentVar (parentVarShapePrefix, _parentVarRemainingShape) constraints =
+findTensorBounds parentVar constraints =
   go (DisjunctAll [(emptyBounds, constraints)]) parentVar
   where
     go ::
@@ -301,7 +299,7 @@ findTensorBounds parentVar (parentVarShapePrefix, _parentVarRemainingShape) cons
             return $ DisjunctAll [(bounds, Nothing)]
           Just tree -> do
             let tensorVar = TensorVariable $ toSliceVar parentVar
-            let path = slicePathFromIndices (PlainTensor () parentVarShapePrefix) (findSliceIndices parentVar var)
+            let path = findSlicePath parentVar var
             let varInfo = VariableInfo tensorVar path
             disjunctedBoundsAndRemainders <- findAllBounds (findVarBound var varInfo) tree
             let finalBoundsAndRemainders = fmap (first (andBounds bounds)) disjunctedBoundsAndRemainders

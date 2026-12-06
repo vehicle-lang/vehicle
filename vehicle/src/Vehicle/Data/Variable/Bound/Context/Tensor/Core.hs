@@ -5,7 +5,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as Text
 import Vehicle.Compile.Prelude.Utils (getNamedBinderInfo)
-import Vehicle.Compile.Resource (NetworkModality (..))
+import Vehicle.Compile.Resource (NetworkModality (..), TensorRepresentation)
 import Vehicle.Data.Tensor
 import Vehicle.Data.Variable.Bound.Context.Core (GenericBoundCtx, boundCtxLv)
 import Vehicle.Data.Variable.Bound.Context.Generic.Core (BoundCtx)
@@ -95,13 +95,13 @@ appendNonTensorVariableToNestedCtx binder (NestedTensorVariableCtx ctx nameCtx i
 
 appendTensorVariableToNestedCtx ::
   GenericBinder () ->
-  NetworkModality TensorShape ->
+  NetworkModality (TensorRepresentation ()) ->
   NestedTensorVariableCtx ->
   NestedTensorVariableCtx
-appendTensorVariableToNestedCtx binder shape (NestedTensorVariableCtx ctx nameCtx index) = do
-  let var = NestedSliceVariable shape (SliceVariable $ boundCtxLv nameCtx)
+appendTensorVariableToNestedCtx binder rep (NestedTensorVariableCtx ctx nameCtx index) = do
+  let var = NestedSliceVariable rep (SliceVariable $ boundCtxLv nameCtx)
   let newCtx = (binder, Just var) : ctx
-  let newNameCtx = variableNamesForAllSlices (fst $ getNamedBinderInfo binder) shape <> nameCtx
+  let newNameCtx = variableNamesForAllSlices (fst $ getNamedBinderInfo binder) (fmap shapeOf rep) <> nameCtx
   let newIndex = appendToNestedVariableIndex (Just var) index
   NestedTensorVariableCtx newCtx newNameCtx newIndex
 

@@ -18,7 +18,7 @@ import Vehicle.Prelude
 data TensorRepresentation elementType
   = PlainTensor elementType TensorShape
   | RecordTensor Identifier (NonEmpty (Name, TensorRepresentation elementType))
-  deriving stock (Eq, Ord, Show, Generic)
+  deriving stock (Eq, Ord, Show, Generic, Functor)
   deriving anyclass (NFData, ToJSON, FromJSON)
 
 instance HasShape (TensorRepresentation elementType) where
@@ -43,7 +43,7 @@ data TensorSliceOp
 
 instance Pretty TensorSliceOp where
   pretty = \case
-    TensorLookup index -> "[" <> pretty index <> "]"
+    TensorLookup index -> " !" <+> pretty index
     RecordLookup name -> "." <> pretty name
 
 -- | A path into a tensor, with the outermost slice operation first.
@@ -85,17 +85,6 @@ slicePathToIndices rep0 (TensorSlicePath ops0) = go rep0 ops0
     go rep (op : ops) = do
       let (i, childRep) = lookupSliceOp rep op
       i : go childRep ops
-
--- | Converts indices into the underlying tensor into a slice path.
-slicePathFromIndices :: TensorRepresentation a -> TensorIndices -> TensorSlicePath
-slicePathFromIndices rep0 indices0 = TensorSlicePath (go rep0 indices0)
-  where
-    go _ [] = []
-    go rep (i : is) = case rep of
-      PlainTensor {} -> TensorLookup <$> (i : is)
-      RecordTensor _ fields -> case drop i (NonEmpty.toList fields) of
-        (name, fieldRep) : _ -> RecordLookup name : go fieldRep is
-        [] -> developerError $ "Index" <+> pretty i <+> "out of range for record with" <+> pretty (length fields) <+> "fields"
 
 -- | The representation of the slice of a value at the given path.
 sliceRepresentation :: TensorRepresentation a -> TensorSlicePath -> TensorRepresentation a

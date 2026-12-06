@@ -5,6 +5,7 @@ module Vehicle.Verify.Core where
 import Control.DeepSeq (NFData)
 import Data.Aeson (FromJSON, ToJSON (..), genericToJSON)
 import Data.Bifunctor qualified
+import Data.Functor (void)
 import Data.List (intercalate)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
@@ -35,8 +36,13 @@ type MetaNetwork = [(Name, NetworkContextInfo, Int)]
 inputShape :: NetworkContextInfo -> NetworkModality TensorShape
 inputShape = fmap shapeOf . networkInputType . networkType
 
-outputShape :: NetworkContextInfo -> NetworkModality TensorShape
-outputShape = fmap shapeOf . networkOutputType . networkType
+-- | The representation of the network's input, without its element type.
+inputRepresentation :: NetworkContextInfo -> NetworkModality (TensorRepresentation ())
+inputRepresentation = fmap void . networkInputType . networkType
+
+-- | The representation of the network's output, without its element type.
+outputRepresentation :: NetworkContextInfo -> NetworkModality (TensorRepresentation ())
+outputRepresentation = fmap void . networkOutputType . networkType
 
 --------------------------------------------------------------------------------
 -- Queries misc
