@@ -29,6 +29,7 @@ import Vehicle.Compile.Normalise.RewriteRules (forceAndRewriteTensor)
 import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly)
+import Vehicle.Compile.Resource (TensorRepresentation (..), slicePathFromIndices)
 import Vehicle.Compile.Unblock (unblockBoolExpr)
 import Vehicle.Data.Assertion (Assertion, NormalisedRelation (..), Relation (..))
 import Vehicle.Data.Bound
@@ -300,8 +301,8 @@ findTensorBounds parentVar (parentVarShapePrefix, _parentVarRemainingShape) cons
             return $ DisjunctAll [(bounds, Nothing)]
           Just tree -> do
             let tensorVar = TensorVariable $ toSliceVar parentVar
-            let indices = findSliceIndices parentVar var
-            let varInfo = VariableInfo tensorVar parentVarShapePrefix indices
+            let path = slicePathFromIndices (PlainTensor () parentVarShapePrefix) (findSliceIndices parentVar var)
+            let varInfo = VariableInfo tensorVar path
             disjunctedBoundsAndRemainders <- findAllBounds (findVarBound var varInfo) tree
             let finalBoundsAndRemainders = fmap (first (andBounds bounds)) disjunctedBoundsAndRemainders
             case childVariablesOf var of
@@ -320,8 +321,7 @@ findVarBound var VariableInfo {..} (NormalisedRelation rel expr)
   | otherwise = do
       (coef, expr') <- rearrangeExprToSolveFor (toSliceVar var) expr
       boundExpr <- tensorValueLinearExprToValue expr'
-      bounds <- convertToTensorBounds parentShape indices rel coef boundExpr
-      return $ Just bounds
+      return $ Just $ convertToTensorBounds slicePath rel coef boundExpr
 
 tensorValueLinearExprToValue ::
   (MonadNorm Builtin m) =>

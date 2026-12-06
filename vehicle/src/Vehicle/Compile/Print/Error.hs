@@ -18,7 +18,7 @@ import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Proxy (Proxy (..))
 import Data.Set (Set)
 import Data.Set qualified as Set
-import Data.These (these)
+import Data.These (These (..))
 import Prettyprinter (fill, surround)
 import System.FilePath
 import Vehicle.Compile.Error
@@ -30,7 +30,7 @@ import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error.Property (propertyTraversalErrorDetails)
 import Vehicle.Compile.Print.Error.Typing
-import Vehicle.Compile.Resource (NetworkModality (..), NetworkName, TensorRepresentation (..))
+import Vehicle.Compile.Resource (NetworkModality (..), NetworkName, TensorSlicePath (..))
 import Vehicle.Data.Builtin.Linearity
 import Vehicle.Data.Builtin.Polarity
 import Vehicle.Data.Builtin.Standard.Core
@@ -38,7 +38,6 @@ import Vehicle.Data.Builtin.Standard.Normalise ()
 import Vehicle.Data.Code.ForcedValue (Thunk, UnforcedType)
 import Vehicle.Data.Code.ForcedValue qualified as Forced
 import Vehicle.Data.DifferentiableLogic (TensorDifferentiableLogicField (..))
-import Vehicle.Data.Tensor (TensorIndices)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Free.Context (FreeContextT, runFreshFreeContextT)
 
@@ -1210,32 +1209,21 @@ data UnboundedInputDescription a = UnboundedInputDescription
 
 describeUnboundedInput :: CompleteNamedBoundCtx -> UnboundedNetworkInput -> UnboundedInputDescription a
 describeUnboundedInput ctx input@UnboundedNetworkInput {..} = case unboundedInputType of
-  UniModal (RecordTensor _ fields) -> do
+  UniModal {} -> do
     -- Internally record inputs are reconstructed from a tensor variable, so
     -- where possible refer to the record by the user's quantified variable.
-    let (recordDoc, isVariable) = case inputUserVariables ctx input of
+    let (inputDoc, isVariable) = case inputUserVariables ctx input of
           [v] | Just name <- lookupLv ctx v -> (pretty name, True)
           _ -> (valueDoc, valueIsVariable)
-    let fieldDoc = \case
-          [] -> recordDoc
-          i : is -> do
-            let fieldName = fst (NonEmpty.toList fields !! i)
-            parensUnless isVariable recordDoc <> "." <> pretty fieldName <> indicesDoc is
+
+    let subinputDoc = \case
+          TensorSlicePath [] -> inputDoc
+          slicePath -> parensUnless isVariable inputDoc <> pretty slicePath
     UnboundedInputDescription
-      { applicationDoc = pretty unboundedNetworkName <+> parensUnless isVariable recordDoc,
-        inputDoc = recordDoc,
+      { applicationDoc = pretty unboundedNetworkName <+> parensUnless isVariable inputDoc,
+        inputDoc = inputDoc,
         inputIsVariable = isVariable,
-        missingBoundRows = rowsWith fieldDoc
-      }
-  UniModal _ -> do
-    let elementDoc = \case
-          [] -> valueDoc
-          is -> parensUnless valueIsVariable valueDoc <> indicesDoc is
-    UnboundedInputDescription
-      { applicationDoc = prettyFriendly (WithContext (Forced.VFreeVar (Identifier userModulePath unboundedNetworkName) [explicit unboundedInputValue]) ctx),
-        inputDoc = valueDoc,
-        inputIsVariable = valueIsVariable,
-        missingBoundRows = rowsWith elementDoc
+        missingBoundRows = rowsWith subinputDoc unboundedIndices
       }
   MultiModal _ -> developerError "MultiModal IO is not implmeneted yet"
   where
@@ -1244,25 +1232,30 @@ describeUnboundedInput ctx input@UnboundedNetworkInput {..} = case unboundedInpu
       BoundVar {} -> True
       _ -> False
 
-    parensUnless b d = if b then d else parens d
-    indicesDoc is = hcat (fmap (\i -> " !" <+> pretty i) is)
+    rowsWith :: (TensorSlicePath -> Doc a) -> UnboundedIndices -> [(Doc a, Doc a)]
+    rowsWith describeIndices indices =
+      [ (describeIndices slicePath, missingBoundStatus missing)
+        | (slicePath, missing) <-
+            Map.toList $
+              Map.fromListWith
+                combineMissingBounds
+                [ (slicePath, if isLower then This () else That ())
+                  | (slicePath, isLower) <- NonEmpty.toList indices
+                ]
+      ]
 
-    rowsWith describeIndices =
-      [(describeIndices indices, missingBoundStatus missing) | (indices, missing) <- missingBoundsByIndices unboundedIndices]
+    combineMissingBounds (This ()) (That ()) = These () ()
+    combineMissingBounds (That ()) (This ()) = These () ()
+    combineMissingBounds (These () ()) _ = These () ()
+    combineMissingBounds _ (These () ()) = These () ()
+    combineMissingBounds lowerMissing@This {} _ = lowerMissing
+    combineMissingBounds _ upperMissing@That {} = upperMissing
 
--- | Merges the indices missing lower and upper bounds, so that each index
--- appears once along with whether it is missing a lower and/or upper bound.
-missingBoundsByIndices :: UnboundedIndices -> [(TensorIndices, (Bool, Bool))]
-missingBoundsByIndices unbounded = do
-  let (lower, upper) = these (\l -> (NonEmpty.toList l, [])) (\u -> ([], NonEmpty.toList u)) (\l u -> (NonEmpty.toList l, NonEmpty.toList u)) unbounded
-  let entries = [(i, (True, False)) | i <- lower] <> [(i, (False, True)) | i <- upper]
-  Map.toList $ Map.fromListWith (\(l1, u1) (l2, u2) -> (l1 || l2, u1 || u2)) entries
-
-missingBoundStatus :: (Bool, Bool) -> Doc a
+missingBoundStatus :: These () () -> Doc a
 missingBoundStatus = \case
-  (True, True) -> "no lower or upper bound"
-  (True, False) -> "no lower bound"
-  _ -> "no upper bound"
+  These {} -> "no lower or upper bound"
+  This {} -> "no lower bound"
+  That {} -> "no upper bound"
 
 -- | The maximum number of missing bounds to display per network application.
 maxMissingBoundRows :: Int
