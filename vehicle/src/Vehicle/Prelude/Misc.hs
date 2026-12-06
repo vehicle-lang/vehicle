@@ -32,7 +32,6 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
-import Data.These (These (..))
 import GHC.Generics (Generic)
 import Numeric (readFloat, readSigned)
 import System.Console.ANSI
@@ -324,13 +323,6 @@ eitherM :: (a -> m c) -> (b -> m c) -> Either a b -> m c
 eitherM f g = \case
   Left x -> f x
   Right y -> g y
-
-theseErrors :: (a -> b -> c) -> Either e1 a -> Either e2 b -> Either (These e1 e2) c
-theseErrors f v1 v2 = case (v1, v2) of
-  (Left e1, Left e2) -> Left $ These e1 e2
-  (Left e1, Right {}) -> Left $ This e1
-  (Right {}, Left e2) -> Left $ That e2
-  (Right r1, Right r2) -> Right $ f r1 r2
 
 localState :: (MonadState s m) => (s -> s) -> m a -> m a
 localState f action = do

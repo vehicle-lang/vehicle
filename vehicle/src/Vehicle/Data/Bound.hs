@@ -6,17 +6,17 @@ import Data.Aeson (FromJSON, ToJSON)
 import Data.Bifunctor (Bifunctor (..))
 import Data.Foldable (foldrM)
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Set qualified as Set
 import Data.These (These (..))
 import GHC.Generics
-import Vehicle.Compile.Prelude
+import Vehicle.Compile.Resource (TensorSliceOp, TensorSlicePath (..))
 import Vehicle.Data.Assertion
 import Vehicle.Data.Code.LinearExpr
 import Vehicle.Data.Hashing ()
-import Vehicle.Data.Tensor (HasShape (..), RatTensor, TensorIndices, TensorShape, allTensor, zipWithTensor)
+import Vehicle.Data.Tensor (HasShape (..), RatTensor, allTensor, zipWithTensor)
 import Vehicle.Data.Variable.Bound.Context.Name.Class
-import Vehicle.Data.Variable.Bound.Context.Tensor.Core (KnownPrefixOfTensorShape)
 import Vehicle.Data.Variable.Bound.Level
 
 --------------------------------------------------------------------------------
@@ -36,10 +36,10 @@ instance Functor (BoundedValue value) where
 instance Bifunctor BoundedValue where
   bimap f g (BoundedValue var bounds) = BoundedValue (f var) (g bounds)
 
-type UnboundedIndices = These (NonEmpty TensorIndices) (NonEmpty TensorIndices)
+type UnboundedIndices = NonEmpty (TensorSlicePath, Bool)
 
 wholeTensorUnbounded :: UnboundedIndices
-wholeTensorUnbounded = These [[]] [[]]
+wholeTensorUnbounded = [(TensorSlicePath [], True), (TensorSlicePath [], False)]
 
 --------------------------------------------------------------------------------
 -- IsBound
@@ -148,98 +148,50 @@ instance IsBounds SliceBounds constant where
   andBounds (SliceBounds lower1 upper1) (SliceBounds lower2 upper2) =
     SliceBounds (lower1 <> lower2) (upper1 <> upper2)
 
---------------------------------------------------------------------------------
--- A collection of one-sided bounds over
-
--- | A collection of one-sided bounds on slices of a tensor
-data NestedSliceBounds expr = NestedSliceBounds
-  { sliceBounds :: SliceBounds expr,
-    childSliceBounds :: Maybe [NestedSliceBounds expr]
-  }
-  deriving stock (Show, Eq, Ord)
-
-singleNestedSliceBound ::
-  SliceBounds expr ->
-  TensorShape ->
-  TensorIndices ->
-  NestedSliceBounds expr
-singleNestedSliceBound bounds shape indices = case (shape, indices) of
-  (_, []) -> NestedSliceBounds bounds Nothing
-  (d : ds, idx : idxs) -> do
-    let childBounds = [if i == idx then singleNestedSliceBound bounds ds idxs else emptyBounds | i <- [0 .. d - 1]]
-    NestedSliceBounds emptyBounds (Just childBounds)
-  _ -> developerError "Malformed shape and indices"
-
--- | Builds the nested bounds for a collection of slice bounds in one pass.
--- Equivalent to `foldr1 andBounds . map (\(is, b) -> singleNestedSliceBound b shape is)`
--- but linear rather than quadratic in the number of slices.
-nestedSliceBoundsFromList ::
-  TensorShape ->
-  [(TensorIndices, SliceBounds expr)] ->
-  NestedSliceBounds expr
-nestedSliceBoundsFromList shape entries = do
-  -- Bounds with no remaining indices apply to this slice, the rest apply
-  -- to the child slice given by their first index.
-  let boundsOnThisSlice = [bounds | ([], bounds) <- entries]
-  let boundsOnChildren = [(i, (is, bounds)) | (i : is, bounds) <- entries]
-
-  let childBounds = case (shape, boundsOnChildren) of
-        (_, []) -> Nothing
-        (d : ds, _) -> do
-          -- Group the bounds by child index. `fromListWith (<>)` prepends each new
-          -- bound to the group, hence the `reverse` to restore the original order.
-          let boundsByChild = reverse <$> Map.fromListWith (<>) [(i, [entry]) | (i, entry) <- boundsOnChildren]
-          let mkChildBounds i = maybe emptyBounds (nestedSliceBoundsFromList ds) (Map.lookup i boundsByChild)
-          Just $ map mkChildBounds [0 .. d - 1]
-        ([], _) -> developerError "Malformed shape and indices"
-
-  NestedSliceBounds
-    { sliceBounds = foldr andBounds emptyBounds boundsOnThisSlice,
-      childSliceBounds = childBounds
-    }
-
-instance IsBounds NestedSliceBounds expr where
-  emptyBounds =
-    NestedSliceBounds
-      { sliceBounds = emptyBounds,
-        childSliceBounds = Nothing
-      }
-
-  andBounds bounds1 bounds2 =
-    NestedSliceBounds
-      { sliceBounds = andBounds (sliceBounds bounds1) (sliceBounds bounds2),
-        childSliceBounds = unionMaybeWith (zipWith andBounds) (childSliceBounds bounds1) (childSliceBounds bounds2)
-      }
-
 -------------------------------------------------------------------------------
 -- Tensor bounds
 
--- | This is a data structure for representing partial bounds on a tensor
--- variable and is capable of storing bounds over each nested row in the
--- tensor individually.
+-- | Partial bounds on a tensor-like value (i.e. a tensor or a record of
+-- tensors), stored as the bounds on each slice of the value keyed by the path
+-- to that slice. Bounds are only combined when two of them are on exactly the
+-- same slice, and the structure of the value is only consulted when the bounds
+-- are eliminated (see `Vehicle.Data.Bound.FourierMotzkinElimination`).
+--
+-- Note that as paths are ordered lexicographically, the bounds on a slice
+-- immediately precede the bounds on each of its sub-slices.
 newtype TensorBounds expr = TensorBounds
-  { tensorSliceBounds :: NestedSliceBounds expr
+  { tensorSliceBounds :: Map TensorSlicePath (SliceBounds expr)
   }
-  deriving stock (Eq, Ord)
+  deriving stock (Show, Eq, Ord)
 
 instance IsBounds TensorBounds expr where
-  emptyBounds =
-    TensorBounds
-      { tensorSliceBounds = emptyBounds
-      }
+  emptyBounds = TensorBounds Map.empty
 
   andBounds (TensorBounds bounds1) (TensorBounds bounds2) =
-    TensorBounds
-      { tensorSliceBounds = andBounds bounds1 bounds2
-      }
+    TensorBounds (Map.unionWith andBounds bounds1 bounds2)
+
+-- | Bounds on the single slice at the given path.
+singletonTensorBounds :: TensorSlicePath -> SliceBounds expr -> TensorBounds expr
+singletonTensorBounds path bounds = TensorBounds (Map.singleton path bounds)
+
+-- | Splits tensor bounds into the bounds on the whole value and the bounds
+-- on each of its immediate sub-slices, keyed by the slice operation that
+-- selects that sub-slice.
+splitTensorBounds :: TensorBounds expr -> (SliceBounds expr, Map TensorSliceOp (TensorBounds expr))
+splitTensorBounds (TensorBounds bounds) = do
+  let boundsOnThisSlice = Map.findWithDefault emptyBounds (TensorSlicePath []) bounds
+  let boundsOnChildren =
+        Map.fromListWith
+          (flip (<>))
+          [(op, [(TensorSlicePath ops, b)]) | (TensorSlicePath (op : ops), b) <- Map.toAscList bounds]
+  (boundsOnThisSlice, TensorBounds . Map.fromAscList <$> boundsOnChildren)
 
 --------------------------------------------------------------------------------
 -- Instantiating bounds
 
 data VariableInfo = VariableInfo
   { parentVariable :: TensorVariable,
-    parentShape :: KnownPrefixOfTensorShape,
-    indices :: TensorIndices
+    slicePath :: TensorSlicePath
   }
 
 type MaybeBounds expr =
@@ -287,23 +239,18 @@ tryToConvertToTensorBounds lookupTensorVar (NormalisedRelation rel expr) = do
       case maybeVar of
         Just VariableInfo {..} -> do
           scaledBound <- scaleConstant (-(1 / coef)) (constantValue expr)
-          bounds <- convertToTensorBounds parentShape indices rel coef scaledBound
-          return $ Just (parentVariable, bounds)
+          return $ Just (parentVariable, convertToTensorBounds slicePath rel coef scaledBound)
         _ -> return Nothing
     _ -> return Nothing
 
 convertToTensorBounds ::
-  (ConstantLike constant m, Show constant) =>
-  KnownPrefixOfTensorShape ->
-  TensorIndices ->
+  TensorSlicePath ->
   Relation ->
   Coefficient ->
   constant ->
-  m (TensorBounds constant)
-convertToTensorBounds shape indices rel coeff bound = do
-  let sliceBounds = convertToSliceBounds rel coeff bound
-  let tensorSliceBounds = singleNestedSliceBound sliceBounds shape indices
-  return $ TensorBounds tensorSliceBounds
+  TensorBounds constant
+convertToTensorBounds path rel coeff bound =
+  singletonTensorBounds path (convertToSliceBounds rel coeff bound)
 
 -- | Converts `c*x + b REL 0` where `bound = (-1/c)*b` into the bounds `x REL bound`.
 convertToSliceBounds ::

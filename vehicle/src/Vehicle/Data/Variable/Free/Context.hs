@@ -3,12 +3,13 @@ module Vehicle.Data.Variable.Free.Context
     addDeclToContext,
     getRecordFields,
     getRecordProvenance,
-    getRecordFieldNames,
+    getTensorisableRecordFields,
     traverseProgDecls,
     isFunctionWhoseReturnType,
   )
 where
 
+import Data.Bifunctor (Bifunctor (..))
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Proxy (Proxy (..))
@@ -34,23 +35,23 @@ addDeclToContext = addDeclEntryToContext
 getRecordFields ::
   (MonadFreeContext Builtin m) =>
   Identifier ->
-  m (GenericRecordFields (Expr Builtin))
+  m (GenericRecordFields (Type Builtin))
 getRecordFields ident = do
   decl <- getDeclEntry (Proxy @Builtin) ident
   case decl of
     DefRecord _ _ _ _ fields _ -> return fields
     _ -> developerError "Record declaration is not of expected format."
 
-getRecordFieldNames ::
+getTensorisableRecordFields ::
   (MonadFreeContext Builtin m) =>
   Identifier ->
-  m (NonEmpty Name)
-getRecordFieldNames ident = do
+  m (NonEmpty (Name, Type Builtin))
+getTensorisableRecordFields ident = do
   decl <- getDeclEntry (Proxy @Builtin) ident
   let fields = getRecordFieldsFromDecl decl
 
   case NonEmpty.nonEmpty fields of
-    Just nonEmptyFields -> return $ fmap (\(field, _typ) -> nameOf field) nonEmptyFields
+    Just nonEmptyFields -> return $ fmap (first nameOf) nonEmptyFields
     Nothing -> developerError "Record contains no fields when fields are expected"
 
 getRecordProvenance ::
