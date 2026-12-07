@@ -8,8 +8,8 @@
 
 ; Networks
 (declare-network classify
-  (declare-input classify_X Real [50])
-  (declare-output classify_Y Real [1])
+  (declare-input classify_X real [50])
+  (declare-output classify_Y real [1])
 )
 
 ; Assertions

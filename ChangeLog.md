@@ -14,6 +14,8 @@
 
 ### Solver backend
 
+* The VNNLIB queries produced now use the standard-compliant `real` type instead of `Real`.
+
 * The error message for a `@dataset` whose dimensions are not constant now correctly refers to it as a `@dataset` rather than a `@parameter`.
 
 * The error message for network inputs that cannot be bounded has been rewritten to be clearer.
