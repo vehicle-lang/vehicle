@@ -4,6 +4,8 @@
 
 ### Type-checker
 
+* Type-checker now produces multiple error messages instead of one-at-a-time.
+
 * Various major improvements to the readability of the error messages produced.
 
 * Fixed a bug where numeric literals could not be used as the exponent of `^`, e.g. `x ^ 2` previously failed to type-check with the error `'Real' is not equal to 'Real'`.

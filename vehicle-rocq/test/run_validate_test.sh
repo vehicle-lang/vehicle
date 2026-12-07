@@ -57,7 +57,7 @@ rm -f "$GEN_VO" "${GEN_V%.v}.glob"
 # 4. Tampered cache: rocq compile must fail with the validator's error.
 echo "[4/4] Compiling against tampered cache (expect failure)..."
 # Flip the spec hash in the cache index.
-sed -i.bak 's/"fileHash": -[0-9]*/&_tampered/' "$CACHE/.vcl-cache-index"
+sed -i.bak 's/"fileHash": "[0-9a-f]*/&_tampered/' "$CACHE/.vcl-cache-index"
 if ( cd "$VEHICLE_ROOT" && rocq compile "$GEN_V" ) > "$WORK/rocq.log" 2>&1; then
   echo "FAIL: rocq compile succeeded for tampered cache"
   exit 1
