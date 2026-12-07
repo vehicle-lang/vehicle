@@ -175,7 +175,7 @@ unblockRatTensorValue actions@UnblockingActions {..} expr =
       VRatAtVector args -> unblockAtVector unblock (unblockVectorValue actions) (unblockIndexValue actions) args
       VRatForeach args -> unblockForeachTensor actions args
       VRatTensorTranspose args -> unblockTransposeTensor unblock args
-      VRatTensorRecordAcc typ value fieldName args -> unblockRecordAcc actions typ value fieldName args
+      VRatTensorRecordAcc typ value fieldName args -> unblockRecordAcc actions unblock typ value fieldName args
   where
     unblock = unblockRatTensorValue actions
 
@@ -192,7 +192,7 @@ unblockRecordValue actions@UnblockingActions {..} expr = showEntry expr $ do
     VRecordBuiltin b spine -> case VBuiltin b spine of
       (getExpr accessIf -> Just args) -> unblockIf unblockRecord args
       _ -> unexpectedExprError currentPass (pretty b <+> "record")
-    VRecordRecordAcc typ record field spine -> unblockRecordAcc actions typ record field spine
+    VRecordRecordAcc typ record field spine -> unblockRecordAcc actions unblockRecord typ record field spine
   where
     unblockRecord = unblockRecordValue actions
 
@@ -206,7 +206,7 @@ unblockIndexValue actions value = showEntry value $ do
     VIndexParameter ident -> unblockDatasetOrParameter actions (unblockIndexValue actions) ident
     VIndexIf args -> unblockIf (unblockIndexValue actions) args
     VIndexAtVector args -> unblockAtVector (unblockIndexValue actions) (unblockVectorValue actions) (unblockIndexValue actions) args
-    VIndexRecordAcc typ record field spine -> unblockRecordAcc actions typ record field spine
+    VIndexRecordAcc typ record field spine -> unblockRecordAcc actions (unblockIndexValue actions) typ record field spine
     VIndexBoundVar v spine -> unblockBoundVar actions (unblockIndexValue actions) v spine
 
 unblockNatValue ::
@@ -235,7 +235,7 @@ unblockVectorValue actions value = showEntry value $ do
     VVectorForeach args -> unblockForeachVector actions args
     VVectorBoundVar v spine -> unblockBoundVar actions (unblockVectorValue actions) v spine
     VVectorDataset ident -> unblockDatasetOrParameter actions (unblockVectorValue actions) ident
-    VVectorRecordAcc typ record field spine -> unblockRecordAcc actions typ record field spine
+    VVectorRecordAcc typ record field spine -> unblockRecordAcc actions (unblockVectorValue actions) typ record field spine
 
 unblockListValue ::
   UnblockingActions m ->
@@ -249,7 +249,7 @@ unblockListValue actions value = showEntry value $ do
     VListIf args -> unblockIf (unblockListValue actions) args
     VListBoundVar v spine -> unblockBoundVar actions (unblockListValue actions) v spine
     VListDataset ident -> unblockDatasetOrParameter actions (unblockListValue actions) ident
-    VListRecordAcc typ record field spine -> unblockRecordAcc actions typ record field spine
+    VListRecordAcc typ record field spine -> unblockRecordAcc actions (unblockListValue actions) typ record field spine
 
 --------------------------------------------------------------------------------
 -- Unblocking individual operations
@@ -381,19 +381,23 @@ unblockAtVector unblockElem unblockVector unblockIndex (AtVectorArgs tElem d xs 
       unblockElem
         =<< forceEval evalAtVector (AtVectorArgs tElem d xs'' i'')
 
+-- | Unblocks the record, projects the field out of each of the resulting
+-- records and then unblocks the projected field using the provided function
+-- (as, unlike the record, the field may itself still be blocked, e.g. on
+-- a network application).
 unblockRecordAcc ::
   (MonadUnblock m) =>
   UnblockingActions m ->
+  TypeUnblockingFunction (Thunk Builtin) m ->
   UnforcedType Builtin ->
   Thunk Builtin ->
   FieldName ->
   UnforcedSpine Builtin ->
   m (IfTree (Thunk Builtin) (Thunk Builtin))
-unblockRecordAcc actions typ value fieldName args = do
+unblockRecordAcc actions unblockField typ value fieldName args = do
   value' <- unblockRecordValue actions value
   forIfTreeM value' $ \value'' ->
-    IfLeaf <$> do
-      Forced <$> forceRecordAcc typ value'' fieldName args
+    unblockField . Forced =<< forceRecordAcc typ value'' fieldName args
 
 unblockForeachTensor ::
   (MonadUnblock m) =>

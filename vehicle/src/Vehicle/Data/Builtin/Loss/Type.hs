@@ -386,6 +386,11 @@ instance (TypableBuiltin (LossBuiltin mode)) => HasTypeSystem (LossBuiltin mode)
   addAuxiliaryInputOutputConstraints = return
   generateDefaultAuxiliaryConstraint _ = return False
 
+  -- Every `Real` in a record field becomes `Real ?g` (and every `Bool` a hole),
+  -- so records become polymorphic in the gradients (and proposition types) of
+  -- their fields.
+  generaliseRecordDefinitions _ = True
+
 convertToLossBuiltins ::
   forall m mode.
   (MonadTypeChecker (LossBuiltin mode) m) =>

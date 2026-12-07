@@ -7,7 +7,7 @@ where
 import Control.Monad.Reader (MonadReader (..), ReaderT (..))
 import Data.List.NonEmpty qualified as NonEmpty (toList)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Print (prettyExternal)
+import Vehicle.Compile.Print (prettyExternal, prettyVerbose)
 import Vehicle.Data.Builtin.Interface.Print
 
 -- | Removes all irrelevant code from the program/expression.
@@ -38,7 +38,32 @@ instance RemoveIrrelevantCode builtin m (Prog builtin) where
   remove = traverseDecls remove
 
 instance RemoveIrrelevantCode builtin m (Decl builtin) where
-  remove = traverse remove
+  remove = \case
+    DefRecord p ident sort telescope fields ops -> do
+      (telescope', fields') <- removeFromRecordDef p telescope fields
+      return $ DefRecord p ident sort telescope' fields' ops
+    decl -> traverse remove decl
+
+-- | Removes the irrelevant parameters (and any other irrelevant code) from a
+-- record definition. The record's parameters scope over its fields exactly as
+-- a chain of `Pi` binders scope over their result, so they are encoded as such
+-- in order to reuse the logic for removing irrelevant binders (and substituting
+-- them away).
+removeFromRecordDef ::
+  (MonadRemove builtin m) =>
+  Provenance ->
+  Telescope builtin ->
+  RecordFields builtin ->
+  m (Telescope builtin, RecordFields builtin)
+removeFromRecordDef p telescope fields = do
+  let encodedFields = Record p (Universe p 0) fields
+  let encoded = foldr (Pi p) encodedFields telescope
+  decode <$> remove encoded
+  where
+    decode = \case
+      Pi _ binder body -> let (bs, fs) = decode body in (binder : bs, fs)
+      Record _ _ fs -> ([], fs)
+      e -> developerError $ "Malformed encoded record definition" <+> prettyVerbose e
 
 instance RemoveIrrelevantCode builtin m (Expr builtin) where
   remove expr = do
@@ -57,7 +82,7 @@ instance RemoveIrrelevantCode builtin m (Expr builtin) where
           then remove $ arbitraryExpr `substDBInto` body
           else Lam p <$> remove binder <*> remove body
       Let p bound binder body -> Let p <$> remove bound <*> remove binder <*> remove body
-      Record p ident fields -> Record p ident <$> traverseRecordFields remove fields
+      Record p recordType fields -> Record p <$> remove recordType <*> traverseRecordFields remove fields
       RecordProj p recordType record field -> RecordProj p <$> remove recordType <*> remove record <*> pure field
       Universe {} -> return expr
       FreeVar {} -> return expr

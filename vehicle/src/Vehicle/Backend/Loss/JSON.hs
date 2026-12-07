@@ -356,7 +356,12 @@ convertTypeValue expr = do
       case fun of
         S.Builtin _ b -> convertBuiltinType b args'
         S.BoundVar _ v -> convertBoundVar convertExpr TypeVar v args'
-        S.FreeVar _ v -> convertFreeVar convertExpr TypeVar v args'
+        -- Type synonyms have been expanded by this point, so the only applied
+        -- free variables in types are records. Their parameters (which may
+        -- themselves be types, e.g. `Pair Real Real`, or ones introduced by the
+        -- loss type-system for the propositions in their fields) only matter
+        -- for type-checking, so they are dropped.
+        S.FreeVar _ v -> convertFreeVar convertExpr TypeVar v []
         _ -> developerError "Unexpected type application"
     S.Builtin _ b -> convertBuiltinType b []
     S.BoundVar _ v -> convertBoundVar convertExpr TypeVar v []

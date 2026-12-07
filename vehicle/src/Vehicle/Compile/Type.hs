@@ -231,7 +231,15 @@ typeCheckRecordDef p ident anns uncheckedTelescope uncheckedFields operations is
   -- Solve constraints and substitute through.
   setCurrentDecl $ Just (checkedDecl, isUnused)
   solveConstraints (Proxy @builtin)
-  substMetaVariables checkedDecl
+  substDecl <- substMetaVariables checkedDecl
+
+  -- Some type subsystems insert holes into the field types that can only be
+  -- resolved at the use sites of the record, so turn them into parameters.
+  if generaliseRecordDefinitions (Proxy @builtin)
+    then do
+      logUnsolvedUnknowns (Proxy @builtin)
+      generaliseOverUnsolvedMetasAndConstraints substDecl
+    else return substDecl
 
 checkDeclType :: (TCM builtin m, HasName name Name) => name -> Type builtin -> m (Type builtin)
 checkDeclType ident declType = do

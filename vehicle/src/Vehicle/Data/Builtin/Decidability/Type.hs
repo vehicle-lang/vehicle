@@ -194,6 +194,7 @@ instance HasTypeSystem DecidabilityBuiltin where
   solveAuxiliaryInstanceConstraint _ = return ()
   addAuxiliaryInputOutputConstraints = return
   generateDefaultAuxiliaryConstraint _ = return False
+  generaliseRecordDefinitions _ = False
 
 convertToDecidabilityBuiltins ::
   forall m.
