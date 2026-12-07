@@ -1,5 +1,5 @@
 [![PyPI](https://img.shields.io/pypi/v/vehicle-lang)](https://pypi.org/project/vehicle-lang/)
-[![GitHub Workflow Status](https://github.com/vehicle-lang/vehicle/actions/workflows/ci.yml/badge.svg)](https://github.com/vehicle-lang/vehicle/actions/workflows/ci.yml)
+[![GitHub Workflow Status](https://github.com/vehicle-lang/vehicle/actions/workflows/ci.yml/badge.svg?event=merge_group)](https://github.com/vehicle-lang/vehicle/actions/workflows/ci.yml)
 [![readthedocs status](https://readthedocs.org/projects/vehicle-lang/badge/?version=latest)](https://vehicle-lang.readthedocs.io/en/latest/)
 
 # Vehicle
@@ -75,6 +75,7 @@ to discuss it with us.
 
 ## Related papers
 
+- [Vehicle's record-to-tensor coercions (in APLAS'26)](https://link.springer.com/chapter/10.1007/978-981-92-8387-3_12)
 - [Vehicle ITP backend (in ICFP'26)](https://arxiv.org/abs/2605.02790)
 - [Vehicle tool paper (in FCSD'25)](https://drops.dagstuhl.de/entities/volume/LIPIcs-volume-337)
 - [Vehicle's type checker (in CPP'23)](https://laiv.uk/wp-content/uploads/2022/12/vehicle.pdf)
