@@ -1,5 +1,6 @@
 module Vehicle.Compile.ExpandResources.Parameter
   ( parseParameterValue,
+    getParameterType,
   )
 where
 
@@ -19,6 +20,7 @@ import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Real (ExtendedRational (..))
 import Vehicle.Data.Variable.Bound.Context.Name (runFreshNameBoundContextT)
+import Vehicle.Data.Variable.Free.Context (MonadFreeContext)
 
 --------------------------------------------------------------------------------
 -- Parameter parsing
@@ -53,7 +55,7 @@ parseParameterValue decl parameterType providedValue = do
 
 getParameterType ::
   forall m.
-  (MonadExpandResources m) =>
+  (MonadFreeContext Builtin m, MonadBackend m) =>
   UnforcedType Builtin ->
   m (ParameterType (Thunk Builtin))
 getParameterType typ = do
