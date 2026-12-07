@@ -159,7 +159,7 @@ data FrontendError
     -- once, and so this carries a non-empty list of them.
     forall builtin.
     (Eq builtin, PrintableBuiltin builtin, NormalisableBuiltin builtin, Show builtin) =>
-    TypingErrors (NonEmpty (TypingError builtin))
+    TypeError (TypingError builtin)
   | -- Declaration filtering errors
     MissingRequestedDeclarations (NonEmpty Name)
 

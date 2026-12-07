@@ -11,7 +11,7 @@ import Data.Proxy (Proxy (..))
 import Data.Sequence qualified as Seq
 import Data.Set (Set)
 import Data.Set qualified as Set
-import Vehicle.Compile.Dependency (completelyUnusedDeclarations)
+import Vehicle.Compile.Dependency (completelyUnusedDeclarations, declDependencies)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Prelude
@@ -43,21 +43,59 @@ typeCheckModuleDecls ::
   m ([Decl builtin], ModuleTypingInterface builtin, FreeCtx builtin)
 typeCheckModuleDecls modulePath instances importedCtx decls = do
   logCompilerPass Typing $ do
-    runTypeCheckerTInitially instances importedCtx $ do
-      let unusedDecls
-            | modulePath == userModulePath = completelyUnusedDeclarations decls
-            | otherwise = mempty
-      typeCheckDecls unusedDecls decls
+    let unusedDecls
+          | modulePath == userModulePath = completelyUnusedDeclarations decls
+          | otherwise = mempty
 
-typeCheckDecls :: forall builtin m. (TCM builtin m) => Set Identifier -> [Decl Builtin] -> m [Decl builtin]
-typeCheckDecls unusedDecls = \case
-  [] -> return []
+    ((typedDecls, errs), typingInterface, freeCtx) <-
+      runTypeCheckerTInitially instances importedCtx $
+        typeCheckDecls unusedDecls mempty decls
+
+    case errs of
+      [] -> return (typedDecls, typingInterface, freeCtx)
+      e : es -> throwError $ fmap TypeError (e :| es)
+
+-- | Type-checks the declarations in order. If a declaration fails to
+-- type-check then the error is recorded and checking continues with the
+-- remaining declarations. Any declaration that refers to a declaration that
+-- failed (or was itself skipped) is skipped, as it cannot be meaningfully
+-- checked and would otherwise only produce spurious follow-on errors.
+typeCheckDecls ::
+  forall builtin m.
+  (TCM builtin m) =>
+  -- | Declarations that are never used.
+  Set Identifier ->
+  -- | Declarations that failed to type-check or were skipped.
+  Set Identifier ->
+  [Decl Builtin] ->
+  m ([Decl builtin], [TypingError builtin])
+typeCheckDecls unusedDecls failedDecls = \case
+  [] -> return ([], [])
   d : ds -> do
-    let isUnused = identifierOf d `Set.member` unusedDecls
-    result <- recoverDecl (typeCheckDecl d isUnused)
-    typedDecl <- either throwError return result
-    checkedDecls <- addTypedDeclToContext typedDecl $ typeCheckDecls unusedDecls ds
-    return $ typedDecl : checkedDecls
+    let ident = identifierOf d
+    let failedDependencies = declDependencies d `Set.intersection` failedDecls
+    let skipAndCheckRemainder = typeCheckDecls unusedDecls (Set.insert ident failedDecls) ds
+    if not (Set.null failedDependencies)
+      then do
+        logDebug MinDetail $
+          "Skipping type-checking of"
+            <+> quotePretty ident
+            <+> "as it depends on declarations that failed to type-check:"
+            <+> prettySet quotePretty failedDependencies
+            <> line
+        skipAndCheckRemainder
+      else do
+        let isUnused = ident `Set.member` unusedDecls
+        result <- recoverDecl (typeCheckDecl d isUnused)
+        case result of
+          Left err -> do
+            (checkedDecls, errs) <- skipAndCheckRemainder
+            return (checkedDecls, err : errs)
+          Right typedDecl -> do
+            (checkedDecls, errs) <-
+              addTypedDeclToContext typedDecl $
+                typeCheckDecls unusedDecls failedDecls ds
+            return (typedDecl : checkedDecls, errs)
 
 -------------------------------------------------------------------------------
 -- Type-class for things that can be type-checked
