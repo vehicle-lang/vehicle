@@ -151,8 +151,26 @@ class TensorFlowBuiltins(
         return tf.reduce_any(x)
 
     @override
-    def BoolIf(self, c: tf.Tensor, x: tf.Tensor, y: tf.Tensor) -> tf.Tensor:
-        return tf.where(c, x, y)
+    def BoolIf(self, c: Any, x: Any, y: Any) -> Any:
+        # A condition that is a plain Python bool (e.g. a `Bool` parameter)
+        # simply selects a branch.
+        if isinstance(c, bool):
+            return x if c else y
+
+        if tf.is_tensor(x) and tf.is_tensor(y):
+            return tf.where(c, x, y)
+
+        # Otherwise the branches are records (dicts), vectors (lists) or nestings
+        # of them, which have the same structure as they have the same type, so
+        # select between each pair of corresponding elements.
+        def select(x_elem: Any, y_elem: Any) -> Any:
+            if tf.is_tensor(x_elem) and tf.is_tensor(y_elem):
+                return tf.where(c, x_elem, y_elem)
+            # Non-tensor elements (e.g. indices) cannot be selected between
+            # symbolically, so this requires the condition to be concrete.
+            return x_elem if bool(c) else y_elem
+
+        return tf.nest.map_structure(select, x, y)
 
     @override
     def RatTensor(self, x: _nodes.Tensor[_nodes.ExtendedFraction]) -> tf.Tensor:

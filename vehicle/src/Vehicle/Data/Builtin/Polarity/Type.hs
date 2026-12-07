@@ -212,6 +212,7 @@ instance HasTypeSystem PolarityBuiltin where
   solveAuxiliaryInstanceConstraint = solvePolarityConstraint
   addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (PolarityRelation . FunctionPolarity)
   generateDefaultAuxiliaryConstraint _ = return False
+  generaliseRecordDefinitions _ = False
 
 pattern PolarityExpr :: Provenance -> Polarity -> Expr PolarityBuiltin
 pattern PolarityExpr p pol = Builtin p (Polarity pol)

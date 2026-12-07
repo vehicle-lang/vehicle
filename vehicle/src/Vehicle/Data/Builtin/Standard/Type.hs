@@ -151,6 +151,7 @@ instance HasTypeSystem Builtin where
   solveAuxiliaryInstanceConstraint = solveIndexConstraint
   addAuxiliaryInputOutputConstraints = return
   generateDefaultAuxiliaryConstraint = addNewStandardAuxiliaryConstraintUsingDefaults
+  generaliseRecordDefinitions _ = False
 
 restrictStandardDeclType ::
   forall m.

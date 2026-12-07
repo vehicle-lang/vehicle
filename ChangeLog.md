@@ -12,6 +12,8 @@
 
 * Gradient-based counter-example and witness search via `search` is now available for TensorFlow in `vehicle_lang.loss.tensorflow`, as well as the existing PyTorch implementation in `vehicle_lang.loss.pytorch`.
 
+* Fixed the implementation of plain records in the loss backend so that they now successfully compile.
+
 ### Solver backend
 
 * The VNNLIB queries produced now use the standard-compliant `real` type instead of `Real`.

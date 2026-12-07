@@ -149,8 +149,28 @@ class PyTorchBuiltins(
         return torch.any(x)
 
     @override
-    def BoolIf(self, c: torch.Tensor, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
-        return torch.where(c, x, y)
+    def BoolIf(self, c: Any, x: Any, y: Any) -> Any:
+        # A condition that is a plain Python bool (e.g. a `Bool` parameter)
+        # simply selects a branch.
+        if isinstance(c, bool):
+            return x if c else y
+
+        if isinstance(x, torch.Tensor) and isinstance(y, torch.Tensor):
+            return torch.where(c, x, y)
+
+        # Otherwise the branches are records (dicts), vectors (lists) or nestings
+        # of them, which have the same structure as they have the same type, so
+        # select between each pair of corresponding elements.
+        def select(x_elem: Any, y_elem: Any) -> Any:
+            if isinstance(x_elem, torch.Tensor) and isinstance(y_elem, torch.Tensor):
+                return torch.where(c, x_elem, y_elem)
+            # Non-tensor elements (e.g. indices) cannot be selected between
+            # symbolically, so this requires the condition to be concrete.
+            return x_elem if bool(c) else y_elem
+
+        from torch.utils._pytree import tree_map
+
+        return tree_map(select, x, y)
 
     @override
     def Index(self, value: int) -> int:

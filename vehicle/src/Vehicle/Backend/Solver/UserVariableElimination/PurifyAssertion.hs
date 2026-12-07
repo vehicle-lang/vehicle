@@ -195,7 +195,7 @@ purifyRecordAcc ::
   UnforcedSpine Builtin ->
   PurifyFn m
 purifyRecordAcc typ record fieldName spine actions _incrDims = do
-  unblockRecordAcc actions typ record fieldName spine
+  unblockRecordAcc actions (return . IfLeaf) typ record fieldName spine
 
 purifyForeachTensor :: ForeachTensorArgs (Thunk Builtin) -> PurifyFn m
 purifyForeachTensor args actions _incrDims = do

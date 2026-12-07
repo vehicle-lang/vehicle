@@ -391,7 +391,31 @@ class RawMetaSubstitutable m builtin a | a -> builtin where
     m a
 
 instance (MetaSubstitutable m builtin expr) => RawMetaSubstitutable m builtin (GenericDecl expr) where
-  substMetas s = traverse (substMetasAt mempty s)
+  substMetas s = \case
+    DefRecord p ident sort telescope fields ops -> do
+      (telescope', fields') <- substMetasInRecordDef s telescope fields
+      return $ DefRecord p ident sort telescope' fields' ops
+    decl -> traverse (substMetasAt mempty s) decl
+
+-- | Substitutes meta-variables through a record definition. The parameters of
+-- a record are in scope in later parameters and in the fields, so the context
+-- must be extended as we pass each one.
+substMetasInRecordDef ::
+  (MetaSubstitutable m builtin expr, MonadLogger m, MonadFreeContext builtin m, NormalisableBuiltin builtin) =>
+  MetaSubstitution builtin ->
+  GenericTelescope expr ->
+  GenericRecordFields expr ->
+  m (GenericTelescope expr, GenericRecordFields expr)
+substMetasInRecordDef s = go mempty
+  where
+    go ctx telescope fields = case telescope of
+      [] -> do
+        fields' <- traverseRecordFields (substMetasAt ctx s) fields
+        return ([], fields')
+      binder : binders -> do
+        binder' <- substMetasAt ctx s binder
+        (binders', fields') <- go (nameOf binder : ctx) binders fields
+        return (binder' : binders', fields')
 
 instance (MetaSubstitutable m builtin constraint) => RawMetaSubstitutable m builtin (Contextualised constraint (ConstraintContext builtin)) where
   substMetas s (WithContext constraint ctx) = WithContext <$> substMetasAt (namedBoundCtxOf ctx) s constraint <*> pure ctx
