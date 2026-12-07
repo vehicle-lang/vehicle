@@ -8,8 +8,8 @@
 
 ; Networks
 (declare-network controller
-  (declare-input controller_X Real [2])
-  (declare-output controller_Y Real [1])
+  (declare-input controller_X real [2])
+  (declare-output controller_Y real [1])
 )
 
 ; Assertions

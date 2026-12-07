@@ -125,11 +125,11 @@ compileNetworkVariableName networkName appIndex inputOrOutput =
 
 -- | Compiles a network input
 compileNetworkInput :: Name -> TensorShape -> Doc a
-compileNetworkInput name shape = parens ("declare-input" <+> pretty name <+> "Real" <+> pretty shape)
+compileNetworkInput name shape = parens ("declare-input" <+> pretty name <+> "real" <+> pretty shape)
 
 -- | Compile a network output
 compileNetworkOutput :: Name -> TensorShape -> Doc a
-compileNetworkOutput name shape = parens ("declare-output" <+> pretty name <+> "Real" <+> pretty shape)
+compileNetworkOutput name shape = parens ("declare-output" <+> pretty name <+> "real" <+> pretty shape)
 
 -- | Compiles an individual variable
 compileVNNLibVar :: CompileQueryVariable
