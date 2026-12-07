@@ -706,20 +706,9 @@ datasetDimensionsFix feature ident file =
 
 frontendErrorDetails :: FrontendError -> VehicleError
 frontendErrorDetails = \case
-  -------------
-  -- Parsing --
-  -------------
-
   ParseError _module parseError -> parseErrorDetails parseError
-  -------------
-  -- Scoping --
-  -------------
   ScopeError scopeError -> scopeErrorDetails scopeError
-  ------------
-  -- Typing --
-  ------------
-  -- TODO: report all of the errors rather than just the first.
-  TypingErrors (t :| _) -> typingErrorDetails t
+  TypeError typeError -> typingErrorDetails typeError
   ---------------------------
   -- Declaration filtering --
   ---------------------------
