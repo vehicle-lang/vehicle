@@ -493,7 +493,7 @@ getMetasAffectedByFailedConstraints proxy = do
   if null failed
     then return mempty
     else do
-      failedMetas <- MetaSet.unions <$> traverse (metasIn proxy . objectIn) (toList failed)
+      failedMetas <- MetaSet.unions <$> traverse (failedConstraintMetas . objectIn) (toList failed)
       activeConstraints <- getActiveConstraints @builtin
       constraintMetas <- traverse (metasIn proxy . objectIn) (toList activeConstraints)
       unsolvedMetas <- getUnsolvedMetas proxy
@@ -503,6 +503,16 @@ getMetasAffectedByFailedConstraints proxy = do
       let affectedMetas = linkedMetas (constraintMetas <> metaTypeMetas) failedMetas
       logDebug MaxDetail $ "Metas affected by failed constraints:" <+> pretty affectedMetas
       return affectedMetas
+  where
+    -- The metas standing for the solution of an application constraint are
+    -- not counted as occurring in it, but are never solved if it fails.
+    failedConstraintMetas :: Constraint builtin -> m MetaSet
+    failedConstraintMetas c = do
+      metas <- metasIn proxy c
+      return $ case c of
+        ApplicationConstraint InferArgs {..} ->
+          MetaSet.insert typeSolution $ MetaSet.insert exprSolution metas
+        _ -> metas
 
 -- | Returns whether the provided object mentions none of the provided metas.
 isUnaffectedBy :: forall builtin m a. (MonadTypeChecker builtin m, HasMetas a) => Proxy builtin -> MetaSet -> a -> m Bool

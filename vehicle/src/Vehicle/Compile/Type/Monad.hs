@@ -21,6 +21,7 @@ module Vehicle.Compile.Type.Monad
     copyContext,
     createFreshInstanceConstraint,
     createFreshApplicationConstraint,
+    createFailedApplicationConstraint,
     createDerivedInstanceConstraint,
     getActiveConstraints,
     getActiveUnificationConstraints,
@@ -141,6 +142,35 @@ createFreshApplicationConstraint ::
   MetaSet ->
   m (Expr builtin, Type builtin)
 createFreshApplicationConstraint ctx problem blockingMetas = do
+  (WithContext constraint context, result) <- newApplicationConstraint ctx problem
+  let blockedConstraint = WithContext constraint (blockCtxOn blockingMetas context)
+  addApplicationConstraint blockedConstraint
+  return result
+
+-- | Records that an argument insertion problem can never be solved. Returns
+-- fresh meta-variables standing in for the application and its type, so that
+-- type-checking can continue.
+createFailedApplicationConstraint ::
+  forall builtin m.
+  (MonadTypeChecker builtin m) =>
+  BoundCtx (Type builtin) ->
+  ArgInsertionProblem builtin ->
+  TypingError builtin ->
+  m (Expr builtin, Type builtin)
+createFailedApplicationConstraint ctx problem err = do
+  (WithContext constraint context, result) <- newApplicationConstraint ctx problem
+  recordFailedConstraint err (WithContext (ApplicationConstraint constraint) context)
+  return result
+
+-- | Creates an application constraint for the problem, along with the
+-- meta-variables that stand for the solution and its type.
+newApplicationConstraint ::
+  forall builtin m.
+  (MonadTypeChecker builtin m) =>
+  BoundCtx (Type builtin) ->
+  ArgInsertionProblem builtin ->
+  m (WithContext (ApplicationConstraint builtin), (Expr builtin, Type builtin))
+newApplicationConstraint ctx problem = do
   let p = provenanceOf $ originalFun problem
   (finalTypeID, finalType) <- freshSolutionMeta p (TypeUniverse p 0) Relevant ctx
   (finalExprID, finalExpr) <- freshSolutionMeta p finalType Relevant ctx
@@ -153,9 +183,7 @@ createFreshApplicationConstraint ctx problem blockingMetas = do
           }
 
   context <- createFreshConstraintCtx p ctx
-  let blockedConstraint = WithContext constraint (blockCtxOn blockingMetas context)
-  addApplicationConstraint blockedConstraint
-  return (finalExpr, finalType)
+  return (WithContext constraint context, (finalExpr, finalType))
 
 -- | Adds an entirely new instance constraint (as opposed to one
 -- derived from another constraint).

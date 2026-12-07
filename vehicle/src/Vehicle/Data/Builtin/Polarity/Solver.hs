@@ -3,7 +3,6 @@ module Vehicle.Data.Builtin.Polarity.Solver
   )
 where
 
-import Control.Monad.Except (MonadError (..))
 import Data.Maybe (mapMaybe)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -155,7 +154,7 @@ solveIfCondPolarity info@(ctx, _) [pCond, pArg1, pArg2, pRes] = do
   case fCond of
     VPolarityExpr pol -> case pol of
       Unquantified -> solveMaxPolarityOp info [pArg1, pArg2, pRes]
-      _ -> throwError $ QuantifiedIfCondition ctx
+      _ -> return $ Just $ Failed $ QuantifiedIfCondition ctx
     _ -> blockOn blockingMetas
 solveIfCondPolarity _ _ = return Nothing
 

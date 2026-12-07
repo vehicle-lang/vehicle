@@ -9,7 +9,6 @@ module Vehicle.Compile.Type.Constraint.UnificationSolver
 where
 
 import Control.Monad (forM, void)
-import Control.Monad.Except (MonadError (..))
 import Data.IntMap (IntMap)
 import Data.IntMap qualified as IntMap
 import Data.IntSet qualified as IntSet
@@ -87,7 +86,7 @@ solveUnificationConstraint ::
   (MonadUnify builtin m) =>
   WithContext (UnificationConstraint builtin) ->
   m ()
-solveUnificationConstraint (WithContext (Unify origin e1 e2) ctx) = do
+solveUnificationConstraint constraint@(WithContext (Unify origin e1 e2) ctx) = do
   result <- unify (boundContextOf ctx) e1 e2
   case result of
     Success -> return ()
@@ -98,7 +97,10 @@ solveUnificationConstraint (WithContext (Unify origin e1 e2) ctx) = do
       finalFailedConstraints <- forM failedProblems $ \problem ->
         createNewConstraint ctx origin (problem, mempty)
       freeCtx <- getFreeCtx (Proxy @builtin)
-      throwError $ FailedUnificationConstraints $ FailedUnificationConstraintsError freeCtx finalFailedConstraints
+      let err = FailedUnificationConstraints $ FailedUnificationConstraintsError freeCtx finalFailedConstraints
+      -- Record the failure and discard the constraint, rather than halting,
+      -- so that other independent errors in the declaration can be found.
+      recordFailedConstraint err (mapObject UnificationConstraint constraint)
 
 createNewConstraint ::
   (MonadUnify builtin m) =>
