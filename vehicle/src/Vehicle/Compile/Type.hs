@@ -5,8 +5,10 @@ where
 
 import Control.Monad (forM, when)
 import Control.Monad.Except (MonadError (..))
+import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Proxy (Proxy (..))
 import Data.Sequence qualified as Seq
 import Data.Set (Set)
@@ -88,9 +90,9 @@ typeCheckDecls unusedDecls failedDecls = \case
         let isUnused = ident `Set.member` unusedDecls
         result <- recoverDecl (typeCheckDecl d isUnused)
         case result of
-          Left err -> do
+          Left declErrs -> do
             (checkedDecls, errs) <- skipAndCheckRemainder
-            return (checkedDecls, err : errs)
+            return (checkedDecls, NonEmpty.toList declErrs <> errs)
           Right typedDecl -> do
             (checkedDecls, errs) <-
               addTypedDeclToContext typedDecl $
@@ -117,7 +119,6 @@ typeCheckDecl uncheckedDecl isUnused =
       DefFunction p n s t e -> typeCheckFunctionDef p n s t e isUnused
       DefRecord p n s t f o -> typeCheckRecordDef p n s t f o isUnused
     checkAllUnknownsSolved (Proxy @builtin)
-    resetDeclState (Proxy @builtin)
     finalDecl <- substMetaVariables decl
     logCompilerPassOutput $ prettyExternal finalDecl
 
@@ -254,27 +255,43 @@ restrictAbstractDefType resource decl@(ident, _) defType = do
       NetworkDef -> restrictDeclType RestrictedNetwork decl defType
       BuiltinDef {} -> return defType
 
--- | Runs the type-checking of a single declaration, catching any typing errors.
--- If a typing error is thrown then the type-checker's state (including the
--- free context and the instance database) is restored to what it was before
--- the declaration was checked, and the error is returned.
+-- | Runs the type-checking of a single declaration, collecting any typing
+-- errors, both those recorded during checking and any error thrown. If there
+-- are any errors then the type-checker's state (including the free context and
+-- the instance database) is restored to what it was before the declaration was
+-- checked, and the errors are returned. In all cases the declaration state is
+-- reset afterwards.
 recoverDecl ::
   forall builtin m.
   (MonadTypeChecker builtin m) =>
   m (Decl builtin) ->
-  m (Either (TypingError builtin) (Decl builtin))
+  m (Either (NonEmpty (TypingError builtin)) (Decl builtin))
 recoverDecl action = do
   callDepth <- getCallDepth
   state <- getTypeCheckerState @builtin
-  (Right <$> action) `catchError` \err -> do
-    -- The logging call depth is not restored when an error is thrown.
-    setCallDepth callDepth
-    -- The handler runs in the state at the point the error was thrown, so
-    -- substitute any meta-variables solved by then before rolling back.
-    substErr <- substMetaVariables err
-    modifyTypeCheckerState (const state)
-    resetDeclState (Proxy @builtin)
-    return $ Left substErr
+  result <-
+    (Right <$> action) `catchError` \err -> do
+      -- The logging call depth is not restored when an error is thrown.
+      setCallDepth callDepth
+      return $ Left err
+
+  -- Both branches run in the state at the point checking stopped, so
+  -- substitute any meta-variables solved by then into the errors before
+  -- resetting the declaration state.
+  recordedErrs <- toList <$> getRecordedTypingErrors @builtin
+  allErrs <- traverse substMetaVariables $ case result of
+    Left thrownErr -> recordedErrs <> [thrownErr]
+    Right _ -> recordedErrs
+
+  case (result, allErrs) of
+    (Right decl, []) -> do
+      resetDeclState (Proxy @builtin)
+      return $ Right decl
+    (_, e : es) -> do
+      modifyTypeCheckerState (const state)
+      resetDeclState (Proxy @builtin)
+      return $ Left (e :| es)
+    (Left _, []) -> developerError "Unreachable: a thrown error is always collected"
 
 -------------------------------------------------------------------------------
 -- Constraint solving

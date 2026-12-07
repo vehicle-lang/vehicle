@@ -54,7 +54,10 @@ data TypeCheckerDeclState builtin = TypeCheckerDeclState
     -- | Instance constraints not solvable by instance class resolution
     auxiliaryInstanceConstraints :: !(Seq (WithContext (InstanceConstraint builtin))),
     freshNameState :: !FreshNameState,
-    nextConstraintID :: !ConstraintID
+    nextConstraintID :: !ConstraintID,
+    -- | Errors found in the current declaration that did not prevent
+    -- type-checking from continuing. Stored in the order they were found.
+    recordedErrors :: !(Seq (TypingError builtin))
   }
 
 emptyTypeCheckerDeclState ::
@@ -69,7 +72,8 @@ emptyTypeCheckerDeclState =
       instanceConstraints = mempty,
       auxiliaryInstanceConstraints = mempty,
       freshNameState = 0,
-      nextConstraintID = 0
+      nextConstraintID = 0,
+      recordedErrors = mempty
     }
 
 -- | The meta-variables and constraints relating the variables currently in scope.
@@ -445,6 +449,18 @@ prettyMeta _ meta = fill 3 . prettyMetaInternal meta <$> getMetaType @builtin me
 
 prettyMetaInternal :: (PrintableBuiltin builtin) => MetaID -> Type builtin -> Doc a
 prettyMetaInternal m t = pretty m <+> ":" <+> prettyVerbose t
+
+-- | Records an error in the current declaration without halting
+-- type-checking. All recorded errors are reported when checking of the
+-- declaration finishes.
+recordTypingError :: forall builtin m. (MonadTypeChecker builtin m) => TypingError builtin -> m ()
+recordTypingError err =
+  modifyTypeCheckerDeclState @builtin $ \state ->
+    state {recordedErrors = recordedErrors state |> err}
+
+-- | The errors recorded so far in the current declaration.
+getRecordedTypingErrors :: forall builtin m. (MonadTypeChecker builtin m) => m (Seq (TypingError builtin))
+getRecordedTypingErrors = recordedErrors <$> getTypeCheckerDeclState @builtin
 
 -- | Resets all the state associated with the declaration currently being
 -- checked, i.e. the current declaration, the meta-variable context, the

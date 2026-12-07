@@ -76,12 +76,14 @@ runTypeCheckerTInitially builtinInstances importedCtx e = do
   let initialState = emptyTypeCheckerState builtinInstances importedCtx
   (outcome, finalState) <- runTypeCheckerT initialState e
   case outcome of
-    Left err -> throwError [TypingErrors $ pure err]
+    Left err -> throwError [TypeError err]
     Right result ->
       return (result, currentModuleInterface finalState, currentFreeCtx finalState)
 
 -- | Runs a hypothetical computation in the type-checker,
 -- returning either an error or the resulting state of the type-checker.
+-- The computation counts as failing if it either throws an error or records
+-- any new errors (see `recordTypingError`).
 runTypeCheckerTHypothetically ::
   forall builtin m a.
   (MonadTypeChecker builtin m) =>
@@ -90,17 +92,21 @@ runTypeCheckerTHypothetically ::
 runTypeCheckerTHypothetically e = do
   callDepth <- getCallDepth
   state <- getTypeCheckerState
+  let numberOfExistingErrors = Seq.length (recordedErrors (currentDeclState state))
   (result, finalState) <- runTypeCheckerT state e
+  let finalDeclState = currentDeclState finalState
+  -- The hypothetical state is about to be discarded, so substitute the
+  -- meta-variable solutions found within it into the error now. They
+  -- would otherwise be lost and the user would be shown unsolved metas.
+  let substError = MetaSubstitution.substMetas (metaVariableCtx finalDeclState)
   case result of
-    Right value -> return $ Right (value, finalState)
     Left err -> do
       -- If we errored then reset the call depth so logging is not disrupted.
       setCallDepth callDepth
-      -- The hypothetical state is about to be discarded, so substitute the
-      -- meta-variable solutions found within it into the error now. They
-      -- would otherwise be lost and the user would be shown unsolved metas.
-      let finalMetaCtx = metaVariableCtx (currentDeclState finalState)
-      Left <$> MetaSubstitution.substMetas finalMetaCtx err
+      Left <$> substError err
+    Right value -> case Seq.lookup numberOfExistingErrors (recordedErrors finalDeclState) of
+      Nothing -> return $ Right (value, finalState)
+      Just firstNewError -> Left <$> substError firstNewError
 
 -- | Accepts the hypothetical outcome of the type-checker.
 adoptHypotheticalState :: (MonadTypeChecker builtin m) => TypeCheckerState builtin -> m ()
