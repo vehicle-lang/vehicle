@@ -21,6 +21,7 @@ module Vehicle.Compile.Type.Monad
     copyContext,
     createFreshInstanceConstraint,
     createFreshApplicationConstraint,
+    createFailedApplicationConstraint,
     createDerivedInstanceConstraint,
     getActiveConstraints,
     getActiveUnificationConstraints,
@@ -41,7 +42,7 @@ module Vehicle.Compile.Type.Monad
   )
 where
 
-import Control.Monad (unless, when)
+import Control.Monad (filterM, unless, when)
 import Control.Monad.Except (MonadError (..))
 import Data.Foldable (toList)
 import Data.List (sortOn)
@@ -76,12 +77,14 @@ runTypeCheckerTInitially builtinInstances importedCtx e = do
   let initialState = emptyTypeCheckerState builtinInstances importedCtx
   (outcome, finalState) <- runTypeCheckerT initialState e
   case outcome of
-    Left err -> throwError [TypingErrors $ pure err]
+    Left err -> throwError [TypeError err]
     Right result ->
       return (result, currentModuleInterface finalState, currentFreeCtx finalState)
 
 -- | Runs a hypothetical computation in the type-checker,
 -- returning either an error or the resulting state of the type-checker.
+-- The computation counts as failing if it either throws an error or records
+-- any new errors (see `recordTypingError`).
 runTypeCheckerTHypothetically ::
   forall builtin m a.
   (MonadTypeChecker builtin m) =>
@@ -90,17 +93,21 @@ runTypeCheckerTHypothetically ::
 runTypeCheckerTHypothetically e = do
   callDepth <- getCallDepth
   state <- getTypeCheckerState
+  let numberOfExistingErrors = Seq.length (recordedErrors (currentDeclState state))
   (result, finalState) <- runTypeCheckerT state e
+  let finalDeclState = currentDeclState finalState
+  -- The hypothetical state is about to be discarded, so substitute the
+  -- meta-variable solutions found within it into the error now. They
+  -- would otherwise be lost and the user would be shown unsolved metas.
+  let substError = MetaSubstitution.substMetas (metaVariableCtx finalDeclState)
   case result of
-    Right value -> return $ Right (value, finalState)
     Left err -> do
       -- If we errored then reset the call depth so logging is not disrupted.
       setCallDepth callDepth
-      -- The hypothetical state is about to be discarded, so substitute the
-      -- meta-variable solutions found within it into the error now. They
-      -- would otherwise be lost and the user would be shown unsolved metas.
-      let finalMetaCtx = metaVariableCtx (currentDeclState finalState)
-      Left <$> MetaSubstitution.substMetas finalMetaCtx err
+      Left <$> substError err
+    Right value -> case Seq.lookup numberOfExistingErrors (recordedErrors finalDeclState) of
+      Nothing -> return $ Right (value, finalState)
+      Just firstNewError -> Left <$> substError firstNewError
 
 -- | Accepts the hypothetical outcome of the type-checker.
 adoptHypotheticalState :: (MonadTypeChecker builtin m) => TypeCheckerState builtin -> m ()
@@ -135,6 +142,35 @@ createFreshApplicationConstraint ::
   MetaSet ->
   m (Expr builtin, Type builtin)
 createFreshApplicationConstraint ctx problem blockingMetas = do
+  (WithContext constraint context, result) <- newApplicationConstraint ctx problem
+  let blockedConstraint = WithContext constraint (blockCtxOn blockingMetas context)
+  addApplicationConstraint blockedConstraint
+  return result
+
+-- | Records that an argument insertion problem can never be solved. Returns
+-- fresh meta-variables standing in for the application and its type, so that
+-- type-checking can continue.
+createFailedApplicationConstraint ::
+  forall builtin m.
+  (MonadTypeChecker builtin m) =>
+  BoundCtx (Type builtin) ->
+  ArgInsertionProblem builtin ->
+  TypingError builtin ->
+  m (Expr builtin, Type builtin)
+createFailedApplicationConstraint ctx problem err = do
+  (WithContext constraint context, result) <- newApplicationConstraint ctx problem
+  recordFailedConstraint err (WithContext (ApplicationConstraint constraint) context)
+  return result
+
+-- | Creates an application constraint for the problem, along with the
+-- meta-variables that stand for the solution and its type.
+newApplicationConstraint ::
+  forall builtin m.
+  (MonadTypeChecker builtin m) =>
+  BoundCtx (Type builtin) ->
+  ArgInsertionProblem builtin ->
+  m (WithContext (ApplicationConstraint builtin), (Expr builtin, Type builtin))
+newApplicationConstraint ctx problem = do
   let p = provenanceOf $ originalFun problem
   (finalTypeID, finalType) <- freshSolutionMeta p (TypeUniverse p 0) Relevant ctx
   (finalExprID, finalExpr) <- freshSolutionMeta p finalType Relevant ctx
@@ -147,9 +183,7 @@ createFreshApplicationConstraint ctx problem blockingMetas = do
           }
 
   context <- createFreshConstraintCtx p ctx
-  let blockedConstraint = WithContext constraint (blockCtxOn blockingMetas context)
-  addApplicationConstraint blockedConstraint
-  return (finalExpr, finalType)
+  return (WithContext constraint context, (finalExpr, finalType))
 
 -- | Adds an entirely new instance constraint (as opposed to one
 -- derived from another constraint).
@@ -402,13 +436,18 @@ checkAllConstraintsSolved ::
   m (t (Contextualised constraint (ConstraintContext builtin))) ->
   (constraint -> Constraint builtin) ->
   m ()
-checkAllConstraintsSolved _ getConstraints toConstraint = do
-  constraints <- getConstraints
-  case toList constraints of
+checkAllConstraintsSolved proxy getConstraints toConstraint = do
+  allConstraints <- getConstraints
+  let constraints = mapObject toConstraint <$> toList allConstraints
+
+  -- Constraints that are unsolved only because another constraint failed
+  -- are not reported, as the failure itself has already been recorded.
+  affectedMetas <- getMetasAffectedByFailedConstraints proxy
+  unaffectedConstraints <- filterM (isUnaffectedBy proxy affectedMetas . objectIn) constraints
+
+  case unaffectedConstraints of
     [] -> return ()
-    (c : cs) -> do
-      let failedConstraints = mapObject toConstraint <$> (c :| cs)
-      throwError $ UnsolvedConstraints failedConstraints
+    (c : cs) -> throwError $ UnsolvedConstraints (c :| cs)
 
 data TelescopeType
   = InstanceTelescope

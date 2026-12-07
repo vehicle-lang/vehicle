@@ -8,13 +8,13 @@
 
 ; Networks
 (declare-network classifier
-  (declare-input classifier_X Real [28, 28])
-  (declare-output classifier_Y Real [10])
+  (declare-input classifier_X real [28, 28])
+  (declare-output classifier_Y real [10])
 )
 (declare-network classifier_2
   (equal-to classifier)
-  (declare-input classifier_2_X Real [28, 28])
-  (declare-output classifier_2_Y Real [10])
+  (declare-input classifier_2_X real [28, 28])
+  (declare-output classifier_2_Y real [10])
 )
 
 ; Assertions

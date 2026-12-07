@@ -8,8 +8,8 @@
 
 ; Networks
 (declare-network classifier
-  (declare-input classifier_X Real [3, 28, 28])
-  (declare-output classifier_Y Real [6])
+  (declare-input classifier_X real [3, 28, 28])
+  (declare-output classifier_Y real [6])
 )
 
 ; Assertions
