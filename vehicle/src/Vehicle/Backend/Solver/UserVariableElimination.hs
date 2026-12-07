@@ -48,7 +48,7 @@ import Vehicle.Data.Code.Interface
 import Vehicle.Data.MaybeTrivial
 import Vehicle.Data.Variable.Bound.Context.Name (getFreshTensorBinderName, getNameContext, prettyFriendlyInCtx)
 import Vehicle.Data.Variable.Bound.Level
-import Vehicle.Data.Variable.Free.Context (getRecordFieldNames, getRecordFields, getRecordProvenance)
+import Vehicle.Data.Variable.Free.Context (getRecordProvenance, getTensorisableRecordFields)
 import Vehicle.Verify.Core
 import Vehicle.Verify.QueryFormat (QueryFormat (..), QueryFormatID, supportsStrictInequalities)
 import Vehicle.Verify.Specification (CompilationStep (..))
@@ -85,7 +85,7 @@ wrapQuantifyRecord QuantifyRecordArgs {..} = do
 
   -- Construct \r -> body from binder and body in record quantifier args
   let recordQLam = unnormalise (boundCtxLv namedCtx) $ VLam quantifyRecordBinder quantifyRecordBody
-  fields <- getRecordFields recordTypeIdent
+  fields <- getTensorisableRecordFields recordTypeIdent
   shape <- getTensorRecordShape fields
   let dims = Forced $ mkDims shape
 
@@ -108,7 +108,7 @@ wrapQuantifyRecord QuantifyRecordArgs {..} = do
   let nestedBody = App recordQLam [Arg Explicit Relevant fromTensorExpr]
   let ratTensorArgs = QuantifyRatTensorArgs (Forced IDimNil) dims tensorBinder (Closure boundEnv nestedBody)
 
-  fieldNames <- getRecordFieldNames recordTypeIdent
+  let fieldNames = fmap fst fields
   let name = getBinderName quantifyRecordBinder
   return (ratTensorArgs, ConvertQuantifiedTensorLike tensorBinderName name fieldNames)
 
@@ -326,7 +326,7 @@ unblockNetworkApplication unblockFnTensor unblockFnRecord ident (NetworkAppArgs 
 
   -- If our network outputs a tensorisable, convert our output expression to a record
   transformedOutputVarExpr <- case networkOutputType typ of
-    UniModal (RecordIOType (NetworkRecordType _ recordTyp _ _)) -> do
+    UniModal (RecordTensor recordTyp _) -> do
       Forced <$> forceFreeVar (constructFromTensorFreeVar recordTyp) [explicit cachedOutputExpr]
     MultiModal _ -> error "Multimodal IO is not implemented yet"
     _ -> return cachedOutputExpr
@@ -341,8 +341,8 @@ unblockNetworkApplication unblockFnTensor unblockFnRecord ident (NetworkAppArgs 
 
   case networkOutputType typ of
     -- Unblock depending on the type of the output expression from our network
-    UniModal (RecordIOType (NetworkRecordType {})) -> unblockFnRecord transformedOutputVarExpr
-    UniModal (TensorIOType (NetworkTensorType {})) -> unblockFnTensor transformedOutputVarExpr
+    UniModal (RecordTensor {}) -> unblockFnRecord transformedOutputVarExpr
+    UniModal (PlainTensor {}) -> unblockFnTensor transformedOutputVarExpr
     MultiModal _ -> error "Multimodal IO is not implemented yet"
 
 -- | Creates a new network application, returning the variable representing
@@ -364,8 +364,8 @@ createNetworkApplication name networkInfo arg = do
   -- Create our input equality in terms of tensors (as record equality just converts to tensor equality anyway)
   -- If our network input is a tensorisable, i.e. arg is tensorisable, convert it to a tensor
   transformedArg <- case networkInputType typ of
-    UniModal (RecordIOType (NetworkRecordType _ recordTyp _ _)) -> do
-      Forced <$> forceFreeVar (constructToTensorFreeVar recordTyp) [explicit arg]
+    UniModal (RecordTensor recordType _) -> do
+      Forced <$> forceFreeVar (constructToTensorFreeVar recordType) [explicit arg]
     MultiModal _ -> error "Multimodal IO is not implemented yet"
     _ -> return arg
 

@@ -121,6 +121,9 @@ docAnn _ = Nothing
 quotePretty :: (Pretty a) => a -> Doc b
 quotePretty = squotes . pretty
 
+parensUnless :: Bool -> Doc ann -> Doc ann
+parensUnless b d = if b then d else parens d
+
 layoutAsString :: Doc a -> String
 layoutAsString = renderString . layoutPretty defaultLayoutOptions
 

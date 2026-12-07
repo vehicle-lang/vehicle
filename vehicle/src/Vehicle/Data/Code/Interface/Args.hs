@@ -1,6 +1,3 @@
-{-# OPTIONS_GHC -Wno-unrecognised-pragmas #-}
-
-{-# HLINT ignore "Use newtype instead of data" #-}
 module Vehicle.Data.Code.Interface.Args where
 
 import Data.Hashable (Hashable)

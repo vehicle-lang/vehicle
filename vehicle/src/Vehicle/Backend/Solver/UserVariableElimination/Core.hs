@@ -18,7 +18,7 @@ import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core
 import Vehicle.Compile.Normalise.Force (forceThunk)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (NetworkIOType, NetworkModality, NetworkName, networkInputType)
+import Vehicle.Compile.Resource (NetworkIOType, NetworkModality, NetworkName, TensorRepresentation (..), networkInputType)
 import Vehicle.Data.Assertion
 import Vehicle.Data.Bound (BoundedValue, Domain)
 import Vehicle.Data.Builtin.Standard
@@ -143,7 +143,7 @@ addUserVarToGlobalContext ::
 addUserVarToGlobalContext binder shape GlobalCtx {..} = do
   let (name, p) = getNamedBinderInfo binder
   -- Create the unreduced and reduced versions of the user variables.
-  tensorVar <- toSliceVar <$> addTensorBinderToContextPermenantly p name shape
+  tensorVar <- toSliceVar <$> addTensorBinderToContextPermenantly p name (PlainTensor () <$> shape)
   let userVar = coerce tensorVar
   let newUserVars = Set.insert userVar userTensorVariables
   let newGlobalCtx =
@@ -194,12 +194,12 @@ addNetworkApplicationToGlobalCtx name networkInfo arg = do
 
   -- Create variables representing the input of the network.
   let inputVarName = createNetworkVarName name applicationNumber Input
-  inputVar <- toSliceVar <$> addTensorBinderToContextPermenantly p inputVarName (inputShape networkInfo)
+  inputVar <- toSliceVar <$> addTensorBinderToContextPermenantly p inputVarName (inputRepresentation networkInfo)
   let inputVarExpr = VBoundVar (toLv inputVar) []
 
   -- Create variables representing the output of the network.
   let outputVarName = createNetworkVarName name applicationNumber Output
-  outputVar <- toSliceVar <$> addTensorBinderToContextPermenantly p outputVarName (outputShape networkInfo)
+  outputVar <- toSliceVar <$> addTensorBinderToContextPermenantly p outputVarName (outputRepresentation networkInfo)
   let outputVarExpr = VBoundVar (toLv outputVar) []
 
   -- Create the object to store information about the application

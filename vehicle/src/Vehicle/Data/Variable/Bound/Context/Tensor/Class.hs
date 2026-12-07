@@ -9,10 +9,9 @@ import Data.Coerce (coerce)
 import Data.Maybe (mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
-import Vehicle.Compile.Resource (NetworkModality)
+import Vehicle.Compile.Resource (NetworkModality, TensorRepresentation)
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.ForcedValue (UnforcedBinder)
-import Vehicle.Data.Tensor (TensorShape)
 import Vehicle.Data.Variable.Bound.Context.Core
 import Vehicle.Data.Variable.Bound.Context.Generic.Core
 import Vehicle.Data.Variable.Bound.Context.Name.Class
@@ -63,8 +62,8 @@ lookupNestedSliceVariable ::
   m NestedSliceVariable
 lookupNestedSliceVariable var = do
   parentVar <- lookupParentTensorVariable var
-  let shape = findSliceShape parentVar (toSliceVar var)
-  return $ NestedSliceVariable shape (toSliceVar var)
+  let rep = findSliceRepresentation parentVar (toSliceVar var)
+  return $ NestedSliceVariable rep (toSliceVar var)
 
 lookupChildVariablesCertain ::
   (MonadReadableTensorBoundContext m, MonadLogger m, SliceVariableLike variable) =>
@@ -131,7 +130,7 @@ lookupSliceVariableInNestedCtx lv = do
 class (MonadReadableTensorBoundContext m, MonadNameContext m) => MonadTensorBoundContext m where
   addNonTensorBinderToContext :: GenericBinder expr -> m a -> m a
   addTensorBinderToContextLocally :: KnownPrefixOfTensorShape -> UnforcedBinder Builtin -> m a -> m a
-  addTensorBinderToContextPermenantly :: Provenance -> Name -> NetworkModality TensorShape -> m NestedSliceVariable
+  addTensorBinderToContextPermenantly :: Provenance -> Name -> NetworkModality (TensorRepresentation ()) -> m NestedSliceVariable
 
 instance (Monoid w, MonadTensorBoundContext m) => MonadTensorBoundContext (WriterT w m) where
   addNonTensorBinderToContext = mapWriterT . addNonTensorBinderToContext
