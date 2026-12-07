@@ -41,7 +41,7 @@ module Vehicle.Compile.Type.Monad
   )
 where
 
-import Control.Monad (unless, when)
+import Control.Monad (filterM, unless, when)
 import Control.Monad.Except (MonadError (..))
 import Data.Foldable (toList)
 import Data.List (sortOn)
@@ -408,13 +408,18 @@ checkAllConstraintsSolved ::
   m (t (Contextualised constraint (ConstraintContext builtin))) ->
   (constraint -> Constraint builtin) ->
   m ()
-checkAllConstraintsSolved _ getConstraints toConstraint = do
-  constraints <- getConstraints
-  case toList constraints of
+checkAllConstraintsSolved proxy getConstraints toConstraint = do
+  allConstraints <- getConstraints
+  let constraints = mapObject toConstraint <$> toList allConstraints
+
+  -- Constraints that are unsolved only because another constraint failed
+  -- are not reported, as the failure itself has already been recorded.
+  affectedMetas <- getMetasAffectedByFailedConstraints proxy
+  unaffectedConstraints <- filterM (isUnaffectedBy proxy affectedMetas . objectIn) constraints
+
+  case unaffectedConstraints of
     [] -> return ()
-    (c : cs) -> do
-      let failedConstraints = mapObject toConstraint <$> (c :| cs)
-      throwError $ UnsolvedConstraints failedConstraints
+    (c : cs) -> throwError $ UnsolvedConstraints (c :| cs)
 
 data TelescopeType
   = InstanceTelescope

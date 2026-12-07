@@ -364,9 +364,12 @@ checkAllUnknownsSolved proxy = do
   -- Then check all meta-variables have been solved.
   checkAllMetasSolved proxy
 
+-- | Checks that all meta-variables have been solved, ignoring those that may
+-- be unsolved only because a constraint failed.
 checkAllMetasSolved :: forall builtin m. (MonadTypeChecker builtin m, Eq builtin, NormalisableBuiltin builtin) => Proxy builtin -> m ()
 checkAllMetasSolved proxy = do
-  unsolvedMetas <- getUnsolvedMetas proxy
+  affectedMetas <- getMetasAffectedByFailedConstraints proxy
+  unsolvedMetas <- (`MetaSet.difference` affectedMetas) <$> getUnsolvedMetas proxy
   case MetaSet.toList unsolvedMetas of
     [] -> return ()
     m : ms -> do
