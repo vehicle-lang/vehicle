@@ -9,9 +9,7 @@
 open import Vehicle
 open import Vehicle.Data.Tensor as 𝕋
 open import Data.Rational as ℚ using (ℚ)
-open import Data.Fin as Fin using (Fin; #_)
 open import Data.List.Base
-open import Data.Vec.Functional renaming ([] to []ᵥ; _∷_ to _∷ᵥ_)
 
 module Agda where
 
@@ -21,15 +19,6 @@ record Test1 : Set where
     f2 : Tensor ℚ []
 
 open Test1
-
-_Test1ToTensor : Test1 → Tensor ℚ (2 ∷ [])
-_Test1ToTensor x = stack (f1 x ∷ᵥ f2 x ∷ᵥ []ᵥ)
-
-_Test1FromTensor : Tensor ℚ (2 ∷ []) → Test1
-_Test1FromTensor x = record
-  { f1 = x ! # 0
-  ; f2 = x ! # 1
-  }
 
 value1 : Test1
 value1 = record
@@ -44,25 +33,25 @@ value2 = record
   }
 
 add : Test1
-add = (λ x → λ y → record
-  { f1 = f1 x 𝕋.+ f1 y
-  ; f2 = f2 x 𝕋.+ f2 y
-  }) value1 value2
+add = record
+  { f1 = f1 value1 𝕋.+ f1 value2
+  ; f2 = f2 value1 𝕋.+ f2 value2
+  }
 
 subtract : Test1
-subtract = (λ x → λ y → record
-  { f1 = f1 x 𝕋.- f1 y
-  ; f2 = f2 x 𝕋.- f2 y
-  }) value1 value2
+subtract = record
+  { f1 = f1 value1 𝕋.- f1 value2
+  ; f2 = f2 value1 𝕋.- f2 value2
+  }
 
 multiply : Test1
-multiply = (λ x → λ y → record
-  { f1 = f1 x 𝕋.* f1 y
-  ; f2 = f2 x 𝕋.* f2 y
-  }) value1 value2
+multiply = record
+  { f1 = f1 value1 𝕋.* f1 value2
+  ; f2 = f2 value1 𝕋.* f2 value2
+  }
 
 divide : Test1
-divide = (λ x → λ y → record
-  { f1 = f1 x 𝕋.÷ f1 y
-  ; f2 = f2 x 𝕋.÷ f2 y
-  }) value1 value2
+divide = record
+  { f1 = f1 value1 𝕋.÷ f1 value2
+  ; f2 = f2 value1 𝕋.÷ f2 value2
+  }
