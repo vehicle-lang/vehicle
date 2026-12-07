@@ -229,7 +229,8 @@ createRecordComparisonInstance p recordIdent telescope fields = do
   let for2 a b f = zipWith f a b
   let finalRecordType = fromDSL mempty parameterisedRecordType
 
-  let instanceMethods = for (fmap (stdlibTypeClassOpName . ComparisonTC) comparisonOps) $ \methodName -> do
+  let instanceMethods = for comparisonOps $ \op -> do
+        let methodName = stdlibTypeClassOpName (ComparisonTC op)
         -- Create two new binders, for the records that we are testing and use them to recalculate our indices:
         --    \(r1 : Pair T1 T2) (r2 : Pair T1 T2) -> <body>
         let lhsRecord = mkExplicitBinder (liftDBIndices (Lv 0) finalRecordType) (Just (mempty, "r1"))
@@ -256,10 +257,19 @@ createRecordComparisonInstance p recordIdent telescope fields = do
               -- Apply the method to the fields
               normAppList comparisonMethod [explicit lhsRecordField, explicit rhsRecordField]
 
-        -- Join all of our comparisons together with logical 'and' then use the resulting expression as our method body:
+        -- Join all of our comparisons together and use the resulting expression as our method body:
         --    \(r1 : Pair T1 T2) (r2 : Pair T1 T2) -> (compT1.method r1.f1 r2.f1) and (compT2.method r1.f2 r2.f2)
-        let and' l r = normAppList (Builtin mempty $ BuiltinFunction And) [explicit l, explicit r]
-        let methodFn = Lam mempty lhsRecord $ Lam mempty rhsRecord $ foldr and' (IBoolLiteral True) individualComparisons
+        -- Every comparison is joined with logical 'and', except for '!=' which holds if
+        -- any of the fields differ and so is joined with logical 'or'. Records with no
+        -- fields are always equal, and so fall back to the corresponding unit.
+        let (joinOp, unit) = case op of
+              Ne -> (Or, False)
+              _ -> (And, True)
+        let join l r = normAppList (Builtin mempty $ BuiltinFunction joinOp) [explicit l, explicit r]
+        let combined = case individualComparisons of
+              [] -> IBoolLiteral unit
+              c : cs -> foldr1 join (c :| cs)
+        let methodFn = Lam mempty lhsRecord $ Lam mempty rhsRecord combined
         (FieldName mempty methodName, methodFn)
 
   let functionType = foldr (Pi p) resultType binderList
