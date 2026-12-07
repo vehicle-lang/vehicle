@@ -26,7 +26,7 @@ module Vehicle.Data.Variable.Bound.Level
 where
 
 import Control.DeepSeq (NFData)
-import Data.Aeson (FromJSON, FromJSONKey, ToJSON, ToJSONKey)
+import Data.Aeson (FromJSON, FromJSONKey, ToJSON (..), ToJSONKey, genericToJSON)
 import Data.Coerce
 import Data.List.NonEmpty qualified as NonEmpty
 import GHC.Generics (Generic)
@@ -204,7 +204,10 @@ data NestedSliceVariable = NestedSliceVariable
     nestedStartingVariable :: SliceVariable
   }
   deriving stock (Show, Eq, Ord, Generic)
-  deriving anyclass (NFData, ToJSON, FromJSON)
+  deriving anyclass (NFData, FromJSON)
+
+instance ToJSON NestedSliceVariable where
+  toJSON = genericToJSON jsonOptions
 
 instance Pretty NestedSliceVariable where
   pretty var@(NestedSliceVariable _ l) = pretty (toLv l) <> ":" <+> pretty (shapeOf var)

@@ -1,9 +1,11 @@
 {
+  "tag": "PropertyVerificationPlan",
   "propertyPlan": {
     "tag": "NonTrivial",
     "contents": {
       "tag": "Query",
       "contents": {
+        "tag": "QuerySetPlan",
         "querySetVariables": {
           "vehicleVariableCtx": [
             "classifier₁[output]!9",
@@ -2482,16 +2484,19 @@
                 ]
               }
             ]
-          ]
+          ],
+          "tag": "QuerySetVariables"
         },
         "partitions": {
           "unDisjunctAll": [
             {
+              "tag": "PartitionPlan",
               "partitionSteps": [
                 {
                   "tag": "SolveEquality",
                   "contents": [
                     {
+                      "tag": "NestedSliceVariable",
                       "nestedTensorRep": {
                         "tag": "UniModal",
                         "contents": {
@@ -2508,6 +2513,7 @@
                       "nestedStartingVariable": 0
                     },
                     {
+                      "tag": "Sparse",
                       "constantValue": {
                         "tag": "ConstantTensor",
                         "contents": [
@@ -2537,6 +2543,7 @@
               "partitionQueries": {
                 "unDisjunctAll": [
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -4132,6 +4139,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -4154,6 +4162,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -4175,6 +4184,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -4197,6 +4207,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -4228,7 +4239,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -4262,6 +4275,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -5857,6 +5871,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -5879,6 +5894,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -5900,6 +5916,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -5922,6 +5939,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -5953,7 +5971,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -5987,6 +6007,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -7582,6 +7603,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -7604,6 +7626,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -7625,6 +7648,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -7647,6 +7671,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -7678,7 +7703,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -7712,6 +7739,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -9307,6 +9335,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -9329,6 +9358,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -9350,6 +9380,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -9372,6 +9403,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -9403,7 +9435,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -9437,6 +9471,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -11032,6 +11067,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -11054,6 +11090,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -11075,6 +11112,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -11097,6 +11135,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -11128,7 +11167,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -11162,6 +11203,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -12757,6 +12799,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -12779,6 +12822,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -12800,6 +12844,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -12822,6 +12867,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -12853,7 +12899,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -12887,6 +12935,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -14482,6 +14531,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -14504,6 +14554,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -14525,6 +14576,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -14547,6 +14599,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -14578,7 +14631,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -14612,6 +14667,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -16207,6 +16263,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -16229,6 +16286,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -16250,6 +16308,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -16272,6 +16331,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -16303,7 +16363,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -16337,6 +16399,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -17932,6 +17995,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -17954,6 +18018,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -17975,6 +18040,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -17997,6 +18063,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -18028,7 +18095,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -18062,6 +18131,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -19657,6 +19727,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -19679,6 +19750,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -19700,6 +19772,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -19722,6 +19795,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -19753,7 +19827,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -19787,6 +19863,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -21382,6 +21459,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -21404,6 +21482,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -21425,6 +21504,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -21447,6 +21527,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -21478,7 +21559,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -21512,6 +21595,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -23107,6 +23191,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -23129,6 +23214,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -23150,6 +23236,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -23172,6 +23259,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -23203,7 +23291,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -23237,6 +23327,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -24832,6 +24923,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -24854,6 +24946,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -24875,6 +24968,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -24897,6 +24991,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -24928,7 +25023,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -24962,6 +25059,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -26557,6 +26655,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -26579,6 +26678,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -26600,6 +26700,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -26622,6 +26723,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -26653,7 +26755,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -26687,6 +26791,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -28282,6 +28387,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -28304,6 +28410,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -28325,6 +28432,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -28347,6 +28455,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -28378,7 +28487,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -28412,6 +28523,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -30007,6 +30119,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -30029,6 +30142,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -30050,6 +30164,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -30072,6 +30187,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -30103,7 +30219,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -30137,6 +30255,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -31732,6 +31851,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -31754,6 +31874,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -31775,6 +31896,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -31797,6 +31919,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -31828,7 +31951,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -31862,6 +31987,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -33457,6 +33583,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -33479,6 +33606,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -33500,6 +33628,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -33522,6 +33651,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -33553,7 +33683,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -33587,6 +33719,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -35182,6 +35315,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -35204,6 +35338,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -35225,6 +35360,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -35247,6 +35383,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -35278,7 +35415,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -35312,6 +35451,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[9]": 2460,
                       "classifier_Y[8]": 2459,
@@ -36907,6 +37047,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -36929,6 +37070,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -36950,6 +37092,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -36972,6 +37115,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -37003,7 +37147,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -37036,10 +37182,12 @@
                       ]
                     ]
                   }
-                ]
+                ],
+                "tag": "DisjunctAll"
               }
             }
-          ]
+          ],
+          "tag": "DisjunctAll"
         },
         "negated": true
       }

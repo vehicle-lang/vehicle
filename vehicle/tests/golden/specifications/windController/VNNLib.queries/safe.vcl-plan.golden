@@ -1,9 +1,11 @@
 {
+  "tag": "PropertyVerificationPlan",
   "propertyPlan": {
     "tag": "NonTrivial",
     "contents": {
       "tag": "Query",
       "contents": {
+        "tag": "QuerySetPlan",
         "querySetVariables": {
           "vehicleVariableCtx": [
             "controller₁[output]!0",
@@ -33,16 +35,19 @@
                 ]
               }
             ]
-          ]
+          ],
+          "tag": "QuerySetVariables"
         },
         "partitions": {
           "unDisjunctAll": [
             {
+              "tag": "PartitionPlan",
               "partitionSteps": [
                 {
                   "tag": "SolveEquality",
                   "contents": [
                     {
+                      "tag": "NestedSliceVariable",
                       "nestedTensorRep": {
                         "tag": "UniModal",
                         "contents": {
@@ -58,6 +63,7 @@
                       "nestedStartingVariable": 0
                     },
                     {
+                      "tag": "Sparse",
                       "constantValue": {
                         "tag": "ConstantTensor",
                         "contents": [
@@ -86,6 +92,7 @@
               "partitionQueries": {
                 "unDisjunctAll": [
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "controller_Y[0]": 7,
                       "controller_X[1]": 5,
@@ -96,6 +103,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -117,6 +125,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -138,6 +147,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -153,6 +163,7 @@
                             "nestedStartingVariable": 11
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -181,6 +192,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -196,6 +208,7 @@
                             "nestedStartingVariable": 8
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -234,7 +247,9 @@
                       [
                         "controller",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -267,6 +282,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "controller_Y[0]": 7,
                       "controller_X[1]": 5,
@@ -277,6 +293,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -298,6 +315,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -319,6 +337,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -334,6 +353,7 @@
                             "nestedStartingVariable": 11
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -362,6 +382,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "UniModal",
                               "contents": {
@@ -377,6 +398,7 @@
                             "nestedStartingVariable": 8
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -415,7 +437,9 @@
                       [
                         "controller",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -447,10 +471,12 @@
                       ]
                     ]
                   }
-                ]
+                ],
+                "tag": "DisjunctAll"
               }
             }
-          ]
+          ],
+          "tag": "DisjunctAll"
         },
         "negated": true
       }

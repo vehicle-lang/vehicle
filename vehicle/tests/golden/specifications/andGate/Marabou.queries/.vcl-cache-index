@@ -1,16 +1,20 @@
 {
+  "tag": "SpecificationCacheIndex",
   "resourcesIntegrityInfo": {
+    "tag": "ResourcesIntegrityInfo",
     "specificationSummary": {
+      "tag": "ResourceIntegrityInfo",
       "name": "specification",
       "filePath": "spec.vcl",
-      "fileHash": 6463227735784712046
+      "fileHash": "524ba8f2f3da1b825c0ea18a01667e69814d73e9fb4f94417d1e13b75a45f990"
     },
     "parameterSummaries": {},
     "networkSummaries": [
       {
+        "tag": "ResourceIntegrityInfo",
         "name": "andGate",
         "filePath": "fake.onnx",
-        "fileHash": -1645482762009093786
+        "fileHash": "5133ca9da0a5613f86babd19c38e3a441432b864b020c257f02a119d95f3b389"
       }
     ],
     "datasetSummaries": []

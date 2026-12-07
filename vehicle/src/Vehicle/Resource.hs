@@ -4,7 +4,7 @@ module Vehicle.Resource where
 
 import Control.Exception (IOException, catch, try)
 import Control.Monad.IO.Class (MonadIO, liftIO)
-import Data.Aeson (FromJSON, ToJSON)
+import Data.Aeson (FromJSON, ToJSON (..), genericToJSON)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as ByteString
 import Data.ByteString.Lazy qualified as LazyByteString
@@ -16,7 +16,7 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import GHC.Generics (Generic)
 import System.Directory (makeAbsolute)
-import Vehicle.Prelude (Name)
+import Vehicle.Prelude (Name, jsonOptions)
 import Vehicle.Prelude.IO (MonadStdIO, fatalError)
 import Vehicle.Prelude.Prettyprinter
 
@@ -78,7 +78,10 @@ data ResourceIntegrityInfo = ResourceIntegrityInfo
     fileHash :: Text
   }
   deriving stock (Show, Generic)
-  deriving anyclass (FromJSON, ToJSON)
+  deriving anyclass (FromJSON)
+
+instance ToJSON ResourceIntegrityInfo where
+  toJSON = genericToJSON jsonOptions
 
 instance Pretty ResourceIntegrityInfo where
   pretty ResourceIntegrityInfo {..} =
@@ -91,7 +94,10 @@ data ResourcesIntegrityInfo = ResourcesIntegrityInfo
     parameterSummaries :: ParameterValues
   }
   deriving stock (Show, Generic)
-  deriving anyclass (FromJSON, ToJSON)
+  deriving anyclass (FromJSON)
+
+instance ToJSON ResourcesIntegrityInfo where
+  toJSON = genericToJSON jsonOptions
 
 data ResourceIntegrityError
   = MissingResources (NonEmpty ResourceIntegrityInfo)

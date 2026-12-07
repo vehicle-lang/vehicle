@@ -127,7 +127,10 @@ data SpecificationCacheIndex = SpecificationCacheIndex
     properties :: [(PropertyName, MultiProperty PropertyAddress)]
   }
   deriving stock (Generic)
-  deriving anyclass (ToJSON, FromJSON)
+  deriving anyclass (FromJSON)
+
+instance ToJSON SpecificationCacheIndex where
+  toJSON = genericToJSON jsonOptions
 
 -- | The object that provides the required information to perform the
 -- verification of a single property within a specification.
@@ -141,7 +144,10 @@ newtype PropertyVerificationPlan = PropertyVerificationPlan
   { propertyPlan :: PropertyPlan
   }
   deriving stock (Generic)
-  deriving anyclass (ToJSON, FromJSON)
+  deriving anyclass (FromJSON)
+
+instance ToJSON PropertyVerificationPlan where
+  toJSON = genericToJSON jsonOptions
 
 -- | The boolean structure of a property, with a plan for each query set.
 type PropertyPlan = MaybeTrivial (BooleanExpr QuerySetPlan)
@@ -153,7 +159,10 @@ data QuerySetPlan = QuerySetPlan
     partitions :: !(DisjunctAll PartitionPlan)
   }
   deriving stock (Generic)
-  deriving anyclass (ToJSON, FromJSON)
+  deriving anyclass (FromJSON)
+
+instance ToJSON QuerySetPlan where
+  toJSON = genericToJSON jsonOptions
 
 -- | The variable information that is shared between every query in a query
 -- set.
@@ -164,7 +173,10 @@ data QuerySetVariables = QuerySetVariables
     userVariables :: !(Map UserSliceVariable (TensorRepresentation ()))
   }
   deriving stock (Generic)
-  deriving anyclass (NFData, ToJSON, FromJSON)
+  deriving anyclass (NFData, FromJSON)
+
+instance ToJSON QuerySetVariables where
+  toJSON = genericToJSON jsonOptions
 
 -- | The plan for the set of queries generated from a single partition.
 data PartitionPlan = PartitionPlan
@@ -174,7 +186,10 @@ data PartitionPlan = PartitionPlan
     partitionQueries :: !(DisjunctAll QueryPlan)
   }
   deriving stock (Generic)
-  deriving anyclass (ToJSON, FromJSON)
+  deriving anyclass (FromJSON)
+
+instance ToJSON PartitionPlan where
+  toJSON = genericToJSON jsonOptions
 
 -- | The information that is specific to a single query.
 data QueryPlan = QueryPlan
@@ -186,7 +201,10 @@ data QueryPlan = QueryPlan
     querySteps :: ![CompilationStep]
   }
   deriving stock (Generic)
-  deriving anyclass (ToJSON, FromJSON)
+  deriving anyclass (FromJSON)
+
+instance ToJSON QueryPlan where
+  toJSON = genericToJSON jsonOptions
 
 -- | The number of queries in the property.
 propertyPlanSize :: PropertyPlan -> Int

@@ -1,0 +1,269 @@
+"""
+Verifies the properties in a verification cache by running their queries
+through a solver, reporting progress as it goes, mirroring
+`Vehicle.Verify.Specification.Execute` in the Haskell implementation.
+
+Each property is verified by evaluating its boolean structure lazily, from
+left to right, skipping the parts whose value cannot change the result. The
+result of each property is written to the cache (`<property>.vcl-result`) so
+that `vehicle validate` and the interactive theorem prover backends can read
+it.
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import (
+    Callable,
+    Collection,
+    Generator,
+    Iterator,
+    Optional,
+    Protocol,
+    Tuple,
+    TypeVar,
+)
+
+from .._ast.common import (
+    BooleanExpr,
+    Conjunct,
+    Disjunct,
+    DisjunctAll,
+    NonTrivial,
+    Query,
+    Trivial,
+)
+from ._address import PropertyAddress, property_result_path, query_path
+from ._events import (
+    MultiPropertyFinish,
+    MultiPropertyStart,
+    ProgressEvent,
+    PropertyFinish,
+    PropertyStart,
+    QueryError,
+    QueryFinish,
+    QueryStart,
+    VerificationFinish,
+    VerificationStart,
+)
+from ._integrity import check_resources_integrity
+from ._plan import (
+    CompilationStep,
+    MetaNetwork,
+    MultiPropertyTree,
+    PartitionPlan,
+    QueryPlan,
+    QuerySetPlan,
+    QuerySetVariables,
+    multi_property_addresses,
+    read_cache_index,
+    read_property_plan,
+)
+from ._reconstruct import Witness, reconstruct_witness
+from ._solver import QueryFailure, QueryResult
+
+_A = TypeVar("_A")
+
+
+class QuerySolver(Protocol):
+    """Something that can decide queries, e.g. `vehicle_lang.verify._solver.Solver`."""
+
+    def verify(
+        self,
+        query_file: Path,
+        meta_network: MetaNetwork,
+        variables: Collection[str],
+    ) -> QueryResult:
+        """:raises QueryFailure: if the query is not decided."""
+        ...
+
+
+@dataclass(frozen=True)
+class _QueryOutcome:
+    satisfiable: bool
+    # The values of the user variables, if the query is satisfiable and the
+    # solver gave a satisfying assignment.
+    witness: Optional[Witness] = None
+
+
+@dataclass(frozen=True)
+class _QuerySetResult:
+    """The result of the last query run for a query set."""
+
+    negated: bool
+    outcome: _QueryOutcome
+
+    @property
+    def value(self) -> bool:
+        """Whether the query set holds."""
+        return self.negated != self.outcome.satisfiable
+
+
+class _PropertyErrored(Exception):
+    """A query of the property was not decided, so neither is the property."""
+
+
+def execute_verification(cache: Path, solver: QuerySolver) -> Iterator[ProgressEvent]:
+    """
+    Verifies all the properties in a verification cache.
+
+    The cache index is read and the resources used to compile the cache are
+    checked before any event is produced, so problems with them are raised
+    directly.
+
+    :raises VerificationCacheError: if the cache cannot be read.
+    :raises ResourceIntegrityError: if any of the resources used to compile the
+        cache have been moved or altered.
+    """
+    index = read_cache_index(cache)
+    integrity_error = check_resources_integrity(index.resourcesIntegrityInfo)
+    if integrity_error is not None:
+        raise integrity_error
+    return _verify_specification(cache, solver, index.properties)
+
+
+def _verify_specification(
+    cache: Path,
+    solver: QuerySolver,
+    properties: Tuple[Tuple[str, MultiPropertyTree], ...],
+) -> Iterator[ProgressEvent]:
+    yield VerificationStart()
+    for name, tree in properties:
+        yield MultiPropertyStart(name)
+        for address in multi_property_addresses(tree):
+            yield from _verify_property(cache, solver, address)
+        yield MultiPropertyFinish(name)
+    yield VerificationFinish()
+
+
+def _verify_property(
+    cache: Path, solver: QuerySolver, address: PropertyAddress
+) -> Iterator[ProgressEvent]:
+    plan = read_property_plan(cache, address)
+    yield PropertyStart(address)
+    verified = False
+    witness: Optional[Witness] = None
+    try:
+        if isinstance(plan, Trivial):
+            verified = plan.value
+        else:
+            assert isinstance(plan, NonTrivial)
+            result = yield from _verify_boolean_expr(cache, solver, plan.value)
+            verified = result.value
+            # The property was decided by the last query run. If that query
+            # was satisfiable then the property is true if its query set is
+            # not negated, and the witness shows why, and false otherwise, and
+            # the witness is a counterexample.
+            witness = result.outcome.witness
+    except _PropertyErrored:
+        # As in the Haskell implementation, the `QueryError` event takes the
+        # place of the `PropertyFinish` event, and the property is recorded
+        # as not verified.
+        _write_property_result(cache, address, False)
+        return
+    _write_property_result(cache, address, verified)
+    yield PropertyFinish(address, verified, witness)
+
+
+def _verify_boolean_expr(
+    cache: Path, solver: QuerySolver, expr: BooleanExpr[QuerySetPlan]
+) -> Generator[ProgressEvent, None, _QuerySetResult]:
+    if isinstance(expr, Query):
+        query_set: QuerySetPlan = expr.value
+        return (yield from _verify_query_set(cache, solver, query_set))
+    if isinstance(expr, Conjunct):
+        # Stop at the first conjunct that is false.
+        children = expr.conjuncts.unConjunctAll
+        stop_when = False
+    else:
+        # Stop at the first disjunct that is true.
+        assert isinstance(expr, Disjunct)
+        children = expr.disjuncts.unDisjunctAll
+        stop_when = True
+    for child in children[:-1]:
+        result = yield from _verify_boolean_expr(cache, solver, child)
+        if result.value == stop_when:
+            return result
+    return (yield from _verify_boolean_expr(cache, solver, children[-1]))
+
+
+def _verify_query_set(
+    cache: Path, solver: QuerySolver, query_set: QuerySetPlan
+) -> Generator[ProgressEvent, None, _QuerySetResult]:
+    # The query set is satisfiable if any of the queries in any of its
+    # partitions are, so stop at the first satisfiable query.
+    outcome = yield from _until_satisfiable(
+        query_set.partitions,
+        lambda partition: _verify_partition(
+            cache, solver, query_set.querySetVariables, partition
+        ),
+    )
+    return _QuerySetResult(query_set.negated, outcome)
+
+
+def _verify_partition(
+    cache: Path,
+    solver: QuerySolver,
+    variables: QuerySetVariables,
+    partition: PartitionPlan,
+) -> Generator[ProgressEvent, None, _QueryOutcome]:
+    return (
+        yield from _until_satisfiable(
+            partition.partitionQueries,
+            lambda query: _verify_query(
+                cache, solver, variables, partition.partitionSteps, query
+            ),
+        )
+    )
+
+
+def _until_satisfiable(
+    disjuncts: DisjunctAll[_A],
+    verify: Callable[[_A], Generator[ProgressEvent, None, _QueryOutcome]],
+) -> Generator[ProgressEvent, None, _QueryOutcome]:
+    items = disjuncts.unDisjunctAll
+    for item in items[:-1]:
+        result = yield from verify(item)
+        if result.satisfiable:
+            return result
+    return (yield from verify(items[-1]))
+
+
+def _verify_query(
+    cache: Path,
+    solver: QuerySolver,
+    variables: QuerySetVariables,
+    partition_steps: Tuple[CompilationStep, ...],
+    query: QueryPlan,
+) -> Generator[ProgressEvent, None, _QueryOutcome]:
+    address = query.queryAddress
+    yield QueryStart(address)
+    try:
+        result = solver.verify(
+            query_path(cache, address),
+            query.metaNetwork,
+            query.queryVariableMapping.keys(),
+        )
+    except QueryFailure as failure:
+        yield QueryError(
+            address,
+            f"While verifying query {address.queryID} of property "
+            f"'{address.property}': {failure}",
+        )
+        raise _PropertyErrored() from failure
+    witness: Optional[Witness] = None
+    if result.assignment is not None:
+        witness = reconstruct_witness(
+            variables,
+            query.queryVariableMapping,
+            query.querySteps + partition_steps,
+            result.assignment,
+        )
+    yield QueryFinish(address, result.satisfiable, witness)
+    return _QueryOutcome(result.satisfiable, witness)
+
+
+def _write_property_result(
+    cache: Path, address: PropertyAddress, verified: bool
+) -> None:
+    # Written as Haskell's `show` of a `Bool`, which is how it is read back.
+    property_result_path(cache, address).write_text(str(verified), encoding="utf-8")

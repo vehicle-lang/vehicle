@@ -1,192 +1,182 @@
-import json
-from abc import ABCMeta
-from ast import Name
-from dataclasses import dataclass
+import asyncio
 from pathlib import Path
-from typing import Any, Iterable, List, Mapping, Optional, Tuple
+from typing import Any, AsyncGenerator, Generator, Iterable, List, Mapping, Optional
 
-from typing_extensions import TypeAlias
-
-from .. import session
-from .._ast._decode import JsonValue, decode
-from ..error import VehicleInternalError
 from ..typing import DeclarationName
-
-###############
-## Addresses ##
-###############
-
-
-@dataclass(frozen=True)
-class PropertyAddress:
-    propertyName: str
-    propertyIndices: Tuple[int, ...]
-
-
-@dataclass(frozen=True)
-class QueryAddress:
-    queryID: int
-    property: PropertyAddress
-
-
-#####################
-## Progress events ##
-#####################
-
-
-@dataclass(init=False)
-class ProgressEvent(metaclass=ABCMeta):
-    def __init__(self) -> None:
-        raise TypeError("Cannot instantiate abstract class ProgressEvent")
-
-
-@dataclass
-class VerificationStart(ProgressEvent):
-    pass
-
-
-@dataclass
-class VerificationFinish(ProgressEvent):
-    pass
-
-
-@dataclass
-class MultiPropertyStart(ProgressEvent):
-    propertyName: str
-
-
-@dataclass
-class MultiPropertyFinish(ProgressEvent):
-    propertyName: str
-
-
-@dataclass
-class PropertyStart(ProgressEvent):
-    propertyAddress: PropertyAddress
-
-
-@dataclass
-class PropertyFinish(ProgressEvent):
-    propertyAddress: PropertyAddress
-    verified: bool
-
-
-@dataclass
-class QueryStart(ProgressEvent):
-    queryAddress: QueryAddress
-
-
-@dataclass
-class QueryFinish(ProgressEvent):
-    queryAddress: QueryAddress
-    satisfied: bool
-
-
-@dataclass
-class QueryError(ProgressEvent):
-    queryAddress: QueryAddress
-    errorMessage: str
-
-
-def decode_progress_event(json: JsonValue) -> ProgressEvent:
-    return decode(ProgressEvent, json)
-
-
-def parse_progress_events(output: str) -> List[ProgressEvent]:
-    """
-    Parse a string of concatenated JSON objects into a list of ProgressEvent.
-
-    :param output: A string containing one or more JSON objects (not a JSON array).
-    :returns: A list of decoded ProgressEvent objects.
-    """
-    decoder = json.JSONDecoder()
-    events: List[ProgressEvent] = []
-    pos = 0
-    while pos < len(output):
-        # Skip whitespace between JSON objects
-        while pos < len(output) and output[pos].isspace():
-            pos += 1
-        if pos >= len(output):
-            break
-        obj, end = decoder.raw_decode(output, pos)
-        events.append(decode_progress_event(obj))
-        pos = end
-    return events
-
+from ._address import PropertyAddress as PropertyAddress
+from ._address import QueryAddress as QueryAddress
+from ._events import MultiPropertyFinish as MultiPropertyFinish
+from ._events import MultiPropertyStart as MultiPropertyStart
+from ._events import ProgressEvent as ProgressEvent
+from ._events import PropertyFinish as PropertyFinish
+from ._events import PropertyStart as PropertyStart
+from ._events import QueryError as QueryError
+from ._events import QueryFinish as QueryFinish
+from ._events import QueryStart as QueryStart
+from ._events import VerificationFinish as VerificationFinish
+from ._events import VerificationStart as VerificationStart
+from ._integrity import AlteredResourcesError as AlteredResourcesError
+from ._integrity import MissingResourcesError as MissingResourcesError
+from ._integrity import ResourceIntegrityError as ResourceIntegrityError
+from ._plan import VerificationCacheError as VerificationCacheError
+from ._reconstruct import RecordValue as RecordValue
+from ._reconstruct import Witness as Witness
+from ._reconstruct import WitnessValue as WitnessValue
+from ._verify import InvalidSpecificationError as InvalidSpecificationError
+from ._verify import SolverNotFoundError as SolverNotFoundError
+from ._verify import Verification
 
 ###################
 ## Verify method ##
 ###################
 
 
-def verify(
+def verify_iter(
     specification: str | Path,
     solver: str | Path,
-    solver_args: Optional[List[str]] = None,
     properties: Optional[Iterable[DeclarationName]] = None,
     networks: Mapping[DeclarationName, str | Path] = {},
     datasets: Mapping[DeclarationName, str | Path] = {},
     parameters: Mapping[DeclarationName, Any] = {},
     cache: Optional[str | Path] = None,
-) -> List[ProgressEvent]:
+    timeout: Optional[int] = None,
+) -> Generator[ProgressEvent, None, None]:
     """
-    Check whether properties in a Vehicle specification hold and returns a list of progress events.
+    Check whether properties in a Vehicle specification hold, producing
+    progress events as verification proceeds.
+
+    The specification is compiled to VNN-LIB queries, which are passed to the
+    solver one at a time. The solver must implement the VNN-LIB 2 solver
+    interface, i.e. be run as
+    `<solver> verify <query> --network <name>=<file> ... [--timeout <seconds>]`.
 
     It is guaranteed that:
         - The first event is a VerificationStart event.
         - The last event is a VerificationFinish event.
         - For every MultiPropertyStart event, there is a corresponding MultiPropertyFinish event with the same propertyName.
         - For every PropertyStart event, there is a corresponding PropertyFinish or QueryError event with the same property.
+          A QueryError event means that the property could not be decided.
         - For every QueryStart event, there is a corresponding QueryFinish or QueryError event with the same queryAddress.
         - Higher-level property events (VerificationStart, MultiPropertyStart, PropertyStart) always start before lower-level property events, and finish after lower-level property events. For example, if a PropertyStart event for property P occurs between a MultiPropertyStart event for property P and its corresponding MultiPropertyFinish event, then the corresponding PropertyFinish event for property P also occurs between the same MultiPropertyStart and MultiPropertyFinish events.
     Other than that, the order is not guaranteed, and in particular, events from different properties may be interleaved in any order.
 
-    NOTE: this should really return a live stream of progress events, but at
-    the moment only returns when the verification finishes.
+    The problems that prevent verification from starting, e.g. a solver that
+    cannot be found or a specification that cannot be compiled, are raised
+    when iteration starts, before any event is produced.
 
-    :param specification: The path to the Vehicle specification file or Vehicle to verify.
+    Closing the iterator before it is exhausted cancels verification, killing
+    the solver if it is running.
+
+    :param specification: The path to the Vehicle specification file to verify, or to a folder of queries compiled by `vehicle compile queries --format VNNLibQueries`, in which case `properties`, `networks`, `datasets`, `parameters` and `cache` are not used.
     :param solver: The path to the solver executable, or the name of the executable on the system path.
-    :param solver_args: A list of extra arguments to pass to the solver, defaults to no extra arguments.
     :param properties: The names of the properties in the specification to verify, defaults to all declarations.
     :param networks: A map from the network names in the specification to files containing the networks.
     :param datasets: A map from the dataset names in the specification to files containing the datasets.
     :param parameters: A map from the parameter names in the specification to the values to be used in verification.
-    :param cache: The path to the proof cache used by Vehicle, defaults to not writing a proof cache.
+    :param cache: The folder in which to store the compiled queries and the verification results, defaults to a temporary folder that is deleted afterwards.
+    :param timeout: The maximum time in seconds that the solver may spend on each query, defaults to no limit.
 
-    :returns: A list of progress events from Vehicle.
+    :returns: An iterator over the progress events.
 
+    :raises SolverNotFoundError: If the solver cannot be found.
+    :raises InvalidSpecificationError: If the specification is neither a `.vcl` file nor a folder of compiled queries.
+    :raises VehicleUserError: If the specification cannot be compiled.
+    :raises VerificationCacheError: If the compiled queries cannot be read.
+    :raises ResourceIntegrityError: If the specification, networks or datasets have been moved or altered since the queries were compiled.
     """
-    args = [
-        "--json",
-        "verify",
-        "--specification",
-        str(specification),
-        "--solver",
-        str(solver),
-    ]
+    verification = Verification(
+        specification,
+        solver,
+        properties,
+        networks,
+        datasets,
+        parameters,
+        cache,
+        timeout,
+    )
+    finished = False
+    try:
+        yield from verification.events
+        finished = True
+    finally:
+        if finished:
+            verification.finish()
+        else:
+            verification.cancel()
 
-    if solver_args is not None:
-        args.extend(["--solver-args", " ".join(solver_args)])
 
-    if properties is not None:
-        for property_name in set(properties):
-            args.extend(["--property", property_name])
+async def verify_async(
+    specification: str | Path,
+    solver: str | Path,
+    properties: Optional[Iterable[DeclarationName]] = None,
+    networks: Mapping[DeclarationName, str | Path] = {},
+    datasets: Mapping[DeclarationName, str | Path] = {},
+    parameters: Mapping[DeclarationName, Any] = {},
+    cache: Optional[str | Path] = None,
+    timeout: Optional[int] = None,
+) -> AsyncGenerator[ProgressEvent, None]:
+    """
+    Check whether properties in a Vehicle specification hold, producing
+    progress events as verification proceeds, without blocking the event loop.
 
-    for network_name, network_path in networks.items():
-        args.extend(["--network", f"{network_name}:{network_path}"])
+    The parameters, guarantees and errors are as for `verify_iter`.
 
-    for dataset_name, dataset_path in datasets.items():
-        args.extend(["--dataset", f"{dataset_name}:{dataset_path}"])
+    Cancelling the task that is iterating, or closing the iterator before it is
+    exhausted, cancels verification, killing the solver if it is running.
+    """
+    verification = await asyncio.to_thread(
+        Verification,
+        specification,
+        solver,
+        properties,
+        networks,
+        datasets,
+        parameters,
+        cache,
+        timeout,
+    )
+    finished = False
+    try:
+        while True:
+            # The events are produced in another thread, as producing one
+            # waits for the solver.
+            event = await asyncio.to_thread(next, verification.events, None)
+            if event is None:
+                break
+            yield event
+        finished = True
+    finally:
+        if finished:
+            verification.finish()
+        else:
+            verification.cancel()
 
-    for parameter_name, parameter_value in parameters.items():
-        args.extend(["--parameter", f"{parameter_name}:{parameter_value}"])
 
-    if cache is not None:
-        args.extend(["--cache", str(cache)])
+def verify(
+    specification: str | Path,
+    solver: str | Path,
+    properties: Optional[Iterable[DeclarationName]] = None,
+    networks: Mapping[DeclarationName, str | Path] = {},
+    datasets: Mapping[DeclarationName, str | Path] = {},
+    parameters: Mapping[DeclarationName, Any] = {},
+    cache: Optional[str | Path] = None,
+    timeout: Optional[int] = None,
+) -> List[ProgressEvent]:
+    """
+    Check whether properties in a Vehicle specification hold, returning the
+    progress events once verification has finished.
 
-    # Call Vehicle
-    out = session.execute_command(args)
-    if not out:
-        raise VehicleInternalError("Vehicle produced no output")
-
-    return parse_progress_events(out)
+    The parameters, guarantees and errors are as for `verify_iter`.
+    """
+    return list(
+        verify_iter(
+            specification,
+            solver,
+            properties,
+            networks,
+            datasets,
+            parameters,
+            cache,
+            timeout,
+        )
+    )

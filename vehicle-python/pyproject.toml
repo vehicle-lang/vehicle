@@ -30,6 +30,7 @@ test = [
   "packaging>=23",
   "pygments>=2.14,<3",
   "numpy>=1.21,<3",
+  "vnnlib-test-solver>=2.0.1,<3",
 ]
 mypy = [
   "types-setuptools>=45",

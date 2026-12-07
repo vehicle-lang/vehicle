@@ -27,7 +27,10 @@ data NetworkContextInfo = NetworkContextInfo
     networkType :: NetworkType
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData, ToJSON, FromJSON)
+  deriving anyclass (NFData, FromJSON)
+
+instance ToJSON NetworkContextInfo where
+  toJSON = genericToJSON jsonOptions
 
 -- | A list of neural networks used in a given query.
 -- The last `int` refers to the number of times it is applied.
