@@ -4,7 +4,6 @@ module Vehicle.Compile.Type.Constraint.InstanceSolver
   )
 where
 
-import Control.Monad.Except (MonadError (..))
 import Data.Either (partitionEithers)
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Error
@@ -78,31 +77,27 @@ solveInstanceGoal constraint (candidates, failedCandidates) goal = do
       logDebug MaxDetail $ "Accepting only remaining candidate:" <+> squotes (prettyExternal successfulCandidate)
       adoptHypotheticalState successfulState
 
-    -- If there are no valid candidates then we fail.
+    -- If there are no valid candidates then the constraint has failed. Record
+    -- the failure and discard the constraint, rather than halting, so that
+    -- other independent errors in the declaration can be found.
     [] -> do
       freeCtx <- getFreeCtx (Proxy @builtin)
       finalConstraint <- substMetaVariables constraint
-      throwError $
-        FailedInstanceConstraint $
-          FailedInstanceConstraintError
-            { _freeCtx = freeCtx,
-              failedConstraint = finalConstraint,
-              exploredCandidates = failedCandidates <> unsuccessfulCandidates
-            }
+      let err =
+            FailedInstanceConstraint $
+              FailedInstanceConstraintError
+                { _freeCtx = freeCtx,
+                  failedConstraint = finalConstraint,
+                  exploredCandidates = failedCandidates <> unsuccessfulCandidates
+                }
+      recordFailedConstraint err (mapObject InstanceConstraint constraint)
 
     -- Otherwise there are still multiple valid candidates so we're forced to block.
     _ -> do
       logDebug MaxDetail $
         "Multiple possible candidates:"
           <> lineIndent (vsep $ fmap (prettyExternal . successfulCandidate) successfulCandidates)
-      {-
-            -- Find most general candiate
-            case findLeastGeneralCandidate successfulCandidates of
-              Just SuccessfulInstanceCandidate {..} -> do
-                logDebug MaxDetail $ "Accepting least general candidate:" <+> squotes (prettyExternal successfulCandidate)
-                adoptHypotheticalState successfulState
-              Nothing -> do
-                -}
+
       -- Create the updated constraint
       let newPossibleCandidates = fmap successfulCandidate successfulCandidates
       let newFailedCandidates = failedCandidates <> unsuccessfulCandidates

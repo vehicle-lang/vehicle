@@ -5,7 +5,6 @@ module Vehicle.Data.Builtin.Standard.IndexSolver
 where
 
 import Control.Monad (forM)
-import Control.Monad.Except (MonadError (..))
 import Data.Maybe (mapMaybe)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -32,12 +31,22 @@ solveIndexConstraint constraint = do
   let args = mapMaybe getExplicitArg $ goalSpine $ instanceGoal $ objectIn constraint
   progress <- solveInDomain constraint args
   case progress of
-    Nothing -> do
+    IndexSolved -> do
       let solution = Builtin mempty (BuiltinConstructor UnitLiteral)
       instantiateInstanceConstraintSolution constraint solution
-    Just metas -> do
+    IndexBlocked metas -> do
       let blockedConstraint = blockConstraintOn constraint metas
       addAuxiliaryInstanceConstraints [blockedConstraint]
+    IndexFailed err ->
+      -- Record the failure and discard the constraint, rather than halting,
+      -- so that other independent errors in the declaration can be found.
+      recordFailedConstraint err (mapObject InstanceConstraint constraint)
+
+-- | The outcome of an attempt to solve an index constraint.
+data IndexProgress
+  = IndexSolved
+  | IndexBlocked MetaSet
+  | IndexFailed (TypingError Builtin)
 
 -- | Function signature for constraints solved by type class resolution.
 -- This should eventually be refactored out so all are solved by instance
@@ -47,40 +56,40 @@ solveInDomain ::
   (MonadTypeChecker Builtin m) =>
   WithContext (InstanceConstraint Builtin) ->
   [ThunkWithMetas Builtin] ->
-  m (Maybe MetaSet)
+  m IndexProgress
 solveInDomain c [value, typ] = do
   let nameCtx = namedBoundCtxOf $ contextOf c
   (forcedType, blockingMetas1) <- forceThunkWithMetas nameCtx typ
   case forcedType of
-    INatType {} -> return Nothing
+    INatType {} -> return IndexSolved
     ITensorType tElem dims -> do
       (forcedTElem, blockingMetas2) <- forceThunkWithMetas nameCtx tElem
       (forcedDims, blockingMetas3) <- forceThunkWithMetas nameCtx dims
       case (forcedTElem, forcedDims) of
-        (IRatType, IDimNil) -> return Nothing
+        (IRatType, IDimNil) -> return IndexSolved
         _ -> return $ blockOnMetas (blockingMetas2 <> blockingMetas3)
     IIndexType size -> do
       (forcedValue, blockingMetas2) <- forceThunkWithMetas nameCtx value
       case forcedValue of
         INatLiteral n -> do
-          (sizeLowerBound, sizeBlockingMetas) <- findLowerBound (contextOf c) (Forced forcedValue) size
-          if n < sizeLowerBound
-            then return Nothing
-            else
-              if not (MetaSet.null sizeBlockingMetas)
-                then return $ Just sizeBlockingMetas
-                else throwError $ FailedIndexConstraintTooBig ctx n sizeLowerBound
+          lowerBoundResult <- findLowerBound (contextOf c) (Forced forcedValue) size
+          return $ case lowerBoundResult of
+            Left err -> IndexFailed err
+            Right (sizeLowerBound, sizeBlockingMetas)
+              | n < sizeLowerBound -> IndexSolved
+              | not (MetaSet.null sizeBlockingMetas) -> IndexBlocked sizeBlockingMetas
+              | otherwise -> IndexFailed $ FailedIndexConstraintTooBig ctx n sizeLowerBound
         _ -> return $ blockOnMetas blockingMetas2
     _ -> return $ blockOnMetas blockingMetas1
   where
     ctx = contextOf c
 solveInDomain c _ = malformedConstraintError c
 
-blockOnMetas :: MetaSet -> Maybe MetaSet
+blockOnMetas :: MetaSet -> IndexProgress
 blockOnMetas metas = do
   if MetaSet.null metas
-    then Nothing
-    else Just metas
+    then IndexSolved
+    else IndexBlocked metas
 
 findLowerBound ::
   forall m.
@@ -88,26 +97,29 @@ findLowerBound ::
   ConstraintContext Builtin ->
   ThunkWithMetas Builtin ->
   ThunkWithMetas Builtin ->
-  m (Int, MetaSet)
+  m (Either (TypingError Builtin) (Int, MetaSet))
 findLowerBound ctx value size = go size
   where
-    go :: ThunkWithMetas Builtin -> m (Int, MetaSet)
+    go :: ThunkWithMetas Builtin -> m (Either (TypingError Builtin) (Int, MetaSet))
     go s = do
       (forcedSize, blockingMetas) <- forceThunkWithMetas (namedBoundCtxOf ctx) s
       case forcedSize of
         INatLiteral n ->
-          return (n, mempty)
+          return $ Right (n, mempty)
         VBuiltin (BuiltinFunction (Add AddNat)) [e1, e2] -> do
-          (b1, m1) <- go $ argExpr e1
-          (b2, m2) <- go $ argExpr e2
-          return (b1 + b2, m1 <> m2)
+          result1 <- go $ argExpr e1
+          case result1 of
+            Left err -> return $ Left err
+            Right (b1, m1) -> do
+              result2 <- go $ argExpr e2
+              return $ fmap (\(b2, m2) -> (b1 + b2, m1 <> m2)) result2
         VFreeVar {} -> do
           -- A parameter can be any value... so assume the worst.
-          return (0, mempty)
+          return $ Right (0, mempty)
         _
           | MetaSet.null blockingMetas ->
-              throwError $ FailedIndexConstraintUnknown ctx value size
-          | otherwise -> return (0, blockingMetas)
+              return $ Left $ FailedIndexConstraintUnknown ctx value size
+          | otherwise -> return $ Right (0, blockingMetas)
 
 --------------------------------------------------------------------------------
 -- Default index constraints

@@ -89,6 +89,7 @@ monomorphisationError b args = do
 data AuxiliaryConstraintProgress builtin
   = Stuck MetaSet
   | Progress [WithContext (UnificationConstraint builtin)] [WithContext (InstanceConstraint builtin)]
+  | Failed (TypingError builtin)
   deriving stock (Show)
 
 handleAuxiliaryConstraintProgress ::
@@ -104,8 +105,14 @@ handleAuxiliaryConstraintProgress solution originalConstraint@(WithContext _ ctx
     instantiateInstanceConstraintSolution originalConstraint unnormSolution
     addUnificationConstraints newUnificationConstraints
     addAuxiliaryInstanceConstraints newAuxiliaryConstraints
+  Failed err ->
+    -- Record the failure and discard the constraint, rather than halting,
+    -- so that other independent errors in the declaration can be found.
+    recordFailedConstraint err (mapObject InstanceConstraint originalConstraint)
 
 instance Semigroup (AuxiliaryConstraintProgress builtin) where
+  x@Failed {} <> _ = x
+  _ <> x@Failed {} = x
   Stuck m1 <> Stuck m2 = Stuck (m1 <> m2)
   Stuck {} <> x@Progress {} = x
   x@Progress {} <> Stuck {} = x

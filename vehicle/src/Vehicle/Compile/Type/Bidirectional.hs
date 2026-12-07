@@ -4,11 +4,12 @@ module Vehicle.Compile.Type.Bidirectional
     checkRecordDefinition,
     inferExprType,
     solveArgInsertionProblem,
+    ArgInsertionProblemSolution (..),
     createFreshUnificationConstraint,
   )
 where
 
-import Control.Monad.Except (MonadError (..))
+import Control.Monad (when)
 import Control.Monad.Reader (MonadReader (..), ReaderT (..))
 import Data.Data (Proxy (..))
 import Data.List.NonEmpty qualified as NonEmpty (toList)
@@ -22,7 +23,7 @@ import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Meta (MetaSet)
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Monad
-import Vehicle.Compile.Type.Monad.Class (createFreshConstraintCtx, getDeclType, getRecordDefinition)
+import Vehicle.Compile.Type.Monad.Class (createFreshConstraintCtx, getDeclType, getRecordDefinition, recordTypingError)
 import Vehicle.Compile.Type.System (HasTypeSystem (..), TCM)
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin (..))
 import Vehicle.Data.Code.ForcedValue (GenericThunk (..), boundContextToEnv)
@@ -216,13 +217,13 @@ inferExpr e = do
       ctx <- getBoundCtx (Proxy @(Type builtin))
       let binder = lookupIxInBoundCtx i ctx
       currentRelevance <- getCurrentRelevance (Proxy @builtin)
-      if currentRelevance == Relevant && relevanceOf binder == Irrelevant
-        then do
-          let varName = fromMaybe "<unknown>" $ nameOf binder
-          throwError $ RelevantUseOfIrrelevantVariable $ RelevantUseOfIrrelevantVariableError (Proxy @builtin) p varName
-        else do
-          let liftedCheckedType = liftDBIndices (Lv $ unIx i + 1) (typeOf binder)
-          return (BoundVar p i, liftedCheckedType)
+      when (currentRelevance == Relevant && relevanceOf binder == Irrelevant) $ do
+        let varName = fromMaybe "<unknown>" $ nameOf binder
+        -- The type of the variable is still known, so record the error
+        -- and carry on checking as normal.
+        recordTypingError $ RelevantUseOfIrrelevantVariable $ RelevantUseOfIrrelevantVariableError (Proxy @builtin) p varName
+      let liftedCheckedType = liftDBIndices (Lv $ unIx i + 1) (typeOf binder)
+      return (BoundVar p i, liftedCheckedType)
     FreeVar p ident -> do
       originalType <- getDeclType (Proxy @builtin) ident
       return (FreeVar p ident, originalType)
@@ -337,8 +338,9 @@ inferApp fun funType args = do
           }
   result <- solveArgInsertionProblem ctx insertionProblem
   case result of
-    Left (problem, blockingMetas) -> createFreshApplicationConstraint ctx problem blockingMetas
-    Right r -> return r
+    ArgInsertionSolved expr typ -> return (expr, typ)
+    ArgInsertionBlocked problem blockingMetas -> createFreshApplicationConstraint ctx problem blockingMetas
+    ArgInsertionFailed problem err -> createFailedApplicationConstraint ctx problem err
 
 -------------------------------------------------------------------------------
 -- Utility functions
@@ -418,8 +420,14 @@ getCurrentRelevance _ = ask
 -------------------------------------------------------------------------------
 -- Arg insertion problem
 
-type ArgInsertionProblemSolution builtin =
-  Either (ArgInsertionProblem builtin, MetaSet) (Expr builtin, Type builtin)
+-- | The outcome of an attempt to solve an argument insertion problem.
+data ArgInsertionProblemSolution builtin
+  = -- | The fully applied expression and its type.
+    ArgInsertionSolved (Expr builtin) (Type builtin)
+  | -- | The remaining problem, blocked on the provided meta-variables.
+    ArgInsertionBlocked (ArgInsertionProblem builtin) MetaSet
+  | -- | The problem as it stood when it was found to be unsolvable.
+    ArgInsertionFailed (ArgInsertionProblem builtin) (TypingError builtin)
 
 -- | Deals with insertion of missing implicits and instance arguments
 solveArgInsertionProblem ::
@@ -449,11 +457,12 @@ solveArgInsertionProblem ctx problem@ArgInsertionProblem {..} = do
             _
               | not (MetaSet.null blockingMetas) -> do
                   let newProblem = ArgInsertionProblem {currentExpectedType = forcedExpectedType, ..}
-                  return $ Left (newProblem, blockingMetas)
+                  return $ ArgInsertionBlocked newProblem blockingMetas
               -- Otherwise we're truely stuck and we error.
               | otherwise -> do
                   let boundCtx = toNamedBoundCtx ctx
-                  throwError $ FunctionTypeMismatch $ FunctionTypeMismatchError boundCtx originalFun currentExpectedType uncheckedArgs
+                  let err = FunctionTypeMismatch $ FunctionTypeMismatchError boundCtx originalFun currentExpectedType uncheckedArgs
+                  return $ ArgInsertionFailed problem err
 
 forceApplicationHeadType ::
   (MonadTypeChecker builtin m) =>
@@ -474,6 +483,11 @@ checkArgsAgainstPiType ::
   m (ArgInsertionProblemSolution builtin)
 checkArgsAgainstPiType ctx problem@ArgInsertionProblem {..} binder resultType
   | isExplicit binder && null uncheckedArgs = argInsertionProblemSolved problem
+  | arg : _ <- uncheckedArgs,
+    isExplicit binder,
+    visibilityOf arg /= visibilityOf binder = do
+      let err = MissingExplicitArg $ MissingExplicitArgError (toNamedBoundCtx ctx) binder arg
+      return $ ArgInsertionFailed problem err
   | otherwise = do
       let nameCtx = toNamedBoundCtx ctx
 
@@ -489,7 +503,7 @@ checkArgsAgainstPiType ctx problem@ArgInsertionProblem {..} binder resultType
         [] -> return (Nothing, uncheckedArgs)
         (arg : remainingArgs)
           | visibilityOf arg == visibility -> return (Just arg, remainingArgs)
-          | isExplicit binder -> throwError $ MissingExplicitArg $ MissingExplicitArgError (toNamedBoundCtx ctx) binder arg
+          -- An explicit binder with a non-explicit arg is handled above.
           | otherwise -> return (Nothing, uncheckedArgs)
 
       -- Calculate what the new checked arg should be, create a fresh meta
@@ -530,7 +544,7 @@ argInsertionProblemSolved ::
   ArgInsertionProblem builtin ->
   m (ArgInsertionProblemSolution builtin)
 argInsertionProblemSolved problem@ArgInsertionProblem {..} =
-  return $ Right (solutionSoFar problem, currentExpectedType)
+  return $ ArgInsertionSolved (solutionSoFar problem) currentExpectedType
 
 instantiateArgForNonExplicitBinder ::
   (TCM builtin m) =>
