@@ -404,12 +404,6 @@ These tests are specified in `test.json` files in `vehicle/tests/golden/`, _e.g.
     "run": "vehicle compile loss -s spec.vcl -l DL2Loss -o DL2Loss.vcl --network controller:controller.onnx",
     "needs": ["spec.vcl"],
     "produces": ["DL2Loss.json"]
-  },
-  {
-    "name": "MarabouVerify",
-    "run": "vehicle verify -q Marabou.queries -v Marabou",
-    "needs": ["controller.onnx", "Marabou.queries"],
-    "external": ["Marabou"]
   }
 ]
 ```
@@ -431,7 +425,7 @@ Optionally, each test case can specify the following fields:
 
 The logging level can be changed by changing the command in the `test.json` file. Changing the logging level changes the output of the command, which breaks the golden test.
 
-Some golden tests require external tools, such as the MarabouVerify test above. To run these tests, add `--test-option="--allowlist-externals=<external>"` to the test command, where `<external>` is the name of the external dependency, such as `Marabou`.
+Some golden tests require external tools, such as the RocqVerify test above. To run these tests, add `--test-option="--allowlist-externals=<external>"` to the test command, where `<external>` is the name of the external dependency, such as `coqc`.
 
 Some golden tests diff extremely large files such as `.vcl-plan`s, for which the diff isn't very meaningful.
 In order to only display the change in size for a given file type, add `--test-option="--sizeOnly=<extension>"` to the test command, where `<extension>` is the extension of the chosen file type.
