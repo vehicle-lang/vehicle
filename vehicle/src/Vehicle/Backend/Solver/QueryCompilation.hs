@@ -9,7 +9,7 @@ import Control.Monad (forM, zipWithM)
 import Control.Monad.Reader (MonadReader (..))
 import Data.Bifunctor (Bifunctor (..))
 import Data.Coerce (coerce)
-import Data.Foldable (foldlM, toList)
+import Data.Foldable (foldlM)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
@@ -26,6 +26,7 @@ import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core (NetworkContext)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly)
+import Vehicle.Compile.Resource (modalityComponents)
 import Vehicle.Data.Assertion
 import Vehicle.Data.Bound (BoundedValue (..), Domain (..), unstackBounds)
 import Vehicle.Data.Code.BooleanExpr
@@ -226,8 +227,8 @@ compileQueryVariables compileVariable metaNetworkApps = do
       m IndexingState
     compileNetworkApplicationVariables networkName totalAppsWithName IndexingState {..} (appIndex, NetworkApplicationInfo {..}) = do
       let compileVars io vars = concat <$> traverse (compileTensorVariables networkName (appIndex, totalAppsWithName) io) vars
-      inputChildVars <- compileVars Input (toTensorVar <$> toList inputVariables)
-      outputChildVars <- compileVars Output (toTensorVar <$> toList outputVariables)
+      inputChildVars <- compileVars Input (fmap toTensorVar <$> modalityComponents inputVariables)
+      outputChildVars <- compileVars Output (fmap toTensorVar <$> modalityComponents outputVariables)
       return $
         IndexingState
           { networkInputVariables = inputChildVars <> networkInputVariables,
@@ -238,25 +239,27 @@ compileQueryVariables compileVariable metaNetworkApps = do
       Name ->
       (Int, Int) ->
       InputOrOutput ->
-      TensorVariable ->
+      (Maybe Name, TensorVariable) ->
       m [(QueryVariable, NetworkIOElementVariable)]
-    compileTensorVariables networkName appIndex inputOrOutput var = do
+    compileTensorVariables networkName appIndex inputOrOutput (fieldName, var) = do
       nestedVar <- lookupNestedTensorVariable var
-      let compileVar = compileQueryVariable networkName appIndex inputOrOutput (shapeOf nestedVar)
+      let compileVar = compileQueryVariable networkName appIndex inputOrOutput fieldName (shapeOf nestedVar)
       traverse compileVar (elementVariablesOf nestedVar)
 
     compileQueryVariable ::
       Name ->
       (Int, Int) ->
       InputOrOutput ->
+      Maybe Name ->
       TensorShape ->
       (NetworkIOElementVariable, TensorIndices) ->
       m (QueryVariable, NetworkIOElementVariable)
-    compileQueryVariable networkName (appIndex, totalAppsWithName) io parentShape (var, indices) = do
+    compileQueryVariable networkName (appIndex, totalAppsWithName) io fieldName parentShape (var, indices) = do
       let queryInfo =
             QueryVariableInfo
               { networkName = networkName,
                 inputOrOutput = io,
+                ioFieldName = fieldName,
                 numberOfNetworkApps = totalAppsWithName,
                 networkAppIndex = appIndex,
                 parentVariableShape = parentShape,

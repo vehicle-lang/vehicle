@@ -295,21 +295,29 @@ createNetworkApplication ::
   Thunk Builtin ->
   m CachedNetworkApplication
 createNetworkApplication name networkInfo arg = do
-  -- The low-level network representation works over tensors
-  -- Create tensors representing the network inputs and outputs
-  (inputVars, outputVarExprs) <- addNetworkApplicationToGlobalCtx name networkInfo arg
   let NetworkType inputReps outputReps = networkType networkInfo
 
   -- Split the argument into the value for each of the network's inputs.
-  inputValues <- case inputReps of
-    UniModal rep -> return $ UniModal (rep, arg)
+  argComponents <- case inputReps of
+    UniModal _ -> return $ UniModal arg
     MultiModal recordIdent reps -> do
-      let projectField (field, rep) = do
-            fieldValue <- forceRecordAcc (recordType recordIdent) arg (FieldName mempty field) []
-            return (field, (rep, Forced fieldValue))
+      forcedArg <- forceThunk arg
+      let projectField (field, _) = do
+            let fieldName = FieldName mempty field
+            fieldValue <- case forcedArg of
+              -- The value of the field is deliberately not forced, so that it
+              -- is displayed as written by the user in any error messages.
+              VRecord _ fields -> return $ lookupRecordFieldS fields fieldName
+              _ -> Forced <$> forceRecordAcc (recordType recordIdent) (Forced forcedArg) fieldName []
+            return (field, fieldValue)
       MultiModal recordIdent <$> traverse projectField reps
 
+  -- The low-level network representation works over tensors
+  -- Create tensors representing the network inputs and outputs
+  (inputVars, outputVarExprs) <- addNetworkApplicationToGlobalCtx name networkInfo argComponents
+
   -- Create the equality between each input variable and its value
+  let inputValues = zipModalities inputReps argComponents
   inputEqualities <- forM (toList $ zipModalities inputVars inputValues) $ \(inputVar, (rep, value)) ->
     (inputVar,) <$> mkNetworkInputEquality inputVar rep value
 

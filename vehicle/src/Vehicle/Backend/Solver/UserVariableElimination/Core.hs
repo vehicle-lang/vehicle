@@ -58,7 +58,10 @@ data NetworkApplicationInfo = NetworkApplicationInfo
   { inputVariables :: IOModality NetworkInputTensorVariable,
     outputVariables :: IOModality NetworkOutputTensorVariable,
     inputType :: NetworkIOType,
-    inputValue :: Thunk Builtin
+    -- | The value of each of the inputs of the network, i.e. the value the
+    -- network is applied to if it is uni-modal, and otherwise the value of
+    -- each field of the record it is applied to.
+    inputValue :: IOModality (Thunk Builtin)
   }
 
 -- | All the tensor variables representing the inputs and outputs of the
@@ -203,9 +206,9 @@ addNetworkApplicationToGlobalCtx ::
   (MonadPropertyStructure m, MonadState GlobalCtx m, MonadTensorBoundContext m) =>
   Name ->
   NetworkContextInfo ->
-  Thunk Builtin ->
+  IOModality (Thunk Builtin) ->
   m (IOModality NetworkInputTensorVariable, IOModality (Thunk Builtin))
-addNetworkApplicationToGlobalCtx name networkInfo arg = do
+addNetworkApplicationToGlobalCtx name networkInfo inputValues = do
   -- Can't current track network application provenance
   let p = mempty
 
@@ -226,7 +229,7 @@ addNetworkApplicationToGlobalCtx name networkInfo arg = do
         NetworkApplicationInfo
           { inputVariables = inputVars,
             outputVariables = outputVars,
-            inputValue = arg,
+            inputValue = inputValues,
             inputType = networkInputType $ networkType networkInfo
           }
 

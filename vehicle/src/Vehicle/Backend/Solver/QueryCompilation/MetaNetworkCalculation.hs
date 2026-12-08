@@ -3,7 +3,7 @@ module Vehicle.Backend.Solver.QueryCompilation.MetaNetworkCalculation
   )
 where
 
-import Control.Monad (forM, unless)
+import Control.Monad (forM, forM_, unless, when)
 import Control.Monad.Except (MonadError (..))
 import Control.Monad.Reader (MonadReader (..))
 import Control.Monad.Trans.Writer.CPS (runWriterT)
@@ -27,8 +27,9 @@ import Vehicle.Backend.Solver.QueryCompilation.Core (MonadQueryCompilation, getN
 import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Error
+import Vehicle.Compile.ExpandResources.Core (lookupNetworkInfo)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (zipModalities)
+import Vehicle.Compile.Resource (NetworkType (..), isMultiModal, zipModalities)
 import Vehicle.Data.Assertion
 import Vehicle.Data.Code.BooleanExpr
 import Vehicle.Data.Code.LinearExpr
@@ -37,6 +38,7 @@ import Vehicle.Data.Tensor as Tensor hiding (toList)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Bound.Context.Tensor.Class
 import Vehicle.Data.Variable.Bound.Level
+import Vehicle.Verify.Core (NetworkContextInfo (..))
 import Vehicle.Verify.QueryFormat (QueryFormat (..))
 import Vehicle.Verify.Specification (CompilationStep (..))
 
@@ -372,6 +374,12 @@ checkIfMetaNetworkSupported ::
   m ()
 checkIfMetaNetworkSupported metaNetworkApps = do
   (PropertyMetaData {..}, _) <- ask
+  unless (supportsMultiModalNetworks queryFormat) $ do
+    forM_ (Map.keys metaNetworkApps) $ \name -> do
+      let NetworkType inputType outputType = networkType $ lookupNetworkInfo name networkCtx
+      when (isMultiModal inputType || isMultiModal outputType) $
+        throwError [UnsupportedMultiModalNetwork (queryFormatID queryFormat) propertyProvenance name]
+
   unless (supportsMultipleNetworks queryFormat) $ do
     case toListOfApplications metaNetworkApps of
       [] -> developerError "was not expecting an empty list of meta-network applications"

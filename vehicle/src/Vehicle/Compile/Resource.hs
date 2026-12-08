@@ -154,6 +154,18 @@ instance (Pretty a) => Pretty (IOModality a) where
       <> line
       <> prettyMapEntries (bimap pretty pretty <$> es)
 
+isMultiModal :: IOModality a -> Bool
+isMultiModal = \case
+  UniModal {} -> False
+  MultiModal {} -> True
+
+-- | The components of the inputs (or outputs) of a network, in order, along
+-- with the name of the corresponding field if the network is multi-modal.
+modalityComponents :: IOModality a -> [(Maybe Name, a)]
+modalityComponents = \case
+  UniModal a -> [(Nothing, a)]
+  MultiModal _ as -> [(Just field, a) | (field, a) <- as]
+
 -- | Pairs up the corresponding components of two values with the same modality.
 zipModalities :: IOModality a -> IOModality b -> IOModality (a, b)
 zipModalities x y = case (x, y) of
