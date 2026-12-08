@@ -62,7 +62,7 @@ class _Request:
 _Response = Tuple[Any, ...]
 
 
-@dataclass(eq=False)
+@dataclass
 class WorkerCrashed(QueryFailure):
     """The worker process running the solver stopped unexpectedly."""
 

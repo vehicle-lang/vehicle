@@ -5,10 +5,21 @@ worker process, mirroring `Vehicle.Verify` in the Haskell implementation.
 """
 
 import shutil
+import signal
 import tempfile
+import threading
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, Iterator, List, Mapping, Optional, Sequence
+from typing import (
+    Any,
+    Iterable,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+)
 
 from .. import session
 from ..error import VehicleError
@@ -33,9 +44,9 @@ class SolverNotFoundError(VehicleError):
 
     def __str__(self) -> str:
         return (
-            "Could not locate the solver either at the location:\n\n"
-            f"  {Path(self.solver).absolute()}\n\n"
-            f"or as an executable named '{self.solver}' on the system PATH. "
+            "Could not locate the solver either at the location:\n"
+            f"  {Path(self.solver).absolute()}\n"
+            f"or as an executable named '{self.solver}' on the system PATH.\n"
             "Please either provide the path to the solver or add it to the "
             "PATH environment variable."
         )
@@ -91,7 +102,27 @@ def make_solver(
     return VNNLibSolver.create(executable, timeout, solver_args)
 
 
-def compile_queries(
+@contextmanager
+def keep_interrupt_handler() -> Iterator[None]:
+    """
+    Keeps Python's handler for SIGINT while running Vehicle.
+
+    The Haskell runtime replaces the handler when it starts, after which
+    Ctrl+C no longer raises `KeyboardInterrupt`, so verification cannot be
+    interrupted. The handler can only be restored in the main thread.
+    """
+    handler = signal.getsignal(signal.SIGINT)
+    try:
+        yield
+    finally:
+        if (
+            handler is not None
+            and threading.current_thread() is threading.main_thread()
+        ):
+            signal.signal(signal.SIGINT, handler)
+
+
+def compile_queries_command(
     specification: Path,
     output: Path,
     query_format: str,
@@ -99,15 +130,15 @@ def compile_queries(
     networks: Mapping[DeclarationName, str | Path],
     datasets: Mapping[DeclarationName, str | Path],
     parameters: Mapping[DeclarationName, Any],
-) -> None:
+) -> List[str]:
     """
-    Compiles a specification to queries in the given format, e.g.
-    `VNNLibQueries`, in a verification cache.
+    The arguments to Vehicle that compile a specification to queries in the
+    given format, e.g. `VNNLibQueries`, in a verification cache.
 
-    :raises VehicleUserError: if the specification cannot be compiled.
+    Used both by `compile_queries_raising_errors`, and by `vehicle verify`,
+    which runs Vehicle so that it prints its own warnings and errors.
     """
     args: List[str] = [
-        "--json",
         "compile",
         "queries",
         "--format",
@@ -125,7 +156,36 @@ def compile_queries(
         args.extend(["--dataset", f"{name}:{path}"])
     for name, value in parameters.items():
         args.extend(["--parameter", f"{name}:{value}"])
-    session.execute_command(args)
+    return args
+
+
+def compile_queries_raising_errors(
+    specification: Path,
+    output: Path,
+    query_format: str,
+    properties: Optional[Iterable[DeclarationName]],
+    networks: Mapping[DeclarationName, str | Path],
+    datasets: Mapping[DeclarationName, str | Path],
+    parameters: Mapping[DeclarationName, Any],
+) -> None:
+    """
+    Compiles a specification to queries in the given format, e.g.
+    `VNNLibQueries`, in a verification cache. Vehicle's output is captured,
+    with its warnings printed to stderr and its errors raised.
+
+    :raises VehicleUserError: if the specification cannot be compiled.
+    """
+    args = compile_queries_command(
+        specification,
+        output,
+        query_format,
+        properties,
+        networks,
+        datasets,
+        parameters,
+    )
+    with keep_interrupt_handler():
+        session.execute_command(["--json", *args])
 
 
 class Verification:
@@ -141,7 +201,7 @@ class Verification:
     def __init__(
         self,
         specification: str | Path,
-        solver: str | Path,
+        solver: str | Path | Solver,
         properties: Optional[Iterable[DeclarationName]] = None,
         networks: Mapping[DeclarationName, str | Path] = {},
         datasets: Mapping[DeclarationName, str | Path] = {},
@@ -150,7 +210,12 @@ class Verification:
         timeout: Optional[int] = None,
         solver_args: Sequence[str] = (),
     ) -> None:
-        self.solver = make_solver(solver, timeout, solver_args)
+        # A solver that has already been made has its own timeout and
+        # arguments.
+        if isinstance(solver, Solver):
+            self.solver = solver
+        else:
+            self.solver = make_solver(solver, timeout, solver_args)
         self._temporary: Optional[tempfile.TemporaryDirectory[str]] = None
         path = Path(specification)
         if is_verification_cache(path):
@@ -164,7 +229,7 @@ class Verification:
             else:
                 folder = Path(cache)
             try:
-                compile_queries(
+                compile_queries_raising_errors(
                     path,
                     folder,
                     self.solver.query_format,

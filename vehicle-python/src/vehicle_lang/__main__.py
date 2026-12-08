@@ -1,10 +1,40 @@
 import sys
+from typing import Optional, Sequence
 
 import vehicle_lang.session
 
+# The global options of Vehicle that take a value, which may be given either
+# as the next argument or after an `=`.
+_GLOBAL_OPTIONS_WITH_VALUES = ("--redirect-logs", "--logging", "--loggingPass")
+
+
+def find_command(args: Sequence[str]) -> Optional[int]:
+    """
+    The position of the command, e.g. `verify`, in Vehicle's arguments, which
+    is the first argument that is neither an option nor the value of one.
+    Only the global options can come before the command.
+    """
+    skip = False
+    for index, arg in enumerate(args):
+        if skip:
+            skip = False
+        elif arg in _GLOBAL_OPTIONS_WITH_VALUES:
+            skip = True
+        elif not arg.startswith("-"):
+            return index
+    return None
+
 
 def main() -> None:
-    exit(vehicle_lang.session.check_call(sys.argv[1:]))
+    args = sys.argv[1:]
+    # `vehicle verify` is implemented in Python, and every other command by
+    # the Haskell implementation.
+    command = find_command(args)
+    if command is not None and args[command] == "verify":
+        from vehicle_lang.verify._cli import main as verify_main
+
+        exit(verify_main([*args[:command], *args[command + 1 :]]))
+    exit(vehicle_lang.session.check_call(args))
 
 
 if __name__ == "__main__":

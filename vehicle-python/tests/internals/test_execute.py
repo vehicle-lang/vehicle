@@ -244,9 +244,9 @@ def test_query_failure(tmp_path: Path) -> None:
     failure = SolverTimedOut(("solver", "verify", "p-0-query1.txt"))
     solver = FakeSolver({"p-0-query1.txt": failure, "p-1-query1.txt": UNSAT})
     events = _run(cache, solver)
-    error = QueryError(
-        QueryAddress(1, P0),
-        "While verifying query 1 of property 'p!0': Verification timed out.",
+    error = QueryError(QueryAddress(1, P0), failure)
+    assert error.errorMessage == (
+        "While verifying query 1 of property 'p!0': Verification timed out."
     )
     # The error takes the place of the property's `PropertyFinish` event, and
     # the remaining properties are still verified.

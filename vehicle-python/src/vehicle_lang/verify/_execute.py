@@ -244,11 +244,7 @@ def _verify_query(
             query.queryVariableMapping.keys(),
         )
     except QueryFailure as failure:
-        yield QueryError(
-            address,
-            f"While verifying query {address.queryID} of property "
-            f"'{address.property}': {failure}",
-        )
+        yield QueryError(address, failure)
         raise _PropertyErrored() from failure
     witness: Optional[Witness] = None
     if result.assignment is not None:

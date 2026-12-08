@@ -30,8 +30,10 @@ from vehicle_lang.verify import (
     QueryError,
     QueryFinish,
     QueryStart,
+    SolverFailed,
     SolverNotFoundError,
     SolverNotSupportedError,
+    SolverTimedOut,
     VerificationFinish,
     VerificationStart,
     Witness,
@@ -94,7 +96,11 @@ def _running_solvers() -> List[int]:
             argv = (Path("/proc") / pid / "cmdline").read_bytes().split(b"\0")
         except OSError:
             continue
-        if b"verify" in argv and any(a.endswith(b"vnnlibTestSolver") for a in argv):
+        # Run as `vnnlibTestSolver verify ...`, perhaps by an interpreter.
+        if any(
+            command.endswith(b"vnnlibTestSolver") and argument == b"verify"
+            for command, argument in zip(argv, argv[1:])
+        ):
             found.append(int(pid))
     return found
 
@@ -173,7 +179,7 @@ def test_timeout(test_solver: TestSolver) -> None:
         QueryAddress(1, P0),
         QueryAddress(1, P1),
     ]
-    assert all("timed out" in e.errorMessage for e in errors)
+    assert all(isinstance(e.failure, SolverTimedOut) for e in errors)
     assert not any(isinstance(e, PropertyFinish) for e in events)
 
 
@@ -189,7 +195,7 @@ def test_solver_args(test_solver: TestSolver) -> None:
     )
     errors = [e for e in events if isinstance(e, QueryError)]
     assert len(errors) == 2
-    assert all("timed out" in e.errorMessage for e in errors)
+    assert all(isinstance(e.failure, SolverTimedOut) for e in errors)
 
 
 def test_solver_not_supported(test_solver: TestSolver) -> None:
@@ -206,6 +212,10 @@ def test_solver_error(test_solver: TestSolver) -> None:
     )
     events = verify(SPEC, test_solver.executable, networks=NETWORKS)
     error = next(e for e in events if isinstance(e, QueryError))
+    assert isinstance(error.failure, SolverFailed)
+    assert error.failure.kind == "exit"
+    assert error.failure.exit_code == 2
+    assert error.failure.stderr.strip() == "out of cheese"
     assert "exit code 2" in error.errorMessage
     assert "out of cheese" in error.errorMessage
 

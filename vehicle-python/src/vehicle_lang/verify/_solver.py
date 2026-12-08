@@ -36,11 +36,14 @@ class QueryResult:
 # Failures
 
 
-@dataclass(eq=False)
+# Failures are compared by their values, so that the `QueryError` events that
+# carry them can be compared, which makes them unhashable.
+@dataclass
 class QueryFailure(VehicleError):
     """
     Raised when the solver does not decide a query, i.e. it fails, gives up,
-    or gives an answer that cannot be used.
+    or gives an answer that cannot be used, and carried by the `QueryError`
+    event for the query.
     """
 
     # The command that was run, so that the failure can be reproduced.
@@ -55,7 +58,7 @@ class QueryFailure(VehicleError):
 SolverFailureKind: TypeAlias = Literal["launch", "signal", "exit", "malformed", "other"]
 
 
-@dataclass(eq=False)
+@dataclass
 class SolverFailed(QueryFailure):
     """
     The solver could not be run, failed, or gave output that is not valid.
@@ -93,7 +96,7 @@ class SolverFailed(QueryFailure):
         return f"failed: {self.reason}"
 
 
-@dataclass(eq=False)
+@dataclass
 class SolverTimedOut(QueryFailure):
     """The solver did not decide the query within the time limit."""
 
@@ -101,7 +104,7 @@ class SolverTimedOut(QueryFailure):
         return "Verification timed out."
 
 
-@dataclass(eq=False)
+@dataclass
 class SolverReturnedUnknown(QueryFailure):
     """The solver reported that it could not decide the query."""
 
@@ -112,7 +115,7 @@ class SolverReturnedUnknown(QueryFailure):
         )
 
 
-@dataclass(eq=False)
+@dataclass
 class SolverAssignmentInvalid(QueryFailure):
     """The solver said that the query is satisfiable, but its witness is unusable."""
 

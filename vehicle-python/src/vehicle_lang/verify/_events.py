@@ -8,6 +8,7 @@ from typing import Optional
 
 from ._address import PropertyAddress, QueryAddress
 from ._reconstruct import Witness
+from ._solver import QueryFailure
 
 
 @dataclass(init=False)
@@ -69,4 +70,15 @@ class QueryFinish(ProgressEvent):
 @dataclass
 class QueryError(ProgressEvent):
     queryAddress: QueryAddress
-    errorMessage: str
+    # Why the query was not decided, e.g. `SolverTimedOut` if the solver ran
+    # out of time, or `SolverFailed` with the solver's output if it failed.
+    failure: QueryFailure
+
+    @property
+    def errorMessage(self) -> str:
+        """A description of the failure, for people to read."""
+        address = self.queryAddress
+        return (
+            f"While verifying query {address.queryID} of property "
+            f"'{address.property}': {self.failure}"
+        )

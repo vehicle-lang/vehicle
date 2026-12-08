@@ -31,10 +31,17 @@ from ._plan import VerificationCacheError as VerificationCacheError
 from ._reconstruct import RecordValue as RecordValue
 from ._reconstruct import Witness as Witness
 from ._reconstruct import WitnessValue as WitnessValue
+from ._solver import QueryFailure as QueryFailure
+from ._solver import SolverAssignmentInvalid as SolverAssignmentInvalid
+from ._solver import SolverFailed as SolverFailed
+from ._solver import SolverFailureKind as SolverFailureKind
+from ._solver import SolverReturnedUnknown as SolverReturnedUnknown
+from ._solver import SolverTimedOut as SolverTimedOut
 from ._verify import InvalidSpecificationError as InvalidSpecificationError
 from ._verify import SolverNotFoundError as SolverNotFoundError
 from ._verify import Verification
 from ._vnnlib import SolverNotSupportedError as SolverNotSupportedError
+from ._worker import WorkerCrashed as WorkerCrashed
 
 ###################
 ## Verify method ##
@@ -71,7 +78,7 @@ def verify_iter(
         - The last event is a VerificationFinish event.
         - For every MultiPropertyStart event, there is a corresponding MultiPropertyFinish event with the same propertyName.
         - For every PropertyStart event, there is a corresponding PropertyFinish or QueryError event with the same property.
-          A QueryError event means that the property could not be decided.
+          A QueryError event means that the property could not be decided, and its `failure` says why.
         - For every QueryStart event, there is a corresponding QueryFinish or QueryError event with the same queryAddress.
         - Higher-level property events (VerificationStart, MultiPropertyStart, PropertyStart) always start before lower-level property events, and finish after lower-level property events. For example, if a PropertyStart event for property P occurs between a MultiPropertyStart event for property P and its corresponding MultiPropertyFinish event, then the corresponding PropertyFinish event for property P also occurs between the same MultiPropertyStart and MultiPropertyFinish events.
     Other than that, the order is not guaranteed, and in particular, events from different properties may be interleaved in any order.
