@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 import pytest
+
 from vehicle_lang._ast.common import NetworkType, PlainTensor, UniModal
 from vehicle_lang.verify._plan import MetaNetwork, NetworkContextInfo
 from vehicle_lang.verify._solver import (
@@ -17,6 +18,7 @@ from vehicle_lang.verify._solver import (
     SolverFailed,
     SolverReturnedUnknown,
     SolverTimedOut,
+    command_line,
 )
 from vehicle_lang.verify._vnnlib import (
     SolverNotSupportedError,
@@ -194,7 +196,7 @@ def test_exit_code(test_solver: TestSolver, query: Path) -> None:
     assert "exit code 3" in message
     assert "out of cheese" in message
     # The command is given so that the failure can be reproduced.
-    assert f"verify {query} --network f=" in message
+    assert f"verify {command_line((str(query),))} --network " in message
 
 
 @pytest.mark.skipif(

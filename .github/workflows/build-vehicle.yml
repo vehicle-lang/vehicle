@@ -147,7 +147,7 @@ jobs:
                 version: "3.16.1.0"
                 project-file: "cabal.project"
                 extra-args: ""
-                extra-args-test-golden: "--test-option='--allowlist-externals=TestVerifier'"
+                extra-args-test-golden: ""
           # GHC 9.12
           - os:
               name: Linux
@@ -159,7 +159,7 @@ jobs:
                 version: "3.14.2.0"
                 project-file: "cabal.project"
                 extra-args: ""
-                extra-args-test-golden: "--test-option='--allowlist-externals=TestVerifier'"
+                extra-args-test-golden: ""
           # GHC 9.4 (oldest)
           - os:
               name: Linux

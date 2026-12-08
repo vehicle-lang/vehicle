@@ -5,6 +5,8 @@ answers they give, and the ways in which they fail.
 
 import shlex
 import signal
+import subprocess
+import sys
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from fractions import Fraction
@@ -50,7 +52,14 @@ class QueryFailure(VehicleError):
     command: Tuple[str, ...]
 
     def _reproducer(self) -> str:
-        return f"The command run was:\n\n  {shlex.join(self.command)}"
+        return f"The command run was:\n\n  {command_line(self.command)}"
+
+
+def command_line(command: Tuple[str, ...]) -> str:
+    """The command as it would be typed in a terminal on this platform."""
+    if sys.platform == "win32":
+        return subprocess.list2cmdline(command)
+    return shlex.join(command)
 
 
 # How the solver failed: it could not be started, was killed by a signal, exited

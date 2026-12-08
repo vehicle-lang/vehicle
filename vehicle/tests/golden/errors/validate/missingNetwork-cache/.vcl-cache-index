@@ -1,0 +1,35 @@
+{
+  "tag": "SpecificationCacheIndex",
+  "resourcesIntegrityInfo": {
+    "tag": "ResourcesIntegrityInfo",
+    "specificationSummary": {
+      "tag": "ResourceIntegrityInfo",
+      "name": "specification",
+      "filePath": "spec.vcl",
+      "fileHash": "e30ca9edd54ff3b4cc4bf4d4de304a3133e219a49f166cad4b23ef852ba50a4a"
+    },
+    "parameterSummaries": {},
+    "networkSummaries": [
+      {
+        "tag": "ResourceIntegrityInfo",
+        "name": "f",
+        "filePath": "fake.onnx",
+        "fileHash": "5133ca9da0a5613f86babd19c38e3a441432b864b020c257f02a119d95f3b389"
+      }
+    ],
+    "datasetSummaries": []
+  },
+  "properties": [
+    [
+      "trivial",
+      {
+        "tag": "SingleProperty",
+        "contents": {
+          "tag": "PropertyAddress",
+          "propertyName": "trivial",
+          "propertyIndices": []
+        }
+      }
+    ]
+  ]
+}

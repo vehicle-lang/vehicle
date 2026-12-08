@@ -6,8 +6,8 @@
       {
         "tag": "ResourceIntegrityInfo",
         "name": "f",
-        "filePath": "/tmp/alteredNetwork-4ce340c320187e9f/fake.onnx",
-        "fileHash": "5133ca9da0a5613f86babd19c38e3a441432b864b020c257f02a119d95f3b389"
+        "filePath": "fake.onnx",
+        "fileHash": "90685370c666fef6672dcbafb86eb182c3e3d584150c10d7391a45102a9d8f39"
       }
     ]
   }

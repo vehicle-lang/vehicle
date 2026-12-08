@@ -101,8 +101,9 @@ example demonstrates this layout.
 ## Tests
 
 `test/run_validate_test.sh` exercises the three outcome paths (valid
-cache, tampered cache, missing cache) against the windController spec
-using the in-tree `TestVerifier`. Run with:
+cache, tampered cache, missing cache) against the windController spec.
+It builds the cache with `vehicle compile queries` and records the property
+as verified itself, so no solver is needed. Run with:
 
 ```sh
 dune runtest

@@ -1,26 +1,19 @@
 [
   {
-  "name": "missingNetwork",
-  "run": "vehicle compile queries -f VNNLibQueries -s spec.vcl --network f:fake.onnx --declaration trivial -o verify-cache > /dev/null ; mv fake.onnx fake-changed.onnx && vehicle validate -c verify-cache -j && mv fake-changed.onnx fake.onnx",
-  "needs": ["fake.onnx", "spec.vcl"],
-  "ignore": {
-    "files": [
-      "verify-cache/*",
-      "verify-cache/*/*"
-    ],
-    "lines": ".*\"(fileHash|filePath)\".*"
+    "name": "missingNetwork",
+    "run": "vehicle validate -c missingNetwork-cache -j",
+    "needs": [
+      "spec.vcl",
+      "missingNetwork-cache/.vcl-cache-index"
+    ]
+  },
+  {
+    "name": "alteredNetwork",
+    "run": "vehicle validate -c alteredNetwork-cache -j",
+    "needs": [
+      "spec.vcl",
+      "fake.onnx",
+      "alteredNetwork-cache/.vcl-cache-index"
+    ]
   }
-},
-{
-  "name": "alteredNetwork",
-  "run": "vehicle compile queries -f VNNLibQueries -s spec.vcl --network f:fake.onnx --declaration trivial -o verify-cache > /dev/null ; echo \"FAKE CHANGED ONNX NETWORK\" > fake.onnx && vehicle validate -c verify-cache -j && echo \"FAKE ONNX NETWORK\n\" > fake.onnx",
-  "needs": ["fake.onnx", "spec.vcl"],
-  "ignore": {
-    "files": [
-      "verify-cache/*",
-      "verify-cache/*/*"
-    ],
-    "lines": ".*\"(fileHash|filePath)\".*"
-  }
-}
 ]

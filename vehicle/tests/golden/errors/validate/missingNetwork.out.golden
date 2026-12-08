@@ -6,7 +6,7 @@
       {
         "tag": "ResourceIntegrityInfo",
         "name": "f",
-        "filePath": "/tmp/missingNetwork-2e076101218e2b2e/fake.onnx",
+        "filePath": "fake.onnx",
         "fileHash": "5133ca9da0a5613f86babd19c38e3a441432b864b020c257f02a119d95f3b389"
       }
     ]
