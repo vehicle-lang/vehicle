@@ -11,6 +11,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
+import Data.Map.Ordered qualified as OMap
 import Prettyprinter (brackets)
 import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Error
@@ -83,6 +84,7 @@ data NetworkArgKey
   = KeyBoundVar !Lv
   | KeyFreeVar !Identifier ![NetworkArgKey]
   | KeyBuiltin !Builtin ![NetworkArgKey]
+  | KeyRecord ![(Name, NetworkArgKey)]
   deriving stock (Eq, Ord)
 
 -- | Computes a conservative syntactic key for the argument of a network
@@ -102,7 +104,16 @@ networkArgCacheKey = go
         VBoundVar lv [] -> return $ Just (KeyBoundVar lv)
         VBuiltin b spine -> fmap (KeyBuiltin b) <$> goSpine spine
         VFreeVar ident spine -> fmap (KeyFreeVar ident) <$> goSpine spine
+        VRecord _ fields -> fmap KeyRecord <$> goFields (OMap.assocs fields)
         _ -> return Nothing
+
+    goFields :: [(FieldName, Thunk Builtin)] -> m (Maybe [(Name, NetworkArgKey)])
+    goFields [] = return $ Just []
+    goFields ((field, value) : fields) = do
+      maybeKey <- go value
+      case maybeKey of
+        Nothing -> return Nothing
+        Just key -> fmap ((nameOf field, key) :) <$> goFields fields
 
     goSpine :: UnforcedSpine Builtin -> m (Maybe [NetworkArgKey])
     goSpine [] = return $ Just []
@@ -114,7 +125,10 @@ networkArgCacheKey = go
 
 -- | The information needed to reuse an existing network application.
 data CachedNetworkApplication = CachedNetworkApplication
-  { cachedOutputExpr :: !(Thunk Builtin),
+  { -- | The expression that replaces the application, in terms of the
+    -- output variables of the application. For a multi-modal network this is
+    -- a record with a field for each of its outputs.
+    cachedOutputExpr :: !(Thunk Builtin),
     -- | The equality for each input variable of the application.
     cachedInputEqualities :: !NetworkInputEqualities
   }
@@ -228,7 +242,7 @@ addNetworkApplicationToGlobalCtx name networkInfo arg = do
 modalityVariableNames :: Name -> IOModality a -> IOModality (Name, a)
 modalityVariableNames baseName = \case
   UniModal a -> UniModal (baseName, a)
-  MultiModal as -> MultiModal [(field, (baseName <> "." <> field, a)) | (field, a) <- as]
+  MultiModal ident as -> MultiModal ident [(field, (baseName <> "." <> field, a)) | (field, a) <- as]
 
 createSubstitutionForVariable ::
   forall m variable.

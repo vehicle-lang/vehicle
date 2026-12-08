@@ -194,8 +194,10 @@ purifyRecordAcc ::
   FieldName ->
   UnforcedSpine Builtin ->
   PurifyFn m
-purifyRecordAcc typ record fieldName spine actions _incrDims = do
-  unblockRecordAcc actions (return . IfLeaf) typ record fieldName spine
+purifyRecordAcc typ record fieldName spine actions incrDims = do
+  -- The value of the field must itself be purified, e.g. if the record is the
+  -- output of a network then the field may be a slice of the output variable.
+  unblockRecordAcc actions (purifyExpr actions incrDims) typ record fieldName spine
 
 purifyForeachTensor :: ForeachTensorArgs (Thunk Builtin) -> PurifyFn m
 purifyForeachTensor args actions _incrDims = do

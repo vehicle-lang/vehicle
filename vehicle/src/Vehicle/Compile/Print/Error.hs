@@ -1217,7 +1217,7 @@ describeUnboundedInput ctx input@UnboundedNetworkInput {..} = case unboundedInpu
         inputIsVariable = valueIsVariable,
         missingBoundRows = rowsWith (subinputDoc valueDoc valueIsVariable) unboundedIndices
       }
-  MultiModal _ -> developerError "MultiModal IO is not implmeneted yet"
+  MultiModal {} -> developerError "MultiModal IO is not implmeneted yet"
   where
     valueDoc = prettyFriendly (WithContext unboundedInputValue ctx)
     valueIsVariable = case unnormalise (boundCtxLv ctx) unboundedInputValue :: Expr Builtin of

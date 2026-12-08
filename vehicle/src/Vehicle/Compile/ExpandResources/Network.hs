@@ -75,7 +75,7 @@ getNetworkType decl networkType = do
             then UniModal <$> tensorRepresentation io tElem
             else do
               fields <- getInstantiatedRecordFields ident typeArgs
-              MultiModal <$> traverse (\(name, typ) -> (name,) <$> tensorRepresentation io typ) fields
+              MultiModal ident <$> traverse (\(name, typ) -> (name,) <$> tensorRepresentation io typ) fields
         _ -> UniModal <$> tensorRepresentation io tElem
 
     -- The representation of a tensor or a `@tensor` record.
