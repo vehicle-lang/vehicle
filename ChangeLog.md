@@ -32,6 +32,10 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
 
 * Fixed a bug where numeric literals could not be used as the exponent of `^`, e.g. `x ^ 2` previously failed to type-check with the error `'Real' is not equal to 'Real'`.
 
+* Quantified variables in `forall`, `exists` and `foreach` must be explicit. Writing an implicit variable, e.g. `forall {x : Real} . ...`, now reports a clear error suggesting how to fix it.
+
+* Type errors inside a quantifier now point to the quantifier itself, rather than to an unknown location or to an incorrect range.
+
 ### Loss backend
 
 * Gradient-based counter-example and witness search via `search` is now available for TensorFlow in `vehicle_lang.loss.tensorflow`, as well as the existing PyTorch implementation in `vehicle_lang.loss.pytorch`.
