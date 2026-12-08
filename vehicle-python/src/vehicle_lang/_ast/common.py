@@ -189,6 +189,9 @@ class UniModal(IOModality):
 
 @dataclass(frozen=True)
 class MultiModal(IOModality):
+    # The record type by which the specification represents the inputs or
+    # outputs, and the representation of each of its fields, in order.
+    identifier: Identifier
     representations: Tuple[Tuple[str, TensorRepresentation], ...]
 
 

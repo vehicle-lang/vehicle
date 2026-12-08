@@ -8,8 +8,7 @@ new process group, that runs the solver for each query in turn. Cancelling
 verification kills the whole process group, which includes the solver.
 
 The worker reads requests from its standard input and writes the responses to
-its standard output, using `pickle`. Run it with
-`python -m vehicle_lang.verify._worker_main`.
+its standard output, using `pickle`. It is started by `SolverProcess`.
 """
 
 import os
@@ -115,6 +114,24 @@ def main() -> None:
 ################################################################################
 # Running the worker
 
+# The environment variable in which the worker is given the `sys.path` of the
+# process that starts it. It is removed before the worker does anything else,
+# so that the solver gets the same environment as that process.
+#
+# The path is not given in `PYTHONPATH`, as that would be inherited by the
+# solver. A solver written in Python, e.g. Marabou, would then import the
+# standard library of the Python running `vehicle_lang`, which may be a
+# different version.
+_SYS_PATH = "VEHICLE_WORKER_SYS_PATH"
+
+# The program run by the worker process.
+_BOOTSTRAP = f"""\
+import os, sys
+sys.path[:] = os.environ.pop({_SYS_PATH!r}).split(os.pathsep)
+from vehicle_lang.verify._worker import main
+main()
+"""
+
 
 class SolverProcess:
     """
@@ -152,13 +169,16 @@ class SolverProcess:
             kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
         else:
             kwargs["start_new_session"] = True
-        # Imports `vehicle_lang` from the same place as this process.
-        path = os.pathsep.join(p for p in sys.path if p)
+        # The worker imports `vehicle_lang` from the same place as this
+        # process, as it is given this process's `sys.path`. An empty entry,
+        # meaning the current folder, is kept, as `os.pathsep.join` and
+        # `split` preserve it.
+        path = os.pathsep.join(sys.path)
         return subprocess.Popen(
-            [sys.executable, "-m", "vehicle_lang.verify._worker_main"],
+            [sys.executable, "-c", _BOOTSTRAP],
+            env={**os.environ, _SYS_PATH: path},
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            env={**os.environ, "PYTHONPATH": path},
             **kwargs,
         )
 

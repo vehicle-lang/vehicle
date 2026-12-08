@@ -2,15 +2,21 @@
 Tests for running the solver in a worker process.
 """
 
+import json
 import os
 import signal
+import subprocess
 import sys
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar, Collection, Optional, Tuple
 
 import pytest
-from vehicle_lang.verify._solver import QueryResult, SolverTimedOut
+
+from vehicle_lang.verify._plan import MetaNetwork
+from vehicle_lang.verify._solver import QueryResult, Solver, SolverTimedOut
 from vehicle_lang.verify._worker import (
     SolverProcess,
     VerificationCancelled,
@@ -99,3 +105,56 @@ def test_kill(test_solver: TestSolver, query: Path) -> None:
     # Once killed, no more queries are run.
     with pytest.raises(VerificationCancelled):
         process.verify(query, _meta_network(), VARIABLES)
+
+
+# A solver that records the values of some environment variables, in a file
+# next to it, and says that the query is not satisfiable.
+ENVIRONMENT_SOLVER = """\
+import json, os, sys
+from pathlib import Path
+
+names = ("PYTHONPATH", "VEHICLE_WORKER_SYS_PATH")
+environment = {name: os.environ.get(name) for name in names}
+Path(__file__).with_name("environment.json").write_text(json.dumps(environment))
+"""
+
+
+@dataclass(frozen=True)
+class EnvironmentSolver(Solver):
+    query_format: ClassVar[str] = "VNNLib"
+
+    def command(self, query_file: Path, meta_network: MetaNetwork) -> Tuple[str, ...]:
+        return (sys.executable, self.executable, str(query_file))
+
+    def verify(
+        self,
+        query_file: Path,
+        meta_network: MetaNetwork,
+        variables: Collection[str],
+    ) -> QueryResult:
+        subprocess.run(self.command(query_file, meta_network), check=True)
+        return QueryResult(False)
+
+
+@pytest.mark.parametrize(
+    "pythonpath", [None, "", "lib"]
+)  # type: ignore[untyped-decorator]
+def test_solver_environment(
+    pythonpath: Optional[str],
+    query: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    if pythonpath is None:
+        monkeypatch.delenv("PYTHONPATH", raising=False)
+    else:
+        monkeypatch.setenv("PYTHONPATH", pythonpath)
+    executable = tmp_path / "solver.py"
+    executable.write_text(ENVIRONMENT_SOLVER, encoding="utf-8")
+    solver = EnvironmentSolver(str(executable), "EnvironmentSolver", "1.0")
+    with SolverProcess(solver) as process:
+        assert process.verify(query, _meta_network(), VARIABLES) == QueryResult(False)
+    # The solver gets the environment of this process, without the path used
+    # by the worker to import `vehicle_lang`.
+    environment = json.loads((tmp_path / "environment.json").read_text())
+    assert environment == {"PYTHONPATH": pythonpath, "VEHICLE_WORKER_SYS_PATH": None}
