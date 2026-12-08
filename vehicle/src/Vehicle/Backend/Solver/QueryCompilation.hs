@@ -9,7 +9,7 @@ import Control.Monad (forM, zipWithM)
 import Control.Monad.Reader (MonadReader (..))
 import Data.Bifunctor (Bifunctor (..))
 import Data.Coerce (coerce)
-import Data.Foldable (foldlM)
+import Data.Foldable (foldlM, toList)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
@@ -31,7 +31,7 @@ import Vehicle.Data.Bound (BoundedValue (..), Domain (..), unstackBounds)
 import Vehicle.Data.Code.BooleanExpr
 import Vehicle.Data.Code.LinearExpr
 import Vehicle.Data.MaybeTrivial
-import Vehicle.Data.Tensor as Tensor
+import Vehicle.Data.Tensor as Tensor hiding (toList)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Bound.Context.Tensor.Class
 import Vehicle.Data.Variable.Bound.Level
@@ -129,8 +129,7 @@ reduceAllRemainingNetworkTensorVariables metaNetwork (BoundedAssertions bounds a
 
     -- Update the compilation trace
     -- (Note that we could be more precise about which IO variables we actually use here.)
-    let toIOVar (_, app) = [toTensorVar $ inputVariable app, toTensorVar $ outputVariable app]
-    let ioVariables = concatMap toIOVar $ toListOfApplications metaNetwork
+    let ioVariables = concatMap (applicationIOVariables . snd) $ toListOfApplications metaNetwork
     newSteps <- forM ioVariables $ \var -> do
       nestedVar <- lookupNestedTensorVariable var
       return $ ReconstructTensorVariable nestedVar AllDimensions
@@ -226,8 +225,9 @@ compileQueryVariables compileVariable metaNetworkApps = do
       (Int, NetworkApplicationInfo) ->
       m IndexingState
     compileNetworkApplicationVariables networkName totalAppsWithName IndexingState {..} (appIndex, NetworkApplicationInfo {..}) = do
-      inputChildVars <- compileTensorVariables networkName (appIndex, totalAppsWithName) Input (toTensorVar inputVariable)
-      outputChildVars <- compileTensorVariables networkName (appIndex, totalAppsWithName) Output (toTensorVar outputVariable)
+      let compileVars io vars = concat <$> traverse (compileTensorVariables networkName (appIndex, totalAppsWithName) io) vars
+      inputChildVars <- compileVars Input (toTensorVar <$> toList inputVariables)
+      outputChildVars <- compileVars Output (toTensorVar <$> toList outputVariables)
       return $
         IndexingState
           { networkInputVariables = inputChildVars <> networkInputVariables,

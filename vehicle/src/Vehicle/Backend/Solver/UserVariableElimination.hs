@@ -45,6 +45,7 @@ import Vehicle.Data.Code.BooleanExpr (IfTree, elimIfTree)
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.MaybeTrivial
+import Vehicle.Data.Tensor (shapeOf)
 import Vehicle.Data.Variable.Bound.Context.Name (getNameContext, prettyFriendlyInCtx)
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Verify.Core
@@ -259,10 +260,10 @@ unblockNetworkApplication unblockFnTensor unblockFnRecord ident (NetworkAppArgs 
         modify $ \ctx -> ctx {networkApplicationCache = Map.insert (name, key) newApp (networkApplicationCache ctx)}
       return newApp
 
-  -- Note that even if the application is reused, the input equality must be
-  -- emitted again as we may be in a different scope to the one in which it
-  -- was originally created.
-  tell (Map.singleton cachedInputVariable cachedInputEquality)
+  -- Note that even if the application is reused, the input equalities must be
+  -- emitted again as we may be in a different scope to the one in which they
+  -- were originally created.
+  tell cachedInputEqualities
 
   -- If our network outputs a tensorisable, convert our output expression to a record
   transformedOutputVarExpr <- case networkOutputType typ of
@@ -272,7 +273,7 @@ unblockNetworkApplication unblockFnTensor unblockFnRecord ident (NetworkAppArgs 
     _ -> return cachedOutputExpr
 
   logDebugM MaxDetail $ do
-    inputEqualityDoc <- prettyFriendlyInCtx cachedInputEquality
+    inputEqualityDoc <- vsep <$> traverse prettyFriendlyInCtx (Map.elems cachedInputEqualities)
     replacementExprDoc <- prettyFriendlyInCtx transformedOutputVarExpr
     return $
       "note-input-equality" <+> inputEqualityDoc
@@ -285,9 +286,9 @@ unblockNetworkApplication unblockFnTensor unblockFnRecord ident (NetworkAppArgs 
     UniModal (PlainTensor {}) -> unblockFnTensor transformedOutputVarExpr
     MultiModal _ -> error "Multimodal IO is not implemented yet"
 
--- | Creates a new network application, returning the variable representing
--- its input, the expression representing its output and the equality between
--- the input variable and the value the network is applied to.
+-- | Creates a new network application, returning the expression representing
+-- its output and the equalities between its input variables and the value the
+-- network is applied to.
 createNetworkApplication ::
   (MonadQueryStructure m) =>
   Name ->
@@ -295,33 +296,35 @@ createNetworkApplication ::
   Thunk Builtin ->
   m CachedNetworkApplication
 createNetworkApplication name networkInfo arg = do
-  let typ = networkType networkInfo
-
   -- The low-level network representation works over tensors
-  -- Create two tensors representing the network input and output
-  (inputVar, inputVarExpr, outputVarExpr) <- addNetworkApplicationToGlobalCtx name networkInfo arg
+  -- Create tensors representing the network inputs and outputs
+  (inputVars, outputVarExprs) <- addNetworkApplicationToGlobalCtx name networkInfo arg
 
-  -- Create our input equality in terms of tensors (as record equality just converts to tensor equality anyway)
-  -- If our network input is a tensorisable, i.e. arg is tensorisable, convert it to a tensor
-  transformedArg <- case networkInputType typ of
-    UniModal (RecordTensor recordType _) -> do
-      Forced <$> forceFreeVar (constructToTensorFreeVar recordType) [explicit arg]
-    MultiModal _ -> error "Multimodal IO is not implemented yet"
-    _ -> return arg
+  case (inputVars, outputVarExprs, networkInputType (networkType networkInfo)) of
+    (UniModal inputVar, UniModal outputVarExpr, UniModal inputRep) -> do
+      -- Create our input equality in terms of tensors (as record equality just converts to tensor equality anyway)
+      -- If our network input is a tensorisable, i.e. arg is tensorisable, convert it to a tensor
+      transformedArg <- case inputRep of
+        RecordTensor recordType _ -> Forced <$> forceFreeVar (constructToTensorFreeVar recordType) [explicit arg]
+        PlainTensor {} -> return arg
 
-  inputEquality <- case inputShape networkInfo of
-    MultiModal _ -> error "MultiModal IO is not implemented yet"
-    UniModal dims ->
-      toComparison
-        ( Eq,
-          TensorOp2Args
-            { tensorOp2Dims = Forced $ mkDims dims,
-              tensorOp2Arg1 = inputVarExpr,
-              tensorOp2Arg2 = transformedArg
-            }
-        )
+      let inputVarExpr = Forced $ VBoundVar (toLv inputVar) []
+      inputEquality <-
+        toComparison
+          ( Eq,
+            TensorOp2Args
+              { tensorOp2Dims = Forced $ mkDims (shapeOf inputRep),
+                tensorOp2Arg1 = inputVarExpr,
+                tensorOp2Arg2 = transformedArg
+              }
+          )
 
-  return $ CachedNetworkApplication inputVar outputVarExpr inputEquality
+      return $
+        CachedNetworkApplication
+          { cachedOutputExpr = outputVarExpr,
+            cachedInputEqualities = Map.singleton inputVar inputEquality
+          }
+    _ -> error "MultiModal IO is not implemented yet"
 
 --------------------------------------------------------------------------------
 -- Elimination operations

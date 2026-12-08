@@ -5,7 +5,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as Text
 import Vehicle.Compile.Prelude.Utils (getNamedBinderInfo)
-import Vehicle.Compile.Resource (NetworkModality (..), TensorRepresentation)
+import Vehicle.Compile.Resource (TensorRepresentation)
 import Vehicle.Data.Tensor
 import Vehicle.Data.Variable.Bound.Context.Core (GenericBoundCtx, boundCtxLv)
 import Vehicle.Data.Variable.Bound.Context.Generic.Core (BoundCtx)
@@ -95,20 +95,18 @@ appendNonTensorVariableToNestedCtx binder (NestedTensorVariableCtx ctx nameCtx i
 
 appendTensorVariableToNestedCtx ::
   GenericBinder () ->
-  NetworkModality (TensorRepresentation ()) ->
+  TensorRepresentation () ->
   NestedTensorVariableCtx ->
   NestedTensorVariableCtx
 appendTensorVariableToNestedCtx binder rep (NestedTensorVariableCtx ctx nameCtx index) = do
   let var = NestedSliceVariable rep (SliceVariable $ boundCtxLv nameCtx)
   let newCtx = (binder, Just var) : ctx
-  let newNameCtx = variableNamesForAllSlices (fst $ getNamedBinderInfo binder) (fmap shapeOf rep) <> nameCtx
+  let newNameCtx = variableNamesForAllSlices (fst $ getNamedBinderInfo binder) (shapeOf rep) <> nameCtx
   let newIndex = appendToNestedVariableIndex (Just var) index
   NestedTensorVariableCtx newCtx newNameCtx newIndex
 
-variableNamesForAllSlices :: Name -> NetworkModality TensorShape -> [Name]
-variableNamesForAllSlices parentName = \case
-  UniModal shape -> reverse (fmap mkName (allIndicesForShape shape))
-  MultiModal _shapes -> error "MultiModal IO is not implemented yet"
+variableNamesForAllSlices :: Name -> TensorShape -> [Name]
+variableNamesForAllSlices parentName shape = reverse (fmap mkName (allIndicesForShape shape))
   where
     mkName :: TensorIndices -> Name
     mkName indices = parentName <> Text.pack (showTensorIndices indices)

@@ -13,7 +13,7 @@ import Control.Monad.IO.Class
 import Control.Monad.Reader (MonadReader (..))
 import Control.Monad.State.Strict (MonadState (..), MonadTrans (..), StateT (..), evalStateT, gets, mapStateT, modify)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (NetworkModality (..), TensorRepresentation (..))
+import Vehicle.Compile.Resource (TensorRepresentation (..))
 import Vehicle.Data.Variable.Bound.Context.Name.Class (MonadNameContext (..), MonadReadableNameContext (..), getBinderDepth)
 import Vehicle.Data.Variable.Bound.Context.Tensor.Class
 import Vehicle.Data.Variable.Bound.Context.Tensor.Core
@@ -94,7 +94,7 @@ instance (Monad m) => MonadTensorBoundContext (TensorBoundContextT m) where
 
   addTensorBinderToContextLocally knownShapePrefix binder action =
     TensorBoundContextT $ do
-      localState (appendTensorVariableToNestedCtx (void binder) (UniModal (PlainTensor () knownShapePrefix))) $
+      localState (appendTensorVariableToNestedCtx (void binder) (PlainTensor () knownShapePrefix)) $
         unTensorBoundContextT action
 
   addTensorBinderToContextPermenantly p name rep = do
