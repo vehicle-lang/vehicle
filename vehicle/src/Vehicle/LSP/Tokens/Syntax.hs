@@ -11,7 +11,6 @@ import Control.Applicative (liftA2)
 #endif
 
 import Control.Lens (uncons, unsnoc, (^.))
-import Control.Monad.IO.Unlift (MonadUnliftIO)
 import Control.Monad.Writer
 import Data.List (singleton)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -53,7 +52,7 @@ type SyntaxTokensResult =
   )
 
 -- | Collect tokens from static syntax constructs (i.e. those that don't require semantic info to identify).
-collectSyntaxTokens :: (MonadReadSpecification m, MonadUnliftIO m) => FilePath -> m (Maybe SyntaxTokensResult)
+collectSyntaxTokens :: (MonadReadSpecification m, MonadIO m) => FilePath -> m (Maybe SyntaxTokensResult)
 collectSyntaxTokens filePath = do
   moduleText <- readSpecification filePath
   result <- parseExternalModule moduleText

@@ -4,8 +4,7 @@ module Vehicle.LSP.Tokens.Semantic
 where
 
 import Control.Monad (forM)
-import Control.Monad.IO.Unlift (MonadUnliftIO)
-import Control.Monad.Reader (MonadReader, ask, runReaderT)
+import Control.Monad.Reader (MonadIO, MonadReader, ask, runReaderT)
 import Data.Functor ((<&>))
 import Data.List
 import Data.List.NonEmpty qualified as NonEmpty
@@ -36,7 +35,7 @@ import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
 -- API
 
 collectSemanticTokens ::
-  (MonadReadSpecification m, MonadUnliftIO m) =>
+  (MonadReadSpecification m, MonadIO m) =>
   FilePath ->
   DeclHeadMap ->
   m [SemanticTokenAbsolute]
