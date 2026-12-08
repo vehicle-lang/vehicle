@@ -196,7 +196,7 @@ data InstanceCandidate builtin = InstanceCandidate
     candidatePriority :: Maybe InstancePriority
   }
   deriving stock (Generic, Show)
-  deriving anyclass (Serialize, HasProvenances)
+  deriving anyclass (Serialize, ProvenanceTraversable)
 
 findInstanceGoalHead :: Expr builtin -> Either (Expr builtin) (InstanceHead builtin)
 findInstanceGoalHead = \case
@@ -247,7 +247,7 @@ newtype InstanceDatabase builtin = InstanceDatabase
   { instances :: Map (InstanceHead builtin) [InstanceCandidate builtin]
   }
   deriving stock (Generic)
-  deriving anyclass (Serialize, HasProvenances)
+  deriving anyclass (Serialize, ProvenanceTraversable)
 
 emptyInstanceDatabase :: (Ord builtin) => InstanceDatabase builtin
 emptyInstanceDatabase = InstanceDatabase mempty

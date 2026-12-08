@@ -5,7 +5,7 @@ module Vehicle.Data.AST.Provenance
     tkProvenance,
     noProvenance,
     HasProvenance (..),
-    HasProvenances (..),
+    ProvenanceTraversable (..),
     GHasProvenances (..),
     mapProvenances,
     expandProvenance,
@@ -210,7 +210,7 @@ instance (HasProvenance a) => HasProvenance (a, b) where
 -- | Type class for types which contain provenance information that can be
 -- traversed, e.g. to change the file of every provenance in a module.
 -- For most types, derive an instance with `deriving anyclass`.
-class HasProvenances a where
+class ProvenanceTraversable a where
   traverseProvenances :: (Applicative f) => (Provenance -> f Provenance) -> a -> f a
   default traverseProvenances ::
     (Generic a, GHasProvenances (Rep a), Applicative f) =>
@@ -219,44 +219,44 @@ class HasProvenances a where
     f a
   traverseProvenances f x = to <$> gtraverseProvenances f (from x)
 
-mapProvenances :: (HasProvenances a) => (Provenance -> Provenance) -> a -> a
+mapProvenances :: (ProvenanceTraversable a) => (Provenance -> Provenance) -> a -> a
 mapProvenances f = runIdentity . traverseProvenances (Identity . f)
 
-instance HasProvenances Provenance where
+instance ProvenanceTraversable Provenance where
   traverseProvenances f = f
 
 -- Types that never contain provenance
 
-instance HasProvenances Bool where
+instance ProvenanceTraversable Bool where
   traverseProvenances _ = pure
 
-instance HasProvenances Int where
+instance ProvenanceTraversable Int where
   traverseProvenances _ = pure
 
-instance HasProvenances Text where
+instance ProvenanceTraversable Text where
   traverseProvenances _ = pure
 
-instance HasProvenances ModulePath where
+instance ProvenanceTraversable ModulePath where
   traverseProvenances _ = pure
 
-instance HasProvenances Identifier where
+instance ProvenanceTraversable Identifier where
   traverseProvenances _ = pure
 
 -- Containers
 
-instance (HasProvenances a) => HasProvenances (Maybe a) where
+instance (ProvenanceTraversable a) => ProvenanceTraversable (Maybe a) where
   traverseProvenances f = traverse (traverseProvenances f)
 
-instance (HasProvenances a) => HasProvenances [a] where
+instance (ProvenanceTraversable a) => ProvenanceTraversable [a] where
   traverseProvenances f = traverse (traverseProvenances f)
 
-instance (HasProvenances a) => HasProvenances (NonEmpty a) where
+instance (ProvenanceTraversable a) => ProvenanceTraversable (NonEmpty a) where
   traverseProvenances f = traverse (traverseProvenances f)
 
-instance (HasProvenances a, HasProvenances b) => HasProvenances (Either a b) where
+instance (ProvenanceTraversable a, ProvenanceTraversable b) => ProvenanceTraversable (Either a b) where
   traverseProvenances f = either (fmap Left . traverseProvenances f) (fmap Right . traverseProvenances f)
 
-instance (HasProvenances a, HasProvenances b) => HasProvenances (a, b) where
+instance (ProvenanceTraversable a, ProvenanceTraversable b) => ProvenanceTraversable (a, b) where
   traverseProvenances f (a, b) = (,) <$> traverseProvenances f a <*> traverseProvenances f b
 
 -- The `Map` and `Set` instances also traverse the keys and elements. They
@@ -264,15 +264,15 @@ instance (HasProvenances a, HasProvenances b) => HasProvenances (a, b) where
 -- all keys at the moment, because the `Ord` instance of `Provenance` ignores
 -- its contents.
 
-instance (HasProvenances k, HasProvenances v) => HasProvenances (Map k v) where
+instance (ProvenanceTraversable k, ProvenanceTraversable v) => ProvenanceTraversable (Map k v) where
   traverseProvenances f m =
     Map.fromDistinctAscList <$> traverse (traverseProvenances f) (Map.toAscList m)
 
-instance (HasProvenances a) => HasProvenances (Set a) where
+instance (ProvenanceTraversable a) => ProvenanceTraversable (Set a) where
   traverseProvenances f s =
     Set.fromDistinctAscList <$> traverse (traverseProvenances f) (Set.toAscList s)
 
--- | Generic implementation of `HasProvenances`.
+-- | Generic implementation of `ProvenanceTraversable`.
 class GHasProvenances rep where
   gtraverseProvenances :: (Applicative f) => (Provenance -> f Provenance) -> rep x -> f (rep x)
 
@@ -293,5 +293,5 @@ instance (GHasProvenances a, GHasProvenances b) => GHasProvenances (a :+: b) whe
 instance (GHasProvenances a) => GHasProvenances (M1 i c a) where
   gtraverseProvenances f (M1 a) = M1 <$> gtraverseProvenances f a
 
-instance (HasProvenances c) => GHasProvenances (K1 i c) where
+instance (ProvenanceTraversable c) => GHasProvenances (K1 i c) where
   gtraverseProvenances f (K1 c) = K1 <$> traverseProvenances f c

@@ -6,7 +6,7 @@ import Data.Hashable (Hashable)
 import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..))
-import Vehicle.Data.AST.Provenance (HasProvenances)
+import Vehicle.Data.AST.Provenance (ProvenanceTraversable)
 
 --------------------------------------------------------------------------------
 -- Data
@@ -15,7 +15,7 @@ data Relevance
   = Relevant
   | Irrelevant
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData, Hashable, ToJSON, Serialize, HasProvenances)
+  deriving anyclass (NFData, Hashable, ToJSON, Serialize, ProvenanceTraversable)
 
 instance Semigroup Relevance where
   Relevant <> Relevant = Relevant

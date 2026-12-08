@@ -129,7 +129,7 @@ data Expr builtin
       (Expr builtin) -- The actual record, e.g. `{a = 1, b = 1}`
       FieldName -- The field to access, e.g. `a`
   deriving stock (Eq, Ord, Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize, HasProvenances)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
 --------------------------------------------------------------------------------
 -- Safe applications

@@ -44,7 +44,7 @@ data Builtin
   deriving anyclass (NFData, Hashable, Serialize)
 
 -- | Builtins never contain provenance.
-instance HasProvenances Builtin where
+instance ProvenanceTraversable Builtin where
   traverseProvenances _ = pure
 
 -- TODO all the show instances should really be obtainable from the grammar

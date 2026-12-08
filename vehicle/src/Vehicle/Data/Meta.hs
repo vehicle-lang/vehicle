@@ -6,7 +6,7 @@ import Data.Hashable (Hashable)
 import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..))
-import Vehicle.Data.AST.Provenance (HasProvenances)
+import Vehicle.Data.AST.Provenance (ProvenanceTraversable)
 
 --------------------------------------------------------------------------------
 -- Meta-variables
@@ -15,7 +15,7 @@ newtype MetaID = MetaID
   { unMetaID :: Int
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData, Hashable, ToJSON, Serialize, HasProvenances)
+  deriving anyclass (NFData, Hashable, ToJSON, Serialize, ProvenanceTraversable)
 
 instance Pretty MetaID where
   pretty (MetaID m) = "?" <> pretty m

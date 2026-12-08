@@ -10,7 +10,7 @@ import Data.Serialize (Serialize)
 import Data.Serialize.Text ()
 import GHC.Generics (Generic)
 import Vehicle.Data.AST.Name (HasName (..), Name)
-import Vehicle.Data.AST.Provenance (HasProvenance (..), HasProvenances, Provenance, fillInProvenance)
+import Vehicle.Data.AST.Provenance (HasProvenance (..), Provenance, ProvenanceTraversable, fillInProvenance)
 import Vehicle.Data.AST.Relevance (HasRelevance (..), Relevance (..))
 import Vehicle.Data.AST.Type
 import Vehicle.Data.AST.Visibility (HasVisibility (..), Visibility (..), expandByArgVisibility)
@@ -27,7 +27,7 @@ data BinderNamingForm
   | -- | Only type appears (e.g. {{HasEq A}})
     OnlyType
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData, Serialize, HasProvenances)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
 instance Hashable BinderNamingForm where
   -- We deliberately ignore the binder naming form when hashing
@@ -67,7 +67,7 @@ data BinderDisplayForm = BinderDisplayForm
     foldingForm :: BinderFoldingForm
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData, Hashable, Serialize, HasProvenances)
+  deriving anyclass (NFData, Hashable, Serialize, ProvenanceTraversable)
 
 instance HasName BinderDisplayForm (Maybe Name) where
   nameOf = nameOf . namingForm
@@ -93,7 +93,7 @@ data GenericBinder expr = Binder
     binderValue :: expr
   }
   deriving stock (Eq, Ord, Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize, HasProvenances)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
 instance (HasProvenance expr) => HasProvenance (GenericBinder expr) where
   provenanceOf Binder {..} = do
