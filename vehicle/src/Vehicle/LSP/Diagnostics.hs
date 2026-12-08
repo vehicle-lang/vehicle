@@ -20,7 +20,6 @@ import Language.LSP.Protocol.Types qualified as Lsp
 import Vehicle.Compile.Error
 import Vehicle.Compile.Print.Error
 import Vehicle.Data.AST.Provenance
-import Vehicle.LSP.Common
 import Vehicle.Prelude (userModulePath)
 import Vehicle.Prelude.Logging (runSilentLoggerT)
 import Vehicle.Prelude.Prettyprinter
@@ -36,35 +35,27 @@ generateDiagnostics uri = do
           formatError $
             ParseError
               (userModulePath, "unknown")
-              (RawParseError $ "invalid file path: " ++ show uri)
+              (RawParseError mempty $ "invalid file path: " ++ show uri)
     Just filePath -> do
-      parseResult <- safeInvokeAction $ do
+      (result, _warnings) <-
         runSilentLoggerT $
           logCompileErrors $
             loadUserSpecification filePath
-      case parseResult of
-        Left err -> return $ diagnosticsFromParseError err
-        Right (typeCheckResult, _warnings) -> do
-          -- TODO: Also return warnings as diagnostics
-          -- (Can't do that currently because they do not carry provenance)
-          case typeCheckResult of
-            Left errs -> return $ concatMap (errorDiagnostics . formatError) $ NonEmpty.toList errs
-            Right _ -> return []
+
+      -- TODO: Also return warnings as diagnostics
+      -- (Can't do that currently because they do not carry provenance)
+      case result of
+        Left errs -> return $ concatMap (errorDiagnostics . formatError) $ NonEmpty.toList errs
+        Right _ -> return []
   where
     maybeFilePath = uriToFilePath $ fromNormalizedUri uri
-
-    diagnosticsFromParseError :: ParseSpecificationError -> [Diagnostic]
-    diagnosticsFromParseError (ps, err) = mkDiagnostics (fmap mkSingleCharRange ps) err
-
-    mkSingleCharRange :: Position -> Range
-    mkSingleCharRange pos = expandRange (0, 1) $ Range pos pos
 
     errorDiagnostics :: VehicleError -> [Diagnostic]
     errorDiagnostics err = mkDiagnostics rs err
       where
         rs = case provenance err of
           Just p -> [range p]
-          Nothing -> fmap mkSingleCharRange $ extractBNFCErrorPositions (show $ pretty $ problem err)
+          Nothing -> []
 
     mkDiagnostics :: (Pretty a) => [Range] -> a -> [Diagnostic]
     mkDiagnostics [] err = [mkDiagnostic defaultRange err]

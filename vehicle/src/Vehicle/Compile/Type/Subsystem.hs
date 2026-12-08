@@ -8,7 +8,7 @@ module Vehicle.Compile.Type.Subsystem
   )
 where
 
-import Control.Monad.Except (MonadError (..), runExcept, runExceptT)
+import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.IO.Class (MonadIO)
 import Control.Monad.Trans (lift)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -50,7 +50,7 @@ import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ModuleInterface (ImportedModuleContext, ModuleInterface (..), emptyModuleScopingInterface, emptyModuleTypingInterface)
 import Vehicle.Data.Variable.Free.Context (FreeContextT, MonadFreeContext (..), addDeclToContext, runFreshFreeContextT)
 import Vehicle.Libraries.Stdlib (hasQuantifierIdent, stdlibBuiltinModulePath, stdlibInstanceOps)
-import Vehicle.Syntax.Parse (parseExternalModule)
+import Vehicle.Syntax.Parse (ExternalParseError, parseExternalModule)
 
 polarityTypeCheck ::
   (MonadIO m, MonadLogger m) =>
@@ -362,16 +362,25 @@ removeImplicitArgs prog =
       Record p ident fields -> Record p ident <$> traverseRecordFields go fields
       RecordProj p recordType record field -> RecordProj p <$> go recordType <*> go record <*> pure field
 
-parseModuleText :: (MonadFrontend m) => ParseLocation -> Text -> m (S.Module Builtin)
+parseModuleText :: (MonadIO m, MonadFrontend m) => ParseLocation -> Text -> m (S.Module Builtin)
 parseModuleText location txt = do
-  case runExcept (readAndParseModule location txt) of
+  result <- runExceptT (readAndParseModule location txt)
+  case result of
     Left err -> throwError [ParseError location err]
     Right modul -> return modul
 
-readAndParseModule :: (MonadError ParseError m) => ParseLocation -> Text -> m (S.Module Builtin)
-readAndParseModule modul txt = castBNFCError (elabModule modul) (parseExternalModule txt)
+readAndParseModule :: (MonadIO m, MonadError ParseError m) => ParseLocation -> Text -> m (S.Module Builtin)
+readAndParseModule modul txt = do
+  parsedModule <- parseExternalModule txt
+  castBNFCError modul (elabModule modul) parsedModule
 
-castBNFCError :: (MonadError ParseError m) => (a -> m b) -> Either String a -> m b
-castBNFCError f = \case
-  Left err -> throwError $ RawParseError err
+castBNFCError :: (MonadError ParseError m) => ParseLocation -> (a -> m b) -> Either ExternalParseError a -> m b
+castBNFCError (_, moduleFile) f = \case
+  Left (err, posns) -> throwError $ RawParseError (fromPositions posns) err
   Right value -> f value
+  where
+    fromPositions :: [(Int, Int)] -> Maybe Provenance
+    fromPositions [] = Nothing
+    fromPositions ((l, c) : _) = do
+      let pos = Position l c
+      Just $ Provenance (expandRange (0, 1) $ Range pos pos) moduleFile

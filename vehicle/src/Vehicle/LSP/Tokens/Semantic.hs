@@ -26,7 +26,6 @@ import Vehicle.Data.Variable.Bound.Context.Core (lookupIx)
 import Vehicle.Data.Variable.Bound.Context.Generic (MonadBoundContext (..), runFreshBoundContextT)
 import Vehicle.Data.Variable.Bound.Index (Ix (..))
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext, addDeclToContext, getDeclEntry, runFreshFreeContextT)
-import Vehicle.LSP.Common
 import Vehicle.LSP.Tokens.Common
 import Vehicle.Prelude
 import Vehicle.Prelude.Logging (runSilentLoggerT)
@@ -42,29 +41,25 @@ collectSemanticTokens ::
   DeclHeadMap ->
   m [SemanticTokenAbsolute]
 collectSemanticTokens filePath declMap = do
-  parseResult <- safeInvokeAction $
-    runSilentLoggerT $
-      logCompileErrors $ do
-        -- TODO: This means a specification has to successfully type check before we can
-        -- produce semantic tokens for it, which sucks. We should just do scope checking
-        -- here instead.
-        (Main userDecls, builtinModules, _) <- loadUserSpecification filePath
-        let builtinDecls = concat (Map.elems builtinModules)
+  (errorOrToks, _warnings) <- runSilentLoggerT $ logCompileErrors $ do
+    -- TODO: This means a specification has to successfully type check before we can
+    -- produce semantic tokens for it, which sucks. We should just do scope checking
+    -- here instead.
+    (Main userDecls, builtinModules, _) <- loadUserSpecification filePath
+    let builtinDecls = concat (Map.elems builtinModules)
 
-        maybeToks <-
-          runFreshFreeContextT (Proxy @Builtin) $
-            populateFreeContext builtinDecls $
-              runFreshBoundContextT (Proxy @(Expr Builtin)) $
-                flip runReaderT (filePath, declMap) $
-                  collectDeclsTokens userDecls
+    maybeToks <-
+      runFreshFreeContextT (Proxy @Builtin) $
+        populateFreeContext builtinDecls $
+          runFreshBoundContextT (Proxy @(Expr Builtin)) $
+            flip runReaderT (filePath, declMap) $
+              collectDeclsTokens userDecls
 
-        return $ catMaybes maybeToks
+    return $ catMaybes maybeToks
 
-  return $ case parseResult of
+  return $ case errorOrToks of
     Left _ -> []
-    Right (errorOrToks, _warnings) -> case errorOrToks of
-      Left _ -> []
-      Right toks -> toks
+    Right toks -> toks
   where
     populateFreeContext :: (MonadFreeContext Builtin n) => [Decl Builtin] -> n a -> n a
     populateFreeContext [] f = f

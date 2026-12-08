@@ -33,7 +33,6 @@ import Vehicle.Data.AST.Provenance
     tkProvenance,
     zeroBasedToOneBased,
   )
-import Vehicle.LSP.Common
 import Vehicle.LSP.Tokens.Common
 import Vehicle.Prelude
   ( mapHead,
@@ -41,8 +40,9 @@ import Vehicle.Prelude
     slice,
   )
 import Vehicle.Syntax.External.Abs
+import Vehicle.Syntax.Parse (parseExternalModule)
 import Vehicle.Syntax.Token
-import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
+import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification, readSpecification)
 
 --------------------------------------------------------------------------------
 -- API
@@ -55,10 +55,11 @@ type SyntaxTokensResult =
 -- | Collect tokens from static syntax constructs (i.e. those that don't require semantic info to identify).
 collectSyntaxTokens :: (MonadReadSpecification m, MonadUnliftIO m) => FilePath -> m (Maybe SyntaxTokensResult)
 collectSyntaxTokens filePath = do
-  result <- safeParseModule filePath
+  moduleText <- readSpecification filePath
+  result <- parseExternalModule moduleText
   case result of
     Left _ -> return Nothing
-    Right (moduleText, modul) -> do
+    Right modul -> do
       (maybeToks, (searchTokenRanges, declMapEntries)) <- runWriterT $ collect modul
       let searchToks = map (findSearchToken moduleText) searchTokenRanges
       let allToks = removeFakeToks $ catMaybes $ (maybeToks ++ searchToks)

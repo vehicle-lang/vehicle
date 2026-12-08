@@ -749,9 +749,9 @@ frontendErrorDetails = \case
 
 parseErrorDetails :: ParseError -> VehicleError
 parseErrorDetails = \case
-  RawParseError text ->
+  RawParseError maybeProv text ->
     VehicleUserError
-      { provenance = Nothing,
+      { provenance = maybeProv,
         problem = pretty text,
         fix = Nothing
       }
