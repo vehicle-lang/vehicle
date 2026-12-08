@@ -4,6 +4,6 @@ Verifiers require every network input to have both a lower and an upper bound, b
   in 'f [w.pt.x, w.pt.y]':
     [w.pt.x, w.pt.y]   no lower or upper bound
 Fix: add assumptions to the property that bound these values, for example:
-  forall w.pt.x w.pt.y . ... and l <= [w.pt.x, w.pt.y] <= u => ...
+  forall w . ... and l <= [w.pt.x, w.pt.y] <= u => ...
 where 'l' and 'u' are suitable constants.
 Bounding 'w.pt.x' and 'w.pt.y' is sufficient to bound '[w.pt.x, w.pt.y]'.
