@@ -92,6 +92,7 @@ data ParseError
     UnknownBuiltin Provenance Text
   | MissingVariables Provenance Name
   | MultipleVariablesInSingleBinder Provenance
+  | NonExplicitQuantifiedVariable Provenance Name (Maybe Name) Visibility Bool
   | UnchainableComparisons Provenance ComparisonOp ComparisonOp
   | UnknownSupportsOperation Provenance String
   deriving stock (Show)

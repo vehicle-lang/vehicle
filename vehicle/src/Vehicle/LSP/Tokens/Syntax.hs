@@ -538,7 +538,8 @@ collectSyntaxTokensFromArg arg = collect expr
     expr = case arg of
       ExplicitArg e -> e
       ExplicitArgMods _ _ e -> e
-      ImplicitArg _ e -> e
+      ImplicitArg e -> e
+      ImplicitArgMods _ _ e -> e
       InstanceArg _ e -> e
 
 collectSyntaxTokensFromLiteral :: (MonadTokenCollection m) => Lit -> m [IntermediateSemTok]

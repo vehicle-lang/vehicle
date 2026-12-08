@@ -82,12 +82,15 @@ instance IsTest TestSpec where
               -- Check if --accept was passed, and act accordingly:
               if unAccept (lookupOption options)
                 then do
+                  -- Golden files that already match the output up to the
+                  -- ignored lines are left untouched, so that accepting does
+                  -- not churn files containing e.g. temporary paths or hashes.
                   -- Update .golden file for stderr
-                  acceptStderr stderr
+                  acceptStderr maybeLooseEq stderr
                   -- Update .golden file for stdout
-                  acceptStdout stdout
+                  acceptStdout maybeLooseEq stdout
                   -- Update produced .golden files
-                  acceptTestProduced testSpecProduces (ignoreFiles testSpecIgnore <> lookupOption options)
+                  acceptTestProduced maybeLooseEq testSpecProduces (ignoreFiles testSpecIgnore <> lookupOption options)
                 else do
                   maybeError <- execWriterT $ do
                     -- Diff stderr
@@ -221,11 +224,14 @@ diffStdout maybeLooseEq actual = do
   catch (lift $ lift $ diffText (shortCircuitWithEq maybeLooseEq) golden actual) $ \diff ->
     tell $ Just $ stdoutDiffer diff
 
--- | Update the standard output golden file.
-acceptStdout :: Lazy.Text -> TestIO ()
-acceptStdout contents
-  | Lazy.null contents = deleteGoldenStdout
-  | otherwise = writeGoldenStdout contents
+-- | Update the standard output golden file, unless it already matches.
+acceptStdout :: Maybe (Text -> Text -> Bool) -> Lazy.Text -> TestIO ()
+acceptStdout maybeLooseEq contents = do
+  golden <- readGoldenStdout
+  unless (textMatches maybeLooseEq golden contents) $
+    if Lazy.null contents
+      then deleteGoldenStdout
+      else writeGoldenStdout contents
 
 getGoldenStdoutFile :: TestIO FilePath
 getGoldenStdoutFile = TestT $ do
@@ -268,11 +274,14 @@ getGoldenStderrFile = TestT $ do
   TestEnvironment {..} <- get
   return $ testDirectory </> testName <.> "err.golden"
 
--- | Update the standard error golden file.
-acceptStderr :: Lazy.Text -> TestIO ()
-acceptStderr contents
-  | Lazy.null contents = deleteGoldenStderr
-  | otherwise = writeGoldenStderr contents
+-- | Update the standard error golden file, unless it already matches.
+acceptStderr :: Maybe (Text -> Text -> Bool) -> Lazy.Text -> TestIO ()
+acceptStderr maybeLooseEq contents = do
+  golden <- readGoldenStderr
+  unless (textMatches maybeLooseEq golden contents) $
+    if Lazy.null contents
+      then deleteGoldenStderr
+      else writeGoldenStderr contents
 
 -- | Read the golden file for the standard error.
 readGoldenStderr :: TestIO Lazy.Text
@@ -381,8 +390,8 @@ acceptTestProducesPattern actualFile = do
         }
 
 -- | Update the files produced by the test.
-acceptTestProduced :: [FilePattern] -> IgnoreFiles -> TestIO ()
-acceptTestProduced testProduces (IgnoreFiles testIgnores) = do
+acceptTestProduced :: Maybe (Text -> Text -> Bool) -> [FilePattern] -> IgnoreFiles -> TestIO ()
+acceptTestProduced maybeLooseEq testProduces (IgnoreFiles testIgnores) = do
   TestEnvironment {..} <- getTestEnvironment
   -- Read the test.json file:
   TestSpecs testSpecs <- lift $ readTestSpecsFile (testDirectory </> testSpecsFileName)
@@ -464,7 +473,10 @@ acceptTestProduced testProduces (IgnoreFiles testIgnores) = do
       if goldenFileExists
         then do
           actualFileContents <- TextIO.readFile (tempDirectory </> actualFile)
-          writeFileChanged (testDirectory </> goldenFile) actualFileContents
+          goldenFileContents <- TextIO.readFile (testDirectory </> goldenFile)
+          let matches = textMatches maybeLooseEq (Lazy.fromStrict goldenFileContents) (Lazy.fromStrict actualFileContents)
+          unless matches $
+            writeFileChanged (testDirectory </> goldenFile) actualFileContents
         else do
           createDirectoryIfMissing True (takeDirectory (testDirectory </> actualFile))
           copyFile (tempDirectory </> actualFile) (testDirectory </> actualFile <.> ".golden")
@@ -581,6 +593,16 @@ makeLooseEq (IgnoreLines patterns) golden actual =
   strikeOutAll patterns golden == strikeOutAll patterns actual
 
 -- | Make a loose equality which short-circuits using equality.
+-- | Whether the actual text matches the golden text, line by line, using the
+-- same equality as 'diffText'.
+textMatches :: Maybe (Text -> Text -> Bool) -> Lazy.Text -> Lazy.Text -> Bool
+textMatches maybeLooseEq golden actual =
+  all isBoth $
+    getGroupedDiffBy
+      (shortCircuitWithEq maybeLooseEq)
+      (Lazy.toStrict <$> Lazy.lines golden)
+      (Lazy.toStrict <$> Lazy.lines actual)
+
 shortCircuitWithEq :: (Eq a) => Maybe (a -> a -> Bool) -> a -> a -> Bool
 shortCircuitWithEq maybeEq x y = x == y || maybe False (\eq -> x `eq` y) maybeEq
 

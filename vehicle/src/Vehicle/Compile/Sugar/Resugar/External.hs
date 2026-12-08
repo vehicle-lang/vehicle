@@ -106,7 +106,8 @@ instance Delaborate (V.Arg V.Builtin) B.Arg where
     return $ case (V.visibilityOf arg, modalities) of
       (V.Explicit {}, []) -> B.ExplicitArg e'
       (V.Explicit {}, m : ms) -> B.ExplicitArgMods m ms e'
-      (V.Implicit {}, _) -> B.ImplicitArg modalities e'
+      (V.Implicit {}, []) -> B.ImplicitArg e'
+      (V.Implicit {}, m : ms) -> B.ImplicitArgMods m ms e'
       (V.Instance {}, _) -> B.InstanceArg modalities e'
 
 instance Delaborate (V.Binder V.Builtin) B.BasicBinder where

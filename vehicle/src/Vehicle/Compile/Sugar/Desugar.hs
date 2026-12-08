@@ -516,7 +516,8 @@ elabArg :: (MonadElab m) => B.Arg -> m (V.Arg Builtin)
 elabArg = \case
   B.ExplicitArg e -> mkArg mempty V.Explicit <$> elabExpr e
   B.ExplicitArgMods modality modalities e -> mkArg (modality : modalities) V.Explicit <$> elabExpr e
-  B.ImplicitArg modalities e -> mkArg modalities (V.Implicit False) <$> elabExpr e
+  B.ImplicitArg e -> mkArg mempty (V.Implicit False) <$> elabExpr e
+  B.ImplicitArgMods modality modalities e -> mkArg (modality : modalities) (V.Implicit False) <$> elabExpr e
   B.InstanceArg modalities e -> mkArg modalities (V.Instance False) <$> elabExpr e
 
 elabName :: (MonadElab m) => B.Name -> m V.Identifier
@@ -877,12 +878,13 @@ stdlibQuantifier tk name binders body = do
   let quant = V.Var p name
 
   binders' <- elabNamedBinders tk binders
+  mapM_ (checkQuantifiedBinderIsExplicit tk) binders'
   body' <- elabExpr body
 
   let mkQuantifier binder newBody =
         V.normAppList
           quant
-          [ mkArg mempty V.Explicit (V.Lam mempty binder newBody)
+          [ mkArg mempty V.Explicit (V.Lam p binder newBody)
           ]
   return $ foldr mkQuantifier body' binders'
 
@@ -898,13 +900,14 @@ elabQuantifierIn tk q binder container body = do
   p <- mkProvenance tk
   let quantBuiltin = V.DerivedFunction $ V.QuantifyInList q
   binder' <- elabSingleNameBinder binder
+  checkQuantifiedBinderIsExplicit tk binder'
   container' <- elabExpr container
   body' <- elabExpr body
 
   return $
     V.normAppList
       (V.Builtin p quantBuiltin)
-      [ mkArg mempty V.Explicit (V.Lam mempty binder' body'),
+      [ mkArg mempty V.Explicit (V.Lam p binder' body'),
         mkArg mempty V.Explicit container'
       ]
 
@@ -918,12 +921,13 @@ elabForeach tk binders body = do
   p <- mkProvenance tk
 
   binders' <- elabNamedBinders tk binders
+  mapM_ (checkQuantifiedBinderIsExplicit tk) binders'
   body' <- elabExpr body
 
   let mkForeach binder newBody =
         V.normAppList
           (V.Var p (stdlibTypeClassOpName ForeachTC))
-          [ mkArg mempty V.Explicit (V.Lam mempty binder newBody)
+          [ mkArg mempty V.Explicit (V.Lam p binder newBody)
           ]
 
   return $ foldr mkForeach body' binders'
@@ -937,6 +941,25 @@ elabLet tk decls body = do
   where
     insertLet :: V.Provenance -> (V.Binder Builtin, V.Expr Builtin) -> V.Expr Builtin -> V.Expr Builtin
     insertLet p (binder, bound) = V.Let p bound binder
+
+-- | The variables bound by quantifiers (e.g. `forall`, `exists` and `foreach`)
+-- must be explicit, as the quantifier is always applied to an explicit
+-- function. A common source of non-explicit binders is mistakenly using
+-- `forall {A : Type} . ...` to write a polymorphic type.
+checkQuantifiedBinderIsExplicit :: (MonadElab m, IsToken token) => token -> V.Binder Builtin -> m ()
+checkQuantifiedBinderIsExplicit tk binder =
+  unless (V.isExplicit binder) $
+    throwError $
+      NonExplicitQuantifiedVariable
+        (V.provenanceOf (V.namingForm (V.binderDisplayForm binder)))
+        (tkSymbol tk)
+        (V.nameOf binder)
+        (V.visibilityOf binder)
+        (isTypeUniverse (V.typeOf binder))
+  where
+    isTypeUniverse = \case
+      V.Universe {} -> True
+      _ -> False
 
 elabNamedBinders :: (MonadElab m, IsToken token, DesugarableBuiltin Builtin) => token -> [B.NameBinder] -> m (NonEmpty (V.Binder Builtin))
 elabNamedBinders tk binders = case binders of
