@@ -58,7 +58,10 @@ test_diagnosticsEditing =
 
             -- identity : {t : Real} -> t -> t
             editLine0 doc (16, 20) "Real"
-            expectDiagnostics [(range 25 26, "Error in file 'test.vcl' at Line 1, Columns 26-27:")]
+            expectDiagnostics
+              [ (range 25 26, "Error in file 'test.vcl' at Line 1, Columns 26-27:"),
+                (range 30 31, "Error in file 'test.vcl' at Line 1, Columns 31-32:")
+              ]
 
             -- identity : {t : Type} -> t -> t
             editLine0 doc (16, 20) "Type"
