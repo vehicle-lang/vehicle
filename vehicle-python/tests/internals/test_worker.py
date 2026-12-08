@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import ClassVar, Collection, Optional, Tuple
 
 import pytest
-
 from vehicle_lang.verify._plan import MetaNetwork
 from vehicle_lang.verify._solver import QueryResult, Solver, SolverTimedOut
 from vehicle_lang.verify._worker import (
