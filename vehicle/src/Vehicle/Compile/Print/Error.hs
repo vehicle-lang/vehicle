@@ -888,6 +888,43 @@ parseErrorDetails = \case
         problem = "expected at least one variable name after" <+> quotePretty symbol,
         fix = Just $ "add one or more names after" <+> quotePretty symbol
       }
+  NonExplicitQuantifiedVariable p symbol mName visibility isType ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "the"
+            <+> variableDoc
+            <+> "bound by"
+            <+> quotePretty symbol
+            <+> "is"
+            <+> visibilityDoc
+            <+> "but quantified variables must be explicit.",
+        fix =
+          Just $
+            if isType
+              then
+                quotePretty symbol
+                  <+> "quantifies over values rather than types."
+                  <+> "If you meant to write a polymorphic type then use"
+                  <+> squotes ("{" <> name <+> ": Type} -> ...")
+                  <+> "rather than"
+                  <+> squotes (pretty symbol <+> "{" <> name <+> ": Type} . ...")
+                  <> "."
+              else
+                "remove the"
+                  <+> bracketsDoc
+                  <+> "around the variable, e.g."
+                  <+> squotes (pretty symbol <+> name <+> ". ...")
+                  <+> "or"
+                  <+> squotes (pretty symbol <+> "(" <> name <+> ": ...) . ...")
+                  <> "."
+      }
+    where
+      name = maybe "x" pretty mName
+      variableDoc = maybe "variable" (\v -> "variable" <+> quotePretty v) mName
+      (visibilityDoc, bracketsDoc) = case visibility of
+        Instance {} -> ("an instance argument", "double braces '{{ }}'")
+        _ -> ("implicit", "braces '{ }'")
   MultipleVariablesInSingleBinder p ->
     VehicleUserError
       { provenance = Just p,

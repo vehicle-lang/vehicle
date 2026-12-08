@@ -1,0 +1,2 @@
+Error in file 'implicitQuantifiedVariable.vcl' at Line 2, Columns 13-14: the variable 'x' bound by 'exists' is implicit but quantified variables must be explicit.
+Fix: remove the braces '{ }' around the variable, e.g. 'exists x . ...' or 'exists (x : ...) . ...'.
