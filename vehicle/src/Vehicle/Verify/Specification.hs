@@ -23,12 +23,11 @@ where
 
 import Control.DeepSeq (NFData)
 import Data.Aeson (FromJSON, ToJSON (..), genericToJSON)
-import Data.List.NonEmpty (NonEmpty)
 import Data.Map (Map)
-import Data.Set (Set)
 import GHC.Generics (Generic)
 import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Prelude (Name, Pretty (..), jsonOptions)
+import Vehicle.Compile.Resource (TensorRepresentation)
 import Vehicle.Data.Code.BooleanExpr
 import Vehicle.Data.MaybeTrivial
 import Vehicle.Data.Variable.Bound.Context.Name.Core
@@ -59,7 +58,6 @@ data CompilationStep
   = SolveEquality NestedSliceVariable LinearExpression
   | SolveInequalities SliceVariable LinearBounds
   | ReconstructTensorVariable NestedSliceVariable ReconstructionDepth
-  | ConvertQuantifiedTensorLike Name Name (NonEmpty Name)
   deriving stock (Show, Eq, Ord, Generic)
   deriving anyclass (NFData, ToJSON, FromJSON)
 
@@ -161,7 +159,9 @@ data QuerySetPlan = QuerySetPlan
 -- set.
 data QuerySetVariables = QuerySetVariables
   { vehicleVariableCtx :: !CompleteNamedBoundCtx,
-    userVariables :: !(Set UserSliceVariable)
+    -- | The user variables, along with their representation (e.g. whether
+    -- they were originally a record).
+    userVariables :: !(Map UserSliceVariable (TensorRepresentation ()))
   }
   deriving stock (Generic)
   deriving anyclass (NFData, ToJSON, FromJSON)

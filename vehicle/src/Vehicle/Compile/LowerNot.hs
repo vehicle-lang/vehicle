@@ -129,14 +129,10 @@ lowerNot actions (TensorOp1Args dims value) = do
 negateQuantifierBody ::
   QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin) ->
   QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin)
-negateQuantifierBody (QuantifyRatTensorArgs pDims bDims binder (Closure env body)) = do
+negateQuantifierBody args = do
+  let Closure env body = quantifyBody args
   let newBody = mkExpr accessNotTensor $ TensorOp1Args IDimNil body
-  QuantifyRatTensorArgs
-    { quantifyPointwiseDims = pDims,
-      quantifyBaseDims = bDims,
-      quantifyBinder = binder,
-      quantifyBody = Closure env newBody
-    }
+  args {quantifyBody = Closure env newBody}
 
 negateRecordQuantifierBody ::
   QuantifyRecordArgs (Thunk Builtin) (Closure Builtin) ->

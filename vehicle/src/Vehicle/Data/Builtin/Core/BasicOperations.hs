@@ -9,6 +9,7 @@ import Data.Serialize.Text ()
 import Data.Text (Text)
 import GHC.Generics (Generic)
 import Prettyprinter (Doc, Pretty (..))
+import Vehicle.Data.AST.Name (Identifier)
 
 --------------------------------------------------------------------------------
 -- Function positions
@@ -111,6 +112,20 @@ instance Pretty Quantifier where
   pretty = \case
     Forall -> "forall"
     Exists -> "exists"
+
+-- | What a quantifier over a rational tensor originally quantified over in the
+-- user's specification. Quantifiers over `@tensor` records are compiled to
+-- quantifiers over the underlying tensor, but we remember the record so that
+-- the backends can describe the variable in terms of the original record
+-- (e.g. in error messages and in witnesses/counter-examples).
+data QuantifierDomain
+  = -- | The quantifier was originally over a tensor.
+    TensorDomain
+  | -- | The quantifier was originally over the provided `@tensor` record. The
+    -- first dimension of the tensor indexes the fields of the record.
+    RecordDomain Identifier
+  deriving stock (Show, Eq, Ord, Generic)
+  deriving anyclass (NFData, Hashable, Serialize)
 
 --------------------------------------------------------------------------------
 -- Domains

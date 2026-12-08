@@ -1,7 +1,6 @@
 {- HLINT ignore "Use fewer imports" -}
 module Vehicle.Backend.Solver.UserVariableElimination
   ( eliminateExists,
-    eliminateExistsRecord,
     eliminateExistless,
     compileBoolExpr,
   )
@@ -30,11 +29,11 @@ import Vehicle.Compile.LiftIf (unfoldIf)
 import Vehicle.Compile.LowerNot (lowerNot)
 import Vehicle.Compile.Normalise.Builtin
 import Vehicle.Compile.Normalise.Force
-import Vehicle.Compile.Normalise.Quote (unnormalise)
 import Vehicle.Compile.Normalise.RewriteRules (forceAndRewriteDims, forceAndRewriteTensor)
 import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly, prettyVerbose)
+import Vehicle.Compile.RecordQuantifier (eliminateRecordQuantifier, getQuantifiedVariableRepresentation)
 import Vehicle.Compile.Resource
 import Vehicle.Compile.Scope.Records (constructFromTensorFreeVar, constructToTensorFreeVar)
 import Vehicle.Compile.Unblock (OperationUnblockingFunction, TypeUnblockingFunction, UnblockingActions (..), unblockSliceVariable)
@@ -46,77 +45,17 @@ import Vehicle.Data.Code.BooleanExpr (IfTree, elimIfTree)
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.MaybeTrivial
-import Vehicle.Data.Variable.Bound.Context.Name (getFreshTensorBinderName, getNameContext, prettyFriendlyInCtx)
+import Vehicle.Data.Variable.Bound.Context.Name (getNameContext, prettyFriendlyInCtx)
 import Vehicle.Data.Variable.Bound.Level
-import Vehicle.Data.Variable.Free.Context (getRecordProvenance, getTensorisableRecordFields)
 import Vehicle.Verify.Core
 import Vehicle.Verify.QueryFormat (QueryFormat (..), QueryFormatID, supportsStrictInequalities)
-import Vehicle.Verify.Specification (CompilationStep (..))
 import Prelude hiding (Applicative (..))
-
-eliminateExistsRecord ::
-  (MonadQueryStructure m) =>
-  QuantifyRecordArgs (Thunk Builtin) (Closure Builtin) ->
-  m (MaybeTrivial Partitions)
-eliminateExistsRecord args = do
-  (wrappedBinderArgs, step) <- wrapQuantifyRecord args
-  maybePartitions <- eliminateExists wrappedBinderArgs
-
-  return $ case maybePartitions of
-    Trivial b -> Trivial b
-    NonTrivial (Partitions m) ->
-      NonTrivial (Partitions (Map.mapKeys ([step] ++) m))
-
--- | Takes a record quantifier and wraps the binder & body in a tensor quantifier
---  e.g. given Pair has fields { a : Real, b : Real }
---  forall (r : Pair) . (body)
---  becomes
---  forall (_t0 : tensor Real [2]) . (body (_PairFromTensor _t0))
-wrapQuantifyRecord ::
-  (MonadQueryStructure m) =>
-  QuantifyRecordArgs (Thunk Builtin) (Closure Builtin) ->
-  m (QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin), CompilationStep)
-wrapQuantifyRecord QuantifyRecordArgs {..} = do
-  namedCtx <- getNameContext
-  forcedType <- forceThunk quantifyRecordType
-  recordTypeIdent <- case forcedType of
-    VFreeVar v _spine -> pure v
-    _ -> developerError "Record binder is not of expected format."
-
-  -- Construct \r -> body from binder and body in record quantifier args
-  let recordQLam = unnormalise (boundCtxLv namedCtx) $ VLam quantifyRecordBinder quantifyRecordBody
-  fields <- getTensorisableRecordFields recordTypeIdent
-  shape <- getTensorRecordShape fields
-  let dims = Forced $ mkDims shape
-
-  -- Build tensor binder with appropriate dims and type for record
-  let Closure boundEnv _body = quantifyRecordBody
-  let tensorType = Forced $ ITensorType (Forced IRatType) dims
-  -- Reuse the user's name for the record variable where possible so that
-  -- any errors refer to the variable the user actually wrote.
-  let tensorBinderName = case getMaybeNamedBinderInfo quantifyRecordBinder of
-        Just (userName, _) | Just userName `notElem` namedCtx -> userName
-        _ -> getFreshTensorBinderName namedCtx
-  let tensorBinder = mkExplicitBinder tensorType (Just (mempty, tensorBinderName))
-
-  let tensorBoundVar = explicit $ BoundVar mempty 0
-  recordTypeProv <- getRecordProvenance recordTypeIdent
-  -- Construct _PairFromTensor _t0
-  let fromTensorExpr = App (FreeVar recordTypeProv $ constructFromTensorFreeVar recordTypeIdent) [tensorBoundVar]
-
-  -- Construct body (_PairFromTensor _t0)
-  let nestedBody = App recordQLam [Arg Explicit Relevant fromTensorExpr]
-  let ratTensorArgs = QuantifyRatTensorArgs (Forced IDimNil) dims tensorBinder (Closure boundEnv nestedBody)
-
-  let fieldNames = fmap fst fields
-  let name = getBinderName quantifyRecordBinder
-  return (ratTensorArgs, ConvertQuantifiedTensorLike tensorBinderName name fieldNames)
 
 eliminateExists ::
   (MonadQueryStructure m) =>
   QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin) ->
   m (MaybeTrivial Partitions)
-eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure) = do
+eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure domain) = do
   let varName = getBinderName binder
   let subpassDoc = "elimination of existential quantifier over" <+> quotePretty varName
   logCompilerSection2 MidDetail subpassDoc $ do
@@ -129,9 +68,11 @@ eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure) = do
       Just shape -> return shape
       _ -> throwError [VariableSizeTensorQuantification propertyProv namedCtx binder userVarShapeValue]
 
-    -- Update the global context
+    -- Update the global context, remembering whether the variable was
+    -- originally a record so that it can be described as such.
+    userVarRep <- getQuantifiedVariableRepresentation domain userVarShape
     globalCtx <- get
-    (userVar, newGlobalCtx) <- addUserVarToGlobalContext binder (UniModal userVarShape) globalCtx
+    (userVar, newGlobalCtx) <- addUserVarToGlobalContext binder userVarRep globalCtx
     put newGlobalCtx
 
     -- Normalise the expression
@@ -177,12 +118,11 @@ compileBoolExpr value = do
     VBoolLiteral b -> return $ Trivial b
     VCompareRatTensor (op, args) -> purifyAndCompileAssertion op args
     VQuantifyRatTensor (Forall, _) -> throwUndiagnosed UnsupportedAlternatingQuantifiers
-    VQuantifyRecord (Forall, _) -> throwUndiagnosed UnsupportedAlternatingQuantifiers
     VAnd (TensorOp2Args _dims x y) -> andTrivial andPartitions <$> compileBoolExpr x <*> compileBoolExpr y
     VOr (TensorOp2Args _dims x y) -> orTrivial orPartitions <$> compileBoolExpr x <*> compileBoolExpr y
     VImplies args -> compileBoolExpr $ elimImplies args
     VQuantifyRatTensor (Exists, args) -> eliminateExists args
-    VQuantifyRecord (Exists, args) -> eliminateExistsRecord args
+    VQuantifyRecord args -> compileBoolExpr =<< eliminateRecordQuantifier args
     ---------------------
     -- Recursive cases --
     ---------------------

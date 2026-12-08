@@ -454,7 +454,7 @@ extractForallBinders moduleDefs = \case
         (restNames, cBody) <- addNameToContext binder $ extractForallBinders moduleDefs result
         return (binderName : restNames, cBody)
   -- Handle QuantifyRatTensor Forall applied to a lambda
-  App (Builtin _ (StandardBuiltinFunction (QuantifyRatTensor Forall))) args
+  App (Builtin _ (StandardBuiltinFunction (QuantifyRatTensor Forall _))) args
     | [ExplicitArg _ (Lam _ binder body)] <- NonEmpty.filter (not . wasInsertedByCompiler) args -> do
         let binderName = pretty (getBinderName binder)
         (restNames, cBody) <- addNameToContext binder $ extractForallBinders moduleDefs body
@@ -691,7 +691,7 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
     ConstTensor -> do
       bracketedArgs <- compileArgs moduleDefs 1 args
       return $ annotate ([RequireImport ImlVehicle], maxPrecedence) (parens $ "flextensor_from_vec [" <> pretty (length args) <> "] [" <> concatWith (\x y -> x <> "; " <> y) bracketedArgs <> "]")
-    QuantifyRatTensor q -> case reverse args of
+    QuantifyRatTensor q _ -> case reverse args of
       (ExplicitArg _ (Lam _ binder body)) : _ -> compileTypeLevelQuantifier moduleDefs q [binder] body
       _ -> unsupportedArgsError
     QuantifyRecord _ -> unsupportedTensorLikeQuantifier

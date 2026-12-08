@@ -307,7 +307,7 @@ existsCandidates =
       Nothing
     ),
     ( hasExists tBool,
-      builtinFunction (QuantifyRatTensor Exists),
+      builtinFunction (QuantifyRatTensor Exists TensorDomain),
       Nothing
     )
   ]

@@ -143,7 +143,8 @@ reconstructQueryDisjunct p ident sort typ liftedData = do
   logDebug MaxDetail $ prettyFriendlyEmptyCtx quantifiedBoolExpr
   domainExtractedExprs <- runFreshTensorBoundContextT $ do
     forcedValue <- forceThunk quantifiedBoolExpr
-    -- Separate VQuantifyRecord case not handled yet
+    -- Record quantifiers have already been converted to tensor quantifiers
+    -- when the quantifiers were lifted.
     case toBoolValue forcedValue of
       VQuantifyRatTensor args -> do
         domainExtracted <- runReaderT (compileQuantifier mempty args) (ident, p)
@@ -163,7 +164,8 @@ reconstructExpr ::
   m (Thunk Builtin, Thunk Builtin)
 reconstructExpr (quantifiers, value) = case quantifiers of
   [] -> return (value, value)
-  (quantifier, dimsOrType, binder) : qs -> do
+  (quantifier, args) : qs -> do
+    let binder = quantifyBinder args
     (newQuantifiedBody, newLamBody) <- addNameToContext binder $ do
       (reconstructedQuantified, reconstructedLam) <- reconstructExpr (qs, value)
       lv <- getBinderDepth
@@ -172,10 +174,8 @@ reconstructExpr (quantifiers, value) = case quantifiers of
       return (quantifiedBody, lamBody)
     newEnv <- namedBoundContextToEnv <$> getNameContext
     let newLamExpr = Forced $ VLam binder (Closure newEnv newLamBody)
-    newQuantifiedExpr <- do
-      case dimsOrType of
-        Left (pDims, bDims) -> return (Forced $ mkExpr accessQuantifyRatTensor (quantifier, QuantifyRatTensorArgs pDims bDims binder (Closure newEnv newQuantifiedBody)))
-        Right typ -> return (Forced $ mkExpr accessQuantifyRecord (quantifier, QuantifyRecordArgs typ binder (Closure newEnv newQuantifiedBody)))
+    let newQuantifiedArgs = args {quantifyBody = Closure newEnv newQuantifiedBody}
+    let newQuantifiedExpr = Forced $ mkExpr accessQuantifyRatTensor (quantifier, newQuantifiedArgs)
     return (newQuantifiedExpr, newLamExpr)
 
 -- This takes a single unquantified expression, and

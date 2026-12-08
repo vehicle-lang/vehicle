@@ -85,7 +85,7 @@ data BuiltinFunction
   | And
   | Or
   | Implies
-  | QuantifyRatTensor Quantifier
+  | QuantifyRatTensor Quantifier QuantifierDomain
   | QuantifyRecord Quantifier
   | If
   | CompareIndex ComparisonOp
@@ -136,7 +136,7 @@ instance Pretty BuiltinFunction where
     Or -> "or"
     Not -> "not"
     Implies -> "=>"
-    QuantifyRatTensor q -> pretty q
+    QuantifyRatTensor q _ -> pretty q
     QuantifyRecord q -> pretty q
     If -> "if"
     ReduceAndTensor -> "reduceAndTensor"

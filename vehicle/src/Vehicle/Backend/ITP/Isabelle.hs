@@ -862,7 +862,7 @@ compileBuiltin isOutType localeAssms p b args = case b of
     ConstTensor -> do
       bracketedArgs <- compileArgs localeAssms 1 args
       return $ annotate ([RequireImport VehicleTensor], 1) (parens ("flextensor_from_vec [" <> (pretty (length args)) <> "] [" <> concatWith (\x y -> x <> ", " <> y) bracketedArgs) <> "]")
-    QuantifyRatTensor q -> case reverse args of
+    QuantifyRatTensor q _ -> case reverse args of
       (ExplicitArg _ (Lam _ binder body)) : _ -> compileTypeLevelQuantifier localeAssms q [binder] body
       _ -> unsupportedArgsError
     QuantifyRecord _ -> unsupportedTensorLikeQuantifier

@@ -58,7 +58,7 @@ typeOfBuiltinFunction = \case
   Or {} -> typeOfOp2 maxPolarity
   ReduceAndTensor -> forAllPolarities $ \p -> p ~> p
   ReduceOrTensor -> forAllPolarities $ \p -> p ~> p
-  QuantifyRatTensor q -> typeOfQuantifier q
+  QuantifyRatTensor q _ -> typeOfQuantifier q
   QuantifyRecord _ -> unsupportedTensorLikeQuantifier
   If -> typeOfIf
   -- Comparisons

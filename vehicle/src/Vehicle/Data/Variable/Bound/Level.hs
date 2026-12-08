@@ -88,7 +88,7 @@ instance TensorVariableLike TensorVariable where
 -- | SliceVariables introduced by the user via a quantifier.
 newtype UserSliceVariable = UserSliceVariable Lv
   deriving stock (Show, Eq, Ord, Generic)
-  deriving anyclass (NFData, ToJSON, FromJSON)
+  deriving anyclass (NFData, ToJSON, ToJSONKey, FromJSON, FromJSONKey)
 
 instance VariableLike UserSliceVariable where
   toLv = coerce

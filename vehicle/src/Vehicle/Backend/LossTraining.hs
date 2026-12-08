@@ -90,7 +90,7 @@ convertBackFromLossBuiltins = traverse $ traverseBuiltinsM $ \p b args -> do
     StandardBuiltinConstructor c -> return $ normAppList (Builtin p $ BuiltinConstructor c) args
     StandardBuiltinType t -> return $ normAppList (Builtin p $ BuiltinType t) args
     StandardBuiltinFunction f -> case f of
-      QuantifyRatTensor Exists -> handleExistsWithoutGradients p args
+      QuantifyRatTensor Exists _ -> handleExistsWithoutGradients p args
       _ -> return $ normAppList (Builtin p $ BuiltinFunction f) args
     StandardDerivedFunction f -> return $ normAppList (Builtin p $ DerivedFunction f) args
   where

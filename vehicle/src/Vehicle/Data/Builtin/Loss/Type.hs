@@ -194,9 +194,9 @@ typeLossTypeClassOp = \case
 
 typeStandardFunction :: BuiltinFunction -> DSLExpr (LossBuiltin mode)
 typeStandardFunction f = case f of
-  QuantifyRatTensor Exists -> typeOfQuantifierOrSearch tBool
+  QuantifyRatTensor Exists _ -> typeOfQuantifierOrSearch tBool
   QuantifyRecord {} -> removed
-  QuantifyRatTensor Forall -> removed
+  QuantifyRatTensor Forall _ -> removed
   CompareRatTensor {} -> typeOfCompareRatTensor tRatWithoutGradients tRatWithoutGradients tBool
   Neg NegRatTensor -> typeOfGenericGradOp1
   Add AddRatTensor -> typeOfGenericGradOp2
@@ -457,7 +457,7 @@ convertToLossBuiltins decl = do
               Pointwise pArgs -> return $ normAppList (Builtin p (LossBuiltinTypeClassOp $ CompareRatTensorPointwiseTCOp op)) (prependHoles 3 pArgs)
             ReduceAndTensor -> convertTo 1 (LossBuiltinTypeClassOp ReduceAndTCOp)
             ReduceOrTensor -> convertTo 1 (LossBuiltinTypeClassOp ReduceOrTCOp)
-            QuantifyRatTensor Exists -> convertTo 1 (LossBuiltinTypeClassOp ExistsTCOp)
+            QuantifyRatTensor Exists _ -> convertTo 1 (LossBuiltinTypeClassOp ExistsTCOp)
             Neg NegRatTensor -> convertTo 1 (StandardBuiltinFunction f)
             Add AddRatTensor -> convertTo 3 (StandardBuiltinFunction f)
             Sub SubRatTensor -> convertTo 3 (StandardBuiltinFunction f)
@@ -507,7 +507,7 @@ convertToLossBuiltins decl = do
             CompareIndex {} -> sameFunction f
             CompareNat {} -> sameFunction f
             -- Should have been eliminated
-            QuantifyRatTensor Forall -> developerError "`forall`s should have been eliminated"
+            QuantifyRatTensor Forall _ -> developerError "`forall`s should have been eliminated"
             QuantifyRecord {} -> developerError "quantifiers should have been eliminated"
         BuiltinConstructor c -> return $ case c of
           BoolTensorLiteral {} -> castWith FromBoolTensorTC (sameConstructor c)

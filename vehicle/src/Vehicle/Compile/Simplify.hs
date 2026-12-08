@@ -119,7 +119,7 @@ cleanApp fun args = case (fun, reverse args) of
     | Just elems <- vecLiteralElems (argExpr xs) -> vecLiteral p (x : elems)
   -- Existential quantifiers that the loss backend has bounded by a domain
   -- are displayed as quantifiers whose body states the bounds.
-  (Builtin _ (BuiltinFunction (QuantifyRatTensor Exists)), [RelevantExplicitArg (Lam p binder body), upper, lower])
+  (Builtin _ (BuiltinFunction (QuantifyRatTensor Exists _)), [RelevantExplicitArg (Lam p binder body), upper, lower])
     | isExplicit upper && isExplicit lower -> do
         let bounds = normAppList (Var p "boundedBy") [lower, upper]
         let boundedBody = normAppList (Builtin p (BuiltinFunction And)) [explicit bounds, explicit body]

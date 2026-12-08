@@ -13,7 +13,7 @@ import Data.Maybe (maybeToList)
 import Data.Proxy (Proxy (..))
 import System.Directory (createDirectoryIfMissing)
 import Vehicle.Backend.Solver.QueryCompilation (compilePartitionsToQueries)
-import Vehicle.Backend.Solver.UserVariableElimination (eliminateExistless, eliminateExists, eliminateExistsRecord)
+import Vehicle.Backend.Solver.UserVariableElimination (eliminateExistless, eliminateExists)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Backend.Solver.UserVariableElimination.Error
 import Vehicle.Compile.Error
@@ -29,6 +29,7 @@ import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly, prettyFriendlyEmptyCtx)
 import Vehicle.Compile.Print.Warning ()
 import Vehicle.Compile.Property (traverseMultiProperty)
+import Vehicle.Compile.RecordQuantifier (eliminateRecordQuantifier)
 import Vehicle.Compile.Unblock (UnblockingActions (..), unblockBoolExpr)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard
@@ -209,17 +210,12 @@ compileQueries expr = do
     ----------------
     VBoolLiteral b -> return $ Trivial b
     VQuantifyRatTensor (Exists, args) ->
-      compileQuantifiedQuerySet False (Left args)
-    VQuantifyRecord (Exists, args) ->
-      compileQuantifiedQuerySet False (Right args)
+      compileQuantifiedQuerySet False args
     VQuantifyRatTensor (Forall, args) -> do
       logDebug MaxDetail $ "negate" <+> pretty Forall
       let negatedArgs = negateQuantifierBody args
-      compileQuantifiedQuerySet True (Left negatedArgs)
-    VQuantifyRecord (Forall, args) -> do
-      logDebug MaxDetail $ "negate" <+> pretty Forall
-      let negatedArgs = negateRecordQuantifierBody args
-      compileQuantifiedQuerySet True (Right negatedArgs)
+      compileQuantifiedQuerySet True negatedArgs
+    VQuantifyRecord args -> compileQueries =<< runFreshNameBoundContextT (eliminateRecordQuantifier args)
     ---------------------
     -- Recursive cases --
     ---------------------
@@ -279,15 +275,12 @@ compileNot args = do
 compileQuantifiedQuerySet ::
   (MonadPropertyStructure m, MonadSupply QueryID m, MonadStdIO m, MonadError (NonEmpty BackendError) m) =>
   Bool ->
-  Either (QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin)) (QuantifyRecordArgs (Thunk Builtin) (Closure Builtin)) ->
+  QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin) ->
   m PropertyPlan
 compileQuantifiedQuerySet isPropertyNegated args =
   runFreshTensorBoundContextT $
     logCompilerSection2 MaxDetail "compilation of query set" $ do
-      let action = case args of
-            Left tensorArgs -> eliminateExists tensorArgs
-            Right recordArgs -> eliminateExistsRecord recordArgs
-      (maybePartitions, globalCtx) <- runStateT action emptyGlobalCtx
+      (maybePartitions, globalCtx) <- runStateT (eliminateExists args) emptyGlobalCtx
       compileQuerySetPartitions globalCtx isPropertyNegated maybePartitions
 
 -- | We only need this because we can't evaluate networks in the compiler.

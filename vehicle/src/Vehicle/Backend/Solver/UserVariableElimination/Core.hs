@@ -10,15 +10,13 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
-import Data.Set (Set)
-import Data.Set qualified as Set
 import Prettyprinter (brackets)
 import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core
 import Vehicle.Compile.Normalise.Force (forceThunk)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (NetworkIOType, NetworkModality, NetworkName, TensorRepresentation (..), networkInputType)
+import Vehicle.Compile.Resource (NetworkIOType, NetworkModality (..), NetworkName, TensorRepresentation (..), networkInputType)
 import Vehicle.Data.Assertion
 import Vehicle.Data.Bound (BoundedValue, Domain)
 import Vehicle.Data.Builtin.Standard
@@ -27,7 +25,6 @@ import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.LinearExpr
 import Vehicle.Data.Hashing ()
 import Vehicle.Data.MaybeTrivial
-import Vehicle.Data.Tensor as Tensor
 import Vehicle.Data.Variable.Bound.Context.Tensor
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Data.Variable.Free.Context.Class (MonadFreeContext)
@@ -119,7 +116,8 @@ data CachedNetworkApplication = CachedNetworkApplication
 type NetworkInputEqualities = Map NetworkInputTensorVariable (Thunk Builtin)
 
 data GlobalCtx = GlobalCtx
-  { userTensorVariables :: !(Set UserSliceVariable),
+  { -- | The user variables, along with their representation.
+    userTensorVariables :: !(Map UserSliceVariable (TensorRepresentation ())),
     networkTensorVariables :: !(Map NetworkInputTensorVariable NetworkOutputTensorVariable),
     networkApplications :: !NetworkApplications,
     networkApplicationCache :: !(Map (NetworkName, NetworkArgKey) CachedNetworkApplication)
@@ -137,15 +135,15 @@ emptyGlobalCtx =
 addUserVarToGlobalContext ::
   (MonadLogger m, MonadTensorBoundContext m) =>
   UnforcedBinder Builtin ->
-  NetworkModality TensorShape ->
+  TensorRepresentation () ->
   GlobalCtx ->
   m (UserTensorVariable, GlobalCtx)
-addUserVarToGlobalContext binder shape GlobalCtx {..} = do
+addUserVarToGlobalContext binder rep GlobalCtx {..} = do
   let (name, p) = getNamedBinderInfo binder
   -- Create the unreduced and reduced versions of the user variables.
-  tensorVar <- toSliceVar <$> addTensorBinderToContextPermenantly p name (PlainTensor () <$> shape)
+  tensorVar <- toSliceVar <$> addTensorBinderToContextPermenantly p name (UniModal rep)
   let userVar = coerce tensorVar
-  let newUserVars = Set.insert userVar userTensorVariables
+  let newUserVars = Map.insert userVar rep userTensorVariables
   let newGlobalCtx =
         GlobalCtx
           { userTensorVariables = newUserVars,

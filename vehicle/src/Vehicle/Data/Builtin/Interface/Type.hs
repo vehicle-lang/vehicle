@@ -44,7 +44,7 @@ typeOfBuiltinFunction = \case
   And -> typeOfTensorOp2 tBool
   Or -> typeOfTensorOp2 tBool
   Implies -> typeOfTensorOp2 tBool
-  QuantifyRatTensor _ -> forAllDims $ \pointwiseDims ->
+  QuantifyRatTensor _ _ -> forAllDims $ \pointwiseDims ->
     forAllDims $ \baseDims ->
       typeOfQuantifier (tRatTensor (append tNat pointwiseDims baseDims)) pointwiseDims
   QuantifyRecord _ -> forAllTypes $ \ts -> typeOfQuantifier ts dimNil

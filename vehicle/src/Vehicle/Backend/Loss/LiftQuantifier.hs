@@ -9,11 +9,12 @@ import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.RWS (MonadReader, ask)
 import Vehicle.Compile.Error
 import Vehicle.Compile.LiftIf (unfoldIf)
-import Vehicle.Compile.LowerNot (lowerNot, negateQuantifierBody, negateRecordQuantifierBody)
+import Vehicle.Compile.LowerNot (lowerNot, negateQuantifierBody)
 import Vehicle.Compile.Normalise.Builtin (elimImplies)
 import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
+import Vehicle.Compile.RecordQuantifier (eliminateRecordQuantifier)
 import Vehicle.Compile.Unblock (noUnblocking, unblockBoolExpr)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard hiding (And)
@@ -27,7 +28,8 @@ import Vehicle.Data.Variable.Bound.Context.Name.Class
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext)
 import Vehicle.Verify.Specification (Property, QuerySet (..))
 
-type QuantifierData = (Quantifier, Either (UnforcedDims Builtin, UnforcedDims Builtin) (UnforcedType Builtin), UnforcedBinder Builtin)
+-- | A lifted quantifier, i.e. the quantifier and its arguments without its body.
+type QuantifierData = (Quantifier, QuantifyRatTensorArgs (Thunk Builtin) ())
 
 type LiftedData = ([QuantifierData], Thunk Builtin)
 
@@ -70,20 +72,7 @@ compileHardBooleanTree value = do
           case leafDisjunction of
             NonTrivial disjuncts -> return $ NonTrivial $ Query $ QuerySet False disjuncts
             Trivial bool -> return $ Trivial bool
-    VQuantifyRecord (quantifier, args) -> do
-      case quantifier of
-        Forall -> do
-          let negatedBody = negateRecordQuantifierBody args
-          let existsExpr = Forced $ mkExpr accessQuantifyRecord (Exists, negatedBody)
-          leafDisjunction <- liftQuantifiers (existsExpr, [])
-          case leafDisjunction of
-            NonTrivial disjuncts -> return $ NonTrivial $ Query $ QuerySet True disjuncts
-            Trivial bool -> return $ Trivial $ not bool
-        Exists -> do
-          leafDisjunction <- liftQuantifiers (Forced forcedValue, [])
-          case leafDisjunction of
-            NonTrivial disjuncts -> return $ NonTrivial $ Query $ QuerySet False disjuncts
-            Trivial bool -> return $ Trivial bool
+    VQuantifyRecord args -> compileHardBooleanTree =<< eliminateRecordQuantifier args
     VBoolIf args -> compileHardBooleanTree =<< unfoldIf args
     VImplies args -> compileHardBooleanTree $ elimImplies args
     VCompareIndex _ -> unblock
@@ -119,8 +108,10 @@ liftQuantifiers (value, liftedBinders) = logEntryAndExit value $ do
     VNot args -> do
       result <- notResult args
       liftQuantifiers (result, liftedBinders)
-    VQuantifyRatTensor (q, QuantifyRatTensorArgs pDims bDims binder closure) -> liftQuantifier q (Left (pDims, bDims)) binder closure liftedBinders
-    VQuantifyRecord (q, QuantifyRecordArgs typ binder closure) -> liftQuantifier q (Right typ) binder closure liftedBinders
+    VQuantifyRatTensor (q, args) -> liftQuantifier q args liftedBinders
+    VQuantifyRecord args -> do
+      tensorQuantifier <- eliminateRecordQuantifier args
+      liftQuantifiers (tensorQuantifier, liftedBinders)
     VCompareIndex _ -> do
       newExpr <- updateVarLevels liftedBinders value
       return $ NonTrivial $ DisjunctAll [([], newExpr)]
@@ -184,7 +175,7 @@ andResult (TensorOp2Args dims arg1 arg2) liftedBinders = do
   where
     compileRHS :: (MonadLiftQuantifiers m) => LiftedData -> Thunk Builtin -> m LeafDisjunction
     compileRHS leftLiftedData@(leftQuantifiers, _) arg = do
-      leafDisjunctionRHS <- liftQuantifiers (arg, liftedBinders ++ fmap (\(_, _, binder) -> binder) leftQuantifiers)
+      leafDisjunctionRHS <- liftQuantifiers (arg, liftedBinders ++ fmap (quantifyBinder . snd) leftQuantifiers)
       case leafDisjunctionRHS of
         NonTrivial disjuncts -> return $ NonTrivial $ fmap (constructAnd leftLiftedData) disjuncts
         Trivial True -> return $ NonTrivial $ DisjunctAll [leftLiftedData]
@@ -215,19 +206,18 @@ lowerQuantifier quantifierData (quantifiers, expr) = (quantifierData : quantifie
 liftQuantifier ::
   (MonadLiftQuantifiers m) =>
   Quantifier ->
-  Either (Thunk Builtin, Thunk Builtin) (UnforcedType Builtin) ->
-  UnforcedBinder Builtin ->
-  Closure Builtin ->
+  QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin) ->
   LiftedBinders ->
   m LeafDisjunction
-liftQuantifier q quantifierType binder closure liftedBinders = case q of
+liftQuantifier q args liftedBinders = case q of
   Forall -> do
     declProv <- ask
     throwError [UnableToLiftQuantifiersInProperty declProv]
   Exists -> do
     lv <- getBinderDepth
-    let normBody = extendClosureWithBound closure binder lv
-    let quantifierData = (q, quantifierType, binder)
+    let binder = quantifyBinder args
+    let normBody = extendClosureWithBound (quantifyBody args) binder lv
+    let quantifierData = (q, args {quantifyBody = ()})
     leafDisjunction <- addNameToContext binder $ liftQuantifiers (normBody, liftedBinders)
     case leafDisjunction of
       NonTrivial disjuncts -> return $ NonTrivial $ fmap (lowerQuantifier quantifierData) disjuncts
