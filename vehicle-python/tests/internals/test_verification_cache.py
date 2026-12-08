@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import List, Set, Tuple
 
 import pytest
-
 from vehicle_lang import session
 from vehicle_lang._ast.common import (
     BooleanExpr,

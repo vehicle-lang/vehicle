@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
 import pytest
-
 from vehicle_lang import session
 from vehicle_lang.__main__ import find_command
 from vehicle_lang._ast.common import DenseTensor

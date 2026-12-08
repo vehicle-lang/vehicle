@@ -10,7 +10,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from vehicle_lang.verify._solver import QueryResult, SolverTimedOut
 from vehicle_lang.verify._worker import (
     SolverProcess,
