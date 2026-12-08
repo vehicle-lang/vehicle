@@ -8,7 +8,7 @@ from typing import Optional
 
 from ._address import PropertyAddress, QueryAddress
 from ._reconstruct import Witness
-from ._solver import QueryFailure
+from ._solver import QueryFailure, QueryVariableAssignment
 
 
 @dataclass(init=False)
@@ -46,10 +46,12 @@ class PropertyStart(ProgressEvent):
 class PropertyFinish(ProgressEvent):
     propertyAddress: PropertyAddress
     verified: bool
-    # The values of the variables that decided the property, if it was decided
-    # by a satisfiable query for which the solver gave a satisfying assignment.
-    # If the property is verified then the values show why, e.g. by giving
-    # an `x` for `exists x . ...`, and otherwise they are a counterexample.
+    # The values of the quantified variables in the specification that decided
+    # the property, reconstructed from the solver's assignment to the variables
+    # of the deciding query, if that query was satisfiable and the solver gave
+    # an assignment. If the property is verified then the values show why,
+    # e.g. by giving an `x` for `exists x . ...`, and otherwise they are a
+    # counterexample.
     witness: Optional[Witness] = None
 
 
@@ -62,9 +64,12 @@ class QueryStart(ProgressEvent):
 class QueryFinish(ProgressEvent):
     queryAddress: QueryAddress
     satisfied: bool
-    # The values of the user variables, if the query is satisfiable and the
-    # solver gave a satisfying assignment.
-    witness: Optional[Witness] = None
+    # The solver's satisfying assignment to the variables of the query, i.e.
+    # the inputs and outputs of the networks, keyed by their names in the query
+    # file (e.g. `f_X[0]` in VNN-LIB), if the query is satisfiable and the
+    # solver gave one. See `PropertyFinish.witness` for the values of the
+    # variables in the specification.
+    assignment: Optional[QueryVariableAssignment] = None
 
 
 @dataclass

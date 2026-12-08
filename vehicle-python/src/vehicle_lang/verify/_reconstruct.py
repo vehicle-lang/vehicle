@@ -227,7 +227,7 @@ def _solve_inequalities(
     assignment: _Assignment, variable: SliceVariable, bounds: SliceBounds
 ) -> Iterable[Tuple[SliceVariable, DenseTensor]]:
     """
-    The variable takes a value that lies within its boundsn.
+    The variable takes a value that lies within its bounds.
     """
     lower: Optional[Tuple[str, DenseTensor]] = None
     for lower_bound in bounds.lowerBounds:

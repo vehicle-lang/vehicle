@@ -1,3 +1,17 @@
+"""
+Shared pytest fixtures, which pytest makes available to every test in this
+folder and its subfolders without them being imported.
+
+It provides the `test_solver` fixture, which gives the tests of verification
+a solver whose answers they control. The solver is `vnnlibTestSolver`, from the
+`vnnlib-test-solver` package in the `test` extra, which implements the VNN-LIB 2
+solver interface but, instead of solving each query, answers it according to
+rules in a configuration file, e.g. returning `sat` with a given assignment,
+timing out, or failing with an exit code. Each test gets its own configuration
+file, named by the `VNNLIB_TEST_SOLVER_CONFIG` environment variable, which the
+test fills in with `TestSolver.configure`.
+"""
+
 import json
 import shutil
 import sys

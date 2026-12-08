@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
+
 from vehicle_lang import session
 from vehicle_lang._ast.common import DenseTensor
 from vehicle_lang.error import VehicleUserError
@@ -69,7 +70,9 @@ EVENTS: List[ProgressEvent] = [
     MultiPropertyStart("p"),
     PropertyStart(P0),
     QueryStart(QueryAddress(1, P0)),
-    QueryFinish(QueryAddress(1, P0), True, WITNESS),
+    QueryFinish(
+        QueryAddress(1, P0), True, {"f_X": Fraction(1, 2), "f_Y": Fraction(1, 4)}
+    ),
     PropertyFinish(P0, True, WITNESS),
     PropertyStart(P1),
     QueryStart(QueryAddress(1, P1)),

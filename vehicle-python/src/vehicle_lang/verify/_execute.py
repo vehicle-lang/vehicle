@@ -58,7 +58,7 @@ from ._plan import (
     read_property_plan,
 )
 from ._reconstruct import Witness, reconstruct_witness
-from ._solver import QueryFailure, QueryResult
+from ._solver import QueryFailure, QueryResult, QueryVariableAssignment
 
 _A = TypeVar("_A")
 
@@ -79,9 +79,10 @@ class QuerySolver(Protocol):
 @dataclass(frozen=True)
 class _QueryOutcome:
     satisfiable: bool
-    # The values of the user variables, if the query is satisfiable and the
-    # solver gave a satisfying assignment.
-    witness: Optional[Witness] = None
+    # Reconstructs the values of the user variables, if the query is
+    # satisfiable and the solver gave a satisfying assignment. It is only
+    # called for the query that decides the property.
+    reconstruct_witness: Optional[Callable[[], Witness]] = None
 
 
 @dataclass(frozen=True)
@@ -152,7 +153,8 @@ def _verify_property(
             # was satisfiable then the property is true if its query set is
             # not negated, and the witness shows why, and false otherwise, and
             # the witness is a counterexample.
-            witness = result.outcome.witness
+            if result.outcome.reconstruct_witness is not None:
+                witness = result.outcome.reconstruct_witness()
     except _PropertyErrored:
         # The `QueryError` event takes the
         # place of the `PropertyFinish` event, and the property is recorded
@@ -245,16 +247,18 @@ def _verify_query(
     except QueryFailure as failure:
         yield QueryError(address, failure)
         raise _PropertyErrored() from failure
-    witness: Optional[Witness] = None
-    if result.assignment is not None:
-        witness = reconstruct_witness(
-            variables,
-            query.queryVariableMapping,
-            query.querySteps + partition_steps,
-            result.assignment,
-        )
-    yield QueryFinish(address, result.satisfiable, witness)
-    return _QueryOutcome(result.satisfiable, witness)
+    yield QueryFinish(address, result.satisfiable, result.assignment)
+    reconstruct: Optional[Callable[[], Witness]] = None
+    assignment = result.assignment
+    if assignment is not None:
+        steps = query.querySteps + partition_steps
+
+        def reconstruct() -> Witness:
+            return reconstruct_witness(
+                variables, query.queryVariableMapping, steps, assignment
+            )
+
+    return _QueryOutcome(result.satisfiable, reconstruct)
 
 
 def _write_property_result(

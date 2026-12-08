@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Collection, Dict, List, Union
 
 import pytest
+
 from vehicle_lang._ast.common import (
     DenseTensor,
     Identifier,
@@ -69,7 +70,9 @@ def test_counterexample(tmp_path: Path) -> None:
     p1 = PropertyAddress("p", (1,))
     # The query of `p!1` is negated, so the witness is a counterexample.
     assert PropertyFinish(p1, False, witness) in events
-    assert QueryFinish(QueryAddress(1, p1), True, witness) in events
+    # The query's event has the solver's assignment to the query variables.
+    assignment = {"f_X": Fraction(1, 2), "f_Y": Fraction(2)}
+    assert QueryFinish(QueryAddress(1, p1), True, assignment) in events
     # The query of `p!0` is not, so the witness shows that `p!0` holds.
     p0 = PropertyAddress("p", (0,))
     assert PropertyFinish(p0, True, witness) in events
@@ -97,8 +100,10 @@ def test_unsatisfiable_has_no_witness(tmp_path: Path) -> None:
             return QueryResult(False)
 
     events = list(execute_verification(cache, Unsat()))
-    finishes = [e for e in events if isinstance(e, (PropertyFinish, QueryFinish))]
-    assert finishes and all(e.witness is None for e in finishes)
+    properties = [e for e in events if isinstance(e, PropertyFinish)]
+    queries = [e for e in events if isinstance(e, QueryFinish)]
+    assert properties and all(e.witness is None for e in properties)
+    assert queries and all(e.assignment is None for e in queries)
 
 
 def test_tensor(tmp_path: Path) -> None:

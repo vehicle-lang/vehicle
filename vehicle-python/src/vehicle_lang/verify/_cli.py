@@ -7,19 +7,17 @@ implementation.
 """
 
 import argparse
-import math
 import shlex
 import sys
 import tempfile
 import warnings
-from dataclasses import dataclass, field
-from decimal import Decimal
+from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 from typing import IO, Dict, List, NoReturn, Optional, Sequence, Tuple
 
 from .. import session
-from .._ast.common import DenseTensor, Trivial
+from .._ast.common import DenseTensor
 from ..error import VehicleError
 from ._address import PropertyAddress
 from ._events import (
@@ -33,7 +31,7 @@ from ._events import (
     VerificationStart,
 )
 from ._plan import is_verification_cache, property_plan_size, read_property_plan
-from ._reconstruct import Witness
+from ._reconstruct import Witness, WitnessValue
 from ._solver import Solver, SolverTimedOut
 from ._verify import (
     SPECIFICATION_FILE_EXTENSION,
@@ -201,7 +199,6 @@ def _parser() -> argparse.ArgumentParser:
     group.add_argument(
         "--no-warnings", action="store_true", help="Suppress the printing of warnings."
     )
-    group.add_argument("-j", "--json", action="store_true", help=argparse.SUPPRESS)
     group.add_argument(
         "--logging",
         metavar="LEVEL",
@@ -233,12 +230,6 @@ def _global_args(options: argparse.Namespace) -> List[str]:
 ################################################################################
 # Running the command
 
-JSON_NOT_SUPPORTED = (
-    "The --json option is not supported by `vehicle verify`. To follow the "
-    "progress of verification programmatically, use `vehicle_lang.verify_iter` "
-    "or `vehicle_lang.verify_async` from the `vehicle_lang` Python package."
-)
-
 
 def main(args: Sequence[str]) -> int:
     """
@@ -248,8 +239,6 @@ def main(args: Sequence[str]) -> int:
     options = _parser().parse_args(args)
     if options.version:
         return session.check_call(["--version"])
-    if options.json:
-        return _fatal(JSON_NOT_SUPPORTED)
     try:
         solver_args = shlex.split(options.solver_args or "")
     except ValueError as e:
@@ -328,7 +317,7 @@ def _fatal(message: str) -> int:
 
 
 def _warn(message: str) -> None:
-    sys.stderr.write(f"\x1b[93m\nWarning: {message}\n\x1b[m\n")
+    sys.stderr.write(f"Warning: {message}\n")
 
 
 ################################################################################
@@ -338,34 +327,24 @@ def _warn(message: str) -> None:
 @dataclass
 class _PropertyProgress:
     address: PropertyAddress
-    trivial: bool
-    queries: int
+    # The number of queries in the property, if progress is being shown.
+    queries: Optional[int]
     queries_run: int = 0
     # Whether the last query run was satisfiable.
     last_satisfiable: Optional[bool] = None
-
-
-@dataclass
-class _Summary:
-    """The results of the properties in a multi-property."""
-
-    counts: Dict[str, int] = field(
-        default_factory=lambda: dict.fromkeys(
-            ["verified", "falsified", "timed-out", "errored"], 0
-        )
-    )
 
 
 _GREEN = "92"
 _YELLOW = "93"
 _RED = "91"
 
-# The width of a progress bar, including its prefix and postfix.
-_PROGRESS_BAR_WIDTH = 80
-
 
 class TextReporter:
-    """Reports the progress of verification as text."""
+    """
+    Reports the progress of verification as text, with a line for the result
+    of each property, followed by its witness or counterexample, if any.
+    Progress through the queries of a property is shown only on a terminal.
+    """
 
     def __init__(
         self,
@@ -380,70 +359,70 @@ class TextReporter:
         self.no_sat_print = no_sat_print
         self.out = out or sys.stdout
         self.err = err or sys.stderr
+        self._terminal = self.out.isatty()
         self._property: Optional[_PropertyProgress] = None
-        self._summary = _Summary()
+        # The number of properties in the current multi-property with each
+        # result.
+        self._counts: Dict[str, int] = {}
 
     def report(self, event: ProgressEvent) -> None:
         if isinstance(event, VerificationStart):
             self._write("Verifying properties:\n")
         elif isinstance(event, MultiPropertyStart):
-            self._summary = _Summary()
+            self._counts = dict.fromkeys(["verified", "falsified", "unknown"], 0)
         elif isinstance(event, PropertyStart):
-            plan = read_property_plan(self.cache, event.propertyAddress)
-            self._property = _PropertyProgress(
-                event.propertyAddress,
-                isinstance(plan, Trivial),
-                property_plan_size(plan),
-            )
-            self._render_progress()
+            queries = None
+            if self._terminal:
+                plan = read_property_plan(self.cache, event.propertyAddress)
+                queries = property_plan_size(plan)
+            self._property = _PropertyProgress(event.propertyAddress, queries)
+            self._show_progress()
         elif isinstance(event, QueryFinish):
             progress = self._current()
             progress.queries_run += 1
             progress.last_satisfiable = event.satisfied
-            self._render_progress()
+            self._show_progress()
         elif isinstance(event, QueryError):
-            self._current().queries_run += 1
-            self._render_progress()
-            self._finish_property()
-            timed_out = isinstance(event.failure, SolverTimedOut)
-            cause = "timed out" if timed_out else "errored"
-            self._summary.counts["timed-out" if timed_out else "errored"] += 1
-            self._result(None, f"{self.solver_name} {cause}")
-            if not timed_out:
-                self.err.write(f"\nError: {event.errorMessage}\n")
+            cause = (
+                "timed out" if isinstance(event.failure, SolverTimedOut) else "errored"
+            )
+            self._result("unknown", f"{self.solver_name} {cause}")
+            if cause == "errored":
+                self.err.write(f"Error: {event.errorMessage}\n")
                 self.err.flush()
         elif isinstance(event, PropertyFinish):
-            progress = self._finish_property()
-            self._summary.counts["verified" if event.verified else "falsified"] += 1
-            self._result(event.verified, self._evidence(progress, event))
+            progress = self._current()
+            status = "verified" if event.verified else "falsified"
+            self._result(status, self._evidence(progress, event))
+            if event.witness and not self.no_sat_print:
+                for name, value in event.witness.items():
+                    self._write(f"      {name}: {_value_text(value)}\n")
         elif isinstance(event, MultiPropertyFinish):
-            self._write(_summary_text(event.propertyName, self._summary))
+            total = sum(self._counts.values())
+            if total > 1:
+                counts = ", ".join(
+                    f"{count} {status}"
+                    for status, count in self._counts.items()
+                    if count
+                )
+                self._write(f"  {event.propertyName}: {counts}\n")
 
     def _current(self) -> _PropertyProgress:
         assert self._property is not None, "no property is being verified"
         return self._property
 
-    def _render_progress(self) -> None:
+    def _show_progress(self) -> None:
         progress = self._current()
-        bar = _progress_bar(
-            f"  {progress.address}", progress.queries_run, progress.queries
-        )
-        done = progress.queries_run >= progress.queries
-        self._write(bar + ("\n" if done else "\r"))
-
-    def _finish_property(self) -> _PropertyProgress:
-        progress = self._current()
-        self._property = None
-        # A progress bar that is not complete has not ended its line.
-        if progress.queries_run < progress.queries:
-            self._write("\n")
-        return progress
+        if progress.queries is not None:
+            self._write(
+                f"\r  {progress.address}: "
+                f"{progress.queries_run}/{progress.queries} queries"
+            )
 
     def _evidence(self, progress: _PropertyProgress, event: PropertyFinish) -> str:
-        if progress.trivial:
-            return "(trivial)"
         satisfiable = progress.last_satisfiable
-        assert satisfiable is not None, "no query was run"
+        if satisfiable is None:
+            return "trivial"
         # A property is verified by a query set that is negated if and only if
         # the query set is unsatisfiable.
         negated = event.verified != satisfiable
@@ -452,110 +431,48 @@ class TextReporter:
             return f"{self.solver_name} proved no {kind} exists"
         if event.witness is None:
             return f"{self.solver_name} found no {kind}"
-        evidence = f"{self.solver_name} found a {kind}"
-        if self.no_sat_print:
-            return evidence
-        lines = _witness_lines(event.witness) or [""]
-        return evidence + "".join(f"\n      {line}" for line in lines)
+        return f"{self.solver_name} found a {kind}"
 
-    def _result(self, verified: Optional[bool], evidence: str) -> None:
-        if verified is None:
-            symbol = _colour(_YELLOW, "?")
-        elif verified:
-            symbol = _colour(_GREEN, "🗸")
-        else:
-            symbol = _colour(_RED, "✗")
-        self._write(f"    result: {symbol} - {evidence}\n")
+    def _result(self, status: str, evidence: str) -> None:
+        progress = self._current()
+        self._property = None
+        if progress.queries is not None:
+            # Replaces the progress shown on the line.
+            self._write("\r\x1b[K")
+        if status in self._counts:
+            self._counts[status] += 1
+        colour = {"verified": _GREEN, "falsified": _RED}.get(status, _YELLOW)
+        if self._terminal:
+            status = f"\x1b[{colour}m{status}\x1b[m"
+        self._write(f"  {progress.address}: {status} - {evidence}\n")
 
     def _write(self, text: str) -> None:
         self.out.write(text)
         self.out.flush()
 
 
-def _colour(code: str, text: str) -> str:
-    return f"\x1b[{code}m{text}\x1b[m"
-
-
-def _progress_bar(prefix: str, done: int, total: int) -> str:
-    """
-    A progress bar such as `  p [=====>.....] 1/2 queries`, drawn in the same
-    way as the `terminal-progress-bar` Haskell package.
-    """
-    postfix = f"{done}/{total} queries"
-    width = max(0, _PROGRESS_BAR_WIDTH - len(prefix) - len(postfix) - 4)
-    filled = width * done // total if total > 0 else 0
-    current = 1 if 0 < done < total else 0
-    bar = "=" * filled + ">" * current + "." * (width - filled - current)
-    return f"{prefix} [{bar}] {postfix}"
-
-
-def _summary_text(name: str, summary: _Summary) -> str:
-    total = sum(summary.counts.values())
-    if total <= 1:
-        return ""
-    width = max(len(label) for label in summary.counts) + 1
-    lines = [f"{name}:"]
-    for label, count in summary.counts.items():
-        lines.append(f"    {(label + ':').ljust(width)} {count}/{total}")
-    return "\n".join(lines) + "\n"
-
-
 ################################################################################
 # Printing witnesses
 
 
-def _witness_lines(witness: Witness) -> List[str]:
-    lines = []
-    for name, value in witness.items():
-        if isinstance(value, DenseTensor):
-            lines.append(f"{name}: {_tensor_text(value)}")
-        else:
-            lines.append(f"{name}:")
-            entries = [f"{key} = {_tensor_text(t)}" for key, t in value.items()]
-            lines.append(f"  {{ {entries[0]}")
-            lines.extend(f"  , {entry}" for entry in entries[1:])
-            lines.append("  }")
-    return lines
+def _value_text(value: WitnessValue) -> str:
+    """The value of a variable, e.g. `[-2.4, -1.6]` or `{ a = 0.2, b = 0.5 }`."""
+    if isinstance(value, DenseTensor):
+        return _tensor_text(value)
+    fields = ", ".join(f"{name} = {_tensor_text(t)}" for name, t in value.items())
+    return f"{{ {fields} }}"
 
 
 def _tensor_text(tensor: DenseTensor) -> str:
-    """A tensor written as nested lists, e.g. `[ [ 1.0, 2.0 ], [ 3.0, 4.0 ] ]`."""
+    """A tensor written as nested lists, e.g. `[[1.0, 2.0], [3.0, 4.0]]`."""
 
     def go(shape: Sequence[int], values: Sequence[Fraction]) -> str:
         if not shape:
-            return show_double(values[0])
+            return repr(float(values[0]))
         size = len(values) // shape[0] if shape[0] else 0
         rows = [
             go(shape[1:], values[i * size : (i + 1) * size]) for i in range(shape[0])
         ]
-        return "[ " + ", ".join(rows) + " ]"
+        return "[" + ", ".join(rows) + "]"
 
     return go(tensor.shape, tensor.values)
-
-
-def show_double(value: Fraction) -> str:
-    """
-    The value as a double, written as by Haskell's `show`: in decimal if it is
-    at least 0.1 and less than 10^7, e.g. `0.875` and `5.0`, and otherwise in
-    scientific notation, e.g. `5.0e-2` and `1.23456785e7`.
-    """
-    x = float(value) if abs(value) < 2**1024 else math.copysign(math.inf, value)
-    if math.isinf(x):
-        return "Infinity" if x > 0 else "-Infinity"
-    if x < 0 or (x == 0 and math.copysign(1, x) < 0):
-        return "-" + show_double(-Fraction(x))
-    if x == 0:
-        return "0.0"
-    # The shortest digits that identify the double, and the exponent `e` such
-    # that the value is `0.d1d2... * 10^e`.
-    sign, digit_tuple, exponent = Decimal(repr(x)).normalize().as_tuple()
-    assert isinstance(exponent, int)
-    digits = "".join(map(str, digit_tuple))
-    e = len(digits) + exponent
-    if e < 0 or e > 7:
-        mantissa = digits[0] + "." + (digits[1:] or "0")
-        return f"{mantissa}e{e - 1}"
-    if e == 0:
-        return "0." + digits
-    whole = digits[:e].ljust(e, "0")
-    return whole + "." + (digits[e:] or "0")

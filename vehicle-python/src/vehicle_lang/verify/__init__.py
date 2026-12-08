@@ -32,6 +32,7 @@ from ._reconstruct import RecordValue as RecordValue
 from ._reconstruct import Witness as Witness
 from ._reconstruct import WitnessValue as WitnessValue
 from ._solver import QueryFailure as QueryFailure
+from ._solver import QueryVariableAssignment as QueryVariableAssignment
 from ._solver import SolverAssignmentInvalid as SolverAssignmentInvalid
 from ._solver import SolverFailed as SolverFailed
 from ._solver import SolverFailureKind as SolverFailureKind

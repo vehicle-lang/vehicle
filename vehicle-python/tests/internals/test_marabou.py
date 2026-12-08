@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
+
 from vehicle_lang._ast.common import DenseTensor
 from vehicle_lang.verify import (
     MultiPropertyFinish,
@@ -260,7 +261,9 @@ def test_verify_specification(marabou: FakeMarabou, tmp_path: Path) -> None:
         MultiPropertyStart("p"),
         PropertyStart(p0),
         QueryStart(QueryAddress(1, p0)),
-        QueryFinish(QueryAddress(1, p0), True, witness),
+        QueryFinish(
+            QueryAddress(1, p0), True, {"x0": Fraction(1, 2), "y0": Fraction(1, 4)}
+        ),
         PropertyFinish(p0, True, witness),
         PropertyStart(p1),
         QueryStart(QueryAddress(1, p1)),
