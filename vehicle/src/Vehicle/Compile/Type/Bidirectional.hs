@@ -565,7 +565,8 @@ instantiateArgForNonExplicitBinder boundCtx p (fun, funArgs, funType) binder = d
                 { checkedInstanceOp = fun,
                   checkedInstanceOpArgs = funArgs,
                   checkedInstanceOpType = funType,
-                  checkedInstanceType = binderType
+                  checkedInstanceType = binderType,
+                  checkedInstanceDerivation = []
                 }
       createFreshInstanceConstraint (isAuxiliaryConstraint binderType) boundCtx (provenanceOf fun) origin (relevanceOf binder) binderType
   return $ Arg (markInserted $ visibilityOf binder) (relevanceOf binder) checkedExpr

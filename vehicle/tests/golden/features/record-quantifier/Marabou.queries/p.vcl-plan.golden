@@ -1,0 +1,217 @@
+{
+  "propertyPlan": {
+    "tag": "NonTrivial",
+    "contents": {
+      "tag": "Query",
+      "contents": {
+        "querySetVariables": {
+          "vehicleVariableCtx": [
+            "f₀[output]!0",
+            "f₀[output]",
+            "f₀[input]!1",
+            "f₀[input]!0",
+            "f₀[input]",
+            "q.y",
+            "q.x"
+          ],
+          "userVariables": [
+            [
+              0,
+              {
+                "tag": "PlainTensor",
+                "contents": [
+                  [],
+                  []
+                ]
+              }
+            ],
+            [
+              1,
+              {
+                "tag": "PlainTensor",
+                "contents": [
+                  [],
+                  []
+                ]
+              }
+            ]
+          ]
+        },
+        "partitions": {
+          "unDisjunctAll": [
+            {
+              "partitionSteps": [
+                {
+                  "tag": "SolveEquality",
+                  "contents": [
+                    {
+                      "nestedTensorRep": {
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
+                      },
+                      "nestedStartingVariable": 0
+                    },
+                    {
+                      "constantValue": {
+                        "tag": "ConstantTensor",
+                        "contents": [
+                          [],
+                          {
+                            "numerator": 0,
+                            "denominator": 1
+                          }
+                        ]
+                      },
+                      "coefficients": [
+                        [
+                          3,
+                          {
+                            "numerator": 1,
+                            "denominator": 1
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "SolveEquality",
+                  "contents": [
+                    {
+                      "nestedTensorRep": {
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
+                      },
+                      "nestedStartingVariable": 1
+                    },
+                    {
+                      "constantValue": {
+                        "tag": "ConstantTensor",
+                        "contents": [
+                          [],
+                          {
+                            "numerator": 0,
+                            "denominator": 1
+                          }
+                        ]
+                      },
+                      "coefficients": [
+                        [
+                          4,
+                          {
+                            "numerator": 1,
+                            "denominator": 1
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "partitionQueries": {
+                "unDisjunctAll": [
+                  {
+                    "queryVariableMapping": {
+                      "y0": 6,
+                      "x1": 4,
+                      "x0": 3
+                    },
+                    "querySteps": [
+                      {
+                        "tag": "ReconstructTensorVariable",
+                        "contents": [
+                          {
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
+                              "contents": [
+                                [],
+                                [
+                                  2
+                                ]
+                              ]
+                            },
+                            "nestedStartingVariable": 2
+                          },
+                          "AllDimensions"
+                        ]
+                      },
+                      {
+                        "tag": "ReconstructTensorVariable",
+                        "contents": [
+                          {
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
+                              "contents": [
+                                [],
+                                [
+                                  1
+                                ]
+                              ]
+                            },
+                            "nestedStartingVariable": 5
+                          },
+                          "AllDimensions"
+                        ]
+                      }
+                    ],
+                    "queryAddress": {
+                      "tag": "QueryAddress",
+                      "queryID": 1,
+                      "property": {
+                        "tag": "PropertyAddress",
+                        "propertyName": "p",
+                        "propertyIndices": []
+                      }
+                    },
+                    "metaNetwork": [
+                      [
+                        "f",
+                        {
+                          "networkType": {
+                            "networkOutputType": {
+                              "tag": "UniModal",
+                              "contents": {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
+                                    1
+                                  ]
+                                ]
+                              }
+                            },
+                            "networkInputType": {
+                              "tag": "UniModal",
+                              "contents": {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
+                                    2
+                                  ]
+                                ]
+                              }
+                            }
+                          },
+                          "networkFilepath": "fake.onnx"
+                        },
+                        1
+                      ]
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "negated": true
+      }
+    }
+  }
+}

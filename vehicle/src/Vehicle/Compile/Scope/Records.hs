@@ -49,6 +49,11 @@ generateBuiltinAuxiliaryRecordDefinitions p ident sort telescope fields derivedO
       then createTensorRecordConversionFunctions p ident telescope fields
       else return []
 
+  -- Records can be quantified over if all their fields can be quantified over.
+  let quantifierInstances
+        | isStdlibIdent ident || isAnnotatedAsTypeClass sort = []
+        | otherwise = [createRecordHasQuantifierInstance p ident telescope fields]
+
   -- Generate the instances for the supports
   derivedInstances <- generateDerivedInstances p ident telescope fields derivedOps
 
@@ -56,6 +61,7 @@ generateBuiltinAuxiliaryRecordDefinitions p ident sort telescope fields derivedO
     recordProjectionFunctions
       <> validNetworkIOInstances
       <> tensorConversionFunctionsAndInstances
+      <> quantifierInstances
       <> derivedInstances
 
 --------------------------------------------------------------------------------
@@ -278,6 +284,77 @@ createRecordComparisonInstance p recordIdent telescope fields = do
   DefFunction p instanceIdent functionSort functionType functionBody
 
 --------------------------------------------------------------------------------
+-- HasQuantifier instance generation
+--------------------------------------------------------------------------------
+
+createRecordHasQuantifierInstance ::
+  Provenance ->
+  Identifier ->
+  Telescope Builtin ->
+  RecordFields Builtin ->
+  Decl Builtin
+createRecordHasQuantifierInstance p recordIdent telescope fields = do
+  -- For a record like:
+  --
+  --    record Pair t1 t2
+  --      { f1 : t1
+  --      , f2 : t2
+  --      }
+  --
+  -- we generate the instance:
+  --
+  --    @instance
+  --    recordPairHasQuantifier :
+  --      {t1} ->
+  --      {t2} ->
+  --      {{HasQuantifier t1}} ->
+  --      {{HasQuantifier t2}} ->
+  --      HasQuantifier (Pair t1 t2)
+  --    recordPairHasQuantifier =
+  --      { forallTC = QuantifyRecord Forall
+  --      , existsTC = QuantifyRecord Exists
+  --      }
+  --
+  -- The constraints on the fields are not used in the body of the instance,
+  -- but ensure that the record can only be quantified over if all of its
+  -- fields can be. The quantifier is kept as a single `QuantifyRecord` so
+  -- that the backends can still refer to the user's variable. It is split
+  -- into quantifiers over each field by the backends that need to do so
+  -- (see `Vehicle.Compile.EliminateRecords`).
+
+  let instanceName = Text.pack "record" <> nameOf recordIdent <> "HasQuantifier"
+  let instanceIdent = Identifier (modulePath recordIdent) instanceName
+
+  let telescopeSize = length telescope
+  let quantifierInstanceType fieldType = normAppList (FreeVar p hasQuantifierIdent) [explicit fieldType]
+
+  -- The types of the fields refer to the telescope, so need lifting over the
+  -- previous constraints.
+  let mkConstraint (FieldName pf n, fieldType) k =
+        mkInstanceBinder (quantifierInstanceType (liftDBIndices (Lv k) fieldType)) (Just (pf, n))
+
+  let implicitTelescope = createImplicitTelescope telescope
+  let constraintBinders = zipWith mkConstraint fields [0 ..]
+  let binderList = implicitTelescope ++ constraintBinders
+  let instanceDepth = length binderList
+
+  let mkArg (binder, ix) = argFromBinder binder (BoundVar p ix)
+  let binderIndices = reverse $ fmap Ix [(instanceDepth - telescopeSize) .. (instanceDepth - 1)]
+  let args = fmap mkArg (zip telescope binderIndices)
+
+  -- The type of the record at the depth of the body of the instance.
+  let recordType = normAppList (FreeVar p recordIdent) args
+  let resultType = normAppList (FreeVar p hasQuantifierIdent) [explicit recordType]
+
+  let mkMethod q = (FieldName p (stdlibTypeClassOpName (QuantifierTC q)), Builtin p (BuiltinFunction (QuantifyRecord q)))
+  let instanceMethods = fmap mkMethod [Forall, Exists]
+
+  let functionType = foldr (Pi p) resultType binderList
+  let functionBody = foldr (Lam p) (Record p resultType instanceMethods) binderList
+  let functionSort = FunctionDecl 1 (Just (AnnInstance Nothing))
+  DefFunction p instanceIdent functionSort functionType functionBody
+
+--------------------------------------------------------------------------------
 -- @tensor annotations
 --------------------------------------------------------------------------------
 
@@ -320,15 +397,13 @@ createTensorRecordConversionFunctions p ident telescope fields
         let validNetworkFieldInstance = createValidNetworkFieldInstance p ident
         let validDatasetTypeInstance = createValidDatasetTypeInstance p ident
         let validDatasetListElementTypeInstance = createValidDatasetListElementTypeInstance p ident
-        let quantInstance = createTensorLikeHasQuantifierInstance p ident
 
         let instances =
               [ recordToTensorDecl,
                 tensorToRecordDecl,
                 validNetworkFieldInstance,
                 validDatasetTypeInstance,
-                validDatasetListElementTypeInstance,
-                quantInstance
+                validDatasetListElementTypeInstance
               ]
 
         -- All @tensor annotations should also derive the following operations
@@ -425,29 +500,6 @@ createRecordToTensor p recordIdent fieldElementType fieldDimensions fields = do
         stackTensor fieldElementType firstDimension fieldDimensions tensorElements
 
   DefFunction p functionIdent (TensorCoercionDecl 1) functionType functionBody
-
-createTensorLikeHasQuantifierInstance ::
-  Provenance ->
-  Identifier ->
-  Decl Builtin
-createTensorLikeHasQuantifierInstance p recordIdent = do
-  let recordType = fromDSL mempty $ freeVar hasQuantifierIdent @@ [freeVar recordIdent]
-
-  let functionName = Text.pack "_" <> nameOf recordIdent <> "HasQuantifier"
-  let functionIdent = Identifier (modulePath recordIdent) functionName
-
-  let forAllTCFieldName = FieldName p (stdlibTypeClassOpName (QuantifierTC Forall))
-  let existsTCFieldName = FieldName p (stdlibTypeClassOpName (QuantifierTC Exists))
-
-  let functionBody =
-        Record
-          p
-          recordType
-          [ (forAllTCFieldName, fromDSL mempty (builtinFunction (QuantifyRecord Forall))),
-            (existsTCFieldName, fromDSL mempty (builtinFunction (QuantifyRecord Exists)))
-          ]
-
-  DefFunction p functionIdent (FunctionDecl 1 (Just (AnnInstance Nothing))) recordType functionBody
 
 --------------------------------------------------------------------------------
 -- Derivable operations

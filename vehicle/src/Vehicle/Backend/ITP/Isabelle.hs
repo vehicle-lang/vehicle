@@ -862,10 +862,8 @@ compileBuiltin isOutType localeAssms p b args = case b of
     ConstTensor -> do
       bracketedArgs <- compileArgs localeAssms 1 args
       return $ annotate ([RequireImport VehicleTensor], 1) (parens ("flextensor_from_vec [" <> (pretty (length args)) <> "] [" <> concatWith (\x y -> x <> ", " <> y) bracketedArgs) <> "]")
-    QuantifyRatTensor q _ -> case reverse args of
-      (ExplicitArg _ (Lam _ binder body)) : _ -> compileTypeLevelQuantifier localeAssms q [binder] body
-      _ -> unsupportedArgsError
-    QuantifyRecord _ -> unsupportedTensorLikeQuantifier
+    QuantifyRatTensor q _ -> compileQuantifier q
+    QuantifyRecord q -> compileQuantifier q
     AtTensor -> annotateNotation localeAssms [RequireImport VehicleTensor, RequireImport VehicleTensorSubtensor, RequireImport VehicleUtils] 201 "(flex_subtensor $0 $1)" (Just "nindex") args
     If -> annotateNotation localeAssms [] minPrecedence "if $0 then $1 else $2" Nothing args
     ForeachTensor -> idxBasedOp localeAssms p "foreach" args
@@ -907,6 +905,12 @@ compileBuiltin isOutType localeAssms p b args = case b of
     unsupportedError = throwError [UnimplementedFeature p (unsupportedBuiltinFeature b "Isabelle")]
 
     unsupportedArgsError = throwError [UnimplementedFeature p (unsupportedQuantifierArgsFeature b "Isabelle")]
+
+    -- Quantifiers over both tensors and records are compiled to quantifiers
+    -- over the type of their binder.
+    compileQuantifier q = case reverse args of
+      (ExplicitArg _ (Lam _ binder body)) : _ -> compileTypeLevelQuantifier localeAssms q [binder] body
+      _ -> unsupportedArgsError
 
     monoError :: a
     monoError =

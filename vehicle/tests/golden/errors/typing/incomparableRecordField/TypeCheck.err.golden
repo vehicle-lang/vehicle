@@ -1,0 +1,7 @@
+Error in file 'incomparableRecordField.vcl' at Line 9, Columns 11-13: '==' cannot be used as something of type 'Inner -> Inner -> Bool'.
+This is because it would also have to be used as something of type 'Bool -> Bool -> Bool' for field 'flag' of record 'Inner', but it can only be used at the following types:
+  1. Tensor Real (dim :: dims) -> Tensor Real (dim :: dims) -> Bool
+  2. Real -> Real -> Bool
+  3. Nat -> Nat -> Bool
+  4. Index n1 -> Index n2 -> Bool
+  5. any record, as long as it can be used at the types of the record's fields

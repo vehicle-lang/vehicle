@@ -254,17 +254,46 @@ instantiateCandidateTelescope goalCtxExtension (constraintCtx, constraintOrigin)
   let WithContext InstanceCandidate {..} candidateCtx = candidate
   logCompilerSection MaxDetail "instantiating candidate telescope" $ do
     let initialCtx = goalCtxExtension ++ candidateCtx
-    let createInstance relevance typ = do
-          let newInfo = (setConstraintBoundCtx constraintCtx initialCtx, constraintOrigin)
+    let createInstance binder = do
+          derivedOrigin <- addRecordFieldDerivation candidateExpr binder constraintOrigin
+          let newInfo = (setConstraintBoundCtx constraintCtx initialCtx, derivedOrigin)
           -- WARNING massive hack should be traversing the normalised type here.
-          let normBinderType = Unforced (boundContextToEnv initialCtx) typ
-          (expr, constraint) <- createDerivedInstanceConstraint newInfo relevance normBinderType
+          let normBinderType = Unforced (boundContextToEnv initialCtx) (typeOf binder)
+          (expr, constraint) <- createDerivedInstanceConstraint newInfo (relevanceOf binder) normBinderType
           addInstanceConstraints [constraint]
           return expr
 
     (candidateBody, candidateSol, _args) <- instantiateTelescope InstanceTelescope createInstance initialCtx (candidateExpr, candidateSolution)
     let normCandidateBody = Unforced (boundContextToEnv initialCtx) candidateBody
     return (normCandidateBody, candidateSol)
+
+-- | If the instance argument of the candidate corresponds to a field of the
+-- record that the candidate is an instance for, then records this in the
+-- origin of the constraint derived from it (see `RecordFieldDerivation`).
+addRecordFieldDerivation ::
+  forall builtin m.
+  (MonadInstance builtin m) =>
+  Type builtin ->
+  Binder builtin ->
+  InstanceConstraintOrigin builtin ->
+  m (InstanceConstraintOrigin builtin)
+addRecordFieldDerivation candidateType binder origin = case origin of
+  InstanceArgOrigin argOrigin
+    | Just fieldName <- nameOf binder -> do
+        freeCtx <- getFreeCtx (Proxy @builtin)
+        let recordField = do
+              recordIdent <- instanceRecordType freeCtx candidateType
+              decl <- lookupInFreeCtxMaybe recordIdent freeCtx
+              if fieldName `elem` fmap (nameOf . fst) (getRecordFieldsFromDecl decl)
+                then Just recordIdent
+                else Nothing
+        case recordField of
+          Nothing -> return origin
+          Just recordIdent -> do
+            let derivation = RecordFieldDerivation recordIdent fieldName
+            let newDerivation = checkedInstanceDerivation argOrigin <> [derivation]
+            return $ InstanceArgOrigin $ argOrigin {checkedInstanceDerivation = newDerivation}
+  _ -> return origin
 
 {-
 -- | Sees if one of the candidates is provably less general than all the

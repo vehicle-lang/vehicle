@@ -4,6 +4,7 @@
 module Vehicle.Compile.Type.Core where
 
 import Data.List.NonEmpty (NonEmpty)
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Proxy (Proxy)
@@ -137,7 +138,28 @@ data InstanceArgOrigin builtin = ArgOrigin
   { checkedInstanceOp :: Expr builtin,
     checkedInstanceOpArgs :: [Arg builtin],
     checkedInstanceOpType :: Type builtin,
-    checkedInstanceType :: Type builtin
+    checkedInstanceType :: Type builtin,
+    -- | If the constraint was derived from the constraints of the instance
+    -- used to solve `checkedInstanceType`, then the record fields that led
+    -- to it, outermost first. See `RecordFieldDerivation`.
+    checkedInstanceDerivation :: [RecordFieldDerivation]
+  }
+  deriving stock (Show)
+
+-- | Records that an instance constraint was derived from a constraint on a
+-- field of a record. The instances generated for records (e.g. comparisons
+-- and quantifiers) require an instance for each of the record's fields, and
+-- name the instance argument after the field. For example solving
+-- `HasQuantifier Point` via the instance:
+--
+--    recordPointHasQuantifier : {{HasQuantifier Real}} -> {{HasQuantifier Real}} -> HasQuantifier Point
+--
+-- derives a constraint `HasQuantifier Real` for each of the fields `x` and
+-- `y` of `Point`. This allows errors to refer to the field that caused the
+-- failure.
+data RecordFieldDerivation = RecordFieldDerivation
+  { derivedFromRecord :: Identifier,
+    derivedFromField :: Name
   }
   deriving stock (Show)
 
@@ -153,6 +175,21 @@ data InstanceConstraintOrigin builtin
   = InstanceArgOrigin (InstanceArgOrigin builtin)
   | InstanceTypeRestrictionOrigin (InstanceTypeRestrictionOrigin builtin)
   deriving stock (Show)
+
+-- | The record (if any) that an instance candidate with the provided type
+-- is an instance for, e.g. `Point` for
+-- `{{HasQuantifier Real}} -> HasQuantifier Point`. The record is the head of
+-- the first explicit argument of the type class.
+instanceRecordType :: GenericFreeCtx (GenericDecl expr) -> Type builtin -> Maybe Identifier
+instanceRecordType freeCtx = \case
+  Pi _ _ body -> instanceRecordType freeCtx body
+  App _ args -> case filter isExplicit (NonEmpty.toList args) of
+    arg : _
+      | (FreeVar _ ident, _) <- toHead (argExpr arg),
+        Just DefRecord {} <- lookupInFreeCtxMaybe ident freeCtx ->
+          Just ident
+    _ -> Nothing
+  _ -> Nothing
 
 type InstanceHead builtin = Either Identifier builtin
 

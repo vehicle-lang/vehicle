@@ -1,0 +1,12 @@
+Error in file 'unquantifiableTensorLike.vcl' at Line 11, Columns 13-22: Cannot quantify over 'q' of type 'Flags' because its field 'a' has type 'Bool'.
+Vehicle can only quantify over variables of the following types, as these are the only types whose values it knows how to search through:
+  1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')
+  2. Index n
+  3. a record whose fields all have one of these types
+Fix: write the property separately for the cases where 'q.a' is 'True' and where it is 'False'.
+Error in file 'unquantifiableTensorLike.vcl' at Line 11, Columns 13-22: Cannot quantify over 'q' of type 'Flags' because its field 'b' has type 'Bool'.
+Vehicle can only quantify over variables of the following types, as these are the only types whose values it knows how to search through:
+  1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')
+  2. Index n
+  3. a record whose fields all have one of these types
+Fix: write the property separately for the cases where 'q.b' is 'True' and where it is 'False'.

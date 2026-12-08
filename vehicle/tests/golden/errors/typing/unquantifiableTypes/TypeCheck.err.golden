@@ -1,0 +1,18 @@
+Error in file 'unquantifiableTypes.vcl' at Line 6, Columns 14-22: Cannot quantify over 'b' because it has type 'Bool'.
+Vehicle can only quantify over variables of the following types, as these are the only types whose values it knows how to search through:
+  1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')
+  2. Index n
+  3. a record whose fields all have one of these types
+Fix: write the property separately for the cases where 'b' is 'True' and where it is 'False'.
+Error in file 'unquantifiableTypes.vcl' at Line 10, Columns 14-24: Cannot quantify over 'v' because it has type 'Vector Real 3'.
+Vehicle can only quantify over variables of the following types, as these are the only types whose values it knows how to search through:
+  1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')
+  2. Index n
+  3. a record whose fields all have one of these types
+Fix: change its type to 'Tensor Real [3]'.
+Error in file 'unquantifiableTypes.vcl' at Line 14, Columns 14-23: Cannot quantify over 'xs' because it has type 'List Real'.
+Vehicle can only quantify over variables of the following types, as these are the only types whose values it knows how to search through:
+  1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')
+  2. Index n
+  3. a record whose fields all have one of these types
+Fix: if 'xs' always has the same length 'n', change its type to 'Tensor Real [n]'.

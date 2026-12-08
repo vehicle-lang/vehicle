@@ -319,8 +319,8 @@ instance MetaSubstitutable m builtin (InstanceGoal builtin) where
     InstanceGoal t h <$> substMetasAt ctx s spine
 
 instance MetaSubstitutable m builtin (InstanceArgOrigin builtin) where
-  substMetasAt ctx s (ArgOrigin tcOp tcOpArgs tcOpType tc) =
-    ArgOrigin <$> substMetasAt ctx s tcOp <*> substMetasAt ctx s tcOpArgs <*> substMetasAt ctx s tcOpType <*> substMetasAt ctx s tc
+  substMetasAt ctx s (ArgOrigin tcOp tcOpArgs tcOpType tc derivation) =
+    ArgOrigin <$> substMetasAt ctx s tcOp <*> substMetasAt ctx s tcOpArgs <*> substMetasAt ctx s tcOpType <*> substMetasAt ctx s tc <*> pure derivation
 
 instance MetaSubstitutable m builtin (InstanceTypeRestrictionOrigin builtin) where
   substMetasAt ctx s (TypeRestrictionOrigin env n sort t) =

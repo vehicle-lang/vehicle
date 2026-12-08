@@ -24,7 +24,6 @@ module Vehicle.Compile.Error
     MonadBackend,
     BlockingReason (..),
     Diagnosis (..),
-    unsupportedTensorLikeQuantifier,
   )
 where
 
@@ -37,7 +36,6 @@ import Data.Set (Set)
 import Data.Text (Text)
 import Data.Void (Void)
 import GHC.Generics (Generic)
-import GHC.Stack (HasCallStack)
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Resource (NetworkIOType, NetworkName)
@@ -279,7 +277,3 @@ instance ToJSON (VehicleUserError UnAnnDoc) where
           problem = layoutAsText problem,
           fix = fmap layoutAsText fix
         }
-
--- developer error for unsupported tensorLike quantification
-unsupportedTensorLikeQuantifier :: forall b. (HasCallStack) => b
-unsupportedTensorLikeQuantifier = developerError "Quantification over TensorLikes is unsupported."

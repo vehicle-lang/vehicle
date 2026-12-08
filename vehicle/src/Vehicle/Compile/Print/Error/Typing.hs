@@ -8,11 +8,14 @@ module Vehicle.Compile.Print.Error.Typing
 where
 
 import Control.Applicative ((<|>))
+import Data.List (partition)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
+import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Monoid (Endo (..))
 import Data.Text (Text, pack)
 import Data.Text qualified as Text
+import Data.Void (Void)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Normalise.Quote (unnormalise)
@@ -376,7 +379,12 @@ failedInstanceConstraintError ::
 failedInstanceConstraintError (FailedInstanceConstraintError freeEnv (WithContext constraint ctx) candidates) =
   case instanceOrigin constraint of
     InstanceTypeRestrictionOrigin t -> typeRestrictionError ctx t candidates
-    InstanceArgOrigin t -> instanceArgOriginError freeEnv ctx t candidates
+    InstanceArgOrigin t -> do
+      -- The goal of the constraint that actually failed. This differs from the
+      -- type class constraint in the origin if the constraint was derived from
+      -- the constraints of another instance.
+      let failedGoal = unnormalise (contextDBLevel ctx) (goalExpr (instanceGoal constraint))
+      instanceArgOriginError freeEnv ctx t failedGoal candidates
 
 typeRestrictionError ::
   (Eq builtin, NormalisableBuiltin builtin) =>
@@ -448,24 +456,75 @@ instanceArgOriginError ::
   FreeCtx builtin ->
   ConstraintContext builtin ->
   InstanceArgOrigin builtin ->
+  Type builtin ->
   [FailedInstanceCandidate builtin] ->
   VehicleError
-instanceArgOriginError freeCtx ctx (ArgOrigin tcOp tcOpArgs tcOpType tc) candidates =
-  VehicleUserError
-    { provenance = Just $ provenanceOf ctx,
-      -- If the type class gives a specific explanation then the candidates
-      -- are omitted, as the explanation is more precise than they are.
-      problem = case typeClassExplanation of
-        Just explanation -> explanation
-        Nothing ->
-          genericExplanation
-            <> line
-            <> "It can only be used at the following types:"
-            <> line
-            <> indent 2 (vsep (fmap candidateOpType (zip [1 ..] candidates))),
-      fix = Nothing
-    }
+instanceArgOriginError freeCtx ctx (ArgOrigin tcOp tcOpArgs tcOpType tc derivation) failedGoal candidates =
+  case typeClassExplanation of
+    -- If the type class gives a specific explanation then it is used instead
+    -- of the generic one (in particular the candidates are omitted, as the
+    -- explanation is more precise than they are).
+    Just InstanceFailureExplanation {..} ->
+      VehicleUserError
+        { provenance = Just $ fromMaybe (provenanceOf ctx) explanationProvenance,
+          problem = explanationProblem,
+          fix = explanationFix
+        }
+    Nothing -> genericError
   where
+    genericError =
+      VehicleUserError
+        { provenance = Just $ provenanceOf ctx,
+          problem = case derivation of
+            [] ->
+              genericExplanation
+                <> line
+                <> "It can only be used at the following types:"
+                <> line
+                <> candidateList
+            -- If the failed constraint was required by one of the fields of a
+            -- record, then explain the failure in terms of that field.
+            RecordFieldDerivation recordIdent _ : _ -> do
+              let fieldPath = Text.intercalate "." (fmap derivedFromField derivation)
+              let fieldDoc = "field" <+> squotes (pretty fieldPath) <+> "of record" <+> squotes (pretty (nameOf recordIdent :: Name))
+              genericExplanation
+                <> line
+                <> "This is because it would also have to be used as something of type"
+                  <+> squotes failedAtType
+                  <+> "for"
+                  <+> fieldDoc
+                <> ", but it can only be used at the following types:"
+                <> line
+                <> candidateList,
+          fix = Nothing
+        }
+
+    namedCtx = toNamedBoundCtx (boundContextOf ctx)
+
+    normaliseExpr :: Expr builtin -> Expr builtin
+    normaliseExpr e =
+      fst $
+        runFreeContext freeCtx $
+          MetaSubstitution.deepForceWithUnsolvedMetas namedCtx (Unforced (boundContextToEnv (boundContextOf ctx)) e)
+
+    prettyExpr :: Expr builtin -> UnAnnDoc
+    prettyExpr e = prettyFriendly (WithContext e namedCtx)
+
+    -- The candidates that are instances generated for records are summarised
+    -- in a single entry, as there is one for every record in scope, and when
+    -- explaining the failure of a field it would otherwise suggest that the
+    -- type of the record is valid.
+    candidateList :: UnAnnDoc
+    candidateList = do
+      let isRecordCandidate (WithContext candidate _, _) = isJust (instanceRecordType freeCtx (candidateExpr candidate))
+      let (recordCandidates, otherCandidates) = partition isRecordCandidate candidates
+      let otherEntries = fmap candidateOpType (zip [1 ..] otherCandidates)
+      let recordEntry =
+            [ pretty (length otherCandidates + 1) <> "." <+> "any record, as long as it can be used at the types of the record's fields"
+              | not (null recordCandidates)
+            ]
+      indent 2 (vsep (otherEntries <> recordEntry))
+
     originExpr :: Doc a
     originExpr = squotes (prettyTypeClassConstraintOriginExpr ctx tcOp tcOpArgs)
 
@@ -477,6 +536,11 @@ instanceArgOriginError freeCtx ctx (ArgOrigin tcOp tcOpArgs tcOpType tc) candida
     -- that could not be satisfied.
     goalTypeArgs = (boundContextOf ctx, 0, typeClassArgsOf tc)
 
+    -- The type of the overloaded expression that the failed constraint
+    -- required, which differs from `usedAtType` if the constraint was derived.
+    failedAtType :: Doc a
+    failedAtType = calculateInstanceDisplayType freeCtx isCoercion tcOpType (boundContextOf ctx, 0, typeClassArgsOf failedGoal) opApplication
+
     genericExplanation :: UnAnnDoc
     genericExplanation =
       originExpr
@@ -484,21 +548,24 @@ instanceArgOriginError freeCtx ctx (ArgOrigin tcOp tcOpArgs tcOpType tc) candida
         <+> squotes usedAtType
         <> "."
 
-    -- An explanation specific to the type class, if the builtins provide one.
-    typeClassExplanation :: Maybe UnAnnDoc
+    -- An explanation specific to the type class of the failed constraint, if
+    -- the builtins provide one.
+    typeClassExplanation :: Maybe (InstanceFailureExplanation Void)
     typeClassExplanation = do
-      typeClass <- case tc of
+      typeClass <- case failedGoal of
         App (Builtin _ b) _ -> Just (Right b)
         App (FreeVar _ ident) _ -> Just (Left ident)
         _ -> Nothing
-      let namedCtx = toNamedBoundCtx (boundContextOf ctx)
-      let normalise e =
-            fst $
-              runFreeContext freeCtx $
-                MetaSubstitution.deepForceWithUnsolvedMetas namedCtx (Unforced (boundContextToEnv (boundContextOf ctx)) e)
-      let normArgs = fmap (fmap normalise) (typeClassArgsOf tc)
-      let prettyExpr e = prettyFriendly (WithContext e namedCtx)
-      explainInstanceFailure prettyExpr originExpr typeClass normArgs
+      let normaliseArgs goal = fmap (fmap normaliseExpr) (typeClassArgsOf goal)
+      explainInstanceFailure
+        InstanceFailure
+          { prettyFailureExpr = prettyExpr,
+            failedOpDoc = originExpr,
+            failedOpBinder = listToMaybe [binder | ExplicitArg _ (Lam _ binder _) <- tcOpArgs],
+            failedTypeClass = typeClass,
+            failedTypeClassArgs = normaliseArgs failedGoal,
+            failedRecordField = (\path -> (normaliseArgs tc, path)) <$> NonEmpty.nonEmpty (fmap derivedFromField derivation)
+          }
 
     usedAtType :: Doc a
     usedAtType = calculateInstanceDisplayType freeCtx isCoercion tcOpType goalTypeArgs opApplication
