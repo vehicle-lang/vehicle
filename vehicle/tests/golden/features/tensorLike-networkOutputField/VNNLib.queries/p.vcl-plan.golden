@@ -1,0 +1,238 @@
+{
+  "propertyPlan": {
+    "tag": "NonTrivial",
+    "contents": {
+      "tag": "Query",
+      "contents": {
+        "querySetVariables": {
+          "vehicleVariableCtx": [
+            "g₀[output]!1!1",
+            "g₀[output]!1!0",
+            "g₀[output]!1",
+            "g₀[output]!0!1",
+            "g₀[output]!0!0",
+            "g₀[output]!0",
+            "g₀[output]",
+            "g₀[input]!1",
+            "g₀[input]!0",
+            "g₀[input]",
+            "x!1",
+            "x!0",
+            "x"
+          ],
+          "userVariables": [
+            [
+              0,
+              {
+                "tag": "PlainTensor",
+                "contents": [
+                  [],
+                  [
+                    2
+                  ]
+                ]
+              }
+            ]
+          ]
+        },
+        "partitions": {
+          "unDisjunctAll": [
+            {
+              "partitionSteps": [
+                {
+                  "tag": "SolveEquality",
+                  "contents": [
+                    {
+                      "nestedTensorRep": {
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          [
+                            2
+                          ]
+                        ]
+                      },
+                      "nestedStartingVariable": 0
+                    },
+                    {
+                      "constantValue": {
+                        "tag": "ConstantTensor",
+                        "contents": [
+                          [
+                            2
+                          ],
+                          {
+                            "numerator": 0,
+                            "denominator": 1
+                          }
+                        ]
+                      },
+                      "coefficients": [
+                        [
+                          3,
+                          {
+                            "numerator": 1,
+                            "denominator": 1
+                          }
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "partitionQueries": {
+                "unDisjunctAll": [
+                  {
+                    "queryVariableMapping": {
+                      "g_Y[1, 1]": 12,
+                      "g_Y[1, 0]": 11,
+                      "g_Y[0, 1]": 9,
+                      "g_Y[0, 0]": 8,
+                      "g_X[1]": 5,
+                      "g_X[0]": 4
+                    },
+                    "querySteps": [
+                      {
+                        "tag": "ReconstructTensorVariable",
+                        "contents": [
+                          {
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
+                              "contents": [
+                                [],
+                                [
+                                  2
+                                ]
+                              ]
+                            },
+                            "nestedStartingVariable": 3
+                          },
+                          "AllDimensions"
+                        ]
+                      },
+                      {
+                        "tag": "ReconstructTensorVariable",
+                        "contents": [
+                          {
+                            "nestedTensorRep": {
+                              "tag": "RecordTensor",
+                              "contents": [
+                                {
+                                  "modulePath": "User",
+                                  "identifierName": "Pair"
+                                },
+                                [
+                                  [
+                                    "a",
+                                    {
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        [
+                                          2
+                                        ]
+                                      ]
+                                    }
+                                  ],
+                                  [
+                                    "b",
+                                    {
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        [
+                                          2
+                                        ]
+                                      ]
+                                    }
+                                  ]
+                                ]
+                              ]
+                            },
+                            "nestedStartingVariable": 6
+                          },
+                          "AllDimensions"
+                        ]
+                      }
+                    ],
+                    "queryAddress": {
+                      "tag": "QueryAddress",
+                      "queryID": 1,
+                      "property": {
+                        "tag": "PropertyAddress",
+                        "propertyName": "p",
+                        "propertyIndices": []
+                      }
+                    },
+                    "metaNetwork": [
+                      [
+                        "g",
+                        {
+                          "networkType": {
+                            "networkOutputType": {
+                              "tag": "UniModal",
+                              "contents": {
+                                "tag": "RecordTensor",
+                                "contents": [
+                                  {
+                                    "modulePath": "User",
+                                    "identifierName": "Pair"
+                                  },
+                                  [
+                                    [
+                                      "a",
+                                      {
+                                        "tag": "PlainTensor",
+                                        "contents": [
+                                          [],
+                                          [
+                                            2
+                                          ]
+                                        ]
+                                      }
+                                    ],
+                                    [
+                                      "b",
+                                      {
+                                        "tag": "PlainTensor",
+                                        "contents": [
+                                          [],
+                                          [
+                                            2
+                                          ]
+                                        ]
+                                      }
+                                    ]
+                                  ]
+                                ]
+                              }
+                            },
+                            "networkInputType": {
+                              "tag": "UniModal",
+                              "contents": {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
+                                    2
+                                  ]
+                                ]
+                              }
+                            }
+                          },
+                          "networkFilepath": "fake.onnx"
+                        },
+                        1
+                      ]
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "negated": true
+      }
+    }
+  }
+}

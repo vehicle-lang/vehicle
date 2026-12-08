@@ -4,9 +4,9 @@ import Control.Monad (forM)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Version (Version (..))
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (IOModality (..), NetworkType (networkInputType), networkOutputType)
+import Vehicle.Compile.Resource (NetworkType (..), modalityComponents)
 import Vehicle.Data.Bound (BoundedValue (..), Domain (..), LowerBound (..), UpperBound (..))
-import Vehicle.Data.Tensor (HasShape (..), TensorShape)
+import Vehicle.Data.Tensor (HasShape (..))
 import Vehicle.Verify.Core
 import Vehicle.Verify.QueryFormat.Core
 import Vehicle.Verify.QueryFormat.Interface
@@ -21,6 +21,7 @@ vnnlibQueryFormat =
     { queryFormatID = VNNLibQueries,
       supportsStrictInequalities = True,
       supportsMultipleNetworks = True,
+      supportsMultiModalNetworks = True,
       compileVariable = compileVNNLibVar,
       compileQuery = compileVNNLibQuery,
       queryOutputFormat = outputFormat
@@ -77,40 +78,31 @@ compileNetwork (name, info, apps) = do
   let compileFn = compileNetworkApp name (networkType info)
   vsep (fmap compileFn ([1 .. apps] :: [Int]))
 
--- | Compiles the declarations for a network query
+-- | Compiles the declarations for a network query. A multi-modal network
+-- has a declaration for each of its inputs and outputs, in the order in which
+-- the fields of the corresponding record are declared.
 compileNetworkApp :: Name -> NetworkType -> Int -> Doc a
 compileNetworkApp networkName networkType appIndex = do
   let equalToDoc
         | appIndex > 1 = "(equal-to" <+> compileNetworkName networkName 1 <> ")" <> line
         | otherwise = ""
   let networkVarName = compileNetworkName networkName appIndex
-  let networkInputDocs = case networkTensor networkName networkType appIndex Input of
-        (name, UniModal shape) -> compileNetworkInput name shape
-        (_name, MultiModal _shapes) -> error "MultiModal IO is unimplemented"
-
-  let networkOutputDocs = case networkTensor networkName networkType appIndex Output of
-        (name, UniModal shape) -> compileNetworkOutput name shape
-        (_name, MultiModal _shapes) -> error "MultiModal IO is unimplemented"
+  let compileTensors declaration io modality =
+        [ parens (declaration <+> compileNetworkVariableName networkName appIndex io fieldName <+> "real" <+> pretty (shapeOf rep))
+          | (fieldName, rep) <- modalityComponents modality
+        ]
+  let networkInputDocs = compileTensors "declare-input" Input (networkInputType networkType)
+  let networkOutputDocs = compileTensors "declare-output" Output (networkOutputType networkType)
 
   "(declare-network" <+> networkVarName
     <> line
     <> indent
       2
       ( equalToDoc
-          <> networkInputDocs
-          <> line
-          <> networkOutputDocs
+          <> vsep (networkInputDocs <> networkOutputDocs)
       )
     <> line
     <> ")"
-
--- | Generates the variable name and fetches the shape of the the input or output network tensor
-networkTensor :: Name -> NetworkType -> Int -> InputOrOutput -> (Name, IOModality TensorShape)
-networkTensor networkName networkType appIndex inputOrOutput = do
-  let name = layoutAsText $ compileNetworkVariableName networkName appIndex inputOrOutput
-  case inputOrOutput of
-    Input -> (name, shapeOf <$> networkInputType networkType)
-    Output -> (name, shapeOf <$> networkOutputType networkType)
 
 -- | Compile network name. Prefixes an index to all subsequent network applications
 compileNetworkName :: Name -> Int -> Doc a
@@ -118,23 +110,19 @@ compileNetworkName networkName appIndex
   | appIndex == 1 = pretty networkName
   | otherwise = pretty networkName <> "_" <> pretty appIndex
 
--- | Compile network variable name
-compileNetworkVariableName :: Name -> Int -> InputOrOutput -> Doc a
-compileNetworkVariableName networkName appIndex inputOrOutput =
-  compileNetworkName networkName appIndex <> "_" <> if inputOrOutput == Input then "X" else "Y"
-
--- | Compiles a network input
-compileNetworkInput :: Name -> TensorShape -> Doc a
-compileNetworkInput name shape = parens ("declare-input" <+> pretty name <+> "real" <+> pretty shape)
-
--- | Compile a network output
-compileNetworkOutput :: Name -> TensorShape -> Doc a
-compileNetworkOutput name shape = parens ("declare-output" <+> pretty name <+> "real" <+> pretty shape)
+-- | Compile the name of a network input or output tensor. If the network is
+-- multi-modal, the name includes the field the tensor represents.
+compileNetworkVariableName :: Name -> Int -> InputOrOutput -> Maybe Name -> Doc a
+compileNetworkVariableName networkName appIndex inputOrOutput fieldName =
+  compileNetworkName networkName appIndex
+    <> "_"
+    <> (if inputOrOutput == Input then "X" else "Y")
+    <> maybe "" (\field -> "_" <> pretty field) fieldName
 
 -- | Compiles an individual variable
 compileVNNLibVar :: CompileQueryVariable
 compileVNNLibVar QueryVariableInfo {..} = do
-  let networkVariableName = compileNetworkVariableName networkName networkAppIndex inputOrOutput
+  let networkVariableName = compileNetworkVariableName networkName networkAppIndex inputOrOutput ioFieldName
   let indicesDoc = if null parentVariableIndices then "" else pretty parentVariableIndices
   layoutAsText $ networkVariableName <> indicesDoc
 

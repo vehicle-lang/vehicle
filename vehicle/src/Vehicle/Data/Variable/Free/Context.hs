@@ -2,6 +2,7 @@ module Vehicle.Data.Variable.Free.Context
   ( module X,
     addDeclToContext,
     getRecordFields,
+    getInstanceRecordType,
     getRecordProvenance,
     getTensorisableRecordFields,
     getInstantiatedRecordFields,
@@ -35,14 +36,34 @@ addDeclToContext ::
 addDeclToContext = addDeclEntryToContext
 
 getRecordFields ::
-  (MonadFreeContext Builtin m) =>
+  (MonadFreeContext builtin m) =>
+  Proxy builtin ->
   Identifier ->
-  m (GenericRecordFields (Type Builtin))
-getRecordFields ident = do
-  decl <- getDeclEntry (Proxy @Builtin) ident
+  m (GenericRecordFields (Type builtin))
+getRecordFields proxy ident = do
+  decl <- getDeclEntry proxy ident
   case decl of
     DefRecord _ _ _ _ fields _ -> return fields
     _ -> developerError "Record declaration is not of expected format."
+
+-- | The record (if any) that an instance with the provided type is an
+-- instance for, e.g. `Point` for `{{HasQuantifier Real}} -> HasQuantifier Point`.
+-- The record is the head of the first explicit argument of the type class.
+getInstanceRecordType ::
+  forall builtin m.
+  (MonadFreeContext builtin m) =>
+  Type builtin ->
+  m (Maybe Identifier)
+getInstanceRecordType = \case
+  Pi _ _ body -> getInstanceRecordType body
+  App _ args
+    | arg : _ <- filter isExplicit (NonEmpty.toList args),
+      (FreeVar _ ident, _) <- toHead (argExpr arg) -> do
+        decl <- getDeclEntry (Proxy @builtin) ident
+        return $ case decl of
+          DefRecord {} -> Just ident
+          _ -> Nothing
+  _ -> return Nothing
 
 getTensorisableRecordFields ::
   (MonadFreeContext Builtin m) =>

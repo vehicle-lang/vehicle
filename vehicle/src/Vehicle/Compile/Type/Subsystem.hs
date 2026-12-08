@@ -83,7 +83,7 @@ decidabilityTypeCheck ::
   Prog Builtin ->
   m (Prog DecidabilityBuiltin)
 decidabilityTypeCheck prog = do
-  -- Quantifier instances (e.g. those generated for `@tensor` records) are
+  -- Quantifier instances (e.g. those generated for records) are
   -- not used as roots: by this point they have been inlined, and they cannot be
   -- typed in the decidability system as `HasQuantifier` fixes their result type
   -- to `Bool` whereas quantifiers over infinite domains are typed as `Prop`.

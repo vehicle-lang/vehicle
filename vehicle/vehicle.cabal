@@ -195,6 +195,7 @@ library
     Vehicle.Compile.Constants.TensorValue
     Vehicle.Compile.Constants.TensorValue.Core
     Vehicle.Compile.Dependency
+    Vehicle.Compile.EliminateRecords
     Vehicle.Compile.ExpandResources.Dataset.IDX
     Vehicle.Compile.FunctionaliseResources
     Vehicle.Compile.LiftIf
@@ -207,7 +208,6 @@ library
     Vehicle.Compile.Prelude.Utils
     Vehicle.Compile.Print.Warning
     Vehicle.Compile.Property
-    Vehicle.Compile.RecordQuantifier
     Vehicle.Compile.Scope.Core
     Vehicle.Compile.Scope.Generalise
     Vehicle.Compile.Scope.Records

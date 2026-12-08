@@ -398,7 +398,7 @@ compileExpr expr = do
     App fun args -> compileApp fun args
     Record _p _i fs -> do
       fs' <- traverse compileRecordField fs
-      return $ encloseSep (lbrace <> "|" <> space) (space <> "|" <> rbrace) (semi <> space) fs'
+      return $ annotateConstant [] $ encloseSep (lbrace <> "|" <> space) (space <> "|" <> rbrace) (semi <> space) fs'
     RecordProj _p _t r field ->
       compileNotationAndArgs [] NotAssociative Nothing ("$0.(" <> nameOf field <> ")") (Just $ nameOf field) [explicit r]
   logExit result

@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 31, Columns 1-14: Cannot compile property 'scorePositive' to Marabou query format because it uses the network 'f' which has multiple inputs or outputs (i.e. its input or output type is a record that is not annotated with @tensor), and Marabou query format does not support such networks.
+Fix: use a verifier that accepts queries in the VNN-LIB format.

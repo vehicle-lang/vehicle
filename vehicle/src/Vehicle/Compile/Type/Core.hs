@@ -137,7 +137,28 @@ data InstanceArgOrigin builtin = ArgOrigin
   { checkedInstanceOp :: Expr builtin,
     checkedInstanceOpArgs :: [Arg builtin],
     checkedInstanceOpType :: Type builtin,
-    checkedInstanceType :: Type builtin
+    checkedInstanceType :: Type builtin,
+    -- | If the constraint was derived from the constraints of the instance
+    -- used to solve `checkedInstanceType`, then the record fields that led
+    -- to it, outermost first. See `RecordFieldDerivation`.
+    checkedInstanceDerivation :: [RecordFieldDerivation]
+  }
+  deriving stock (Show)
+
+-- | Records that an instance constraint was derived from a constraint on a
+-- field of a record. The instances generated for records (e.g. comparisons
+-- and quantifiers) require an instance for each of the record's fields, and
+-- name the instance argument after the field. For example solving
+-- `HasQuantifier Point` via the instance:
+--
+--    recordPointHasQuantifier : {{HasQuantifier Real}} -> {{HasQuantifier Real}} -> HasQuantifier Point
+--
+-- derives a constraint `HasQuantifier Real` for each of the fields `x` and
+-- `y` of `Point`. This allows errors to refer to the field that caused the
+-- failure.
+data RecordFieldDerivation = RecordFieldDerivation
+  { derivedFromRecord :: Identifier,
+    derivedFromField :: Name
   }
   deriving stock (Show)
 

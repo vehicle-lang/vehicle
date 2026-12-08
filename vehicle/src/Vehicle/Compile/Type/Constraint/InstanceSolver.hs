@@ -4,6 +4,9 @@ module Vehicle.Compile.Type.Constraint.InstanceSolver
   )
 where
 
+import Control.Monad (guard)
+import Control.Monad.Trans (lift)
+import Control.Monad.Trans.Maybe (MaybeT (..))
 import Data.Either (partitionEithers)
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Error
@@ -19,7 +22,7 @@ import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin)
 import Vehicle.Data.Code.ForcedValue (GenericThunk (..), ThunkWithMetas, boundContextToEnv)
 import Vehicle.Data.Variable.Bound.Context.Generic
 import Vehicle.Data.Variable.Bound.Level (dbLevelToIndex)
-import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..))
+import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..), getInstanceRecordType, getRecordFields)
 
 --------------------------------------------------------------------------------
 -- Public interface
@@ -254,17 +257,47 @@ instantiateCandidateTelescope goalCtxExtension (constraintCtx, constraintOrigin)
   let WithContext InstanceCandidate {..} candidateCtx = candidate
   logCompilerSection MaxDetail "instantiating candidate telescope" $ do
     let initialCtx = goalCtxExtension ++ candidateCtx
-    let createInstance relevance typ = do
-          let newInfo = (setConstraintBoundCtx constraintCtx initialCtx, constraintOrigin)
+    let createInstance binder = do
+          maybeDerivation <- findRecordFieldDerivation candidateExpr binder
+          let derivedOrigin = maybe constraintOrigin (`addRecordFieldDerivation` constraintOrigin) maybeDerivation
+          let newInfo = (setConstraintBoundCtx constraintCtx initialCtx, derivedOrigin)
           -- WARNING massive hack should be traversing the normalised type here.
-          let normBinderType = Unforced (boundContextToEnv initialCtx) typ
-          (expr, constraint) <- createDerivedInstanceConstraint newInfo relevance normBinderType
+          let normBinderType = Unforced (boundContextToEnv initialCtx) (typeOf binder)
+          (expr, constraint) <- createDerivedInstanceConstraint newInfo (relevanceOf binder) normBinderType
           addInstanceConstraints [constraint]
           return expr
 
     (candidateBody, candidateSol, _args) <- instantiateTelescope InstanceTelescope createInstance initialCtx (candidateExpr, candidateSolution)
     let normCandidateBody = Unforced (boundContextToEnv initialCtx) candidateBody
     return (normCandidateBody, candidateSol)
+
+-- | Finds the field of the record that the candidate is an instance for, if
+-- any, that the provided instance argument of the candidate corresponds to
+-- (see `RecordFieldDerivation`).
+findRecordFieldDerivation ::
+  forall builtin m.
+  (MonadInstance builtin m) =>
+  Type builtin ->
+  Binder builtin ->
+  m (Maybe RecordFieldDerivation)
+findRecordFieldDerivation candidateType binder = runMaybeT $ do
+  fieldName <- MaybeT $ return $ nameOf binder
+  recordIdent <- MaybeT $ getInstanceRecordType candidateType
+  fields <- lift $ getRecordFields (Proxy @builtin) recordIdent
+  guard (fieldName `elem` fmap (nameOf . fst) fields)
+  return $ RecordFieldDerivation recordIdent fieldName
+
+-- | Records in the origin of a constraint that it was derived from a field of
+-- a record.
+addRecordFieldDerivation ::
+  RecordFieldDerivation ->
+  InstanceConstraintOrigin builtin ->
+  InstanceConstraintOrigin builtin
+addRecordFieldDerivation derivation = \case
+  InstanceArgOrigin argOrigin -> do
+    let newDerivation = checkedInstanceDerivation argOrigin <> [derivation]
+    InstanceArgOrigin $ argOrigin {checkedInstanceDerivation = newDerivation}
+  origin -> origin
 
 {-
 -- | Sees if one of the candidates is provably less general than all the

@@ -24,7 +24,6 @@ module Vehicle.Compile.Error
     MonadBackend,
     BlockingReason (..),
     Diagnosis (..),
-    unsupportedTensorLikeQuantifier,
   )
 where
 
@@ -37,10 +36,9 @@ import Data.Set (Set)
 import Data.Text (Text)
 import Data.Void (Void)
 import GHC.Generics (Generic)
-import GHC.Stack (HasCallStack)
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (NetworkIOType, NetworkName)
+import Vehicle.Compile.Resource (IOModality, NetworkBaseType, NetworkName, TensorRepresentation)
 import Vehicle.Compile.Type.Core
 import Vehicle.Data.Bound (UnboundedIndices)
 import Vehicle.Data.Builtin.Interface.Print
@@ -169,10 +167,11 @@ deriving stock instance Show FrontendError
 data UnboundedNetworkInput = UnboundedNetworkInput
   { -- | The network being applied.
     unboundedNetworkName :: NetworkName,
-    -- | The type of the network's input.
-    unboundedInputType :: NetworkIOType,
-    -- | The input to the network.
-    unboundedInputValue :: Thunk Builtin,
+    -- | The representation and value of each of the inputs of the network.
+    unboundedInput :: IOModality (TensorRepresentation NetworkBaseType, Thunk Builtin),
+    -- | If the network is multi-modal, the field of the input that is
+    -- unbounded. The unbounded indices are relative to this field.
+    unboundedInputField :: Maybe Name,
     -- | The parts of the input that are missing lower and/or upper bounds.
     unboundedIndices :: UnboundedIndices
   }
@@ -209,7 +208,8 @@ data BackendError
   | UnsupportedAlternatingQuantifiers QueryFormatID DeclProvenance (Diagnosis (Quantifier, Provenance, PolarityProvenance))
   | DuplicateQuantifierNames DeclProvenance Name
   | UnsupportedNonLinearConstraint QueryFormatID DeclProvenance (Diagnosis NonLinearityProof)
-  | UnsupportedMultipleNetworkApplications QueryFormatID DeclProvenance CompleteNamedBoundCtx [(NetworkName, Thunk Builtin)]
+  | UnsupportedMultipleNetworkApplications QueryFormatID DeclProvenance CompleteNamedBoundCtx [(NetworkName, IOModality (Thunk Builtin))]
+  | UnsupportedMultiModalNetwork QueryFormatID DeclProvenance NetworkName
   | VariableSizeTensorQuantification DeclProvenance NamedBoundCtx (UnforcedBinder Builtin) (UnforcedType Builtin)
   | MultiPropertyTraveralError DeclProvenance MultiPropertyTraveralError
   | -- | The set of networks is all the networks applied in the query.
@@ -279,7 +279,3 @@ instance ToJSON (VehicleUserError UnAnnDoc) where
           problem = layoutAsText problem,
           fix = fmap layoutAsText fix
         }
-
--- developer error for unsupported tensorLike quantification
-unsupportedTensorLikeQuantifier :: forall b. (HasCallStack) => b
-unsupportedTensorLikeQuantifier = developerError "Quantification over TensorLikes is unsupported."

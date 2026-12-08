@@ -7,6 +7,7 @@ where
 import Control.Monad (void)
 import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.RWS (MonadReader, ask)
+import Vehicle.Compile.EliminateRecords (eliminateRecordQuantifier)
 import Vehicle.Compile.Error
 import Vehicle.Compile.LiftIf (unfoldIf)
 import Vehicle.Compile.LowerNot (lowerNot, negateQuantifierBody)
@@ -14,7 +15,6 @@ import Vehicle.Compile.Normalise.Builtin (elimImplies)
 import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.RecordQuantifier (eliminateRecordQuantifier)
 import Vehicle.Compile.Unblock (noUnblocking, unblockBoolExpr)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard hiding (And)

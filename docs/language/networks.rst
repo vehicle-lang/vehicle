@@ -33,44 +33,42 @@ compile time via the ``--network`` command line option.
 For example, you can provide a concrete implementation ``path/to/network/network.onnx``
 for ``myNetwork`` by passing ``--network myNetwork:path/to/network/network.onnx``.
 
-Supported formats
------------------
+Multiple inputs and outputs
+---------------------------
 
-At the moment only the `ONNX <https://onnx.ai/>`_ format is supported by Vehicle.
-There are various libraries to convert trained models to the ONNX format:
-
-- Converting from `Tensorflow <https://onnxruntime.ai/docs/tutorials/tf-get-started.html>`_
-- Converting from `PyTorch <https://pytorch.org/tutorials/advanced/super_resolution_with_onnxruntime.html>`_
-
-If you would be interested in other formats being supported, please get in touch.
-
-Limitations
------------
-
-Multiple input/outputs
-~~~~~~~~~~~~~~~~~~~~~~
-
-At the moment Vehicle supports networks with a single input and output node.
-Therefore all declarations annoated with ``@network`` must have a type of the
-form ``Tensor Real dims1 -> Tensor Real dims2`` where ``dims1`` and ``dims2``
-are a non-empty list of constants.
-
-Although we are aware that common network representations such as ONNX,
-Tensorflow, and Pytorch can have multiple input and output nodes,
-these are not currently supported by Vehicle.
-
-This is a matter of implementation rather than a fundamental limitation.
-Please get in touch if you would be interested in this functionality
-being added to Vehicle.
-
-Boolean networks
-~~~~~~~~~~~~~~~~
-
-The following are not currently allowed:
+Networks with multiple inputs or outputs are declared by using a record
+with one field for each of the inputs or outputs.
+Each field must be either a tensor or a record annotated with ``@tensor``.
+For example, the following declares a network that takes both an image and
+some metadata about the image, and returns both a score and a classification:
 
 .. code-block:: agda
 
-   -- Reason: boolean inputs are not current allowed
-   -- Justification: lack of support for solvers or training methods
+   @tensor
+   record Metadata where
+     { brightness : Real
+     , contrast   : Real
+     }
+
+   record Input where
+     { image : Tensor Real [28, 28]
+     , meta  : Metadata
+     }
+
+   record Output where
+     { score  : Real
+     , labels : Tensor Real [10]
+     }
+
    @network
-   myNetwork : Tensor Bool [4] -> Tensor Real [1]
+   myNetwork : Input -> Output
+
+The fields of the record are matched up with the inputs or outputs of the
+network implementation **in the order in which the fields are declared**,
+and not by name. For example, in the network above, ``image`` must be the first
+input of the network and ``meta`` must be the second input.
+Vehicle does not currently check this, so it is the responsibility of the user
+to ensure that the order of the fields matches the network implementation.
+
+Note that a record annotated with ``@tensor`` is treated as a single input (or output) of the
+network, rather than one per field.
