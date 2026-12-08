@@ -21,12 +21,6 @@
     "produces": ["DL2Loss.vcl"]
   },
   {
-    "name": "TestVerify",
-    "run": "vehicle verify -s spec.vcl -v testVerifier --network f:fake.onnx --property underConstrainedVars --solver-args='sat 'f_X[0]=10,f_Y[0]=3.0''",
-    "needs": ["spec.vcl", "fake.onnx", "../../../testVerifier"],
-    "external": ["TestVerifier"]
-  },
-  {
     "name": "Agda",
     "run": "vehicle compile itp -s spec.vcl -t Agda -o Agda.agda",
     "needs": ["spec.vcl"],

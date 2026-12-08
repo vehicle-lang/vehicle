@@ -1,8 +1,6 @@
 """
 The `vehicle verify` command, which verifies a specification using the
-Python implementation, and reports its progress as text in the same way as
-`Vehicle.Verify.Specification.Execute.Reporting` in the Haskell
-implementation.
+Python implementation, and reports its progress as text.
 
 It is run by `vehicle_lang.__main__`, and all other commands by the Haskell
 implementation.

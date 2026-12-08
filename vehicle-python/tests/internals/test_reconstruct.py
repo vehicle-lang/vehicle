@@ -1,9 +1,6 @@
 """
 Tests for reconstructing the values of the user variables from a solver's
 satisfying assignment.
-
-The reconstruction was also compared against the Haskell implementation on
-the golden specifications, by giving both the same assignments.
 """
 
 from fractions import Fraction
@@ -152,8 +149,34 @@ p = exists x y . x < 2 and y < 3 and x >= 1 and y >= 2 and f [x + y] ! 0 >= 0
     assert isinstance(x, DenseTensor) and isinstance(y, DenseTensor)
     [xv], [yv] = x.values, y.values
     assert 1 <= xv < 2 and 2 <= yv < 3 and xv + yv == 4
-    # The values chosen by the Haskell implementation for this assignment.
     assert (xv, yv) == (Fraction(3, 2), Fraction(5, 2))
+
+
+def test_fourier_motzkin_tensor(tmp_path: Path) -> None:
+    spec = """\
+@network
+f : Tensor Real [1] -> Tensor Real [1]
+
+@property
+p : Bool
+p = exists (x : Tensor Real [5]) .
+  (forall i . 0 < x ! i < 10) and
+  x ! 3 >= 2 and
+  x ! 2 + x ! 3 >= 1 and
+  x ! 1 - 2 * (x ! 3) >= 2.5 and
+  f [ x ! 0 + x ! 1 ] ! 0 >= 2
+"""
+    cache = _compile(tmp_path, spec)
+    solver = AssigningSolver({"f_X[0]": 10, "f_Y[0]": 3})
+    witness = _property_witness(list(execute_verification(cache, solver)), "p")
+    values = (
+        Fraction(7, 8),
+        Fraction(73, 8),
+        Fraction(5),
+        Fraction(23, 8),
+        Fraction(5),
+    )
+    assert witness == {"x": DenseTensor((5,), values)}
 
 
 def test_record(tmp_path: Path) -> None:

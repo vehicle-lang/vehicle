@@ -1,8 +1,6 @@
 """
 Runs queries through solvers that implement the VNN-LIB 2 solver interface,
-using `vnnlib.solver.Solver`, and interprets their responses, mirroring
-`invokeSolver` in `Vehicle.Verify.Specification.Execute` and the parser in
-`Vehicle.Verify.Solver.VNNLIB` in the Haskell implementation.
+using `vnnlib.solver.Solver`, and interprets their responses.
 """
 
 import itertools

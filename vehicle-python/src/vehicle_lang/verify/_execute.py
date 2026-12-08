@@ -1,7 +1,6 @@
 """
 Verifies the properties in a verification cache by running their queries
-through a solver, reporting progress as it goes, mirroring
-`Vehicle.Verify.Specification.Execute` in the Haskell implementation.
+through a solver, reporting progress as it goes.
 
 Each property is verified by evaluating its boolean structure lazily, from
 left to right, skipping the parts whose value cannot change the result. The
@@ -155,7 +154,7 @@ def _verify_property(
             # the witness is a counterexample.
             witness = result.outcome.witness
     except _PropertyErrored:
-        # As in the Haskell implementation, the `QueryError` event takes the
+        # The `QueryError` event takes the
         # place of the `PropertyFinish` event, and the property is recorded
         # as not verified.
         _write_property_result(cache, address, False)

@@ -1,7 +1,7 @@
 """
 Prepares and runs the verification of a specification: finds the solver,
 compiles the specification to queries if needed, and runs the queries in a
-worker process, mirroring `Vehicle.Verify` in the Haskell implementation.
+worker process.
 """
 
 import shutil

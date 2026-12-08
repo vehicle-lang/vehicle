@@ -1,9 +1,7 @@
 """
 Reconstructs the values of the variables in a specification (the user
 variables) from the values that a solver assigned to the variables of a query
-(the inputs and outputs of the networks), mirroring
-`Vehicle.Backend.Solver.UserVariableElimination.VariableReconstruction` in the
-Haskell implementation.
+(the inputs and outputs of the networks).
 
 During compilation the user variables are eliminated one at a time, and each
 elimination is recorded in the plan as a `CompilationStep`. The values of the
@@ -230,7 +228,6 @@ def _solve_equality(
 
 
 def _combine_relations(r1: str, r2: str) -> str:
-    # As in `combineInequalityRelations` in the Haskell implementation.
     return "Strict" if "Strict" in (r1, r2) else "NonStrict"
 
 
@@ -238,8 +235,7 @@ def _solve_inequalities(
     assignment: _Assignment, variable: SliceVariable, bounds: SliceBounds
 ) -> Iterable[Tuple[SliceVariable, DenseTensor]]:
     """
-    The variable takes a value that lies within its bounds, chosen as in
-    `reconstructFourierMotzkinVariableValue` in the Haskell implementation.
+    The variable takes a value that lies within its boundsn.
     """
     lower: Optional[Tuple[str, DenseTensor]] = None
     for lower_bound in bounds.lowerBounds:

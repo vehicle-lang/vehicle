@@ -7,7 +7,6 @@ module Vehicle.Verify.Specification
     MultiProperty (..),
     multiPropertyAddresses,
     Specification (..),
-    specificationPropertyNames,
     SpecificationCacheIndex (..),
     PropertyVerificationPlan (..),
     PropertyPlan,
@@ -15,7 +14,6 @@ module Vehicle.Verify.Specification
     QuerySetVariables (..),
     PartitionPlan (..),
     QueryPlan (..),
-    propertyPlanSize,
     CompilationStep (..),
     ReconstructionDepth (..),
   )
@@ -114,9 +112,6 @@ newtype Specification property
   deriving stock (Show, Generic, Functor)
   deriving anyclass (ToJSON, FromJSON)
 
-specificationPropertyNames :: Specification a -> [PropertyName]
-specificationPropertyNames (Specification properties) = fmap fst properties
-
 --------------------------------------------------------------------------------
 -- Verification plans
 
@@ -207,9 +202,3 @@ instance ToJSON QueryPlan where
   toJSON = genericToJSON jsonOptions
 
 -- | The number of queries in the property.
-propertyPlanSize :: PropertyPlan -> Int
-propertyPlanSize = \case
-  Trivial {} -> 0
-  NonTrivial p -> sum (fmap querySetPlanSize p)
-  where
-    querySetPlanSize QuerySetPlan {..} = sum (fmap (length . partitionQueries) partitions)

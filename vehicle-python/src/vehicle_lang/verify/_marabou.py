@@ -1,7 +1,6 @@
 """
 Runs queries through the Marabou solver, which predates the VNN-LIB 2 solver
-interface, mirroring `Vehicle.Verify.Solver.Marabou` in the Haskell
-implementation.
+interface.
 
 Support for Marabou is deprecated, and is kept apart so that it can be removed
 by deleting this module, its tests, and its use in `_verify.make_solver`.

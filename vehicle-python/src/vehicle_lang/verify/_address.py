@@ -21,8 +21,7 @@ class PropertyAddress:
     The address of a single boolean property in a specification.
 
     Properties declared over tensors (e.g. via `foreach`) give rise to many
-    individual properties, which are distinguished by their indices. As in the
-    Haskell implementation, the indices are stored innermost first.
+    individual properties, which are distinguished by their indices.
     """
 
     propertyName: str
