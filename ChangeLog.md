@@ -24,6 +24,24 @@ r : Bool
 r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
 ```
 
+* Rational literals can now be written in scientific notation, e.g. `1e-3`. Previously `1e-3` was silently parsed as `1 e - 3`.
+
+* Record literals can now be passed directly as function arguments without surrounding
+  parentheses, e.g. `f { x = a, y = b }`.
+
+* Record accesses can now be passed directly as function arguments, e.g. `f p.x p.y` now means `f (p.x) (p.y)`.
+
+* `let`, `if`, lambdas and quantifiers can now be used without brackets as the last operand of any operator and in the branches of an `if`, e.g. `1 + if c then 1 else 2`, `p and let y = 2 in y > 0` and `not exists x . x > 0`.
+
+* The `.` after the variables of a quantifier may now be immediately followed by the body, e.g. `forall (x : Real).x > 0` and `forall x .x > 0` previously failed to parse.
+
+* The precedence of several operators has changed to match common conventions. **Some existing specifications without brackets may change meaning**, so we recommend checking any that use these operators:
+  - `and` now binds tighter than `or`, so `a and b or c` means `(a and b) or c` (previously `a and (b or c)`).
+  - `not` now binds looser than function application, `!` and comparisons, but tighter than `and` and `or`, so `not f x` means `not (f x)`, `not xs ! 0` means `not (xs ! 0)` and `not x > 0` means `not (x > 0)`.
+  - `::` now binds tighter than comparisons, so `x :: xs == ys` means `(x :: xs) == ys`.
+  - `^` is now right associative, so `2 ^ 3 ^ 2` means `2 ^ (3 ^ 2)`, and the exponent may be negated, e.g. `x ^ -1`.
+  - Negation now binds looser than `^`, so `- x ^ 2` means `- (x ^ 2)`.
+
 ### Type-checker
 
 * Type-checker now produces multiple error messages instead of one-at-a-time.

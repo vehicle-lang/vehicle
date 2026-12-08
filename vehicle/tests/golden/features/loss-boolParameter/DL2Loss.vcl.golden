@@ -3,7 +3,7 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \dims
 
 @property;
 conjunction : (Tensor Real -> Tensor Real) -> Tensor Bool -> Tensor Real;
-conjunction f strict = DL2Loss.pointwiseNegation [] (search [] 0.0 1.0 (\x -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseGreaterEqualThan [] (f [x] ! 0) 0.5) strict (DL2Loss.trueElement))))
+conjunction f strict = DL2Loss.pointwiseNegation [] (search [] 0.0 1.0 (\x -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseGreaterEqualThan [] (f [x] ! 0) 0.5) strict DL2Loss.trueElement)))
 
 @property;
 condition : (Tensor Real -> Tensor Real) -> Tensor Bool -> Tensor Real;

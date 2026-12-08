@@ -9,7 +9,7 @@ comment "{-" "-}";
 position token UnitLit  {"()"};
 position token Boolean  ({"True"} | {"False"});
 position token Natural  (digit+);
-position token Rational (digit+ '.' digit+);
+position token Rational ((digit+ '.' digit+ (('e') '-'? digit+)?) | (digit+ ('e') '-'? digit+));
 position token Infinity {"infinity"};
 
 position token TokAnnotation ({"@"}
@@ -183,18 +183,21 @@ separator NameBinder "";
 -- (and `{x ...` from a record) with one token of lookahead. Instead they are
 -- parsed as an `Ann` inside the binder and converted to a named binder during
 -- desugaring. `BasicTypeBinder` is kept as an internal rule for the printer.
-ExplicitTypeBinder.     TypeBinder ::= Expr14;
+ExplicitTypeBinder.     TypeBinder ::= Expr16;
 ExplicitTypeBinderMods. TypeBinder ::= "(" Modality [Modality] Expr ")";
 ImplicitTypeBinder.     TypeBinder ::= "{" Expr "}";
 ImplicitTypeBinderMods. TypeBinder ::= "{" Modality [Modality] Expr "}";
 InstanceTypeBinder.     TypeBinder ::= "{{" [Modality] Expr "}}";
 internal BasicTypeBinder. TypeBinder ::= BasicBinder;
 
--- * Arguments6
+-- * Arguments
 
+-- Explicit arguments may be atoms or record accesses, so that `f x.y` is
+-- parsed as `f (x.y)`.
 ExplicitArg.     Arg ::= Expr17;
 ExplicitArgMods. Arg ::= "(" Modality [Modality] Expr17 ")";
-ImplicitArg.     Arg ::= "{" [Modality] Expr1 "}";
+ImplicitArg.     Arg ::= "{" Expr1 "}";
+ImplicitArgMods. Arg ::= "{" Modality [Modality] Expr1 "}";
 InstanceArg.     Arg ::= "{{" [Modality] Expr1 "}}";
 
 -- * Individual let declarations
@@ -231,174 +234,229 @@ InfLiteral.   Lit ::= Infinity;
 --   See https://github.com/BNFC/bnfc/issues/372 for why tokens
 --   aren't used for `let` and `in`.
 
+-- The precedence levels, from loosest to tightest, are:
+--
+--   * `Expr`   : type annotations `e : t`
+--   * `Expr2`  : `let`, lambdas and quantifiers
+--   * `Expr4`  : `if`
+--   * `Expr5`  : `=>` (right associative)
+--   * `Expr6`  : `or` (right associative)
+--   * `Expr7`  : `and` (right associative)
+--   * `Expr8`  : `not`
+--   * `Expr9`  : comparisons (chained, desugared into conjunctions)
+--   * `Expr10` : `::` (right associative)
+--   * `Expr11` : `+`, `-` (left associative)
+--   * `Expr12` : `*`, `/` (left associative)
+--   * `Expr13` : unary `-`
+--   * `Expr14` : `^` (right associative) and function types `->`
+--   * `Expr15` : `!` (left associative)
+--   * `Expr16` : application
+--   * `Expr17` : record access `e.field`
+--   * `Expr18` : atoms
+
 -- Kinds.
-Type.    Expr17 ::= TokType;
+Type.    Expr18 ::= TokType;
 
 -- Core structure.
+--
+-- The rules for `let`, lambdas, quantifiers and `if` below are `internal`, i.e.
+-- they are not used by the parser but give the precedence used by the printer
+-- when deciding where brackets are needed. They are instead parsed as "open
+-- expressions" (see below).
 Ann.       Expr   ::= Expr2 TokElemOf Expr1;
-Let.       Expr2  ::= TokLet [LetDecl] "in" Expr2;
-Lam.       Expr2  ::= TokLambda [NameBinder] TokArrow Expr2;
-Fun.       Expr12 ::= TypeBinder TokArrow Expr12;
-App.       Expr14 ::= Expr14 Arg;
-Record.    Expr11 ::= "{" [RecordFieldAssign] "}";
-RecordAcc. Expr16 ::= Expr16 FieldAccess;
-Var.       Expr17 ::= Name;
-Literal.   Expr17 ::= Lit;
-Hole.      Expr17 ::= HoleToken;
+internal Let.       Expr2  ::= TokLet [LetDecl] "in" Expr2;
+internal Lam.       Expr2  ::= TokLambda [NameBinder] TokArrow Expr2;
+Fun.       Expr14 ::= TypeBinder TokArrow Expr14;
+App.       Expr16 ::= Expr16 Arg;
+Record.    Expr18 ::= "{" [RecordFieldAssign] "}";
+RecordAcc. Expr17 ::= Expr17 FieldAccess;
+Var.       Expr18 ::= Name;
+Literal.   Expr18 ::= Lit;
+Hole.      Expr18 ::= HoleToken;
 
 -- Quantification
-Foreach.   Expr2 ::= TokForeach [NameBinder] "." Expr2;
-Forall.    Expr2 ::= TokForall [NameBinder] "." Expr2;
-Exists.    Expr2 ::= TokExists [NameBinder] "." Expr2;
-ForallIn.  Expr2 ::= TokForall NameBinder "in" Expr3 "." Expr2;
-ExistsIn.  Expr2 ::= TokExists NameBinder "in" Expr3 "." Expr2;
-
--- Numeric expressions.
-Add. Expr9  ::= Expr9  TokAdd Expr10;
-Sub. Expr9  ::= Expr9  TokSub Expr10;
-Mul. Expr10 ::= Expr10 TokMul Expr11;
-Div. Expr10 ::= Expr10 TokDiv Expr11;
-Pow. Expr11 ::= Expr11 TokPow Expr12;
-Neg. Expr12 ::= TokSub Expr12;
+internal Foreach.   Expr2 ::= TokForeach [NameBinder] "." Expr2;
+internal Forall.    Expr2 ::= TokForall [NameBinder] "." Expr2;
+internal Exists.    Expr2 ::= TokExists [NameBinder] "." Expr2;
+internal ForallIn.  Expr2 ::= TokForall NameBinder "in" Expr3 "." Expr2;
+internal ExistsIn.  Expr2 ::= TokExists NameBinder "in" Expr3 "." Expr2;
 
 -- Boolean expressions.
-If.      Expr4  ::= TokIf Expr4 TokThen Expr4 TokElse Expr2;
+-- The condition and `then` branch are delimited by keywords and so may be
+-- arbitrary expressions.
+internal If.      Expr4  ::= TokIf Expr TokThen Expr TokElse Expr2;
 Impl.    Expr5  ::= Expr6 TokImpl Expr5;
+Or.      Expr6  ::= Expr7 TokOr  Expr6;
 And.     Expr7  ::= Expr8 TokAnd Expr7;
-Or.      Expr7  ::= Expr8 TokOr  Expr7;
-Not.     Expr15 ::= TokNot Expr15;
-Eq.      Expr8  ::= Expr8 TokEq Expr9;
-Ne.      Expr8  ::= Expr8 TokNe Expr9;
-Le.      Expr8  ::= Expr8 TokLe Expr9;
-Lt.      Expr8  ::= Expr8 TokLt Expr9;
-Ge.      Expr8  ::= Expr8 TokGe Expr9;
-Gt.      Expr8  ::= Expr8 TokGt Expr9;
-EqPoint. Expr8  ::= Expr8 TokEqPoint Expr9;
-NePoint. Expr8  ::= Expr8 TokNePoint Expr9;
-LePoint. Expr8  ::= Expr8 TokLePoint Expr9;
-LtPoint. Expr8  ::= Expr8 TokLtPoint Expr9;
-GePoint. Expr8  ::= Expr8 TokGePoint Expr9;
-GtPoint. Expr8  ::= Expr8 TokGtPoint Expr9;
+Not.     Expr8  ::= TokNot Expr8;
+Eq.      Expr9  ::= Expr9 TokEq Expr10;
+Ne.      Expr9  ::= Expr9 TokNe Expr10;
+Le.      Expr9  ::= Expr9 TokLe Expr10;
+Lt.      Expr9  ::= Expr9 TokLt Expr10;
+Ge.      Expr9  ::= Expr9 TokGe Expr10;
+Gt.      Expr9  ::= Expr9 TokGt Expr10;
+EqPoint. Expr9  ::= Expr9 TokEqPoint Expr10;
+NePoint. Expr9  ::= Expr9 TokNePoint Expr10;
+LePoint. Expr9  ::= Expr9 TokLePoint Expr10;
+LtPoint. Expr9  ::= Expr9 TokLtPoint Expr10;
+GePoint. Expr9  ::= Expr9 TokGePoint Expr10;
+GtPoint. Expr9  ::= Expr9 TokGtPoint Expr10;
 
--- Quantifiers and `if` have very low precedence, so ordinarily they would
--- have to be bracketed when used as the right-hand operand of a boolean
--- connective, e.g. `p and (exists x . q)` or `p => (if c then q else r)`.
--- To allow these brackets to be omitted, there is a separate "open spine" of
--- `=>`, `and` and `or` chains whose final right-hand operand is an `Expr18`.
--- `Expr18` contains only the quantifiers and `if`. As with lambdas in Haskell,
--- the body of the quantifier (or the `else` branch of the `if`) extends as
--- far to the right as possible.
+-- Container expressions.
+Cons.       Expr10 ::= Expr11 TokCons Expr10;
+At.         Expr15 ::= Expr15 TokAt Expr16;
+VecLiteral. Expr18 ::= TokSeqOpen [Expr] TokSeqClose;
+
+-- Numeric expressions.
+Add. Expr11 ::= Expr11 TokAdd Expr12;
+Sub. Expr11 ::= Expr11 TokSub Expr12;
+Mul. Expr12 ::= Expr12 TokMul Expr13;
+Div. Expr12 ::= Expr12 TokDiv Expr13;
+Neg. Expr13 ::= TokSub Expr13;
+-- The exponent may be negated, e.g. `x ^ -1`.
+Pow. Expr14 ::= Expr15 TokPow Expr13;
+
+-- Open expressions
 --
---   * `Expr19` is an open `=>` chain (or an open `and`/`or` chain).
---   * `Expr20` is an open `and`/`or` chain.
+-- Quantifiers, `let`, lambdas and `if` have very low precedence, so
+-- ordinarily they would have to be bracketed when used as the right-hand
+-- operand of an operator, e.g. `p and (exists x . q)` or
+-- `1 + (if c then 1 else 2)`. To allow these brackets to be omitted, they are
+-- parsed via a separate "open spine" of expressions that end in such an "open"
+-- expression. As with lambdas in Haskell, the body of the open expression
+-- extends as far to the right as possible.
+--
+-- `Expr19` to `Expr27` mirror the operator levels `Expr5` to `Expr13`
+-- respectively, but their final right-hand operand is always an open
+-- expression. `Expr28` contains the open expressions themselves, so a bare
+-- open expression is parsed as an `Expr28` via the coercions down the spine.
 --
 -- The open spine is only included in the grammar at `Expr4` and is
 -- deliberately not part of the coercion chain. This ensures that the left
--- operands of `=>` (`Expr6`) and `::` (`Expr5`) can never end in an
--- unbracketed `Expr18`, as otherwise expressions such as
--- `a and forall x . b => c` would be ambiguous, causing shift/reduce
--- conflicts. For the same reason the condition and `then` branch of an `if`
--- are `Expr4` rather than `Expr5`, so that they may also contain the open
--- spine.
+-- operands of operators can never end in an unbracketed open expression, as
+-- otherwise expressions such as `a and forall x . b => c` would be ambiguous,
+-- causing shift/reduce conflicts.
 --
 -- The `_` rules are coercions that do not generate a constructor. The
 -- duplicated labels are harmless as the generated printer uses the precedence
 -- of the first rule for each label. Therefore these rules must always come
--- AFTER the original rules, otherwise the printer will omit necessary brackets.
-Impl.      Expr19 ::= Expr6 TokImpl Expr19;
-Impl.      Expr19 ::= Expr6 TokImpl Expr18;
-_.         Expr19 ::= Expr20;
-And.       Expr20 ::= Expr8 TokAnd  Expr20;
-Or.        Expr20 ::= Expr8 TokOr   Expr20;
-And.       Expr20 ::= Expr8 TokAnd  Expr18;
-Or.        Expr20 ::= Expr8 TokOr   Expr18;
+-- AFTER the original (or `internal`) rules, otherwise the printer will omit
+-- necessary brackets.
 _.         Expr4  ::= Expr19;
-Foreach.   Expr18 ::= TokForeach [NameBinder] "." Expr2;
-Forall.    Expr18 ::= TokForall [NameBinder] "." Expr2;
-Exists.    Expr18 ::= TokExists [NameBinder] "." Expr2;
-ForallIn.  Expr18 ::= TokForall NameBinder "in" Expr3 "." Expr2;
-ExistsIn.  Expr18 ::= TokExists NameBinder "in" Expr3 "." Expr2;
-If.        Expr18 ::= TokIf Expr4 TokThen Expr4 TokElse Expr2;
-
--- Container syntax.
-VecLiteral. Expr17 ::= TokSeqOpen [Expr] TokSeqClose;
-Cons.       Expr4  ::= Expr5 TokCons Expr4;
-At.         Expr13 ::= Expr13 TokAt Expr14;
+Impl.      Expr19 ::= Expr6 TokImpl Expr19;
+_.         Expr19 ::= Expr20;
+Or.        Expr20 ::= Expr7 TokOr Expr20;
+_.         Expr20 ::= Expr21;
+And.       Expr21 ::= Expr8 TokAnd Expr21;
+_.         Expr21 ::= Expr22;
+Not.       Expr22 ::= TokNot Expr22;
+_.         Expr22 ::= Expr23;
+Eq.        Expr23 ::= Expr9 TokEq Expr24;
+Ne.        Expr23 ::= Expr9 TokNe Expr24;
+Le.        Expr23 ::= Expr9 TokLe Expr24;
+Lt.        Expr23 ::= Expr9 TokLt Expr24;
+Ge.        Expr23 ::= Expr9 TokGe Expr24;
+Gt.        Expr23 ::= Expr9 TokGt Expr24;
+EqPoint.   Expr23 ::= Expr9 TokEqPoint Expr24;
+NePoint.   Expr23 ::= Expr9 TokNePoint Expr24;
+LePoint.   Expr23 ::= Expr9 TokLePoint Expr24;
+LtPoint.   Expr23 ::= Expr9 TokLtPoint Expr24;
+GePoint.   Expr23 ::= Expr9 TokGePoint Expr24;
+GtPoint.   Expr23 ::= Expr9 TokGtPoint Expr24;
+_.         Expr23 ::= Expr24;
+Cons.      Expr24 ::= Expr11 TokCons Expr24;
+_.         Expr24 ::= Expr25;
+Add.       Expr25 ::= Expr11 TokAdd Expr26;
+Sub.       Expr25 ::= Expr11 TokSub Expr26;
+_.         Expr25 ::= Expr26;
+Mul.       Expr26 ::= Expr12 TokMul Expr27;
+Div.       Expr26 ::= Expr12 TokDiv Expr27;
+_.         Expr26 ::= Expr27;
+Neg.       Expr27 ::= TokSub Expr27;
+_.         Expr27 ::= Expr28;
+Foreach.   Expr28 ::= TokForeach [NameBinder] "." Expr2;
+Forall.    Expr28 ::= TokForall [NameBinder] "." Expr2;
+Exists.    Expr28 ::= TokExists [NameBinder] "." Expr2;
+ForallIn.  Expr28 ::= TokForall NameBinder "in" Expr3 "." Expr2;
+ExistsIn.  Expr28 ::= TokExists NameBinder "in" Expr3 "." Expr2;
+If.        Expr28 ::= TokIf Expr TokThen Expr TokElse Expr2;
+Let.       Expr28 ::= TokLet [LetDecl] "in" Expr2;
+Lam.       Expr28 ::= TokLambda [NameBinder] TokArrow Expr2;
 
 -- Hard-coded builtins remove
-Min.                          Expr17 ::= TokMin;
-Max.                          Expr17 ::= TokMax;
-Log.                          Expr17 ::= TokLog;
-Exp.                          Expr17 ::= TokExp;
-AddNat.                       Expr17 ::= TokAddNat;
-MulNat.                       Expr17 ::= TokMulNat;
-AddRealTensor.                Expr17 ::= TokAddRealTensor;
-SubRealTensor.                Expr17 ::= TokSubRealTensor;
-MulRealTensor.                Expr17 ::= TokMulRealTensor;
-DivRealTensor.                Expr17 ::= TokDivRealTensor;
-NegRealTensor.                Expr17 ::= TokNegRealTensor;
-AtVector.                     Expr17 ::= TokAtVector;
-AtTensor.                     Expr17 ::= TokAtTensor;
-ForeachVector.                Expr17 ::= TokForeachVector;
-ForeachTensor.                Expr17 ::= TokForeachTensor;
-MapList.                      Expr17 ::= TokMapList;
-FoldList.                     Expr17 ::= TokFoldList;
-QuantifyForAllIndex.          Expr17 ::= TokQuantifyForAllIndex;
-QuantifyExistsIndex.          Expr17 ::= TokQuantifyExistsIndex;
-QuantifyForallRealTensor.     Expr17 ::= TokQuantifyForallRealTensor;
-QuantifyExistsRealTensor.     Expr17 ::= TokQuantifyExistsRealTensor;
-QuantifyForallTensorLike.     Expr17 ::= TokQuantifyForallTensorLike;
-QuantifyExistsTensorLike.     Expr17 ::= TokQuantifyExistsTensorLike;
-CompareIndexEq.               Expr17 ::= TokCompareIndexEq;
-CompareIndexNe.               Expr17 ::= TokCompareIndexNe;
-CompareIndexLe.               Expr17 ::= TokCompareIndexLe;
-CompareIndexLt.               Expr17 ::= TokCompareIndexLt;
-CompareIndexGe.               Expr17 ::= TokCompareIndexGe;
-CompareIndexGt.               Expr17 ::= TokCompareIndexGt;
-CompareNatEq.                 Expr17 ::= TokCompareNatEq;
-CompareNatNe.                 Expr17 ::= TokCompareNatNe;
-CompareNatLe.                 Expr17 ::= TokCompareNatLe;
-CompareNatLt.                 Expr17 ::= TokCompareNatLt;
-CompareNatGe.                 Expr17 ::= TokCompareNatGe;
-CompareNatGt.                 Expr17 ::= TokCompareNatGt;
-CompareRatTensorPointwiseEq.  Expr17 ::= TokCompareRatTensorPointwiseEq;
-CompareRatTensorPointwiseNe.  Expr17 ::= TokCompareRatTensorPointwiseNe;
-CompareRatTensorPointwiseLe.  Expr17 ::= TokCompareRatTensorPointwiseLe;
-CompareRatTensorPointwiseLt.  Expr17 ::= TokCompareRatTensorPointwiseLt;
-CompareRatTensorPointwiseGe.  Expr17 ::= TokCompareRatTensorPointwiseGe;
-CompareRatTensorPointwiseGt.  Expr17 ::= TokCompareRatTensorPointwiseGt;
-CompareRatTensorReducedEq.    Expr17 ::= TokCompareRatTensorReducedEq;
-CompareRatTensorReducedNe.    Expr17 ::= TokCompareRatTensorReducedNe;
-CompareRatTensorReducedLe.    Expr17 ::= TokCompareRatTensorReducedLe;
-CompareRatTensorReducedLt.    Expr17 ::= TokCompareRatTensorReducedLt;
-CompareRatTensorReducedGe.    Expr17 ::= TokCompareRatTensorReducedGe;
-CompareRatTensorReducedGt.    Expr17 ::= TokCompareRatTensorReducedGt;
+Min.                          Expr18 ::= TokMin;
+Max.                          Expr18 ::= TokMax;
+Log.                          Expr18 ::= TokLog;
+Exp.                          Expr18 ::= TokExp;
+AddNat.                       Expr18 ::= TokAddNat;
+MulNat.                       Expr18 ::= TokMulNat;
+AddRealTensor.                Expr18 ::= TokAddRealTensor;
+SubRealTensor.                Expr18 ::= TokSubRealTensor;
+MulRealTensor.                Expr18 ::= TokMulRealTensor;
+DivRealTensor.                Expr18 ::= TokDivRealTensor;
+NegRealTensor.                Expr18 ::= TokNegRealTensor;
+AtVector.                     Expr18 ::= TokAtVector;
+AtTensor.                     Expr18 ::= TokAtTensor;
+ForeachVector.                Expr18 ::= TokForeachVector;
+ForeachTensor.                Expr18 ::= TokForeachTensor;
+MapList.                      Expr18 ::= TokMapList;
+FoldList.                     Expr18 ::= TokFoldList;
+QuantifyForAllIndex.          Expr18 ::= TokQuantifyForAllIndex;
+QuantifyExistsIndex.          Expr18 ::= TokQuantifyExistsIndex;
+QuantifyForallRealTensor.     Expr18 ::= TokQuantifyForallRealTensor;
+QuantifyExistsRealTensor.     Expr18 ::= TokQuantifyExistsRealTensor;
+QuantifyForallTensorLike.     Expr18 ::= TokQuantifyForallTensorLike;
+QuantifyExistsTensorLike.     Expr18 ::= TokQuantifyExistsTensorLike;
+CompareIndexEq.               Expr18 ::= TokCompareIndexEq;
+CompareIndexNe.               Expr18 ::= TokCompareIndexNe;
+CompareIndexLe.               Expr18 ::= TokCompareIndexLe;
+CompareIndexLt.               Expr18 ::= TokCompareIndexLt;
+CompareIndexGe.               Expr18 ::= TokCompareIndexGe;
+CompareIndexGt.               Expr18 ::= TokCompareIndexGt;
+CompareNatEq.                 Expr18 ::= TokCompareNatEq;
+CompareNatNe.                 Expr18 ::= TokCompareNatNe;
+CompareNatLe.                 Expr18 ::= TokCompareNatLe;
+CompareNatLt.                 Expr18 ::= TokCompareNatLt;
+CompareNatGe.                 Expr18 ::= TokCompareNatGe;
+CompareNatGt.                 Expr18 ::= TokCompareNatGt;
+CompareRatTensorPointwiseEq.  Expr18 ::= TokCompareRatTensorPointwiseEq;
+CompareRatTensorPointwiseNe.  Expr18 ::= TokCompareRatTensorPointwiseNe;
+CompareRatTensorPointwiseLe.  Expr18 ::= TokCompareRatTensorPointwiseLe;
+CompareRatTensorPointwiseLt.  Expr18 ::= TokCompareRatTensorPointwiseLt;
+CompareRatTensorPointwiseGe.  Expr18 ::= TokCompareRatTensorPointwiseGe;
+CompareRatTensorPointwiseGt.  Expr18 ::= TokCompareRatTensorPointwiseGt;
+CompareRatTensorReducedEq.    Expr18 ::= TokCompareRatTensorReducedEq;
+CompareRatTensorReducedNe.    Expr18 ::= TokCompareRatTensorReducedNe;
+CompareRatTensorReducedLe.    Expr18 ::= TokCompareRatTensorReducedLe;
+CompareRatTensorReducedLt.    Expr18 ::= TokCompareRatTensorReducedLt;
+CompareRatTensorReducedGe.    Expr18 ::= TokCompareRatTensorReducedGe;
+CompareRatTensorReducedGt.    Expr18 ::= TokCompareRatTensorReducedGt;
 
-Nil.           Expr17 ::= TokNil;
-Append.        Expr17 ::= TokAppend;
-Const.         Expr17 ::= TokConst;
-Transpose.     Expr17 ::= TokTranspose;
-Map.           Expr17 ::= TokMap;
-Fold.          Expr17 ::= TokFold;
-ReduceOr.      Expr17 ::= TokReduceOr;
-ReduceAnd.     Expr17 ::= TokReduceAnd;
-ReduceAdd.     Expr17 ::= TokReduceAdd;
-ReduceMul.     Expr17 ::= TokReduceMul;
-ReduceMin.     Expr17 ::= TokReduceMin;
-ReduceMax.     Expr17 ::= TokReduceMax;
-Unit.          Expr17 ::= TokUnit;
-Bool.          Expr17 ::= TokBool;
-Index.         Expr17 ::= TokIndex;
-Nat.           Expr17 ::= TokNat;
-Real.          Expr17 ::= TokReal;
-List.          Expr17 ::= TokList;
-Vector.        Expr17 ::= TokVector;
-Tensor.        Expr17 ::= TokTensor;
-IsTensorType.  Expr17 ::= TokIsTensorType;
-NonCastingTensor. Expr17 ::= TokNonCastingTensor;
-NonCastingReal. Expr17 ::= TokNonCastingReal;
+Nil.           Expr18 ::= TokNil;
+Append.        Expr18 ::= TokAppend;
+Const.         Expr18 ::= TokConst;
+Transpose.     Expr18 ::= TokTranspose;
+Map.           Expr18 ::= TokMap;
+Fold.          Expr18 ::= TokFold;
+ReduceOr.      Expr18 ::= TokReduceOr;
+ReduceAnd.     Expr18 ::= TokReduceAnd;
+ReduceAdd.     Expr18 ::= TokReduceAdd;
+ReduceMul.     Expr18 ::= TokReduceMul;
+ReduceMin.     Expr18 ::= TokReduceMin;
+ReduceMax.     Expr18 ::= TokReduceMax;
+Unit.          Expr18 ::= TokUnit;
+Bool.          Expr18 ::= TokBool;
+Index.         Expr18 ::= TokIndex;
+Nat.           Expr18 ::= TokNat;
+Real.          Expr18 ::= TokReal;
+List.          Expr18 ::= TokList;
+Vector.        Expr18 ::= TokVector;
+Tensor.        Expr18 ::= TokTensor;
+IsTensorType.  Expr18 ::= TokIsTensorType;
+NonCastingTensor. Expr18 ::= TokNonCastingTensor;
+NonCastingReal. Expr18 ::= TokNonCastingReal;
 
-coercions Expr 17;
+coercions Expr 18;
 separator Expr ",";
 
 -- * Annotation options

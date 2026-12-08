@@ -623,7 +623,7 @@ backendErrorDetails = \case
             <> "Verifiers require every network input to have both a lower and an upper bound,"
               <+> "but Vehicle could not find bounds for the following:"
             <> line
-            <> indent 2 (vsep (fmap (prettyUnboundedNetworkInput ctx) (NonEmpty.toList unboundedInputs)))
+            <> indent 2 (prettyUnboundedNetworkInputs ctx unboundedInputs)
             <> unboundedNetworkInputsNotes ctx networks unboundedInputs,
         fix = unboundedNetworkInputsFix ctx networks unboundedInputs
       }
@@ -1375,9 +1375,22 @@ missingBoundStatus = \case
 maxMissingBoundRows :: Int
 maxMissingBoundRows = 5
 
-prettyUnboundedNetworkInput :: CompleteNamedBoundCtx -> UnboundedNetworkInput -> Doc a
-prettyUnboundedNetworkInput ctx input = do
-  let UnboundedInputDescription {..} = describeUnboundedInput ctx input
+-- | Prints the unbounded network inputs, grouping together those that belong
+-- to the same network application (e.g. the different inputs of a
+-- multi-modal network) so that each application is only listed once.
+prettyUnboundedNetworkInputs :: CompleteNamedBoundCtx -> NonEmpty UnboundedNetworkInput -> Doc a
+prettyUnboundedNetworkInputs ctx inputs = do
+  let descriptions = fmap (describeUnboundedInput ctx) (NonEmpty.toList inputs)
+  let addToGroup groups d = do
+        let key = show (applicationDoc d)
+        case break ((== key) . fst) groups of
+          (before, (_, (app, rows)) : after) -> before <> ((key, (app, rows <> missingBoundRows d)) : after)
+          _ -> groups <> [(key, (applicationDoc d, missingBoundRows d))]
+  let groups = fmap snd (foldl addToGroup [] descriptions)
+  vsep (fmap (uncurry prettyUnboundedApplication) groups)
+
+prettyUnboundedApplication :: Doc a -> [(Doc a, Doc a)] -> Doc a
+prettyUnboundedApplication applicationDoc missingBoundRows = do
   let (shownRows, hiddenRows) = splitAt maxMissingBoundRows missingBoundRows
   let width = maximum (0 : fmap (length . show . fst) shownRows)
   let rowDocs = [fill (width + 2) element <+> status | (element, status) <- shownRows]
@@ -1411,14 +1424,17 @@ unboundedNetworkInputsFix :: CompleteNamedBoundCtx -> Set NetworkName -> NonEmpt
 unboundedNetworkInputsFix ctx networks inputs = do
   let boundable = NonEmpty.filter (null . inputFeedingNetworks ctx networks) inputs
   let prettyVar v = pretty (fromMaybe "_" (lookupLv ctx v))
+  -- Quantifiers over records are eliminated into a variable per field, named
+  -- after the field (e.g. `x.a`), so bind the user's original variable (`x`).
+  let prettyBinder v = pretty (maybe "_" (Text.takeWhile (/= '.')) (lookupLv ctx v))
 
   let boundableFix = case [(input, describeUnboundedInput ctx input) | input <- boundable] of
         [] -> []
         described@((_, firstDescription) : _) -> do
           let quantifiedVars = nubOrd (concatMap (inputUserVariables ctx . fst) described)
-          let binders = case quantifiedVars of
+          let binders = case nubOrd (fmap (show . prettyBinder) quantifiedVars) of
                 [] -> ""
-                vs -> "forall" <+> hsep (fmap prettyVar vs) <+> ". "
+                vs -> "forall" <+> hsep (fmap pretty vs) <+> ". "
           let element = maybe "x" fst (listToMaybe (missingBoundRows firstDescription))
           let example = binders <> "... and l <=" <+> element <+> "<= u => ..."
           let computedHint (input, description)
