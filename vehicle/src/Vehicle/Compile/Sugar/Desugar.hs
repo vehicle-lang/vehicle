@@ -516,7 +516,8 @@ elabArg :: (MonadElab m) => B.Arg -> m (V.Arg Builtin)
 elabArg = \case
   B.ExplicitArg e -> mkArg mempty V.Explicit <$> elabExpr e
   B.ExplicitArgMods modality modalities e -> mkArg (modality : modalities) V.Explicit <$> elabExpr e
-  B.ImplicitArg modalities e -> mkArg modalities (V.Implicit False) <$> elabExpr e
+  B.ImplicitArg e -> mkArg mempty (V.Implicit False) <$> elabExpr e
+  B.ImplicitArgMods modality modalities e -> mkArg (modality : modalities) (V.Implicit False) <$> elabExpr e
   B.InstanceArg modalities e -> mkArg modalities (V.Instance False) <$> elabExpr e
 
 elabName :: (MonadElab m) => B.Name -> m V.Identifier
