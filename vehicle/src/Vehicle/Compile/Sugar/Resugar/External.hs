@@ -266,7 +266,7 @@ delabBuiltinFunction fun args = case fun of
   V.Pow _dom -> delabInfixOp2 B.Pow tokPow args
   V.Log _dom -> delabApp (B.Log tokLog) args
   V.Exp _dom -> delabApp (B.Exp tokExp) args
-  V.QuantifyRatTensor q -> delabQuantifier q (rawHead fun) args
+  V.QuantifyRatTensor q _ -> delabQuantifier q (rawHead fun) args
   V.QuantifyRecord q -> delabQuantifier q (rawHead fun) args
   V.CompareRatTensor op -> case args of
     [V.isEmptyList . argExpr -> True, _rDims, xs, ys] -> delabCompareReduced op [xs, ys]

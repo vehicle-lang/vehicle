@@ -658,7 +658,7 @@ elabComparePointwise op tk args = do
 elabQuantifyRatTensor :: (MonadElab m, IsToken token) => V.Quantifier -> token -> [B.Expr] -> m (V.Expr Builtin)
 elabQuantifyRatTensor quant tk args = do
   p <- mkProvenance tk
-  let fn = V.Builtin p (V.BuiltinFunction (V.QuantifyRatTensor quant))
+  let fn = V.Builtin p (V.BuiltinFunction (V.QuantifyRatTensor quant V.TensorDomain))
   pDims <- elabExpr $ B.Nil $ mkToken B.TokNil "nil"
   let implArgs = [V.implicitIrrelevant pDims]
   explicitArgs <- fmap V.explicit <$> traverse elabExpr args

@@ -21,7 +21,19 @@
             "perturbation"
           ],
           "userVariables": [
-            0
+            [
+              0,
+              {
+                "tag": "PlainTensor",
+                "contents": [
+                  [],
+                  [
+                    1,
+                    1
+                  ]
+                ]
+              }
+            ]
           ]
         },
         "partitions": {

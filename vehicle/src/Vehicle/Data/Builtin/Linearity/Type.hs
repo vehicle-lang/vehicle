@@ -55,7 +55,7 @@ typeOfBuiltinFunction p = \case
   Implies -> typeOfOp2 maxLinearity
   And {} -> typeOfOp2 maxLinearity
   Or {} -> typeOfOp2 maxLinearity
-  QuantifyRatTensor q -> typeOfQuantifier q
+  QuantifyRatTensor q _ -> typeOfQuantifier q
   QuantifyRecord q -> typeOfQuantifier q
   If -> typeOfIf
   ReduceAndTensor -> typeOfOp1

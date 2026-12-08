@@ -635,7 +635,7 @@ compileBuiltinFunction p f args = case f of
   ReduceMaxRatTensor -> annotateApp [DataTensor] Nothing "reduceMax" args
   ReduceMulRatTensor -> annotateApp [DataTensor] Nothing "reduceMul" args
   ConstTensor -> annotateApp [DataTensor] Nothing "constTensor" args
-  QuantifyRatTensor q -> compileQuantifierFunction p q args
+  QuantifyRatTensor q _ -> compileQuantifierFunction p q args
   QuantifyRecord q -> compileQuantifierFunction p q args
   AtTensor -> annotateInfixAppWithResultPrecedence [DataTensor] 6 (-1) Nothing "_!_" args
   AtVector -> annotateInfixApp [FunctionBase] (-1) Nothing "_$_" args

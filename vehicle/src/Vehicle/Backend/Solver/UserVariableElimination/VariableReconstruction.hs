@@ -8,17 +8,15 @@ import Control.Monad.Identity (Identity (..))
 import Data.Bifunctor (Bifunctor (..))
 import Data.Coerce (coerce)
 import Data.Foldable (foldlM)
-import Data.List (delete)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Maybe (fromMaybe, mapMaybe)
-import Data.Set (Set)
-import Data.Set qualified as Set
 import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly)
+import Vehicle.Compile.Resource (TensorRepresentation (..))
 import Vehicle.Data.Assertion (InequalityRelation (..))
 import Vehicle.Data.Bound
 import Vehicle.Data.Code.LinearExpr (LinearExpr, evaluateExpr)
@@ -46,34 +44,8 @@ reconstructUserVars QuerySetVariables {..} queryVariableMap steps networkVariabl
   let assignment = createInitialAssignment queryVariableMap networkVariableAssignment
   alteredAssignment <- foldlM (applyReconstructionStep vehicleVariableCtx) assignment steps
   finalAssignment <- createFinalAssignment vehicleVariableCtx userVariables alteredAssignment
-  recordSubstAssignment <- reconstructRecords finalAssignment steps
-  logDebug MidDetail $ "User variables:" <> lineIndent (pretty recordSubstAssignment)
-  return recordSubstAssignment
-
-reconstructRecords ::
-  (MonadLogger m) =>
-  UserVariableAssignment ->
-  [CompilationStep] ->
-  m UserVariableAssignment
-reconstructRecords existingAssignment steps = do
-  foldlM checkStep existingAssignment steps
-  where
-    checkStep (UserVariableAssignment assignments) step = do
-      case step of
-        ConvertQuantifiedTensorLike tensorName recordName fieldNames -> do
-          tensorValues <- case Map.lookup tensorName (Map.fromList assignments) of
-            Just (TensorValue v) -> pure v
-            _ -> developerError "No assignment found"
-          tensorIndices <- case NonEmpty.nonEmpty (unstack tensorValues) of
-            Just xs -> pure xs
-            _ -> developerError "Values must be present for tensor assignment"
-
-          let fields = NonEmpty.zip fieldNames tensorIndices
-          let assignment = (recordName, RecordValue fields)
-          let newMap = delete (tensorName, TensorValue tensorValues) assignments ++ [assignment]
-
-          return $ UserVariableAssignment newMap
-        _ -> return $ UserVariableAssignment assignments
+  logDebug MidDetail $ "User variables:" <> lineIndent (pretty finalAssignment)
+  return finalAssignment
 
 --------------------------------------------------------------------------------
 -- Mixed variable assignments
@@ -109,13 +81,6 @@ applyReconstructionStep ctx assignment step = do
         SolveEquality nestedVar eq -> reconstructTensorViaEquality nestedVar eq
         SolveInequalities var solution -> reconstructRationalViaFourierMotzkin var solution
         ReconstructTensorVariable var depth -> reconstructTensorFromConstituents ctx var depth
-        -- do nothing if we have convertTensorLike
-        -- TODO: this is not nice at all, maybe we need to store the compilationStep
-        -- differently or convert a different way?
-        ConvertQuantifiedTensorLike {} -> \varAssignment ->
-          case NonEmpty.nonEmpty (Map.toList varAssignment) of
-            Just a -> pure a
-            Nothing -> developerError "Variable assignment list should not be empty"
   newValues <- handleMissingError ctx (errorOrValueFn assignment)
 
   logDebugM MidDetail $ do
@@ -239,20 +204,33 @@ reconstructFourierMotzkinVariableValue solution assignment = do
 createFinalAssignment ::
   (MonadLogger m) =>
   CompleteNamedBoundCtx ->
-  Set UserSliceVariable ->
+  Map UserSliceVariable (TensorRepresentation ()) ->
   MixedVariableAssignment ->
   m UserVariableAssignment
 createFinalAssignment vehicleVariables userVariables assignment = do
   let userVariableValues = mapMaybe isUserVar $ Map.toList assignment
-  return $ UserVariableAssignment (map (second TensorValue) userVariableValues)
+  return $ UserVariableAssignment userVariableValues
   where
-    isUserVar :: (SliceVariable, RatTensor) -> Maybe (Name, RatTensor)
-    isUserVar (var, value) =
-      if Set.member (coerce var) userVariables
-        then do
-          let name = lookupLvInBoundCtx (toLv var) vehicleVariables
-          Just (name, value)
-        else Nothing
+    isUserVar :: (SliceVariable, RatTensor) -> Maybe (Name, UserVariableValue)
+    isUserVar (var, value) = do
+      rep <- Map.lookup (coerce var) userVariables
+      let name = lookupLvInBoundCtx (toLv var) vehicleVariables
+      Just (name, toUserVariableValue name rep value)
+
+-- | Converts the value of a user variable back into the form that the
+-- variable had in the specification, e.g. a record.
+toUserVariableValue :: Name -> TensorRepresentation () -> RatTensor -> UserVariableValue
+toUserVariableValue name rep value = case rep of
+  PlainTensor {} -> TensorValue value
+  RecordTensor _ fields -> do
+    let fieldValues = unstack value
+    if length fieldValues /= length fields
+      then developerError $ "Mismatch between the number of fields and the value of record variable" <+> quotePretty name
+      else do
+        let mkField (fieldName, fieldRep) fieldValue = case fieldRep of
+              PlainTensor {} -> (fieldName, fieldValue)
+              RecordTensor {} -> developerError "Nested records are not yet supported in user variable assignments"
+        RecordValue $ NonEmpty.zipWith mkField fields (NonEmpty.fromList fieldValues)
 
 --------------------------------------------------------------------------------
 -- Utilities

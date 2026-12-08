@@ -17,24 +17,46 @@
             "x"
           ],
           "userVariables": [
-            0
+            [
+              0,
+              {
+                "tag": "RecordTensor",
+                "contents": [
+                  {
+                    "modulePath": "User",
+                    "identifierName": "Pair"
+                  },
+                  [
+                    [
+                      "a",
+                      {
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
+                      }
+                    ],
+                    [
+                      "b",
+                      {
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
+                      }
+                    ]
+                  ]
+                ]
+              }
+            ]
           ]
         },
         "partitions": {
           "unDisjunctAll": [
             {
               "partitionSteps": [
-                {
-                  "tag": "ConvertQuantifiedTensorLike",
-                  "contents": [
-                    "x",
-                    "x",
-                    [
-                      "a",
-                      "b"
-                    ]
-                  ]
-                },
                 {
                   "tag": "SolveEquality",
                   "contents": [
@@ -120,11 +142,33 @@
                       "nestedTensorRep": {
                         "tag": "UniModal",
                         "contents": {
-                          "tag": "PlainTensor",
+                          "tag": "RecordTensor",
                           "contents": [
-                            [],
+                            {
+                              "modulePath": "User",
+                              "identifierName": "Pair"
+                            },
                             [
-                              2
+                              [
+                                "a",
+                                {
+                                  "tag": "PlainTensor",
+                                  "contents": [
+                                    [],
+                                    []
+                                  ]
+                                }
+                              ],
+                              [
+                                "b",
+                                {
+                                  "tag": "PlainTensor",
+                                  "contents": [
+                                    [],
+                                    []
+                                  ]
+                                }
+                              ]
                             ]
                           ]
                         }

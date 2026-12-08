@@ -14,8 +14,26 @@
             "x1"
           ],
           "userVariables": [
-            0,
-            1
+            [
+              0,
+              {
+                "tag": "PlainTensor",
+                "contents": [
+                  [],
+                  []
+                ]
+              }
+            ],
+            [
+              1,
+              {
+                "tag": "PlainTensor",
+                "contents": [
+                  [],
+                  []
+                ]
+              }
+            ]
           ]
         },
         "partitions": {

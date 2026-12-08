@@ -73,7 +73,18 @@
             "x"
           ],
           "userVariables": [
-            0
+            [
+              0,
+              {
+                "tag": "PlainTensor",
+                "contents": [
+                  [],
+                  [
+                    30
+                  ]
+                ]
+              }
+            ]
           ]
         },
         "partitions": {

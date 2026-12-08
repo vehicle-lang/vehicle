@@ -3,6 +3,7 @@ module Vehicle.Data.Code.Interface.Args where
 import Data.Hashable (Hashable)
 import Data.Vector.Internal.Check (HasCallStack)
 import GHC.Generics (Generic)
+import Vehicle.Data.Builtin.Core.BasicOperations (QuantifierDomain)
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Prelude
 
@@ -604,24 +605,27 @@ data QuantifyRatTensorArgs expr body = QuantifyRatTensorArgs
   { quantifyPointwiseDims :: expr,
     quantifyBaseDims :: expr,
     quantifyBinder :: GenericBinder expr,
-    quantifyBody :: body
+    quantifyBody :: body,
+    quantifyDomain :: QuantifierDomain
   }
 
 accessQuantifyRatTensorSpine ::
   (HasLambdaConstructor expr thunk closure) =>
-  Accessor [GenericArg (thunk builtin)] (QuantifyRatTensorArgs (thunk builtin) (closure builtin))
+  Accessor (QuantifierDomain, [GenericArg (thunk builtin)]) (QuantifyRatTensorArgs (thunk builtin) (closure builtin))
 accessQuantifyRatTensorSpine =
   Access
     { getExpr = \case
-        (fmap argExpr -> [pDims, bDims, fn]) -> do
+        (domain, fmap argExpr -> [pDims, bDims, fn]) -> do
           let (binder, body) = accessLambda fn
-          Just (QuantifyRatTensorArgs pDims bDims binder body)
+          Just (QuantifyRatTensorArgs pDims bDims binder body domain)
         _ -> Nothing,
-      mkExpr = \(QuantifyRatTensorArgs pDims bDims binder body) ->
-        [ implicit pDims,
-          implicitIrrelevant bDims,
-          explicit (mkExpr accessForcedLamC (binder, body))
-        ]
+      mkExpr = \(QuantifyRatTensorArgs pDims bDims binder body domain) ->
+        ( domain,
+          [ implicit pDims,
+            implicitIrrelevant bDims,
+            explicit (mkExpr accessForcedLamC (binder, body))
+          ]
+        )
     }
 
 accessLambda :: (HasCallStack, HasLambdaConstructor expr thunk closure) => thunk builtin -> (GenericBinder (thunk builtin), closure builtin)

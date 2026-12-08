@@ -2469,7 +2469,19 @@
             "x"
           ],
           "userVariables": [
-            0
+            [
+              0,
+              {
+                "tag": "PlainTensor",
+                "contents": [
+                  [],
+                  [
+                    28,
+                    28
+                  ]
+                ]
+              }
+            ]
           ]
         },
         "partitions": {

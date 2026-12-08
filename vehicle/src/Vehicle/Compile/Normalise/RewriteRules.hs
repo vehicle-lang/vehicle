@@ -480,14 +480,10 @@ negateQuantifierBody ::
   (RewritableBuiltin builtin) =>
   QuantifyRatTensorArgs (Thunk builtin) (Closure builtin) ->
   QuantifyRatTensorArgs (Thunk builtin) (Closure builtin)
-negateQuantifierBody (QuantifyRatTensorArgs pDims bDims binder (Closure env body)) = do
+negateQuantifierBody args = do
+  let Closure env body = quantifyBody args
   let newBody = mkExpr accessNotTensor $ TensorOp1Args IDimNil body
-  QuantifyRatTensorArgs
-    { quantifyPointwiseDims = pDims,
-      quantifyBaseDims = bDims,
-      quantifyBinder = binder,
-      quantifyBody = Closure env newBody
-    }
+  args {quantifyBody = Closure env newBody}
 
 negateRecordQuantifierBody ::
   (RewritableBuiltin builtin) =>
