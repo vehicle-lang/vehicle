@@ -1,5 +1,3 @@
-{-# LANGUAGE DefaultSignatures #-}
-
 module Vehicle.Data.AST.Provenance
   ( Provenance (..),
     tkProvenance,
