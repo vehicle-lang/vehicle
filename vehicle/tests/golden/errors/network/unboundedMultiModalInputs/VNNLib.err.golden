@@ -4,5 +4,5 @@ Verifiers require every network input to have both a lower and an upper bound, b
   in 'f x':
     x.meta.p2   no lower bound
 Fix: add assumptions to the property that bound these values, for example:
-  forall x.meta . ... and l <= x.meta.p2 <= u => ...
+  forall x . ... and l <= x.meta.p2 <= u => ...
 where 'l' and 'u' are suitable constants.
