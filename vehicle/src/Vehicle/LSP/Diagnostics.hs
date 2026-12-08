@@ -3,7 +3,7 @@ module Vehicle.LSP.Diagnostics
   )
 where
 
-import Control.Monad.IO.Unlift (MonadUnliftIO)
+import Control.Monad.IO.Class (MonadIO)
 import Data.List.NonEmpty qualified as NonEmpty
 import Language.LSP.Protocol.Types
   ( Diagnostic (..),
@@ -26,7 +26,7 @@ import Vehicle.Prelude.Prettyprinter
 import Vehicle.TypeCheck (loadUserSpecification)
 import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
 
-generateDiagnostics :: (MonadReadSpecification m, MonadUnliftIO m) => NormalizedUri -> m [Diagnostic]
+generateDiagnostics :: (MonadReadSpecification m, MonadIO m) => NormalizedUri -> m [Diagnostic]
 generateDiagnostics uri = do
   case maybeFilePath of
     Nothing ->

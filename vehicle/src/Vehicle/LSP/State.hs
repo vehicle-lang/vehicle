@@ -11,7 +11,6 @@ where
 import Control.Concurrent.STM
 import Control.Monad (forever, when)
 import Control.Monad.IO.Class (MonadIO (..))
-import Control.Monad.IO.Unlift (MonadUnliftIO)
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.SortedList (toSortedList)
@@ -85,7 +84,7 @@ data Job = Job FileVersion NormalizedUri
 
 type JobQueue = TQueue Job
 
-jobWorker :: (MonadReadSpecification m, MonadUnliftIO m) => Server -> m ()
+jobWorker :: (MonadReadSpecification m, MonadIO m) => Server -> m ()
 jobWorker (Server stateVar jobQueue resultQueue) = forever $ do
   (Job jobVersion uri, beforeState) <-
     liftIO $ atomically $ do
