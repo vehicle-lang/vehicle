@@ -1,6 +1,15 @@
 import asyncio
 from pathlib import Path
-from typing import Any, AsyncGenerator, Generator, Iterable, List, Mapping, Optional
+from typing import (
+    Any,
+    AsyncGenerator,
+    Generator,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+)
 
 from ..typing import DeclarationName
 from ._address import PropertyAddress as PropertyAddress
@@ -25,6 +34,7 @@ from ._reconstruct import WitnessValue as WitnessValue
 from ._verify import InvalidSpecificationError as InvalidSpecificationError
 from ._verify import SolverNotFoundError as SolverNotFoundError
 from ._verify import Verification
+from ._vnnlib import SolverNotSupportedError as SolverNotSupportedError
 
 ###################
 ## Verify method ##
@@ -40,6 +50,7 @@ def verify_iter(
     parameters: Mapping[DeclarationName, Any] = {},
     cache: Optional[str | Path] = None,
     timeout: Optional[int] = None,
+    solver_args: Sequence[str] = (),
 ) -> Generator[ProgressEvent, None, None]:
     """
     Check whether properties in a Vehicle specification hold, producing
@@ -47,8 +58,13 @@ def verify_iter(
 
     The specification is compiled to VNN-LIB queries, which are passed to the
     solver one at a time. The solver must implement the VNN-LIB 2 solver
-    interface, i.e. be run as
+    interface, i.e. report its name and version when run as `<solver> --name`
+    and `<solver> --version`, and be run as
     `<solver> verify <query> --network <name>=<file> ... [--timeout <seconds>]`.
+
+    The Marabou solver, recognised by having `Marabou` in the name of its
+    executable, is also supported, but is deprecated. Its queries are compiled
+    to Marabou's own query format instead.
 
     It is guaranteed that:
         - The first event is a VerificationStart event.
@@ -67,7 +83,7 @@ def verify_iter(
     Closing the iterator before it is exhausted cancels verification, killing
     the solver if it is running.
 
-    :param specification: The path to the Vehicle specification file to verify, or to a folder of queries compiled by `vehicle compile queries --format VNNLibQueries`, in which case `properties`, `networks`, `datasets`, `parameters` and `cache` are not used.
+    :param specification: The path to the Vehicle specification file to verify, or to a folder of queries compiled by `vehicle compile queries` in the format that the solver accepts, in which case `properties`, `networks`, `datasets`, `parameters` and `cache` are not used.
     :param solver: The path to the solver executable, or the name of the executable on the system path.
     :param properties: The names of the properties in the specification to verify, defaults to all declarations.
     :param networks: A map from the network names in the specification to files containing the networks.
@@ -75,10 +91,12 @@ def verify_iter(
     :param parameters: A map from the parameter names in the specification to the values to be used in verification.
     :param cache: The folder in which to store the compiled queries and the verification results, defaults to a temporary folder that is deleted afterwards.
     :param timeout: The maximum time in seconds that the solver may spend on each query, defaults to no limit.
+    :param solver_args: Extra arguments to pass to the solver, after the standard ones.
 
     :returns: An iterator over the progress events.
 
     :raises SolverNotFoundError: If the solver cannot be found.
+    :raises SolverNotSupportedError: If the solver does not report its name and version, as solvers that implement the VNN-LIB 2 solver interface do.
     :raises InvalidSpecificationError: If the specification is neither a `.vcl` file nor a folder of compiled queries.
     :raises VehicleUserError: If the specification cannot be compiled.
     :raises VerificationCacheError: If the compiled queries cannot be read.
@@ -93,6 +111,7 @@ def verify_iter(
         parameters,
         cache,
         timeout,
+        solver_args,
     )
     finished = False
     try:
@@ -114,6 +133,7 @@ async def verify_async(
     parameters: Mapping[DeclarationName, Any] = {},
     cache: Optional[str | Path] = None,
     timeout: Optional[int] = None,
+    solver_args: Sequence[str] = (),
 ) -> AsyncGenerator[ProgressEvent, None]:
     """
     Check whether properties in a Vehicle specification hold, producing
@@ -134,6 +154,7 @@ async def verify_async(
         parameters,
         cache,
         timeout,
+        solver_args,
     )
     finished = False
     try:
@@ -161,6 +182,7 @@ def verify(
     parameters: Mapping[DeclarationName, Any] = {},
     cache: Optional[str | Path] = None,
     timeout: Optional[int] = None,
+    solver_args: Sequence[str] = (),
 ) -> List[ProgressEvent]:
     """
     Check whether properties in a Vehicle specification hold, returning the
@@ -178,5 +200,6 @@ def verify(
             parameters,
             cache,
             timeout,
+            solver_args,
         )
     )

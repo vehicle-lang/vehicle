@@ -1,16 +1,13 @@
 import json
-from abc import ABCMeta
 from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
-from typing import Generic, List, Optional
+from typing import List, Optional
 
-from typing_extensions import TypeAlias
-from typing_extensions import TypeVar as TypingTypeVar
 from vehicle_lang.verify import PropertyAddress
 
 from .. import session
-from .._ast._decode import JsonValue, decode
+from .._ast._decode import decode
 from .._ast._nodes import Provenance
 from ..error import VehicleInternalError
 

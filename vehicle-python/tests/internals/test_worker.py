@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from vehicle_lang.verify._solver import QueryResult, Solver, SolverTimedOut
+from vehicle_lang.verify._solver import QueryResult, SolverTimedOut
 from vehicle_lang.verify._worker import (
     SolverProcess,
     VerificationCancelled,
@@ -19,7 +19,7 @@ from vehicle_lang.verify._worker import (
 )
 
 from ..conftest import TestSolver
-from .test_solver import QUERY, VARIABLES, _meta_network
+from .test_vnnlib import QUERY, VARIABLES, _meta_network, vnnlib_solver
 
 
 @pytest.fixture  # type: ignore[untyped-decorator]
@@ -36,7 +36,7 @@ def _worker_pid(process: SolverProcess) -> int:
 
 def test_results_and_failures(test_solver: TestSolver, query: Path) -> None:
     test_solver.configure([{"match": query.name, "result": "unsat"}])
-    with SolverProcess(Solver(test_solver.executable)) as process:
+    with SolverProcess(vnnlib_solver(test_solver.executable)) as process:
         assert process.verify(query, _meta_network(), VARIABLES) == QueryResult(False)
         pid = _worker_pid(process)
         # The worker is reused for the next query.
@@ -48,7 +48,7 @@ def test_results_and_failures(test_solver: TestSolver, query: Path) -> None:
 
 def test_worker_restarted(test_solver: TestSolver, query: Path) -> None:
     test_solver.configure([{"match": query.name, "result": "unsat"}])
-    with SolverProcess(Solver(test_solver.executable)) as process:
+    with SolverProcess(vnnlib_solver(test_solver.executable)) as process:
         process.verify(query, _meta_network(), VARIABLES)
         pid = _worker_pid(process)
         os.kill(pid, signal.SIGKILL if sys.platform != "win32" else signal.SIGTERM)
@@ -65,7 +65,7 @@ def test_worker_crash(test_solver: TestSolver, query: Path) -> None:
     test_solver.configure(
         [{"match": query.name, "result": "unsat", "delay_seconds": 60}]
     )
-    with SolverProcess(Solver(test_solver.executable)) as process:
+    with SolverProcess(vnnlib_solver(test_solver.executable)) as process:
 
         def crash() -> None:
             while process._process is None:
@@ -84,7 +84,7 @@ def test_kill(test_solver: TestSolver, query: Path) -> None:
     test_solver.configure(
         [{"match": query.name, "result": "unsat", "delay_seconds": 60}]
     )
-    process = SolverProcess(Solver(test_solver.executable))
+    process = SolverProcess(vnnlib_solver(test_solver.executable))
 
     def kill() -> None:
         while process._process is None:

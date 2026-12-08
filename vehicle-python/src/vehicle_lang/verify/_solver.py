@@ -1,19 +1,16 @@
 """
-Runs a single query through a solver that implements the VNN-LIB 2 solver
-interface, using `vnnlib.solver.Solver`, and interprets the response, mirroring
-`invokeSolver` in `Vehicle.Verify.Specification.Execute` and the parser in
-`Vehicle.Verify.Solver.VNNLIB` in the Haskell implementation.
+The interface to the solvers that decide queries: what they are asked, the
+answers they give, and the ways in which they fail.
 """
 
-import itertools
 import shlex
 import signal
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
-from typing import Collection, Dict, FrozenSet, List, Literal, Optional, Tuple
+from typing import ClassVar, Collection, Dict, FrozenSet, Literal, Optional, Tuple
 
-import vnnlib.solver
 from typing_extensions import TypeAlias
 
 from ..error import VehicleError
@@ -53,7 +50,8 @@ class QueryFailure(VehicleError):
         return f"The command run was:\n\n  {shlex.join(self.command)}"
 
 
-# How the solver failed, following the subclasses of `vnnlib.solver.SolverError`.
+# How the solver failed: it could not be started, was killed by a signal, exited
+# with an error, gave output that could not be understood, or something else.
 SolverFailureKind: TypeAlias = Literal["launch", "signal", "exit", "malformed", "other"]
 
 
@@ -62,8 +60,8 @@ class SolverFailed(QueryFailure):
     """
     The solver could not be run, failed, or gave output that is not valid.
 
-    The details of the `vnnlib.solver.SolverError` are copied, rather than the
-    error kept, so that the failure can be sent between processes.
+    Only plain values are kept, so that the failure can be sent between
+    processes.
     """
 
     kind: SolverFailureKind
@@ -73,28 +71,6 @@ class SolverFailed(QueryFailure):
     exit_code: Optional[int] = None
     signal: Optional[int] = None
     output_line: Optional[int] = None
-
-    @staticmethod
-    def from_solver_error(error: vnnlib.solver.SolverError) -> "SolverFailed":
-        kind: SolverFailureKind = "other"
-        if isinstance(error, vnnlib.solver.SolverLaunchFailed):
-            kind = "launch"
-        elif isinstance(error, vnnlib.solver.SolverTerminatedBySignal):
-            kind = "signal"
-        elif isinstance(error, vnnlib.solver.SolverExitedWithError):
-            kind = "exit"
-        elif isinstance(error, vnnlib.solver.SolverOutputMalformed):
-            kind = "malformed"
-        return SolverFailed(
-            command=(error.executable, *error.arguments),
-            kind=kind,
-            reason=error.reason,
-            stdout=error.stdout,
-            stderr=error.stderr,
-            exit_code=error.exit_code,
-            signal=error.signal,
-            output_line=error.output_line,
-        )
 
     def __str__(self) -> str:
         if self.kind == "launch":
@@ -168,67 +144,36 @@ def _indent(text: str) -> str:
 
 
 ################################################################################
-# Running queries
-
-
-def network_arguments(meta_network: MetaNetwork) -> Dict[str, str]:
-    """
-    The networks to pass to the solver, keyed by the names of the networks in
-    the query. A network applied more than once is declared once for each
-    application, the first named after the network and the rest suffixed by
-    the number of the application, as in `compileNetworkName` in
-    `Vehicle.Verify.QueryFormat.VNNLIB`.
-    """
-    networks: Dict[str, str] = {}
-    for name, info, applications in meta_network:
-        for application in range(1, applications + 1):
-            key = name if application == 1 else f"{name}_{application}"
-            networks[key] = info.networkFilepath
-    return networks
-
-
-def _flatten_assignment(
-    assignments: List[vnnlib.solver.TensorAssignment], command: Tuple[str, ...]
-) -> QueryVariableAssignment:
-    result: QueryVariableAssignment = {}
-    for tensor in assignments:
-        indices = list(itertools.product(*(range(d) for d in tensor.shape)))
-        if len(indices) != len(tensor.values):
-            raise SolverAssignmentInvalid(
-                command,
-                f"has {len(tensor.values)} values for the variable {tensor.name} "
-                f"of shape {list(tensor.shape)}",
-            )
-        for index, text in zip(indices, tensor.values):
-            name = (
-                f"{tensor.name}[{', '.join(map(str, index))}]" if index else tensor.name
-            )
-            try:
-                result[name] = Fraction(text)
-            except (ValueError, ZeroDivisionError):
-                raise SolverAssignmentInvalid(
-                    command, f"has the value '{text}' for {name}, which is not a number"
-                ) from None
-    return result
+# Solvers
 
 
 @dataclass(frozen=True)
-class Solver:
-    """A solver that implements the VNN-LIB 2 solver interface."""
+class Solver(ABC):
+    """
+    A solver that decides queries.
+
+    Solvers are sent to the worker process that runs them, so must be
+    picklable.
+    """
 
     executable: str
+    # The name and version that the solver reports.
+    name: str
+    version: str
     # The maximum time in seconds to spend on each query, if any.
     timeout: Optional[int] = None
+    # Extra arguments, passed to the solver after the standard ones.
+    solver_args: Tuple[str, ...] = ()
 
+    # The format of the queries that the solver accepts, as passed to
+    # `vehicle compile queries --format`.
+    query_format: ClassVar[str]
+
+    @abstractmethod
     def command(self, query_file: Path, meta_network: MetaNetwork) -> Tuple[str, ...]:
         """The command run to verify a query."""
-        command = [self.executable, "verify", str(query_file)]
-        for name, path in network_arguments(meta_network).items():
-            command.extend(["--network", f"{name}={path}"])
-        if self.timeout is not None:
-            command.extend(["--timeout", str(self.timeout)])
-        return tuple(command)
 
+    @abstractmethod
     def verify(
         self,
         query_file: Path,
@@ -244,29 +189,34 @@ class Solver:
             values for.
         :raises QueryFailure: if the solver does not decide the query.
         """
-        networks = network_arguments(meta_network)
-        command = self.command(query_file, meta_network)
-        solver = vnnlib.solver.Solver(self.executable)
-        try:
-            response = solver.verify(str(query_file), networks, self.timeout)
-        except vnnlib.solver.SolverError as e:
-            raise SolverFailed.from_solver_error(e) from e
 
-        status = response.status
-        if status == vnnlib.solver.VerificationResult.Unsat:
-            return QueryResult(satisfiable=False)
-        if status == vnnlib.solver.VerificationResult.TimedOut:
-            raise SolverTimedOut(command)
-        if status == vnnlib.solver.VerificationResult.Unknown:
-            raise SolverReturnedUnknown(command)
-        if response.assignments is None:
-            return QueryResult(satisfiable=True)
 
-        assignment = _flatten_assignment(response.assignments, command)
-        missing: FrozenSet[str] = frozenset(variables) - assignment.keys()
-        if missing:
-            raise SolverAssignmentInvalid(
-                command,
-                "is incomplete, as it has no values for " + ", ".join(sorted(missing)),
-            )
-        return QueryResult(satisfiable=True, assignment=assignment)
+def parse_value(name: str, text: str, command: Tuple[str, ...]) -> Fraction:
+    """
+    The value that the solver assigned to a variable, e.g. `0.5` or `1e-3`.
+
+    :raises SolverAssignmentInvalid: if the value is not a number.
+    """
+    try:
+        return Fraction(text)
+    except (ValueError, ZeroDivisionError):
+        raise SolverAssignmentInvalid(
+            command, f"has the value '{text}' for {name}, which is not a number"
+        ) from None
+
+
+def check_assignment_complete(
+    assignment: QueryVariableAssignment,
+    variables: Collection[str],
+    command: Tuple[str, ...],
+) -> None:
+    """
+    :raises SolverAssignmentInvalid: if the assignment has no value for one of
+        the variables.
+    """
+    missing: FrozenSet[str] = frozenset(variables) - assignment.keys()
+    if missing:
+        raise SolverAssignmentInvalid(
+            command,
+            "is incomplete, as it has no values for " + ", ".join(sorted(missing)),
+        )

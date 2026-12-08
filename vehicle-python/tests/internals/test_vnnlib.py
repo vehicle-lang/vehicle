@@ -6,6 +6,7 @@ Tests for running single queries through a VNN-LIB solver, using
 import sys
 from fractions import Fraction
 from pathlib import Path
+from typing import Optional, Tuple
 
 import pytest
 
@@ -13,11 +14,14 @@ from vehicle_lang._ast.common import NetworkType, PlainTensor, UniModal
 from vehicle_lang.verify._plan import MetaNetwork, NetworkContextInfo
 from vehicle_lang.verify._solver import (
     QueryResult,
-    Solver,
     SolverAssignmentInvalid,
     SolverFailed,
     SolverReturnedUnknown,
     SolverTimedOut,
+)
+from vehicle_lang.verify._vnnlib import (
+    SolverNotSupportedError,
+    VNNLibSolver,
     network_arguments,
 )
 
@@ -60,9 +64,33 @@ def query(tmp_path: Path) -> Path:
     return file
 
 
+def vnnlib_solver(
+    executable: str, timeout: Optional[int] = None, solver_args: Tuple[str, ...] = ()
+) -> VNNLibSolver:
+    """The solver at `executable`, without asking it for its name and version."""
+    return VNNLibSolver(executable, "vnnlibTestSolver", "1.0.0", timeout, solver_args)
+
+
 def _verify(test_solver: TestSolver, query: Path, **rule: object) -> QueryResult:
     test_solver.configure([{"match": query.name, **rule}])
-    return Solver(test_solver.executable).verify(query, _meta_network(), VARIABLES)
+    solver = vnnlib_solver(test_solver.executable)
+    return solver.verify(query, _meta_network(), VARIABLES)
+
+
+def test_create(test_solver: TestSolver) -> None:
+    solver = VNNLibSolver.create(test_solver.executable, 10, ["--flag"])
+    assert solver == VNNLibSolver(
+        test_solver.executable, "vnnlibTestSolver", "1.0.0", 10, ("--flag",)
+    )
+
+
+def test_create_unsupported_solver(test_solver: TestSolver) -> None:
+    # Solvers that do not implement the VNN-LIB 2 solver interface fail when
+    # asked for their name, as `vnnlibTestSolver` does without its `[solver]`.
+    test_solver.config.write_text("", encoding="utf-8")
+    with pytest.raises(SolverNotSupportedError, match="VNN-LIB 2") as info:
+        VNNLibSolver.create(test_solver.executable)
+    assert info.value.failure.command[-1:] == ("--name",)
 
 
 def test_network_arguments() -> None:
@@ -104,7 +132,7 @@ def test_incomplete_assignment(test_solver: TestSolver, query: Path) -> None:
             }
         ]
     )
-    solver = Solver(test_solver.executable)
+    solver = vnnlib_solver(test_solver.executable)
     with pytest.raises(SolverAssignmentInvalid, match="no values for f_Y"):
         solver.verify(query, _meta_network(), VARIABLES)
     # Variables that are not needed may be left out.
@@ -123,7 +151,7 @@ def test_invalid_value(test_solver: TestSolver, query: Path) -> None:
         ]
     )
     with pytest.raises(SolverAssignmentInvalid, match="'nan' for f_X\\[1\\]"):
-        Solver(test_solver.executable).verify(query, _meta_network(), VARIABLES)
+        vnnlib_solver(test_solver.executable).verify(query, _meta_network(), VARIABLES)
 
 
 def test_timed_out(test_solver: TestSolver, query: Path) -> None:
@@ -136,9 +164,21 @@ def test_timeout_is_passed_to_solver(test_solver: TestSolver, query: Path) -> No
         [{"match": query.name, "result": "unsat", "delay_seconds": 2}]
     )
     with pytest.raises(SolverTimedOut) as info:
-        Solver(test_solver.executable, timeout=1).verify(
+        vnnlib_solver(test_solver.executable, timeout=1).verify(
             query, _meta_network(), VARIABLES
         )
+    assert info.value.command[-2:] == ("--timeout", "1")
+
+
+def test_solver_args_are_passed_to_solver(test_solver: TestSolver, query: Path) -> None:
+    test_solver.configure(
+        [{"match": query.name, "result": "unsat", "delay_seconds": 2}]
+    )
+    # The extra arguments come after the standard ones, so here they give a
+    # timeout that `vnnlibTestSolver` understands.
+    solver = vnnlib_solver(test_solver.executable, solver_args=("--timeout", "1"))
+    with pytest.raises(SolverTimedOut) as info:
+        solver.verify(query, _meta_network(), VARIABLES)
     assert info.value.command[-2:] == ("--timeout", "1")
 
 
@@ -174,7 +214,7 @@ def test_malformed_output(test_solver: TestSolver, query: Path) -> None:
 
 
 def test_launch_failure(tmp_path: Path, query: Path) -> None:
-    solver = Solver(str(tmp_path / "missing-solver"))
+    solver = vnnlib_solver(str(tmp_path / "missing-solver"))
     with pytest.raises(SolverFailed, match="could not be run") as info:
         solver.verify(query, _meta_network(), VARIABLES)
     assert info.value.kind == "launch"

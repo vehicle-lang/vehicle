@@ -31,6 +31,7 @@ from vehicle_lang.verify import (
     QueryFinish,
     QueryStart,
     SolverNotFoundError,
+    SolverNotSupportedError,
     VerificationFinish,
     VerificationStart,
     Witness,
@@ -174,6 +175,29 @@ def test_timeout(test_solver: TestSolver) -> None:
     ]
     assert all("timed out" in e.errorMessage for e in errors)
     assert not any(isinstance(e, PropertyFinish) for e in events)
+
+
+def test_solver_args(test_solver: TestSolver) -> None:
+    test_solver.configure([{"match": "*", "result": "unsat", "delay_seconds": 2}])
+    # The extra arguments come after the standard ones, so here they give a
+    # timeout that `vnnlibTestSolver` understands.
+    events = verify(
+        SPEC,
+        test_solver.executable,
+        networks=NETWORKS,
+        solver_args=["--timeout", "1"],
+    )
+    errors = [e for e in events if isinstance(e, QueryError)]
+    assert len(errors) == 2
+    assert all("timed out" in e.errorMessage for e in errors)
+
+
+def test_solver_not_supported(test_solver: TestSolver) -> None:
+    # Like a solver that does not implement the VNN-LIB 2 solver interface,
+    # `vnnlibTestSolver` cannot give its name without its `[solver]` table.
+    test_solver.config.write_text("", encoding="utf-8")
+    with pytest.raises(SolverNotSupportedError, match="--name"):
+        verify(SPEC, test_solver.executable, networks=NETWORKS)
 
 
 def test_solver_error(test_solver: TestSolver) -> None:
