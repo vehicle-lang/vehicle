@@ -68,14 +68,11 @@
                     {
                       "tag": "NestedSliceVariable",
                       "nestedTensorRep": {
-                        "tag": "UniModal",
-                        "contents": {
-                          "tag": "PlainTensor",
-                          "contents": [
-                            [],
-                            []
-                          ]
-                        }
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
                       },
                       "nestedStartingVariable": 2
                     },
@@ -109,14 +106,11 @@
                     {
                       "tag": "NestedSliceVariable",
                       "nestedTensorRep": {
-                        "tag": "UniModal",
-                        "contents": {
-                          "tag": "PlainTensor",
-                          "contents": [
-                            [],
-                            []
-                          ]
-                        }
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
                       },
                       "nestedStartingVariable": 1
                     },
@@ -150,39 +144,36 @@
                     {
                       "tag": "NestedSliceVariable",
                       "nestedTensorRep": {
-                        "tag": "UniModal",
-                        "contents": {
-                          "tag": "RecordTensor",
-                          "contents": [
-                            {
-                              "tag": "Identifier",
-                              "modulePath": "User",
-                              "identifierName": "Pair"
-                            },
+                        "tag": "RecordTensor",
+                        "contents": [
+                          {
+                            "tag": "Identifier",
+                            "modulePath": "User",
+                            "identifierName": "Pair"
+                          },
+                          [
                             [
-                              [
-                                "a",
-                                {
-                                  "tag": "PlainTensor",
-                                  "contents": [
-                                    [],
-                                    []
-                                  ]
-                                }
-                              ],
-                              [
-                                "b",
-                                {
-                                  "tag": "PlainTensor",
-                                  "contents": [
-                                    [],
-                                    []
-                                  ]
-                                }
-                              ]
+                              "a",
+                              {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  []
+                                ]
+                              }
+                            ],
+                            [
+                              "b",
+                              {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  []
+                                ]
+                              }
                             ]
                           ]
-                        }
+                        ]
                       },
                       "nestedStartingVariable": 0
                     },
@@ -207,39 +198,36 @@
                           {
                             "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "RecordTensor",
-                                "contents": [
-                                  {
-                                    "tag": "Identifier",
-                                    "modulePath": "User",
-                                    "identifierName": "Pair"
-                                  },
+                              "tag": "RecordTensor",
+                              "contents": [
+                                {
+                                  "tag": "Identifier",
+                                  "modulePath": "User",
+                                  "identifierName": "Pair"
+                                },
+                                [
                                   [
-                                    [
-                                      "a",
-                                      {
-                                        "tag": "PlainTensor",
-                                        "contents": [
-                                          [],
-                                          []
-                                        ]
-                                      }
-                                    ],
-                                    [
-                                      "b",
-                                      {
-                                        "tag": "PlainTensor",
-                                        "contents": [
-                                          [],
-                                          []
-                                        ]
-                                      }
-                                    ]
+                                    "a",
+                                    {
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        []
+                                      ]
+                                    }
+                                  ],
+                                  [
+                                    "b",
+                                    {
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        []
+                                      ]
+                                    }
                                   ]
                                 ]
-                              }
+                              ]
                             },
                             "nestedStartingVariable": 3
                           },
@@ -252,39 +240,36 @@
                           {
                             "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "RecordTensor",
-                                "contents": [
-                                  {
-                                    "tag": "Identifier",
-                                    "modulePath": "User",
-                                    "identifierName": "Pair"
-                                  },
+                              "tag": "RecordTensor",
+                              "contents": [
+                                {
+                                  "tag": "Identifier",
+                                  "modulePath": "User",
+                                  "identifierName": "Pair"
+                                },
+                                [
                                   [
-                                    [
-                                      "a",
-                                      {
-                                        "tag": "PlainTensor",
-                                        "contents": [
-                                          [],
-                                          []
-                                        ]
-                                      }
-                                    ],
-                                    [
-                                      "b",
-                                      {
-                                        "tag": "PlainTensor",
-                                        "contents": [
-                                          [],
-                                          []
-                                        ]
-                                      }
-                                    ]
+                                    "a",
+                                    {
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        []
+                                      ]
+                                    }
+                                  ],
+                                  [
+                                    "b",
+                                    {
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        []
+                                      ]
+                                    }
                                   ]
                                 ]
-                              }
+                              ]
                             },
                             "nestedStartingVariable": 6
                           },

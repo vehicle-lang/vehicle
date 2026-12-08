@@ -35,7 +35,6 @@ from .._ast.common import (
     BooleanExpr,
     DisjunctAll,
     MaybeTrivial,
-    NetworkModality,
     NetworkType,
     NonTrivial,
     Query,
@@ -91,7 +90,7 @@ class NestedSliceVariable:
     `v + 4` (the elements of the first row), `v + 5` (its second row) etc.
     """
 
-    nestedTensorRep: NetworkModality
+    nestedTensorRep: TensorRepresentation
     nestedStartingVariable: SliceVariable
 
 

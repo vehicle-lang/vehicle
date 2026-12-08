@@ -189,7 +189,7 @@ def test_decode_golden_plan_details() -> None:
     partition = query_set.partitions.unDisjunctAll[0]
     first_step = partition.partitionSteps[0]
     assert isinstance(first_step, SolveEquality)
-    assert first_step.variable.nestedTensorRep == UniModal(PlainTensor((), ()))
+    assert first_step.variable.nestedTensorRep == PlainTensor((), ())
     assert first_step.expression.coefficients == ((3, Fraction(1)),)
     assert first_step.expression.constantValue == ConstantTensor((), Fraction(0))
 
@@ -213,11 +213,10 @@ def test_decode_golden_record_plan() -> None:
     )
     assert isinstance(plan, NonTrivial)
     representations = [
-        step.variable.nestedTensorRep.representation
+        step.variable.nestedTensorRep
         for query in query_plans(plan.value)
         for step in query.querySteps
         if isinstance(step, ReconstructTensorVariable)
-        and isinstance(step.variable.nestedTensorRep, UniModal)
     ]
     assert representations
     record = representations[0]

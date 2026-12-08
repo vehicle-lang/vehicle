@@ -14,7 +14,6 @@ from vehicle_lang._ast.common import (
     Identifier,
     PlainTensor,
     RecordTensor,
-    UniModal,
 )
 from vehicle_lang.verify._address import PropertyAddress, QueryAddress
 from vehicle_lang.verify._events import ProgressEvent, PropertyFinish, QueryFinish
@@ -207,7 +206,7 @@ def test_slice_variables() -> None:
     assert _number_of_slice_variables((2, 3)) == 9
     assert _number_of_slice_variables(()) == 1
 
-    matrix = NestedSliceVariable(UniModal(PlainTensor((), (2, 3))), 10)
+    matrix = NestedSliceVariable(PlainTensor((), (2, 3)), 10)
     rows = _child_variables(matrix)
     assert rows is not None
     assert [row.nestedStartingVariable for row in rows] == [11, 15]
@@ -220,7 +219,7 @@ def test_slice_variables() -> None:
         Identifier("M", "Pair"),
         (("a", PlainTensor((), (2,))), ("b", PlainTensor((), (2,)))),
     )
-    record = NestedSliceVariable(UniModal(pair), 0)
+    record = NestedSliceVariable(pair, 0)
     fields = _child_variables(record)
     assert fields is not None
     assert [f.nestedStartingVariable for f in fields] == [1, 4]

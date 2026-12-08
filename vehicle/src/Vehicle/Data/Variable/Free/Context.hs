@@ -4,6 +4,8 @@ module Vehicle.Data.Variable.Free.Context
     getRecordFields,
     getRecordProvenance,
     getTensorisableRecordFields,
+    getInstantiatedRecordFields,
+    isTensorRecord,
     traverseProgDecls,
     isFunctionWhoseReturnType,
   )
@@ -53,6 +55,36 @@ getTensorisableRecordFields ident = do
   case NonEmpty.nonEmpty fields of
     Just nonEmptyFields -> return $ fmap (first nameOf) nonEmptyFields
     Nothing -> developerError "Record contains no fields when fields are expected"
+
+-- | Whether the record is annotated with `@tensor`.
+isTensorRecord ::
+  (MonadFreeContext Builtin m) =>
+  Identifier ->
+  m Bool
+isTensorRecord ident = do
+  decl <- getDeclEntry (Proxy @Builtin) ident
+  return $ case decl of
+    DefRecord _ _ sort _ _ _ -> isAnnotatedAsTensor sort
+    _ -> False
+
+-- | The fields of the record applied to the provided type arguments, in the
+-- order in which they are declared. The type of each field is instantiated
+-- with the type arguments.
+getInstantiatedRecordFields ::
+  (MonadFreeContext Builtin m) =>
+  Identifier ->
+  UnforcedSpine Builtin ->
+  m [(Name, UnforcedType Builtin)]
+getInstantiatedRecordFields ident typeArgs = do
+  decl <- getDeclEntry (Proxy @Builtin) ident
+  case decl of
+    DefRecord _ _ _ telescope fields _
+      | length telescope == length typeArgs -> do
+          -- The types of the fields may refer to the record's type parameters.
+          let extendEnv env (binder, arg) = extendEnvWithDefined (argExpr arg) binder env
+          let env = foldl extendEnv emptyBoundEnv (zip telescope typeArgs)
+          return [(nameOf field, Unforced env fieldType) | (field, fieldType) <- fields]
+    _ -> developerError $ "Unexpected application of record" <+> quotePretty ident
 
 getRecordProvenance ::
   (MonadFreeContext Builtin m) =>

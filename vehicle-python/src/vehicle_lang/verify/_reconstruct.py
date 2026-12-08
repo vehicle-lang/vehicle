@@ -37,7 +37,6 @@ from .._ast.common import (
     RecordTensor,
     TensorRepresentation,
     TensorShape,
-    UniModal,
     tensor_values,
 )
 from ..error import VehicleInternalError
@@ -147,13 +146,6 @@ def _unstack(tensor: DenseTensor) -> List[DenseTensor]:
 # Slice variables
 
 
-def _representation(variable: NestedSliceVariable) -> TensorRepresentation:
-    modality = variable.nestedTensorRep
-    if not isinstance(modality, UniModal):
-        raise ReconstructionError("multi-modal network inputs are not supported yet")
-    return modality.representation
-
-
 def _number_of_slice_variables(shape: TensorShape) -> int:
     """The number of variables for a tensor of the given shape and its slices."""
     total, size = 1, 1
@@ -167,7 +159,7 @@ def _child_variables(
     variable: NestedSliceVariable,
 ) -> Optional[List[NestedSliceVariable]]:
     """The variables for the immediate slices of a tensor variable, if any."""
-    representation = _representation(variable)
+    representation = variable.nestedTensorRep
     children: List[TensorRepresentation]
     if isinstance(representation, PlainTensor):
         if not representation.dimensions:
@@ -180,7 +172,7 @@ def _child_variables(
     result: List[NestedSliceVariable] = []
     start = variable.nestedStartingVariable + 1
     for child in children:
-        result.append(NestedSliceVariable(UniModal(child), start))
+        result.append(NestedSliceVariable(child, start))
         start += _number_of_slice_variables(child.shape)
     return result
 
@@ -292,7 +284,7 @@ def _reconstruct_tensor(
     of their slices, down to the given depth.
     """
     target = variable.nestedStartingVariable
-    rank = len(_representation(variable).shape)
+    rank = len(variable.nestedTensorRep.shape)
     depth_to_reconstruct = 1 if depth == "OneDimension" else rank
     values: List[Tuple[SliceVariable, DenseTensor]] = []
 
@@ -309,7 +301,7 @@ def _reconstruct_tensor(
                     f"one with {rank} dimensions"
                 )
             elements = [go(remaining - 1, child) for child in children]
-            value = _stack(_representation(var).shape[1:], elements)
+            value = _stack(var.nestedTensorRep.shape[1:], elements)
         values.append((slice_variable, value))
         return value
 

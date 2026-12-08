@@ -33,15 +33,15 @@ instance ToJSON NetworkContextInfo where
 -- The last `int` refers to the number of times it is applied.
 type MetaNetwork = [(Name, NetworkContextInfo, Int)]
 
-inputShape :: NetworkContextInfo -> NetworkModality TensorShape
+inputShape :: NetworkContextInfo -> IOModality TensorShape
 inputShape = fmap shapeOf . networkInputType . networkType
 
 -- | The representation of the network's input, without its element type.
-inputRepresentation :: NetworkContextInfo -> NetworkModality (TensorRepresentation ())
+inputRepresentation :: NetworkContextInfo -> IOModality (TensorRepresentation ())
 inputRepresentation = fmap void . networkInputType . networkType
 
 -- | The representation of the network's output, without its element type.
-outputRepresentation :: NetworkContextInfo -> NetworkModality (TensorRepresentation ())
+outputRepresentation :: NetworkContextInfo -> IOModality (TensorRepresentation ())
 outputRepresentation = fmap void . networkOutputType . networkType
 
 --------------------------------------------------------------------------------

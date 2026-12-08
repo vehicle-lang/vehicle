@@ -175,20 +175,20 @@ class RecordTensor(TensorRepresentation):
 
 
 @dataclass(frozen=True, init=False)
-class NetworkModality(metaclass=ABCMeta):
+class IOModality(metaclass=ABCMeta):
     """The representation of the input or output of a network."""
 
     def __init__(self) -> None:
-        raise TypeError("Cannot instantiate abstract class NetworkModality")
+        raise TypeError("Cannot instantiate abstract class IOModality")
 
 
 @dataclass(frozen=True)
-class UniModal(NetworkModality):
+class UniModal(IOModality):
     representation: TensorRepresentation
 
 
 @dataclass(frozen=True)
-class MultiModal(NetworkModality):
+class MultiModal(IOModality):
     representations: Tuple[Tuple[str, TensorRepresentation], ...]
 
 
@@ -198,5 +198,5 @@ class MultiModal(NetworkModality):
 
 @dataclass(frozen=True)
 class NetworkType:
-    networkInputType: NetworkModality
-    networkOutputType: NetworkModality
+    networkInputType: IOModality
+    networkOutputType: IOModality

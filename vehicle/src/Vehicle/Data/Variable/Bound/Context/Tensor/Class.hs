@@ -9,7 +9,7 @@ import Data.Coerce (coerce)
 import Data.Maybe (mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
-import Vehicle.Compile.Resource (NetworkModality, TensorRepresentation)
+import Vehicle.Compile.Resource (TensorRepresentation)
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.ForcedValue (UnforcedBinder)
 import Vehicle.Data.Variable.Bound.Context.Core
@@ -130,7 +130,7 @@ lookupSliceVariableInNestedCtx lv = do
 class (MonadReadableTensorBoundContext m, MonadNameContext m) => MonadTensorBoundContext m where
   addNonTensorBinderToContext :: GenericBinder expr -> m a -> m a
   addTensorBinderToContextLocally :: KnownPrefixOfTensorShape -> UnforcedBinder Builtin -> m a -> m a
-  addTensorBinderToContextPermenantly :: Provenance -> Name -> NetworkModality (TensorRepresentation ()) -> m NestedSliceVariable
+  addTensorBinderToContextPermenantly :: Provenance -> Name -> TensorRepresentation () -> m NestedSliceVariable
 
 instance (Monoid w, MonadTensorBoundContext m) => MonadTensorBoundContext (WriterT w m) where
   addNonTensorBinderToContext = mapWriterT . addNonTensorBinderToContext

@@ -18,7 +18,6 @@ module Vehicle.Data.Variable.Bound.Level
     childVariablesOfNonZeroRank,
     elementVariablesOf,
     numberOfSliceVariablesIn,
-    uniModalRep,
     childSlicesOf,
     findSliceRepresentation,
     findSlicePath,
@@ -30,7 +29,7 @@ import Data.Aeson (FromJSON, FromJSONKey, ToJSON (..), ToJSONKey, genericToJSON)
 import Data.Coerce
 import Data.List.NonEmpty qualified as NonEmpty
 import GHC.Generics (Generic)
-import Vehicle.Compile.Resource (NetworkModality (..), TensorRepresentation (..), TensorSliceOp (..), TensorSlicePath (..), sliceChildren)
+import Vehicle.Compile.Resource (TensorRepresentation (..), TensorSliceOp (..), TensorSlicePath (..), sliceChildren)
 import Vehicle.Data.Tensor
 import Vehicle.Data.Variable.Bound.Level.Core as Core
 import Vehicle.Prelude
@@ -198,9 +197,13 @@ instance SliceVariableLike NetworkIOElementVariable where
 -- variables in the pyramid, as a record is stored as a tensor whose first
 -- dimension is its fields.
 --
+-- Note that a nested variable always represents a single tensor. The inputs
+-- (or outputs) of a multi-modal network are represented by a separate nested
+-- variable for each input (or output).
+--
 -- We store it like this in order to maximise space efficiency.
 data NestedSliceVariable = NestedSliceVariable
-  { nestedTensorRep :: NetworkModality (TensorRepresentation ()),
+  { nestedTensorRep :: TensorRepresentation (),
     nestedStartingVariable :: SliceVariable
   }
   deriving stock (Show, Eq, Ord, Generic)
@@ -213,19 +216,13 @@ instance Pretty NestedSliceVariable where
   pretty var@(NestedSliceVariable _ l) = pretty (toLv l) <> ":" <+> pretty (shapeOf var)
 
 instance HasShape NestedSliceVariable where
-  shapeOf = shapeOf . uniModalRep
+  shapeOf = shapeOf . nestedTensorRep
 
 instance VariableLike NestedSliceVariable where
   toLv = toLv . nestedStartingVariable
 
 instance SliceVariableLike NestedSliceVariable where
   toSliceVar = nestedStartingVariable
-
--- | The representation of a variable that is known to be uni-modal.
-uniModalRep :: NestedSliceVariable -> TensorRepresentation ()
-uniModalRep (NestedSliceVariable repOrReps _) = case repOrReps of
-  UniModal rep -> rep
-  MultiModal _reps -> error "MultiModal IO is not implemented yet"
 
 numberOfSliceVariablesIn :: TensorShape -> Int
 numberOfSliceVariablesIn shape = sum $ NonEmpty.scanl (*) 1 shape
@@ -234,9 +231,9 @@ numberOfSliceVariablesIn shape = sum $ NonEmpty.scanl (*) 1 shape
 -- operation that selects it.
 childSlicesOf :: NestedSliceVariable -> Maybe [(TensorSliceOp, NestedSliceVariable)]
 childSlicesOf var = do
-  children <- sliceChildren (uniModalRep var)
+  children <- sliceChildren (nestedTensorRep var)
   let childStartingVars = scanl (+) (toLv var + 1) [Lv (numberOfSliceVariablesIn (shapeOf rep)) | (_, rep) <- children]
-  return [(op, NestedSliceVariable (UniModal rep) (SliceVariable lv)) | ((op, rep), lv) <- zip children childStartingVars]
+  return [(op, NestedSliceVariable rep (SliceVariable lv)) | ((op, rep), lv) <- zip children childStartingVars]
 
 childVariablesOf :: NestedSliceVariable -> Maybe [NestedSliceVariable]
 childVariablesOf = fmap (fmap snd) . childSlicesOf
@@ -264,12 +261,12 @@ findSlice ::
   NestedSliceVariable ->
   variable ->
   (NestedSliceVariable, [TensorSliceOp])
-findSlice parentVar var = go [] (uniModalRep parentVar) (toLv parentVar)
+findSlice parentVar var = go [] (nestedTensorRep parentVar) (toLv parentVar)
   where
     target = toLv var
 
     go steps rep start
-      | start == target = (NestedSliceVariable (UniModal rep) (SliceVariable start), reverse steps)
+      | start == target = (NestedSliceVariable rep (SliceVariable start), reverse steps)
       | otherwise = case rep of
           PlainTensor t (_d : ds) -> do
             let subSize = numberOfSliceVariablesIn ds
@@ -287,7 +284,7 @@ findSlice parentVar var = go [] (uniModalRep parentVar) (toLv parentVar)
           PlainTensor _ [] -> developerError "Malformed slice variable"
 
 -- | Returns the representation of the provided slice variable
-findSliceRepresentation :: NestedSliceVariable -> SliceVariable -> NetworkModality (TensorRepresentation ())
+findSliceRepresentation :: NestedSliceVariable -> SliceVariable -> TensorRepresentation ()
 findSliceRepresentation parentVar var = nestedTensorRep $ fst $ findSlice parentVar var
 
 -- | Returns the path from the provided parent variable to the provided slice variable
