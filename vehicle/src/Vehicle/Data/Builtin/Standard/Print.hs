@@ -2,10 +2,13 @@
 
 module Vehicle.Data.Builtin.Standard.Print () where
 
-import Vehicle.Data.AST.Expr.Scoped (Arg, Expr (..), normAppList, pattern App)
+import Data.List.NonEmpty qualified as NonEmpty
+import Data.Text qualified as Text
+import Vehicle.Data.AST.Expr.Scoped (Expr (..), normAppList, pattern App)
 import Vehicle.Data.Builtin.Interface.Print
 import Vehicle.Data.Builtin.Standard.Core
-import Vehicle.Data.Code.Interface (pattern ICons, pattern INatLiteral, pattern ITensorType, pattern IVectorType)
+import Vehicle.Data.Code.Interface (pattern IBoolType, pattern ICons, pattern IDimNil, pattern IListType, pattern INatLiteral, pattern INatType, pattern IRatType, pattern ITensorType, pattern IVectorType)
+import Vehicle.Libraries.Stdlib (hasQuantifierIdent)
 import Vehicle.Prelude
 
 instance PrintableBuiltin Builtin where
@@ -23,19 +26,14 @@ instance PrintableBuiltin Builtin where
 
   explainInstanceFailure = explainStandardInstanceFailure
 
-explainStandardInstanceFailure ::
-  (Expr Builtin -> Doc a) ->
-  Doc a ->
-  Either Identifier Builtin ->
-  [Arg Builtin] ->
-  Maybe (Doc a)
-explainStandardInstanceFailure prettyExpr opDoc typeClass args = case (typeClass, explicitArgExprs args) of
+explainStandardInstanceFailure :: forall a. InstanceFailure Builtin a -> Maybe (InstanceFailureExplanation a)
+explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, explicitArgExprs failedTypeClassArgs) of
   -- A number literal used where a vector or tensor is expected.
   (Right (TypeClass tc), [expectedType])
     | isNumberLiteralClass tc,
       Just container <- containerDescription expectedType ->
-        Just $
-          opDoc
+        problem $
+          failedOpDoc
             <+> "is a single number, but it is used where"
             <+> container
             <+> "of type"
@@ -45,8 +43,8 @@ explainStandardInstanceFailure prettyExpr opDoc typeClass args = case (typeClass
   (Right (TypeClass HasVecLits), [expectedType, _elemType, INatLiteral actualLength])
     | Just expectedLength <- expectedVectorLength expectedType,
       expectedLength /= actualLength ->
-        Just $
-          opDoc
+        problem $
+          failedOpDoc
             <+> "has"
             <+> numberOf actualLength "element"
             <> ", but its expected type"
@@ -59,8 +57,8 @@ explainStandardInstanceFailure prettyExpr opDoc typeClass args = case (typeClass
     | Just requiredElemType <- requiredElementType expectedType,
       isKnown actualElemType,
       requiredElemType /= actualElemType ->
-        Just $
-          opDoc
+        problem $
+          failedOpDoc
             <+> "has elements of type"
             <+> squotes (prettyExpr actualElemType)
             <> ", but its expected type"
@@ -68,8 +66,96 @@ explainStandardInstanceFailure prettyExpr opDoc typeClass args = case (typeClass
               <+> "requires elements of type"
               <+> squotes (prettyExpr requiredElemType)
             <> "."
+  -- A quantifier over a variable whose type cannot be quantified over. This
+  -- is explained in terms of the variable rather than the quantifier, as that
+  -- is how the user thinks of it, and so is reported at the variable.
+  (Left tc, [failedType])
+    | tc == hasQuantifierIdent,
+      Just binder <- failedOpBinder,
+      Just variableName <- nameOf binder,
+      Just (reason, unquantifiable) <- unquantifiableReason variableName failedType ->
+        Just $
+          InstanceFailureExplanation
+            { explanationProvenance = Just $ provenanceOf binder,
+              explanationProblem =
+                "Cannot quantify over"
+                  <+> squotes (pretty variableName)
+                  <+> reason
+                  <> "."
+                  <> line
+                  <> "You may only quantify over variables of the following types:"
+                  <> line
+                  <> indent 2 quantifiableTypes,
+              explanationFix = suggestQuantifiableType unquantifiable failedType
+            }
   _ -> Nothing
   where
+    prettyExpr = prettyFailureExpr
+
+    problem :: Doc a -> Maybe (InstanceFailureExplanation a)
+    problem doc = Just $ InstanceFailureExplanation Nothing doc Nothing
+
+    -- Why the variable cannot be quantified over, along with the part of the
+    -- variable that cannot be quantified over (either the variable itself or
+    -- one of its fields).
+    unquantifiableReason :: Name -> Expr Builtin -> Maybe (Doc a, Doc a)
+    unquantifiableReason variableName failedType = case failedRecordField of
+      Nothing ->
+        Just
+          ( "because it has type" <+> squotes (prettyExpr failedType),
+            squotes (pretty variableName)
+          )
+      Just (originalArgs, fieldPath) -> case explicitArgExprs originalArgs of
+        [variableType] -> do
+          let fieldPathDoc = pretty (Text.intercalate "." (NonEmpty.toList fieldPath))
+          Just
+            ( "of type"
+                <+> squotes (prettyExpr variableType)
+                <+> "because its field"
+                <+> squotes fieldPathDoc
+                <+> "has type"
+                <+> squotes (prettyExpr failedType),
+              squotes (pretty variableName <> "." <> fieldPathDoc)
+            )
+        _ -> Nothing
+
+    quantifiableTypes :: Doc a
+    quantifiableTypes =
+      vsep
+        ( [ "1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')",
+            "2. Index n",
+            "3. a record whose fields all have one of these types"
+          ] ::
+            [Doc a]
+        )
+
+    -- A suggestion of how to fix a quantifier over a variable (or a field of a
+    -- variable) whose type cannot be quantified over, if there is one.
+    suggestQuantifiableType :: Doc a -> Expr Builtin -> Maybe (Doc a)
+    suggestQuantifiableType var = \case
+      INatType ->
+        Just $
+          "if"
+            <+> var
+            <+> "can only take a bounded number of values, change its type to 'Index k',"
+            <+> "whose values are 0, 1, ..., k - 1."
+      ITensorType IBoolType IDimNil ->
+        Just $
+          "write the property separately for the cases where"
+            <+> var
+            <+> "is 'True' and where it is 'False'."
+      IVectorType (ITensorType IRatType IDimNil) n ->
+        Just $
+          "change its type to"
+            <+> squotes ("Tensor Real [" <> prettyExpr n <> "]")
+            <> "."
+      IListType (ITensorType IRatType IDimNil) ->
+        Just $
+          "if"
+            <+> var
+            <+> "always has the same length 'n', change its type to 'Tensor Real [n]'."
+      _ -> Nothing
+
     containerDescription :: Expr Builtin -> Maybe (Doc a)
     containerDescription = \case
       IVectorType {} -> Just "a vector"

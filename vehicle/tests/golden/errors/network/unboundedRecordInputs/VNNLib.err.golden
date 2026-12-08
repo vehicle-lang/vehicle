@@ -1,0 +1,9 @@
+Error in file 'spec.vcl' at Line 18, Columns 1-2: Cannot compile property 'p' because some of the network inputs are unbounded.
+
+Verifiers require every network input to have both a lower and an upper bound, but Vehicle could not find bounds for the following:
+  in 'f [w.pt.x, w.pt.y]':
+    [w.pt.x, w.pt.y]   no lower or upper bound
+Fix: add assumptions to the property that bound these values, for example:
+  forall w.pt.x w.pt.y . ... and l <= [w.pt.x, w.pt.y] <= u => ...
+where 'l' and 'u' are suitable constants.
+Bounding 'w.pt.x' and 'w.pt.y' is sufficient to bound '[w.pt.x, w.pt.y]'.

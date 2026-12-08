@@ -7,7 +7,6 @@ module Vehicle.Data.Builtin.Polarity.Type
 where
 
 import Data.Proxy (Proxy (..))
-import Vehicle.Compile.Error (unsupportedTensorLikeQuantifier)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Bidirectional (createFreshUnificationConstraint)
 import Vehicle.Compile.Type.Core
@@ -59,7 +58,7 @@ typeOfBuiltinFunction = \case
   ReduceAndTensor -> forAllPolarities $ \p -> p ~> p
   ReduceOrTensor -> forAllPolarities $ \p -> p ~> p
   QuantifyRatTensor q _ -> typeOfQuantifier q
-  QuantifyRecord _ -> unsupportedTensorLikeQuantifier
+  QuantifyRecord q -> typeOfQuantifier q
   If -> typeOfIf
   -- Comparisons
   CompareNat {} -> typeOfOp2 maxPolarity

@@ -23,6 +23,7 @@ import Vehicle.Backend.Solver.UserVariableElimination.EliminateExists (eliminate
 import Vehicle.Backend.Solver.UserVariableElimination.LinearExpr (LinearityError (..), compileLinearAssertion)
 import Vehicle.Backend.Solver.UserVariableElimination.PurifyAssertion (purifyAssertion)
 import Vehicle.Compile.Constants.Rational
+import Vehicle.Compile.EliminateRecords (eliminateRecordQuantifier, getQuantifiedVariableRepresentation)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core (lookupNetworkInfo)
 import Vehicle.Compile.LiftIf (unfoldIf)
@@ -33,7 +34,6 @@ import Vehicle.Compile.Normalise.RewriteRules (forceAndRewriteDims, forceAndRewr
 import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly, prettyVerbose)
-import Vehicle.Compile.RecordQuantifier (eliminateRecordQuantifier, getQuantifiedVariableRepresentation)
 import Vehicle.Compile.Resource
 import Vehicle.Compile.Scope.Records (constructFromTensorFreeVar, constructToTensorFreeVar)
 import Vehicle.Compile.Unblock (OperationUnblockingFunction, TypeUnblockingFunction, UnblockingActions (..), unblockSliceVariable)

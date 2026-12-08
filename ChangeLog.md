@@ -2,6 +2,28 @@
 
 ## Next release
 
+### Language
+
+* Quantification over plain records is now allowed as long as each of the fields is also quantifiable over, e.g.
+```
+record Point where
+  { x : Real
+  , y : Real
+  }
+
+record ColouredPoint where
+  { pt : Point
+  , colour  : Index 3
+  }
+
+@network
+f : Tensor Real [2] -> Tensor Real [1]
+
+@property
+r : Bool
+r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
+```
+
 ### Type-checker
 
 * Various major improvements to the readability of the error messages produced.

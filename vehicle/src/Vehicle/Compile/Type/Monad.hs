@@ -456,7 +456,7 @@ data TelescopeType
 instantiateTelescope ::
   (MonadTypeChecker builtin m, TypableBuiltin builtin) =>
   TelescopeType ->
-  (Relevance -> Type builtin -> m (Expr builtin)) ->
+  (Binder builtin -> m (Expr builtin)) ->
   BoundCtx (Type builtin) ->
   (Type builtin, Expr builtin) ->
   m (Type builtin, Expr builtin, [Arg builtin])
@@ -473,7 +473,7 @@ instantiateTelescope telescopeType createFreshInstance boundCtx = \case
       Implicit {} ->
         freshMetaExpr binderProvenance binderType binderRelevance boundCtx
       Instance {} -> do
-        createFreshInstance (relevanceOf piBinder) binderType
+        createFreshInstance piBinder
 
     let exprBodyResult = newArg `substDBInto` exprBody
     let solutionBodyResult = case solution of
