@@ -8,7 +8,7 @@ import Control.Monad.Except (MonadError (..))
 import Control.Monad.Reader (MonadReader (..), ReaderT (..))
 import Data.Coerce (coerce)
 import Data.Either (partitionEithers)
-import Data.Foldable (fold, toList)
+import Data.Foldable (fold)
 import Data.List (isPrefixOf)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
@@ -21,7 +21,7 @@ import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core (lookupNetworkInfo)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (NetworkBaseType, NetworkName, NetworkType (..), TensorRepresentation, TensorSlicePath (..), slicePathToIndices, sliceRepresentation, zipModalities)
+import Vehicle.Compile.Resource (NetworkBaseType, NetworkName, NetworkType (..), TensorRepresentation, TensorSlicePath (..), modalityComponents, slicePathToIndices, sliceRepresentation, zipModalities)
 import Vehicle.Data.Assertion (NormalisedRelation (..), Relation (..))
 import Vehicle.Data.Bound
 import Vehicle.Data.Bound.FourierMotzkinElimination (fourierMotzkinTensorBoundsEliminationWithErrors)
@@ -70,10 +70,23 @@ findInputVariableBounds metaNetworkApps constraints = do
 type BoundsState =
   ( PropertyMetaData,
     GlobalCtx,
-    -- \| For each network input variable, the network application it belongs
-    -- to and the representation of the input it represents.
-    Map NetworkInputTensorVariable (NetworkName, NetworkApplicationInfo, TensorRepresentation NetworkBaseType)
+    -- \| Information about each network input variable.
+    Map NetworkInputTensorVariable NetworkInputInfo
   )
+
+-- | Information about the network input represented by a network input
+-- variable.
+data NetworkInputInfo = NetworkInputInfo
+  { -- | The network the input belongs to.
+    inputNetworkName :: NetworkName,
+    -- | The application of the network the input belongs to.
+    inputApplication :: NetworkApplicationInfo,
+    -- | If the network is multi-modal, the field of the input record that
+    -- the variable represents.
+    inputFieldName :: Maybe Name,
+    -- | The representation of the input.
+    inputRep :: TensorRepresentation NetworkBaseType
+  }
 
 isNetworkTensorInputVar :: BoundsState -> SliceVariable -> Maybe NetworkInputTensorVariable
 isNetworkTensorInputVar (_, _, networkNames) var = do
@@ -85,7 +98,7 @@ isNetworkTensorInputVar (_, _, networkNames) var = do
 -- | The representation of the network input tensor variable.
 lookupInputRepresentation :: BoundsState -> NetworkInputTensorVariable -> TensorRepresentation NetworkBaseType
 lookupInputRepresentation (_, _, networkInputs) var = case Map.lookup var networkInputs of
-  Just (_, _, rep) -> rep
+  Just info -> inputRep info
   Nothing -> developerError "Unknown network input variable"
 
 type MonadBounds m =
@@ -104,8 +117,8 @@ runMonadBoundsT networkApps action = do
   -- Make the mapping from input variables to names
   let lookupInputType name = networkInputType $ networkType $ lookupNetworkInfo name (networkCtx propertyMetaData)
   let mkInputVarEntries (name, app) =
-        [ (var, (name, app, rep))
-          | (var, rep) <- toList $ zipModalities (inputVariables app) (lookupInputType name)
+        [ (var, NetworkInputInfo name app fieldName rep)
+          | (fieldName, (var, rep)) <- modalityComponents $ zipModalities (inputVariables app) (lookupInputType name)
         ]
   let inputVariableMapping = Map.fromList $ concatMap mkInputVarEntries $ toListOfApplications networkApps
   -- Run the monad
@@ -321,20 +334,20 @@ checkAllBoundsPresent ::
 checkAllBoundsPresent allPartialbounds assertions = do
   (PropertyMetaData {..}, _, inputVariableMapping) <- ask
 
-  errorsAndFinalBounds <- forM (Map.toList inputVariableMapping) $ \(var, (networkName, appInfo, varRep)) -> do
+  errorsAndFinalBounds <- forM (Map.toList inputVariableMapping) $ \(var, NetworkInputInfo {..}) -> do
     let errorCase indices =
           return $
             Left
               UnboundedNetworkInput
-                { unboundedNetworkName = networkName,
-                  unboundedInputType = inputType appInfo,
-                  unboundedInputValue = inputValue appInfo,
+                { unboundedNetworkName = inputNetworkName,
+                  unboundedInput = zipModalities (inputType inputApplication) (inputValue inputApplication),
+                  unboundedInputField = inputFieldName,
                   unboundedIndices = indices
                 }
     case Map.lookup var allPartialbounds of
       Nothing -> errorCase wholeTensorUnbounded
       Just partialBounds -> do
-        missingIndicesOrFlattenedBounds <- fourierMotzkinTensorBoundsEliminationWithErrors varRep partialBounds
+        missingIndicesOrFlattenedBounds <- fourierMotzkinTensorBoundsEliminationWithErrors inputRep partialBounds
         case missingIndicesOrFlattenedBounds of
           Right bounds -> return $ Right (BoundedValue var bounds)
           Left missingIndices -> errorCase missingIndices
@@ -344,7 +357,7 @@ checkAllBoundsPresent allPartialbounds assertions = do
     [] -> return ()
     i : is -> do
       nameCtx <- getCompleteNamedCtx
-      let networkNames = Set.fromList [n | (n, _, _) <- Map.elems inputVariableMapping]
+      let networkNames = Set.fromList (inputNetworkName <$> Map.elems inputVariableMapping)
       throwError [UnboundedNetworkInputVariables propertyProvenance nameCtx networkNames (i :| is)]
 
   -- If Marabou, then warn if all inputs are constant.

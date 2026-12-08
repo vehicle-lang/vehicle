@@ -56,6 +56,18 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
 
 ### Solver backend
 
+* Networks with multiple inputs and/or outputs are now supported when compiling to VNNLIB queries. Such networks are declared by using a record as the input or output type, with a field for each input or output of the network, e.g.
+```
+record Input where
+  { image : Tensor Real [28, 28]
+  , meta  : Tensor Real [2]
+  }
+
+@network
+f : Input -> Tensor Real [10]
+```
+The fields are matched with the inputs (or outputs) of the network in the order in which they are declared. Marabou queries do not support such networks, and an error is now reported if one is used.
+
 * The VNNLIB queries produced now use the standard-compliant `real` type instead of `Real`.
 
 * The error message for a `@dataset` whose dimensions are not constant now correctly refers to it as a `@dataset` rather than a `@parameter`.

@@ -136,22 +136,43 @@ type NetworkIOType = IOModality (TensorRepresentation NetworkBaseType)
 -- | The inputs or outputs of a network. A uni-modal network has a single
 -- input or output tensor, whereas a multi-modal network has several named
 -- input or output tensors, given in the order of the network's inputs.
+-- The inputs (or outputs) of a multi-modal network are represented in the
+-- specification by a record, whose identifier is stored, with a field for each
+-- of the tensors.
 data IOModality a
   = UniModal a
-  | MultiModal [(Name, a)]
+  | MultiModal Identifier [(Name, a)]
   deriving stock (Eq, Ord, Show, Generic, Functor, Foldable, Traversable)
   deriving anyclass (NFData, ToJSON, FromJSON)
 
 instance (Pretty a) => Pretty (IOModality a) where
   pretty (UniModal e) = pretty e
-  pretty (MultiModal es) = pretty es
+  pretty (MultiModal ident es) =
+    "Record"
+      <+> pretty ident
+      <+> ":"
+      <> line
+      <> prettyMapEntries (bimap pretty pretty <$> es)
+
+isMultiModal :: IOModality a -> Bool
+isMultiModal = \case
+  UniModal {} -> False
+  MultiModal {} -> True
+
+-- | The components of the inputs (or outputs) of a network, in order, along
+-- with the name of the corresponding field if the network is multi-modal.
+modalityComponents :: IOModality a -> [(Maybe Name, a)]
+modalityComponents = \case
+  UniModal a -> [(Nothing, a)]
+  MultiModal _ as -> [(Just field, a) | (field, a) <- as]
 
 -- | Pairs up the corresponding components of two values with the same modality.
 zipModalities :: IOModality a -> IOModality b -> IOModality (a, b)
 zipModalities x y = case (x, y) of
   (UniModal a, UniModal b) -> UniModal (a, b)
-  (MultiModal as, MultiModal bs)
-    | fmap fst as == fmap fst bs -> MultiModal (zipWith (\(n, a) (_, b) -> (n, (a, b))) as bs)
+  (MultiModal ident1 as, MultiModal ident2 bs)
+    | ident1 == ident2 && fmap fst as == fmap fst bs ->
+        MultiModal ident1 (zipWith (\(n, a) (_, b) -> (n, (a, b))) as bs)
   _ -> developerError "Attempted to zip values with different modalities"
 
 data NetworkTensorType = NetworkTensorType
