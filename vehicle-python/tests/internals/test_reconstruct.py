@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Collection, Dict, List, Union
 
 import pytest
-
 from vehicle_lang._ast.common import (
     DenseTensor,
     Identifier,

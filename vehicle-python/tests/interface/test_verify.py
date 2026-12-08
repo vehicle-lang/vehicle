@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
-
 from vehicle_lang import session
 from vehicle_lang._ast.common import DenseTensor
 from vehicle_lang.error import VehicleUserError
