@@ -1,5 +1,5 @@
 Error in file 'quantifiedNat.vcl' at Line 3, Columns 13-20: Cannot quantify over 'x' because it has type 'Nat'.
-Vehicle can only quantify over variables of the following types, as these are the only types whose values it knows how to search through:
+You may only quantify over variables of the following types:
   1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')
   2. Index n
   3. a record whose fields all have one of these types

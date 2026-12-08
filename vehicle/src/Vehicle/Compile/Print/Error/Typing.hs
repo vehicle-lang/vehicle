@@ -31,7 +31,7 @@ import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.ForcedValue qualified as Forced
 import Vehicle.Data.DSL
 import Vehicle.Data.Variable.Bound.Context.Generic
-import Vehicle.Data.Variable.Free.Context (runFreeContext)
+import Vehicle.Data.Variable.Free.Context (getInstanceRecordType, runFreeContext)
 import Prelude hiding (pi)
 
 typingErrorDetails ::
@@ -516,7 +516,7 @@ instanceArgOriginError freeCtx ctx (ArgOrigin tcOp tcOpArgs tcOpType tc derivati
     -- type of the record is valid.
     candidateList :: UnAnnDoc
     candidateList = do
-      let isRecordCandidate (WithContext candidate _, _) = isJust (instanceRecordType freeCtx (candidateExpr candidate))
+      let isRecordCandidate (WithContext candidate _, _) = isJust (runFreeContext freeCtx (getInstanceRecordType (candidateExpr candidate)))
       let (recordCandidates, otherCandidates) = partition isRecordCandidate candidates
       let otherEntries = fmap candidateOpType (zip [1 ..] otherCandidates)
       let recordEntry =

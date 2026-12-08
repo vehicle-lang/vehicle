@@ -4,6 +4,9 @@ module Vehicle.Compile.Type.Constraint.InstanceSolver
   )
 where
 
+import Control.Monad (guard)
+import Control.Monad.Trans (lift)
+import Control.Monad.Trans.Maybe (MaybeT (..))
 import Data.Either (partitionEithers)
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Error
@@ -19,7 +22,7 @@ import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin)
 import Vehicle.Data.Code.ForcedValue (GenericThunk (..), ThunkWithMetas, boundContextToEnv)
 import Vehicle.Data.Variable.Bound.Context.Generic
 import Vehicle.Data.Variable.Bound.Level (dbLevelToIndex)
-import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..))
+import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..), getInstanceRecordType, getRecordFields)
 
 --------------------------------------------------------------------------------
 -- Public interface
@@ -255,7 +258,8 @@ instantiateCandidateTelescope goalCtxExtension (constraintCtx, constraintOrigin)
   logCompilerSection MaxDetail "instantiating candidate telescope" $ do
     let initialCtx = goalCtxExtension ++ candidateCtx
     let createInstance binder = do
-          derivedOrigin <- addRecordFieldDerivation candidateExpr binder constraintOrigin
+          maybeDerivation <- findRecordFieldDerivation candidateExpr binder
+          let derivedOrigin = maybe constraintOrigin (`addRecordFieldDerivation` constraintOrigin) maybeDerivation
           let newInfo = (setConstraintBoundCtx constraintCtx initialCtx, derivedOrigin)
           -- WARNING massive hack should be traversing the normalised type here.
           let normBinderType = Unforced (boundContextToEnv initialCtx) (typeOf binder)
@@ -267,33 +271,33 @@ instantiateCandidateTelescope goalCtxExtension (constraintCtx, constraintOrigin)
     let normCandidateBody = Unforced (boundContextToEnv initialCtx) candidateBody
     return (normCandidateBody, candidateSol)
 
--- | If the instance argument of the candidate corresponds to a field of the
--- record that the candidate is an instance for, then records this in the
--- origin of the constraint derived from it (see `RecordFieldDerivation`).
-addRecordFieldDerivation ::
+-- | Finds the field of the record that the candidate is an instance for, if
+-- any, that the provided instance argument of the candidate corresponds to
+-- (see `RecordFieldDerivation`).
+findRecordFieldDerivation ::
   forall builtin m.
   (MonadInstance builtin m) =>
   Type builtin ->
   Binder builtin ->
+  m (Maybe RecordFieldDerivation)
+findRecordFieldDerivation candidateType binder = runMaybeT $ do
+  fieldName <- MaybeT $ return $ nameOf binder
+  recordIdent <- MaybeT $ getInstanceRecordType candidateType
+  fields <- lift $ getRecordFields (Proxy @builtin) recordIdent
+  guard (fieldName `elem` fmap (nameOf . fst) fields)
+  return $ RecordFieldDerivation recordIdent fieldName
+
+-- | Records in the origin of a constraint that it was derived from a field of
+-- a record.
+addRecordFieldDerivation ::
+  RecordFieldDerivation ->
   InstanceConstraintOrigin builtin ->
-  m (InstanceConstraintOrigin builtin)
-addRecordFieldDerivation candidateType binder origin = case origin of
-  InstanceArgOrigin argOrigin
-    | Just fieldName <- nameOf binder -> do
-        freeCtx <- getFreeCtx (Proxy @builtin)
-        let recordField = do
-              recordIdent <- instanceRecordType freeCtx candidateType
-              decl <- lookupInFreeCtxMaybe recordIdent freeCtx
-              if fieldName `elem` fmap (nameOf . fst) (getRecordFieldsFromDecl decl)
-                then Just recordIdent
-                else Nothing
-        case recordField of
-          Nothing -> return origin
-          Just recordIdent -> do
-            let derivation = RecordFieldDerivation recordIdent fieldName
-            let newDerivation = checkedInstanceDerivation argOrigin <> [derivation]
-            return $ InstanceArgOrigin $ argOrigin {checkedInstanceDerivation = newDerivation}
-  _ -> return origin
+  InstanceConstraintOrigin builtin
+addRecordFieldDerivation derivation = \case
+  InstanceArgOrigin argOrigin -> do
+    let newDerivation = checkedInstanceDerivation argOrigin <> [derivation]
+    InstanceArgOrigin $ argOrigin {checkedInstanceDerivation = newDerivation}
+  origin -> origin
 
 {-
 -- | Sees if one of the candidates is provably less general than all the

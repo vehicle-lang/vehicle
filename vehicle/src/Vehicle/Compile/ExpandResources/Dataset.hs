@@ -5,6 +5,7 @@ where
 
 import Control.Monad.Except (MonadError (..))
 import Control.Monad.IO.Class (MonadIO)
+import Data.Proxy (Proxy (..))
 import System.FilePath (takeExtension)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core
@@ -51,7 +52,7 @@ getDatasetType typ = do
         -- let substFieldDeclarations = fmap (calculateRarameterisedRecordFieldType _ _) fieldDeclarations
         developerError "Parameterised dataset types not yet supported"
       [] -> do
-        fieldDeclarations <- getRecordFields ident
+        fieldDeclarations <- getRecordFields (Proxy @Builtin) ident
         fieldsTypes <- traverseRecordFields (getDatasetType . Unforced emptyBoundEnv) fieldDeclarations
         return $ DatasetRecordType ident fieldsTypes
     _ -> DatasetElementType <$> getDatasetElementType (Forced forcedType)
