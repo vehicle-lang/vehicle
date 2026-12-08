@@ -38,8 +38,9 @@ jobs:
       quick: ${{ github.event_name == 'pull_request' }}
 
   build-vehicle-python:
-    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/build-vehicle-python.yml
+    with:
+      quick: ${{ github.event_name == 'pull_request' }}
 
   test-integration-isabelle:
     if: github.event_name != 'pull_request'
@@ -104,7 +105,7 @@ jobs:
           allowed-skips: >-
             ${{
               github.event_name == 'pull_request'
-              && 'build-vehicle-python, test-integration-isabelle, test-integration-rocq, test-integration-agda'
+              && 'test-integration-isabelle, test-integration-rocq, test-integration-agda'
               || '[]'
             }}
 
