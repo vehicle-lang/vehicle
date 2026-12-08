@@ -4,7 +4,7 @@ import Control.Monad (forM)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Version (Version (..))
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (NetworkModality (..), NetworkType (networkInputType), networkOutputType)
+import Vehicle.Compile.Resource (IOModality (..), NetworkType (networkInputType), networkOutputType)
 import Vehicle.Data.Bound (BoundedValue (..), Domain (..), LowerBound (..), UpperBound (..))
 import Vehicle.Data.Tensor (HasShape (..), TensorShape)
 import Vehicle.Verify.Core
@@ -105,7 +105,7 @@ compileNetworkApp networkName networkType appIndex = do
     <> ")"
 
 -- | Generates the variable name and fetches the shape of the the input or output network tensor
-networkTensor :: Name -> NetworkType -> Int -> InputOrOutput -> (Name, NetworkModality TensorShape)
+networkTensor :: Name -> NetworkType -> Int -> InputOrOutput -> (Name, IOModality TensorShape)
 networkTensor networkName networkType appIndex inputOrOutput = do
   let name = layoutAsText $ compileNetworkVariableName networkName appIndex inputOrOutput
   case inputOrOutput of

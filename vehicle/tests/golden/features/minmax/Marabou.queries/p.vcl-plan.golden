@@ -34,14 +34,11 @@
                   "contents": [
                     {
                       "nestedTensorRep": {
-                        "tag": "UniModal",
-                        "contents": {
-                          "tag": "PlainTensor",
-                          "contents": [
-                            [],
-                            []
-                          ]
-                        }
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
                       },
                       "nestedStartingVariable": 0
                     },
@@ -83,14 +80,11 @@
                         "contents": [
                           {
                             "nestedTensorRep": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "PlainTensor",
-                                "contents": [
-                                  [],
-                                  []
-                                ]
-                              }
+                              "tag": "PlainTensor",
+                              "contents": [
+                                [],
+                                []
+                              ]
                             },
                             "nestedStartingVariable": 1
                           },
@@ -102,16 +96,13 @@
                         "contents": [
                           {
                             "nestedTensorRep": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "PlainTensor",
-                                "contents": [
-                                  [],
-                                  [
-                                    2
-                                  ]
+                              "tag": "PlainTensor",
+                              "contents": [
+                                [],
+                                [
+                                  2
                                 ]
-                              }
+                              ]
                             },
                             "nestedStartingVariable": 2
                           },
@@ -174,14 +165,11 @@
                         "contents": [
                           {
                             "nestedTensorRep": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "PlainTensor",
-                                "contents": [
-                                  [],
-                                  []
-                                ]
-                              }
+                              "tag": "PlainTensor",
+                              "contents": [
+                                [],
+                                []
+                              ]
                             },
                             "nestedStartingVariable": 1
                           },
@@ -193,16 +181,13 @@
                         "contents": [
                           {
                             "nestedTensorRep": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "PlainTensor",
-                                "contents": [
-                                  [],
-                                  [
-                                    2
-                                  ]
+                              "tag": "PlainTensor",
+                              "contents": [
+                                [],
+                                [
+                                  2
                                 ]
-                              }
+                              ]
                             },
                             "nestedStartingVariable": 2
                           },
@@ -265,14 +250,11 @@
                         "contents": [
                           {
                             "nestedTensorRep": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "PlainTensor",
-                                "contents": [
-                                  [],
-                                  []
-                                ]
-                              }
+                              "tag": "PlainTensor",
+                              "contents": [
+                                [],
+                                []
+                              ]
                             },
                             "nestedStartingVariable": 1
                           },
@@ -284,16 +266,13 @@
                         "contents": [
                           {
                             "nestedTensorRep": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "PlainTensor",
-                                "contents": [
-                                  [],
-                                  [
-                                    2
-                                  ]
+                              "tag": "PlainTensor",
+                              "contents": [
+                                [],
+                                [
+                                  2
                                 ]
-                              }
+                              ]
                             },
                             "nestedStartingVariable": 2
                           },
@@ -356,14 +335,11 @@
                         "contents": [
                           {
                             "nestedTensorRep": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "PlainTensor",
-                                "contents": [
-                                  [],
-                                  []
-                                ]
-                              }
+                              "tag": "PlainTensor",
+                              "contents": [
+                                [],
+                                []
+                              ]
                             },
                             "nestedStartingVariable": 1
                           },
@@ -375,16 +351,13 @@
                         "contents": [
                           {
                             "nestedTensorRep": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "PlainTensor",
-                                "contents": [
-                                  [],
-                                  [
-                                    2
-                                  ]
+                              "tag": "PlainTensor",
+                              "contents": [
+                                [],
+                                [
+                                  2
                                 ]
-                              }
+                              ]
                             },
                             "nestedStartingVariable": 2
                           },

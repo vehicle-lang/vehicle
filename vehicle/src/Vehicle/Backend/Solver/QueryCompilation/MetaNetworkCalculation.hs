@@ -13,7 +13,7 @@ import Data.Coerce (Coercible, coerce)
 import Data.Containers.ListUtils (nubOrd)
 import Data.DisjointSet (DisjointSet)
 import Data.DisjointSet qualified as DisjointSet
-import Data.Either (lefts)
+import Data.Foldable (toList)
 import Data.List (sort)
 import Data.List qualified as List
 import Data.List.NonEmpty (NonEmpty (..))
@@ -23,16 +23,17 @@ import Data.Map qualified as Map
 import Data.Maybe (mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
-import Vehicle.Backend.Solver.QueryCompilation.Core (MonadQueryCompilation, getNetworkApplications, lookupCorrespondingOutputVar)
+import Vehicle.Backend.Solver.QueryCompilation.Core (MonadQueryCompilation, getNetworkApplications)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
+import Vehicle.Compile.Resource (zipModalities)
 import Vehicle.Data.Assertion
 import Vehicle.Data.Code.BooleanExpr
 import Vehicle.Data.Code.LinearExpr
 import Vehicle.Data.MaybeTrivial
-import Vehicle.Data.Tensor as Tensor
+import Vehicle.Data.Tensor as Tensor hiding (toList)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Bound.Context.Tensor.Class
 import Vehicle.Data.Variable.Bound.Level
@@ -55,13 +56,22 @@ calculateMetaNetworkApplications assertions = do
 --------------------------------------------------------------------------------
 -- Redundant network applications
 
-type EquivalenceClasses = DisjointSet (Either NetworkInputTensorVariable RatTensor)
+-- | Equivalence classes of the applications of a network whose inputs are
+-- known to be equal. Each application is identified by its key (see
+-- `applicationKey`).
+type EquivalenceClasses = DisjointSet NetworkInputTensorVariable
+
+-- | Each input variable belongs to exactly one network application, and
+-- therefore the first input variable of an application identifies it.
+applicationKey :: NetworkApplicationInfo -> NetworkInputTensorVariable
+applicationKey app = case toList (inputVariables app) of
+  v : _ -> v
+  [] -> developerError "Network application unexpectedly has no inputs"
 
 prettyEquivalenceClasses :: (MonadQueryCompilation m) => EquivalenceClasses -> m (Doc a)
 prettyEquivalenceClasses classes = do
   let classLists = DisjointSet.toLists classes
-  let prettyEntry = eitherM prettyFriendlyInCtx (return . pretty)
-  classDocs <- traverse (fmap prettyFlatList . traverse prettyEntry) classLists
+  classDocs <- traverse (fmap prettyFlatList . traverse prettyFriendlyInCtx) classLists
   return $ prettyMultiLineList classDocs
 
 type SimpleEquality = (SliceVariable, Either SliceVariable RatTensor)
@@ -223,8 +233,9 @@ calculateSliceEquivalenceClasses equalities = do
         newClasses = DisjointSet.union (Left (toSliceVar x)) (Right constant) classes
 
 -- | Partitions the applications of a network into classes whose inputs are
--- known to be equal. Two inputs are equal if they are in the same equivalence
--- class, or if all of their corresponding slices are equal.
+-- known to be equal. Two applications have equal inputs if each of their
+-- corresponding inputs are equal. Two inputs are equal if they are in the same
+-- equivalence class, or if all of their corresponding slices are equal.
 calculateNetworkTensorInputEquivalenceClasses ::
   forall m.
   (MonadQueryCompilation m) =>
@@ -232,20 +243,19 @@ calculateNetworkTensorInputEquivalenceClasses ::
   NonEmpty NetworkApplicationInfo ->
   m EquivalenceClasses
 calculateNetworkTensorInputEquivalenceClasses sliceEqClasses applications = do
-  inputVariables <- forM (NonEmpty.toList applications) $ \app -> do
-    let inputVar = inputVariable app
-    nestedVar <- lookupNestedTensorVariable inputVar
-    return (inputVar, nestedVar)
-  let classes = foldl addToClass [] inputVariables
-  return $ DisjointSet.fromLists (fmap (fmap (Left . fst)) classes)
+  applicationInputs <- forM (NonEmpty.toList applications) $ \app -> do
+    nestedVars <- traverse lookupNestedTensorVariable (toList (inputVariables app))
+    return (applicationKey app, nestedVars)
+  let classes = foldl addToClass [] applicationInputs
+  return $ DisjointSet.fromLists (fmap (fmap fst) classes)
   where
     addToClass ::
-      [[(NetworkInputTensorVariable, NestedSliceVariable)]] ->
-      (NetworkInputTensorVariable, NestedSliceVariable) ->
-      [[(NetworkInputTensorVariable, NestedSliceVariable)]]
+      [[(NetworkInputTensorVariable, [NestedSliceVariable])]] ->
+      (NetworkInputTensorVariable, [NestedSliceVariable]) ->
+      [[(NetworkInputTensorVariable, [NestedSliceVariable])]]
     addToClass [] v = [[v]]
     addToClass (c : cs) v = case c of
-      (_, representative) : _ | areEqual representative (snd v) -> (c <> [v]) : cs
+      (_, representative) : _ | and (zipWith areEqual representative (snd v)) -> (c <> [v]) : cs
       _ -> c : addToClass cs v
 
     areEqual :: NestedSliceVariable -> NestedSliceVariable -> Bool
@@ -262,47 +272,53 @@ createSubstitutionFromEquivalenceClasses ::
   [EquivalenceClasses] ->
   m (LinearSubstitution SliceVariable)
 createSubstitutionFromEquivalenceClasses equivalenceClasses = do
+  applications <- toListOfApplications <$> getNetworkApplications
+  let applicationsByKey = Map.fromList [(applicationKey app, app) | (_, app) <- applications]
+  let lookupApplication key = case Map.lookup key applicationsByKey of
+        Just app -> app
+        Nothing -> developerError "Unknown network application in equivalence class"
+
   let allClasses = concatMap DisjointSet.toSets equivalenceClasses
-  let tensorLevelEqualities = concatMap go allClasses
-  substitutions <- traverse reduceInputVariableEquality tensorLevelEqualities
+  let applicationEqualities = concatMap go allClasses
+  substitutions <- forM applicationEqualities $ \(eqKey, key) ->
+    reduceApplicationEquality (lookupApplication eqKey) (lookupApplication key)
   return $ Map.unions substitutions
   where
-    go :: Set (Either NetworkInputTensorVariable RatTensor) -> [(NetworkInputTensorVariable, NetworkInputTensorVariable)]
-    go xs = case sort (lefts $ Set.toList xs) of
+    go :: Set NetworkInputTensorVariable -> [(NetworkInputTensorVariable, NetworkInputTensorVariable)]
+    go xs = case sort (Set.toList xs) of
       v : vs -> fmap (,v) vs
       [] -> developerError "Disjoint sets should not contain empty equivalence classes"
 
-reduceInputVariableEquality ::
+-- | Given two applications of the same network with equal inputs, equates
+-- each of the inputs and outputs of the first application with those of the
+-- second application.
+reduceApplicationEquality ::
   (MonadQueryCompilation m, MonadWriter [CompilationStep] m) =>
-  (NetworkInputTensorVariable, NetworkInputTensorVariable) ->
+  NetworkApplicationInfo ->
+  NetworkApplicationInfo ->
   m (LinearSubstitution SliceVariable)
-reduceInputVariableEquality (eqInputVar, inputVar) = do
-  -- Construct the input variable substitution
-  inputEq <- createEq inputVar eqInputVar
-  (inputSubst, inputCompilationStep) <- createSubstitutionForVariable eqInputVar inputEq
-
-  -- Construct the output variable substitution
-  outputVar <- lookupCorrespondingOutputVar inputVar
-  eqOutputVar <- lookupCorrespondingOutputVar eqInputVar
-  outputEq <- createEq outputVar eqOutputVar
-  (outputSubst, outputCompilationStep) <- createSubstitutionForVariable eqOutputVar outputEq
+reduceApplicationEquality eqApp app = do
+  let inputPairs = toList $ zipModalities (inputVariables eqApp) (inputVariables app)
+  let outputPairs = toList $ zipModalities (outputVariables eqApp) (outputVariables app)
+  inputResults <- traverse (uncurry reduceVariableEquality) inputPairs
+  outputResults <- traverse (uncurry reduceVariableEquality) outputPairs
 
   -- Note the compilation steps
-  tell [outputCompilationStep, inputCompilationStep]
+  tell (fmap snd outputResults <> fmap snd inputResults)
 
-  return (inputSubst <> outputSubst)
+  return $ Map.unions (fmap fst inputResults <> fmap fst outputResults)
   where
-    createEq ::
-      (MonadQueryCompilation m) =>
-      (TensorVariableLike variable) =>
+    reduceVariableEquality ::
+      (MonadQueryCompilation m, TensorVariableLike variable) =>
       variable ->
       variable ->
-      m LinearEquality
-    createEq v1 v2 = do
-      tensorShape <- shapeOf <$> lookupNestedTensorVariable v1
+      m (LinearSubstitution SliceVariable, CompilationStep)
+    reduceVariableEquality eqVar var = do
+      tensorShape <- shapeOf <$> lookupNestedTensorVariable var
       let constant = ConstantTensor tensorShape 0
-      let coefficients = Map.fromList [(toSliceVar v1, -1), (toSliceVar v2, 1)]
-      return $ NormalisedRelation () $ Sparse coefficients constant
+      let coefficients = Map.fromList [(toSliceVar var, -1), (toSliceVar eqVar, 1)]
+      let equality = NormalisedRelation () $ Sparse coefficients constant
+      createSubstitutionForVariable eqVar equality
 
 --------------------------------------------------------------------------------
 -- Calculate the meta-network
@@ -319,8 +335,8 @@ calculateMetaNetworkApps assertions = do
   Map.mapMaybe (filterApplications usedTensorVariables) <$> getNetworkApplications
   where
     filterApplication :: Set TensorVariable -> NetworkApplicationInfo -> Bool
-    filterApplication usedVars NetworkApplicationInfo {..} =
-      Set.member (toTensorVar inputVariable) usedVars || Set.member (toTensorVar outputVariable) usedVars
+    filterApplication usedVars app =
+      any (`Set.member` usedVars) (applicationIOVariables app)
 
     filterApplications :: Set TensorVariable -> NonEmpty NetworkApplicationInfo -> Maybe (NonEmpty NetworkApplicationInfo)
     filterApplications usedVars apps = NonEmpty.nonEmpty (NonEmpty.filter (filterApplication usedVars) apps)

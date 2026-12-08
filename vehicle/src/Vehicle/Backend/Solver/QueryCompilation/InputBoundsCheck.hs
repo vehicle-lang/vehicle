@@ -8,7 +8,7 @@ import Control.Monad.Except (MonadError (..))
 import Control.Monad.Reader (MonadReader (..), ReaderT (..))
 import Data.Coerce (coerce)
 import Data.Either (partitionEithers)
-import Data.Foldable (fold)
+import Data.Foldable (fold, toList)
 import Data.List (isPrefixOf)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
@@ -21,7 +21,7 @@ import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core (lookupNetworkInfo)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (NetworkBaseType, NetworkIOType, NetworkModality (..), NetworkName, NetworkType (..), TensorRepresentation, TensorSlicePath (..), slicePathToIndices, sliceRepresentation)
+import Vehicle.Compile.Resource (NetworkBaseType, NetworkName, NetworkType (..), TensorRepresentation, TensorSlicePath (..), slicePathToIndices, sliceRepresentation, zipModalities)
 import Vehicle.Data.Assertion (NormalisedRelation (..), Relation (..))
 import Vehicle.Data.Bound
 import Vehicle.Data.Bound.FourierMotzkinElimination (fourierMotzkinTensorBoundsEliminationWithErrors)
@@ -70,7 +70,9 @@ findInputVariableBounds metaNetworkApps constraints = do
 type BoundsState =
   ( PropertyMetaData,
     GlobalCtx,
-    Map NetworkInputTensorVariable (NetworkName, NetworkApplicationInfo, NetworkIOType)
+    -- \| For each network input variable, the network application it belongs
+    -- to and the representation of the input it represents.
+    Map NetworkInputTensorVariable (NetworkName, NetworkApplicationInfo, TensorRepresentation NetworkBaseType)
   )
 
 isNetworkTensorInputVar :: BoundsState -> SliceVariable -> Maybe NetworkInputTensorVariable
@@ -83,8 +85,7 @@ isNetworkTensorInputVar (_, _, networkNames) var = do
 -- | The representation of the network input tensor variable.
 lookupInputRepresentation :: BoundsState -> NetworkInputTensorVariable -> TensorRepresentation NetworkBaseType
 lookupInputRepresentation (_, _, networkInputs) var = case Map.lookup var networkInputs of
-  Just (_, _, UniModal rep) -> rep
-  Just (_, _, MultiModal _) -> error "MultiModal IO is not implemented yet"
+  Just (_, _, rep) -> rep
   Nothing -> developerError "Unknown network input variable"
 
 type MonadBounds m =
@@ -102,8 +103,11 @@ runMonadBoundsT networkApps action = do
   (propertyMetaData, globalCtx) <- ask
   -- Make the mapping from input variables to names
   let lookupInputType name = networkInputType $ networkType $ lookupNetworkInfo name (networkCtx propertyMetaData)
-  let mkInputVarEntry (name, app) = (inputVariable app, (name, app, lookupInputType name))
-  let inputVariableMapping = Map.fromList $ mkInputVarEntry <$> toListOfApplications networkApps
+  let mkInputVarEntries (name, app) =
+        [ (var, (name, app, rep))
+          | (var, rep) <- toList $ zipModalities (inputVariables app) (lookupInputType name)
+        ]
+  let inputVariableMapping = Map.fromList $ concatMap mkInputVarEntries $ toListOfApplications networkApps
   -- Run the monad
   runReaderT action (propertyMetaData, globalCtx, inputVariableMapping)
 
@@ -317,7 +321,7 @@ checkAllBoundsPresent ::
 checkAllBoundsPresent allPartialbounds assertions = do
   (PropertyMetaData {..}, _, inputVariableMapping) <- ask
 
-  errorsAndFinalBounds <- forM (Map.toList inputVariableMapping) $ \(var, (networkName, appInfo, varType)) -> do
+  errorsAndFinalBounds <- forM (Map.toList inputVariableMapping) $ \(var, (networkName, appInfo, varRep)) -> do
     let errorCase indices =
           return $
             Left
@@ -330,9 +334,7 @@ checkAllBoundsPresent allPartialbounds assertions = do
     case Map.lookup var allPartialbounds of
       Nothing -> errorCase wholeTensorUnbounded
       Just partialBounds -> do
-        missingIndicesOrFlattenedBounds <- case varType of
-          UniModal rep -> fourierMotzkinTensorBoundsEliminationWithErrors rep partialBounds
-          MultiModal _partialShapes -> error "MultiModal IO is not implmeneted yet"
+        missingIndicesOrFlattenedBounds <- fourierMotzkinTensorBoundsEliminationWithErrors varRep partialBounds
         case missingIndicesOrFlattenedBounds of
           Right bounds -> return $ Right (BoundedValue var bounds)
           Left missingIndices -> errorCase missingIndices

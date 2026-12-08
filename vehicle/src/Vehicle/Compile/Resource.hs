@@ -131,23 +131,28 @@ instance Pretty NetworkType where
   pretty (NetworkType input output) =
     pretty input <+> "->" <+> pretty output
 
-type NetworkIOType = NetworkModality (TensorRepresentation NetworkBaseType)
+type NetworkIOType = IOModality (TensorRepresentation NetworkBaseType)
 
-data NetworkModality a
+-- | The inputs or outputs of a network. A uni-modal network has a single
+-- input or output tensor, whereas a multi-modal network has several named
+-- input or output tensors, given in the order of the network's inputs.
+data IOModality a
   = UniModal a
   | MultiModal [(Name, a)]
-  deriving stock (Eq, Ord, Show, Generic)
+  deriving stock (Eq, Ord, Show, Generic, Functor, Foldable, Traversable)
   deriving anyclass (NFData, ToJSON, FromJSON)
 
-instance (Pretty a) => Pretty (NetworkModality a) where
+instance (Pretty a) => Pretty (IOModality a) where
   pretty (UniModal e) = pretty e
   pretty (MultiModal es) = pretty es
 
-instance Functor NetworkModality where
-  fmap f (UniModal a) = UniModal (f a)
-  fmap f (MultiModal as) = MultiModal (fmap applyRight as)
-    where
-      applyRight (a, b) = (a, f b)
+-- | Pairs up the corresponding components of two values with the same modality.
+zipModalities :: IOModality a -> IOModality b -> IOModality (a, b)
+zipModalities x y = case (x, y) of
+  (UniModal a, UniModal b) -> UniModal (a, b)
+  (MultiModal as, MultiModal bs)
+    | fmap fst as == fmap fst bs -> MultiModal (zipWith (\(n, a) (_, b) -> (n, (a, b))) as bs)
+  _ -> developerError "Attempted to zip values with different modalities"
 
 data NetworkTensorType = NetworkTensorType
   { baseType :: NetworkBaseType,
