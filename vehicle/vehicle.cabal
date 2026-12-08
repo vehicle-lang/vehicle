@@ -252,6 +252,7 @@ library
     Vehicle.Data.AST.Name
     Vehicle.Data.AST.Prog
     Vehicle.Data.AST.Provenance
+    Vehicle.Data.AST.Provenance.Traversable
     Vehicle.Data.AST.Record
     Vehicle.Data.AST.Relevance
     Vehicle.Data.AST.Type

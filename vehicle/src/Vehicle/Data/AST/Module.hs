@@ -6,7 +6,7 @@ import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Vehicle.Data.AST.Decl (GenericDecl)
 import Vehicle.Data.AST.Name (ModulePath)
-import Vehicle.Data.AST.Provenance (ProvenanceTraversable)
+import Vehicle.Data.AST.Provenance.Traversable (ProvenanceTraversable)
 
 --------------------------------------------------------------------------------
 -- Module

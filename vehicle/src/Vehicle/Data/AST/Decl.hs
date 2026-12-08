@@ -8,6 +8,7 @@ import Prettyprinter (Pretty (..))
 import Vehicle.Data.AST.Binder (GenericTelescope)
 import Vehicle.Data.AST.Name
 import Vehicle.Data.AST.Provenance
+import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Data.AST.Record (GenericRecordFields)
 import Vehicle.Prelude.Error (developerError)
 

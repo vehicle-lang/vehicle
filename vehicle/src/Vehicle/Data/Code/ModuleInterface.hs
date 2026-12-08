@@ -6,6 +6,7 @@ import Data.Set (Set)
 import GHC.Generics (Generic)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Core (InstanceDatabase, emptyInstanceDatabase)
+import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Data.Builtin.Standard.Core
 
 --------------------------------------------------------------------------------

@@ -10,7 +10,8 @@ import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..), squotes, (<+>))
 import Vehicle.Data.AST.Name (HasName (..), Identifier (..), Name)
-import Vehicle.Data.AST.Provenance (HasProvenance (..), Provenance, ProvenanceTraversable)
+import Vehicle.Data.AST.Provenance (HasProvenance (..), Provenance)
+import Vehicle.Data.AST.Provenance.Traversable (ProvenanceTraversable)
 import Vehicle.Prelude.Error (developerError)
 
 --------------------------------------------------------------------------------

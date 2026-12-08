@@ -49,6 +49,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import GHC.Generics (Generic)
 import Vehicle.Compile.Sugar.Binders (HasBasicBinders (..), HasBuiltinBinders (..))
+import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Code.Interface (HasBuiltinConstructor (..), HasLambdaConstructor)
 import Vehicle.Data.Code.Interface.Args (HasLambdaConstructor (..))

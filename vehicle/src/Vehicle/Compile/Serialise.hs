@@ -13,6 +13,7 @@ import Data.Serialize (Serialize, decode, encode)
 import GHC.Generics (Generic)
 import System.FilePath (dropExtension)
 import Vehicle.Compile.Prelude
+import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ModuleInterface (ModuleInterface (..))
 

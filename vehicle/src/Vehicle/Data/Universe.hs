@@ -6,6 +6,7 @@ import Control.DeepSeq (NFData)
 import Data.Hashable (Hashable)
 import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
+import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Prelude
 
 --------------------------------------------------------------------------------

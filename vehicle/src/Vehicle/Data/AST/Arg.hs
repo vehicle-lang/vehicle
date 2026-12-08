@@ -5,6 +5,7 @@ import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Vehicle.Data.AST.Binder
 import Vehicle.Data.AST.Provenance
+import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Data.AST.Relevance
 import Vehicle.Data.AST.Visibility
 

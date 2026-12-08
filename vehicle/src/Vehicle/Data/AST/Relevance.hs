@@ -6,7 +6,7 @@ import Data.Hashable (Hashable)
 import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..))
-import Vehicle.Data.AST.Provenance (ProvenanceTraversable)
+import Vehicle.Data.AST.Provenance.Traversable (ProvenanceTraversable)
 
 --------------------------------------------------------------------------------
 -- Data

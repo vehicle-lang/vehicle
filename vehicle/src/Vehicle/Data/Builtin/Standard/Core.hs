@@ -20,6 +20,7 @@ import Data.Hashable (Hashable)
 import Data.Serialize (Serialize)
 import Data.Text (Text)
 import GHC.Generics (Generic)
+import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Data.Builtin.Core as Syntax
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Code.DSL
