@@ -4,8 +4,8 @@ module Vehicle.Compile.ExpandResources.Network
   )
 where
 
+import Control.Monad (unless)
 import Control.Monad.Except (MonadError (..))
-import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map qualified as Map
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core
@@ -18,7 +18,7 @@ import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Tensor (TensorShape)
 import Vehicle.Data.Variable.Bound.Context.Name (MonadNameContext (addNameToContext), runFreshNameBoundContextT)
-import Vehicle.Data.Variable.Free.Context (getRecordFieldNames, getRecordFields)
+import Vehicle.Data.Variable.Free.Context (getInstantiatedRecordFields, getTensorisableRecordFields, isTensorRecord)
 import Vehicle.Verify.Core (NetworkContextInfo (..))
 
 --------------------------------------------------------------------------------
@@ -50,11 +50,9 @@ getNetworkType decl networkType = do
       | visibilityOf binder /= Explicit ->
           resourceTypingError "network" forcedType
       | otherwise -> do
-          inputDetails <- tensorType Input (typeOf binder)
-          let resultType = extendClosureWithBound closure binder 0
-          outputDetails <- addNameToContext binder $ tensorType Output resultType
-          let networkDetails = NetworkType inputDetails outputDetails
-          return networkDetails
+          inputType <- ioType Input (typeOf binder)
+          outputType <- addNameToContext binder $ ioType Output (extendClosureWithBound closure binder 0)
+          return $ NetworkType inputType outputType
     _ -> developerError "Should have caught the fact that the network type is not a function during type-checking"
   where
     gluedType :: GluedType Builtin
@@ -62,18 +60,39 @@ getNetworkType decl networkType = do
       -- This is a hack...
       Glued networkType (Unforced emptyBoundEnv networkType)
 
-    tensorType :: InputOrOutput -> UnforcedType Builtin -> m NetworkIOType
-    tensorType io tElem = do
+    -- The type-checker guarantees that the input and output types of the network
+    -- are either a tensor, a `@tensor` record, or a record whose fields are
+    -- tensors or `@tensor` records. In the last case, the network is
+    -- multi-modal, with an input (or output) for each field of the record in
+    -- the order in which the fields are declared.
+    ioType :: InputOrOutput -> UnforcedType Builtin -> m NetworkIOType
+    ioType io tElem = do
+      forcedType <- forceThunk tElem
+      case toTypeValue forcedType of
+        VTypeFreeVar ident typeArgs -> do
+          isTensor <- isTensorRecord ident
+          if isTensor
+            then UniModal <$> tensorRepresentation io tElem
+            else do
+              fields <- getInstantiatedRecordFields ident typeArgs
+              MultiModal ident <$> traverse (\(name, typ) -> (name,) <$> tensorRepresentation io typ) fields
+        _ -> UniModal <$> tensorRepresentation io tElem
+
+    -- The representation of a tensor or a `@tensor` record.
+    tensorRepresentation :: InputOrOutput -> UnforcedType Builtin -> m (TensorRepresentation NetworkBaseType)
+    tensorRepresentation io tElem = do
       forcedType <- forceThunk tElem
       case toTypeValue forcedType of
         VTensorType _ dims -> do
           shape <- tensorDimensions io dims
-          return $ UniModal (TensorIOType $ NetworkTensorType NetworkRatType shape)
+          return $ PlainTensor NetworkRatType shape
         VTypeFreeVar ident _spine -> do
-          fieldNames <- getRecordFieldNames ident
-          fields <- getRecordFields ident
-          shape <- getTensorRecordShape fields
-          return $ UniModal (RecordIOType $ NetworkRecordType NetworkRatType ident shape $ NonEmpty.toList fieldNames)
+          isTensor <- isTensorRecord ident
+          unless isTensor $
+            resourceTypingError ("network" <+> pretty io <+> "tensor") forcedType
+          fields <- getTensorisableRecordFields ident
+          recFields <- traverse (\(name, typ) -> (name,) <$> tensorRepresentation io (Unforced emptyBoundEnv typ)) fields
+          return $ RecordTensor ident recFields
         _ -> resourceTypingError ("network" <+> pretty io <+> "tensor") forcedType
 
     tensorDimensions :: InputOrOutput -> UnforcedDims Builtin -> m TensorShape

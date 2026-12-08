@@ -11,7 +11,6 @@ import Data.Either (partitionEithers)
 import Data.Foldable (fold)
 import Data.List (isPrefixOf)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Maybe (mapMaybe)
@@ -22,19 +21,19 @@ import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core (lookupNetworkInfo)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (NetworkModality (..), NetworkName)
+import Vehicle.Compile.Resource (NetworkBaseType, NetworkName, NetworkType (..), TensorRepresentation, TensorSlicePath (..), modalityComponents, slicePathToIndices, sliceRepresentation, zipModalities)
 import Vehicle.Data.Assertion (NormalisedRelation (..), Relation (..))
 import Vehicle.Data.Bound
 import Vehicle.Data.Bound.FourierMotzkinElimination (fourierMotzkinTensorBoundsEliminationWithErrors)
 import Vehicle.Data.Code.BooleanExpr
 import Vehicle.Data.Code.LinearExpr (LinearExpr (..))
 import Vehicle.Data.MaybeTrivial (MaybeTrivial (..))
-import Vehicle.Data.Tensor (HasShape (..), RatTensor, TensorIndices, TensorShape, at, isTensorOfAll, mapTensor)
+import Vehicle.Data.Tensor (RatTensor, at, isTensorOfAll, mapTensor)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Bound.Context.Tensor.Class (MonadReadableTensorBoundContext, getCompleteNamedCtx, lookupParentTensorVariable)
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Prelude.Warning (CompileWarning (..))
-import Vehicle.Verify.Core (inputShape)
+import Vehicle.Verify.Core (NetworkContextInfo (..))
 import Vehicle.Verify.QueryFormat.Core (QueryFormatID (..))
 import Vehicle.Verify.QueryFormat.Interface (QueryFormat (..))
 
@@ -71,8 +70,23 @@ findInputVariableBounds metaNetworkApps constraints = do
 type BoundsState =
   ( PropertyMetaData,
     GlobalCtx,
-    Map NetworkInputTensorVariable (NetworkName, NetworkApplicationInfo, NetworkModality TensorShape)
+    -- \| Information about each network input variable.
+    Map NetworkInputTensorVariable NetworkInputInfo
   )
+
+-- | Information about the network input represented by a network input
+-- variable.
+data NetworkInputInfo = NetworkInputInfo
+  { -- | The network the input belongs to.
+    inputNetworkName :: NetworkName,
+    -- | The application of the network the input belongs to.
+    inputApplication :: NetworkApplicationInfo,
+    -- | If the network is multi-modal, the field of the input record that
+    -- the variable represents.
+    inputFieldName :: Maybe Name,
+    -- | The representation of the input.
+    inputRep :: TensorRepresentation NetworkBaseType
+  }
 
 isNetworkTensorInputVar :: BoundsState -> SliceVariable -> Maybe NetworkInputTensorVariable
 isNetworkTensorInputVar (_, _, networkNames) var = do
@@ -80,6 +94,12 @@ isNetworkTensorInputVar (_, _, networkNames) var = do
   if tentativeInputVar `Map.member` networkNames
     then Just tentativeInputVar
     else Nothing
+
+-- | The representation of the network input tensor variable.
+lookupInputRepresentation :: BoundsState -> NetworkInputTensorVariable -> TensorRepresentation NetworkBaseType
+lookupInputRepresentation (_, _, networkInputs) var = case Map.lookup var networkInputs of
+  Just info -> inputRep info
+  Nothing -> developerError "Unknown network input variable"
 
 type MonadBounds m =
   ( MonadBackend m,
@@ -95,30 +115,31 @@ runMonadBoundsT ::
 runMonadBoundsT networkApps action = do
   (propertyMetaData, globalCtx) <- ask
   -- Make the mapping from input variables to names
-  let lookupInputShape name = inputShape $ lookupNetworkInfo name (networkCtx propertyMetaData)
-  let mkInputVarEntry (name, app) = (inputVariable app, (name, app, lookupInputShape name))
-  let inputVariableMapping = Map.fromList $ mkInputVarEntry <$> toListOfApplications networkApps
+  let lookupInputType name = networkInputType $ networkType $ lookupNetworkInfo name (networkCtx propertyMetaData)
+  let mkInputVarEntries (name, app) =
+        [ (var, NetworkInputInfo name app fieldName rep)
+          | (fieldName, (var, rep)) <- modalityComponents $ zipModalities (inputVariables app) (lookupInputType name)
+        ]
+  let inputVariableMapping = Map.fromList $ concatMap mkInputVarEntries $ toListOfApplications networkApps
   -- Run the monad
   runReaderT action (propertyMetaData, globalCtx, inputVariableMapping)
 
 --------------------------------------------------------------------------------
 -- Bounds
 
--- | The location of a slice of a network input tensor.
+-- | The location of a slice of a network input.
 data SliceLocation = SliceLocation
   { locationVariable :: NetworkInputTensorVariable,
-    locationShape :: TensorShape,
-    locationIndices :: TensorIndices
+    locationSlicePath :: TensorSlicePath
   }
   deriving stock (Eq, Ord)
 
 -- | An equality between two slices of network input tensors.
 type SliceEquality = (SliceLocation, SliceLocation)
 
--- | The bounds found so far. The bounds on each slice are kept separate
--- (rather than being immediately combined into a `TensorBounds` per variable)
--- so that they can be duplicated across any equalities between input
--- variables before they are combined.
+-- | The bounds found so far. The bounds on each slice are accumulated in a
+-- list and only merged into a `TensorBounds` per variable at the very end, so
+-- that they can first be duplicated across any equalities between inputs.
 data PartiallyBoundedAssertions = Partial
   { inputSliceBounds :: [(SliceLocation, SliceBounds RatTensor)],
     inputEqualities :: [SliceEquality],
@@ -186,29 +207,13 @@ lookupInputVarLocation ::
   SliceVariable ->
   m (Maybe SliceLocation)
 lookupInputVarLocation var = do
-  maybeInfo <- lookupCorrespondingInputVar var
-  return $ case maybeInfo of
-    Nothing -> Nothing
-    Just VariableInfo {..} -> Just $ SliceLocation (coerce parentVariable) parentShape indices
-
-lookupCorrespondingInputVar ::
-  (MonadBounds m) =>
-  SliceVariable ->
-  m (Maybe VariableInfo)
-lookupCorrespondingInputVar var = do
   state <- ask
   nestedSliceVar <- lookupParentTensorVariable var
   let maybeInputVar = isNetworkTensorInputVar state (toSliceVar nestedSliceVar)
   return $ case maybeInputVar of
     Nothing -> Nothing
     Just inputVar -> do
-      let indices = findSliceIndices nestedSliceVar var
-      Just $
-        VariableInfo
-          { parentVariable = toTensorVar inputVar,
-            parentShape = shapeOf nestedSliceVar,
-            indices = indices
-          }
+      Just $ SliceLocation inputVar (findSlicePath nestedSliceVar var)
 
 --------------------------------------------------------------------------------
 -- Bound duplication
@@ -238,13 +243,14 @@ combineBounds ::
   PartiallyBoundedAssertions ->
   m (Map NetworkInputTensorVariable (TensorBounds RatTensor))
 combineBounds Partial {..} = do
+  state <- ask
   allBounds <-
     if null inputEqualities
       then return inputSliceBounds
       else do
         let symmetricEqualities = concatMap (\(l1, l2) -> [(l1, l2), (l2, l1)]) inputEqualities
         let equalitiesByVar = Map.fromListWith (<>) [(locationVariable l1, [(l1, l2)]) | (l1, l2) <- symmetricEqualities]
-        let duplicatedBounds = concatMap (propagateBound equalitiesByVar) inputSliceBounds
+        let duplicatedBounds = concatMap (propagateBound (lookupInputRepresentation state) equalitiesByVar) inputSliceBounds
 
         logDebugM MaxDetail $ do
           duplicatedBoundsDoc <- prettyBounds (combineSliceBounds duplicatedBounds)
@@ -254,19 +260,16 @@ combineBounds Partial {..} = do
 
   return $ combineSliceBounds allBounds
 
+-- | Merges the bounds on each slice into a single `TensorBounds` per variable.
 combineSliceBounds :: [(SliceLocation, SliceBounds RatTensor)] -> Map NetworkInputTensorVariable (TensorBounds RatTensor)
-combineSliceBounds allSliceBounds = Map.map mkTensorBounds boundsByVariable
-  where
-    -- Group the slice bounds by the variable they constrain.
-    boundsByVariable :: Map NetworkInputTensorVariable (NonEmpty (SliceLocation, SliceBounds RatTensor))
-    boundsByVariable = do
-      let boundPairs = [(locationVariable location, (location, bounds) :| []) | (location, bounds) <- allSliceBounds]
-      NonEmpty.reverse <$> Map.fromListWith (<>) boundPairs
-
-    mkTensorBounds :: NonEmpty (SliceLocation, SliceBounds RatTensor) -> TensorBounds RatTensor
-    mkTensorBounds variableBounds@((firstLocation, _) :| _) = do
-      let indicesAndBounds = [(locationIndices location, bounds) | (location, bounds) <- NonEmpty.toList variableBounds]
-      TensorBounds $ nestedSliceBoundsFromList (locationShape firstLocation) indicesAndBounds
+combineSliceBounds allSliceBounds =
+  -- `fromListWith` passes the new value first, hence the `flip` to keep the
+  -- bounds in the order in which they were found.
+  Map.fromListWith
+    (flip andBounds)
+    [ (locationVariable location, singletonTensorBounds (locationSlicePath location) bounds)
+      | (location, bounds) <- allSliceBounds
+    ]
 
 -- | Performs a breadth-first search along the equalities starting from the
 -- location of the bound, and returns the corresponding bound for every new
@@ -277,10 +280,11 @@ combineSliceBounds allSliceBounds = Map.map mkTensorBounds boundsByVariable
 -- of the equality. If the equality is at a lower dimension than the bound then
 -- the bound is restricted to the part of the slice covered by the equality.
 propagateBound ::
+  (NetworkInputTensorVariable -> TensorRepresentation NetworkBaseType) ->
   Map NetworkInputTensorVariable [SliceEquality] ->
   (SliceLocation, SliceBounds RatTensor) ->
   [(SliceLocation, SliceBounds RatTensor)]
-propagateBound equalities (startLocation, startBounds) =
+propagateBound lookupRep equalities (startLocation, startBounds) =
   go (Set.singleton startLocation) [(startLocation, startBounds)]
   where
     go _ [] = []
@@ -298,18 +302,26 @@ propagateBound equalities (startLocation, startBounds) =
       Maybe (SliceLocation, SliceBounds RatTensor)
     step location bounds (location1, location2)
       -- The equality is at the same or a higher dimension than the bound.
-      | locationIndices location1 `isPrefixOf` indices = do
-          let remainingIndices = drop (length (locationIndices location1)) indices
-          let newIndices = locationIndices location2 <> remainingIndices
-          Just (location2 {locationIndices = newIndices}, bounds)
-      -- The equality is at a lower dimension than the bound.
-      | indices `isPrefixOf` locationIndices location1 = do
-          let remainingIndices = drop (length indices) (locationIndices location1)
+      | ops1 `isPrefixOf` ops = do
+          -- The two sides of an equality have the same type, and therefore the
+          -- same representation, so the rest of the path carries straight over.
+          let remainingOps = drop (length ops1) ops
+          Just (location2 {locationSlicePath = TensorSlicePath (ops2 <> remainingOps)}, bounds)
+      -- The equality is at a lower dimension than the bound. The bound's
+      -- value is a raw tensor, so the remainder of the path must be converted
+      -- into indices into it.
+      | ops `isPrefixOf` ops1 = do
+          let remainingIndices = slicePathToIndices (sliceRepAt location) (TensorSlicePath (drop (length ops) ops1))
           let newBounds = mapSliceBounds (\t -> foldl at t remainingIndices) bounds
           Just (location2, newBounds)
       | otherwise = Nothing
       where
-        indices = locationIndices location
+        TensorSlicePath ops = locationSlicePath location
+        TensorSlicePath ops1 = locationSlicePath location1
+        TensorSlicePath ops2 = locationSlicePath location2
+
+    sliceRepAt :: SliceLocation -> TensorRepresentation NetworkBaseType
+    sliceRepAt l = sliceRepresentation (lookupRep (locationVariable l)) (locationSlicePath l)
 
 --------------------------------------------------------------------------------
 -- Bound checking
@@ -322,22 +334,20 @@ checkAllBoundsPresent ::
 checkAllBoundsPresent allPartialbounds assertions = do
   (PropertyMetaData {..}, _, inputVariableMapping) <- ask
 
-  errorsAndFinalBounds <- forM (Map.toList inputVariableMapping) $ \(var, (networkName, appInfo, varShape)) -> do
+  errorsAndFinalBounds <- forM (Map.toList inputVariableMapping) $ \(var, NetworkInputInfo {..}) -> do
     let errorCase indices =
           return $
             Left
               UnboundedNetworkInput
-                { unboundedNetworkName = networkName,
-                  unboundedInputType = inputType appInfo,
-                  unboundedInputValue = inputValue appInfo,
+                { unboundedNetworkName = inputNetworkName,
+                  unboundedInput = zipModalities (inputType inputApplication) (inputValue inputApplication),
+                  unboundedInputField = inputFieldName,
                   unboundedIndices = indices
                 }
     case Map.lookup var allPartialbounds of
       Nothing -> errorCase wholeTensorUnbounded
       Just partialBounds -> do
-        missingIndicesOrFlattenedBounds <- case varShape of
-          UniModal {} -> fourierMotzkinTensorBoundsEliminationWithErrors partialBounds
-          MultiModal _partialShapes -> error "MultiModal IO is not implmeneted yet"
+        missingIndicesOrFlattenedBounds <- fourierMotzkinTensorBoundsEliminationWithErrors inputRep partialBounds
         case missingIndicesOrFlattenedBounds of
           Right bounds -> return $ Right (BoundedValue var bounds)
           Left missingIndices -> errorCase missingIndices
@@ -347,7 +357,7 @@ checkAllBoundsPresent allPartialbounds assertions = do
     [] -> return ()
     i : is -> do
       nameCtx <- getCompleteNamedCtx
-      let networkNames = Set.fromList [n | (n, _, _) <- Map.elems inputVariableMapping]
+      let networkNames = Set.fromList (inputNetworkName <$> Map.elems inputVariableMapping)
       throwError [UnboundedNetworkInputVariables propertyProvenance nameCtx networkNames (i :| is)]
 
   -- If Marabou, then warn if all inputs are constant.

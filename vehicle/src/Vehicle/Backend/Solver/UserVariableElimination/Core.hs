@@ -3,22 +3,22 @@ module Vehicle.Backend.Solver.UserVariableElimination.Core where
 import Control.Monad (forM)
 import Control.Monad.Except (MonadError)
 import Control.Monad.Reader (MonadReader (..))
-import Control.Monad.State (MonadState (..))
+import Control.Monad.State (MonadState (..), gets, modify)
 import Data.Char.SScript (subscript)
 import Data.Coerce (coerce)
+import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
-import Data.Set (Set)
-import Data.Set qualified as Set
+import Data.Map.Ordered qualified as OMap
 import Prettyprinter (brackets)
 import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core
 import Vehicle.Compile.Normalise.Force (forceThunk)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (NetworkIOType, NetworkModality, NetworkName, networkInputType)
+import Vehicle.Compile.Resource (IOModality (..), NetworkIOType, NetworkName, TensorRepresentation (..), networkInputType)
 import Vehicle.Data.Assertion
 import Vehicle.Data.Bound (BoundedValue, Domain)
 import Vehicle.Data.Builtin.Standard
@@ -27,7 +27,6 @@ import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.LinearExpr
 import Vehicle.Data.Hashing ()
 import Vehicle.Data.MaybeTrivial
-import Vehicle.Data.Tensor as Tensor
 import Vehicle.Data.Variable.Bound.Context.Tensor
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Data.Variable.Free.Context.Class (MonadFreeContext)
@@ -52,12 +51,24 @@ data PropertyMetaData = PropertyMetaData
 -- | Bookkeeping information associated with an application that describes
 -- the variables and corresponding expressions that replace a given
 -- NetworkApplication.
+--
+-- Each input (and output) of the network is represented by a separate tensor
+-- variable, so a multi-modal network has several input (and output) variables.
 data NetworkApplicationInfo = NetworkApplicationInfo
-  { inputVariable :: NetworkInputTensorVariable,
-    outputVariable :: NetworkOutputTensorVariable,
+  { inputVariables :: IOModality NetworkInputTensorVariable,
+    outputVariables :: IOModality NetworkOutputTensorVariable,
     inputType :: NetworkIOType,
-    inputValue :: Thunk Builtin
+    -- | The value of each of the inputs of the network, i.e. the value the
+    -- network is applied to if it is uni-modal, and otherwise the value of
+    -- each field of the record it is applied to.
+    inputValue :: IOModality (Thunk Builtin)
   }
+
+-- | All the tensor variables representing the inputs and outputs of the
+-- network application.
+applicationIOVariables :: NetworkApplicationInfo -> [TensorVariable]
+applicationIOVariables NetworkApplicationInfo {..} =
+  fmap toTensorVar (toList inputVariables) <> fmap toTensorVar (toList outputVariables)
 
 type NetworkApplications = Map NetworkName (NonEmpty NetworkApplicationInfo)
 
@@ -76,6 +87,7 @@ data NetworkArgKey
   = KeyBoundVar !Lv
   | KeyFreeVar !Identifier ![NetworkArgKey]
   | KeyBuiltin !Builtin ![NetworkArgKey]
+  | KeyRecord ![(Name, NetworkArgKey)]
   deriving stock (Eq, Ord)
 
 -- | Computes a conservative syntactic key for the argument of a network
@@ -95,7 +107,16 @@ networkArgCacheKey = go
         VBoundVar lv [] -> return $ Just (KeyBoundVar lv)
         VBuiltin b spine -> fmap (KeyBuiltin b) <$> goSpine spine
         VFreeVar ident spine -> fmap (KeyFreeVar ident) <$> goSpine spine
+        VRecord _ fields -> fmap KeyRecord <$> goFields (OMap.assocs fields)
         _ -> return Nothing
+
+    goFields :: [(FieldName, Thunk Builtin)] -> m (Maybe [(Name, NetworkArgKey)])
+    goFields [] = return $ Just []
+    goFields ((field, value) : fields) = do
+      maybeKey <- go value
+      case maybeKey of
+        Nothing -> return Nothing
+        Just key -> fmap ((nameOf field, key) :) <$> goFields fields
 
     goSpine :: UnforcedSpine Builtin -> m (Maybe [NetworkArgKey])
     goSpine [] = return $ Just []
@@ -107,9 +128,12 @@ networkArgCacheKey = go
 
 -- | The information needed to reuse an existing network application.
 data CachedNetworkApplication = CachedNetworkApplication
-  { cachedInputVariable :: !NetworkInputTensorVariable,
+  { -- | The expression that replaces the application, in terms of the
+    -- output variables of the application. For a multi-modal network this is
+    -- a record with a field for each of its outputs.
     cachedOutputExpr :: !(Thunk Builtin),
-    cachedInputEquality :: !(Thunk Builtin)
+    -- | The equality for each input variable of the application.
+    cachedInputEqualities :: !NetworkInputEqualities
   }
 
 -- | The equalities between the input variables of network applications and the
@@ -119,8 +143,8 @@ data CachedNetworkApplication = CachedNetworkApplication
 type NetworkInputEqualities = Map NetworkInputTensorVariable (Thunk Builtin)
 
 data GlobalCtx = GlobalCtx
-  { userTensorVariables :: !(Set UserSliceVariable),
-    networkTensorVariables :: !(Map NetworkInputTensorVariable NetworkOutputTensorVariable),
+  { -- | The user variables, along with their representation.
+    userTensorVariables :: !(Map UserSliceVariable (TensorRepresentation ())),
     networkApplications :: !NetworkApplications,
     networkApplicationCache :: !(Map (NetworkName, NetworkArgKey) CachedNetworkApplication)
   }
@@ -128,8 +152,7 @@ data GlobalCtx = GlobalCtx
 emptyGlobalCtx :: GlobalCtx
 emptyGlobalCtx =
   GlobalCtx
-    { networkTensorVariables = mempty,
-      userTensorVariables = mempty,
+    { userTensorVariables = mempty,
       networkApplications = mempty,
       networkApplicationCache = mempty
     }
@@ -137,15 +160,15 @@ emptyGlobalCtx =
 addUserVarToGlobalContext ::
   (MonadLogger m, MonadTensorBoundContext m) =>
   UnforcedBinder Builtin ->
-  NetworkModality TensorShape ->
+  TensorRepresentation () ->
   GlobalCtx ->
   m (UserTensorVariable, GlobalCtx)
-addUserVarToGlobalContext binder shape GlobalCtx {..} = do
+addUserVarToGlobalContext binder rep GlobalCtx {..} = do
   let (name, p) = getNamedBinderInfo binder
   -- Create the unreduced and reduced versions of the user variables.
-  tensorVar <- toSliceVar <$> addTensorBinderToContextPermenantly p name shape
+  tensorVar <- toSliceVar <$> addTensorBinderToContextPermenantly p name rep
   let userVar = coerce tensorVar
-  let newUserVars = Set.insert userVar userTensorVariables
+  let newUserVars = Map.insert userVar rep userTensorVariables
   let newGlobalCtx =
         GlobalCtx
           { userTensorVariables = newUserVars,
@@ -183,43 +206,46 @@ addNetworkApplicationToGlobalCtx ::
   (MonadPropertyStructure m, MonadState GlobalCtx m, MonadTensorBoundContext m) =>
   Name ->
   NetworkContextInfo ->
-  Thunk Builtin ->
-  m (NetworkInputTensorVariable, Thunk Builtin, Thunk Builtin)
-addNetworkApplicationToGlobalCtx name networkInfo arg = do
+  IOModality (Thunk Builtin) ->
+  m (IOModality NetworkInputTensorVariable, IOModality (Thunk Builtin))
+addNetworkApplicationToGlobalCtx name networkInfo inputValues = do
   -- Can't current track network application provenance
   let p = mempty
 
-  GlobalCtx {..} <- get
-  let applicationNumber = maybe 0 length $ Map.lookup name networkApplications
+  applicationNumber <- gets (maybe 0 length . Map.lookup name . networkApplications)
 
-  -- Create variables representing the input of the network.
+  -- Create a variable representing each input of the network.
   let inputVarName = createNetworkVarName name applicationNumber Input
-  inputVar <- toSliceVar <$> addTensorBinderToContextPermenantly p inputVarName (inputShape networkInfo)
-  let inputVarExpr = VBoundVar (toLv inputVar) []
+  inputVars <- forM (modalityVariableNames inputVarName (inputRepresentation networkInfo)) $ \(varName, rep) ->
+    coerce . toSliceVar <$> addTensorBinderToContextPermenantly p varName rep
 
-  -- Create variables representing the output of the network.
+  -- Create a variable representing each output of the network.
   let outputVarName = createNetworkVarName name applicationNumber Output
-  outputVar <- toSliceVar <$> addTensorBinderToContextPermenantly p outputVarName (outputShape networkInfo)
-  let outputVarExpr = VBoundVar (toLv outputVar) []
+  outputVars <- forM (modalityVariableNames outputVarName (outputRepresentation networkInfo)) $ \(varName, rep) ->
+    coerce . toSliceVar <$> addTensorBinderToContextPermenantly p varName rep
 
   -- Create the object to store information about the application
   let appInfo =
         NetworkApplicationInfo
-          { inputVariable = coerce inputVar,
-            outputVariable = coerce outputVar,
-            inputValue = arg,
+          { inputVariables = inputVars,
+            outputVariables = outputVars,
+            inputValue = inputValues,
             inputType = networkInputType $ networkType networkInfo
           }
 
   -- Update the global context
-  put $
-    GlobalCtx
-      { networkTensorVariables = Map.insert (coerce inputVar) (coerce outputVar) networkTensorVariables,
-        networkApplications = Map.insertWith (<>) name [appInfo] networkApplications,
-        ..
-      }
+  modify $ \ctx ->
+    ctx {networkApplications = Map.insertWith (<>) name [appInfo] (networkApplications ctx)}
 
-  return (coerce inputVar, Forced inputVarExpr, Forced outputVarExpr)
+  let outputVarExprs = fmap (\v -> Forced $ VBoundVar (toLv v) []) outputVars
+  return (inputVars, outputVarExprs)
+
+-- | Pairs each component of the inputs (or outputs) of a network with the
+-- name of the variable that represents it.
+modalityVariableNames :: Name -> IOModality a -> IOModality (Name, a)
+modalityVariableNames baseName = \case
+  UniModal a -> UniModal (baseName, a)
+  MultiModal ident as -> MultiModal ident [(field, (baseName <> "." <> field, a)) | (field, a) <- as]
 
 createSubstitutionForVariable ::
   forall m variable.

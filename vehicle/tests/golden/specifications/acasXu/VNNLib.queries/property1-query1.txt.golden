@@ -8,8 +8,8 @@
 
 ; Networks
 (declare-network acasXu
-  (declare-input acasXu_X Real [5])
-  (declare-output acasXu_Y Real [5])
+  (declare-input acasXu_X real [5])
+  (declare-output acasXu_Y real [5])
 )
 
 ; Assertions

@@ -3,7 +3,7 @@ from abc import ABCMeta
 from ast import Name
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, List, Optional
+from typing import Any, Iterable, List, Mapping, Optional, Tuple
 
 from typing_extensions import TypeAlias
 
@@ -17,13 +17,13 @@ from ..typing import DeclarationName
 ###############
 
 
-@dataclass
+@dataclass(frozen=True)
 class PropertyAddress:
     propertyName: str
-    propertyIndices: List[int]
+    propertyIndices: Tuple[int, ...]
 
 
-@dataclass
+@dataclass(frozen=True)
 class QueryAddress:
     queryID: int
     property: PropertyAddress
@@ -124,9 +124,9 @@ def verify(
     solver: str | Path,
     solver_args: Optional[List[str]] = None,
     properties: Optional[Iterable[DeclarationName]] = None,
-    networks: dict[DeclarationName, str | Path] = {},
-    datasets: dict[DeclarationName, str | Path] = {},
-    parameters: dict[DeclarationName, Any] = {},
+    networks: Mapping[DeclarationName, str | Path] = {},
+    datasets: Mapping[DeclarationName, str | Path] = {},
+    parameters: Mapping[DeclarationName, Any] = {},
     cache: Optional[str | Path] = None,
 ) -> List[ProgressEvent]:
     """

@@ -18,7 +18,18 @@
             "x"
           ],
           "userVariables": [
-            0
+            [
+              0,
+              {
+                "tag": "PlainTensor",
+                "contents": [
+                  [],
+                  [
+                    5
+                  ]
+                ]
+              }
+            ]
           ]
         },
         "partitions": {
@@ -373,9 +384,12 @@
                   "tag": "SolveEquality",
                   "contents": [
                     {
-                      "nestedTensorShape": {
-                        "tag": "UniModal",
-                        "contents": []
+                      "nestedTensorRep": {
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
                       },
                       "nestedStartingVariable": 1
                     },
@@ -413,10 +427,13 @@
                   "tag": "ReconstructTensorVariable",
                   "contents": [
                     {
-                      "nestedTensorShape": {
-                        "tag": "UniModal",
+                      "nestedTensorRep": {
+                        "tag": "PlainTensor",
                         "contents": [
-                          5
+                          [],
+                          [
+                            5
+                          ]
                         ]
                       },
                       "nestedStartingVariable": 0
@@ -437,10 +454,13 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                1
+                                [],
+                                [
+                                  1
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 6
@@ -452,10 +472,13 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                1
+                                [],
+                                [
+                                  1
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 8
@@ -481,25 +504,25 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     1
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     1
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             }
                           },

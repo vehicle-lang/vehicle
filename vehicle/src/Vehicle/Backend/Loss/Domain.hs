@@ -19,6 +19,7 @@ import Vehicle.Backend.Loss.PurifyAssertion
 import Vehicle.Backend.Solver.UserVariableElimination.ConstraintSearch (findAllBounds)
 import Vehicle.Compile.Constants.TensorValue
 import Vehicle.Compile.Constants.TensorValue.Core
+import Vehicle.Compile.EliminateRecords (eliminateRecordQuantifier)
 import Vehicle.Compile.Error
 import Vehicle.Compile.LiftIf (unfoldIf)
 import Vehicle.Compile.LowerNot (lowerNot, negateQuantifierBody)
@@ -92,18 +93,7 @@ processExpr expr = case expr of
   Hole {} -> unexpectedExprError currentPass "Hole"
   Meta {} -> unexpectedExprError currentPass "Meta"
   Universe {} -> unexpectedExprError currentPass "Universe"
-  (getExpr accessQuantifyRatTensor -> Just (q, QuantifyRatTensorArgs pDims bDims binder body)) -> do
-    boundEnv <- boundContextToEnv <$> getShrunkenContext
-    let vArgs =
-          QuantifyRatTensorArgs
-            { quantifyPointwiseDims = Unforced boundEnv pDims,
-              quantifyBaseDims = Unforced boundEnv bDims,
-              quantifyBinder = fmap (Unforced boundEnv) binder,
-              quantifyBody = Closure boundEnv body
-            }
-    result <- compileQuantifier (provenanceOf expr) (q, vArgs)
-    let mkOr x y = mkExpr accessOrTensor $ TensorOp2Args pDims x y
-    return $ foldr1 mkOr result
+  (getExpr accessQuantifyRatTensor -> Just (q, args)) -> compileTopLevelQuantifier (provenanceOf expr) (q, args)
   Builtin {} -> return expr
   FreeVar {} -> return expr
   BoundVar {} -> return expr
@@ -113,6 +103,25 @@ processExpr expr = case expr of
   Lam p binder body -> Lam p binder <$> addNonTensorBinderToContext binder (processExpr body)
   Record p t fs -> Record p t <$> traverseRecordFields processExpr fs
   RecordProj p t r field -> RecordProj p t <$> processExpr r <*> pure field
+
+compileTopLevelQuantifier ::
+  (MonadDomain m) =>
+  Provenance ->
+  (Quantifier, QuantifyRatTensorArgs (Expr Builtin) (Expr Builtin)) ->
+  m (Expr Builtin)
+compileTopLevelQuantifier p (q, QuantifyRatTensorArgs pDims bDims binder body domain) = do
+  boundEnv <- boundContextToEnv <$> getShrunkenContext
+  let vArgs =
+        QuantifyRatTensorArgs
+          { quantifyPointwiseDims = Unforced boundEnv pDims,
+            quantifyBaseDims = Unforced boundEnv bDims,
+            quantifyBinder = fmap (Unforced boundEnv) binder,
+            quantifyBody = Closure boundEnv body,
+            quantifyDomain = domain
+          }
+  result <- compileQuantifier p (q, vArgs)
+  let mkOr x y = mkExpr accessOrTensor $ TensorOp2Args pDims x y
+  return $ foldr1 mkOr result
 
 compileQuantifier ::
   (MonadDomain m) =>
@@ -134,8 +143,8 @@ checkFinalPartitionUnconstrained ::
   Partition ->
   m (Expr Builtin)
 checkFinalPartitionUnconstrained = \case
-  (Nothing, Nothing) -> developerError "Found unexpected trivial partition"
   (Nothing, Just value) -> return value
+  (Nothing, Nothing) -> developerError "Found unexpected trivial partition"
   (Just {}, _) -> developerError "Constraints still unexpected present after compiling top-level quantifier"
 
 compileQuantifierInternal ::
@@ -164,7 +173,7 @@ compileExists ::
   Provenance ->
   QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin) ->
   m (MaybeTrivial Partitions)
-compileExists p (QuantifyRatTensorArgs pDims bDims binder closure) =
+compileExists p (QuantifyRatTensorArgs pDims bDims binder closure domain) =
   logCompilerSection2 MaxDetail "convert-exists" $ do
     -- Extract the domain for the search
     lv <- getBinderDepth
@@ -186,20 +195,21 @@ compileExists p (QuantifyRatTensorArgs pDims bDims binder closure) =
           return $ Trivial b
         NonTrivial partitions -> do
           logDebug MaxDetail $ "number-of-partitions:" <+> pretty (numberOfPartitions partitions)
-          xs <- traverse (compileConstraints p dims' knownShape binder' userTensorVar) (partitionsToDisjuncts partitions)
+          xs <- traverse (compileConstraints p domain dims' knownShape binder' userTensorVar) (partitionsToDisjuncts partitions)
           pDims' <- unnormaliseInTensorCtx pDims
           disjunctMaybeTrivialPartitions pDims' xs
 
 compileConstraints ::
   (MonadDomain m) =>
   Provenance ->
+  QuantifierDomain ->
   Expr Builtin ->
   (KnownPrefixOfTensorShape, Thunk Builtin) ->
   Binder Builtin ->
   NestedSliceVariable ->
   Partition ->
   m (MaybeTrivial Partitions)
-compileConstraints p dims knownShape binder var (maybeConstraints, maybeRemainder) = do
+compileConstraints p quantifyDomain dims knownShape binder var (maybeConstraints, maybeRemainder) = do
   let (varName, _) = getNamedBinderInfo binder
   logCompilerSection2 MidDetail ("extracting bounds for" <+> quotePretty varName <+> "from partition") $ do
     -- Extract the constraints we can use to bound the variable
@@ -225,7 +235,7 @@ compileConstraints p dims knownShape binder var (maybeConstraints, maybeRemainde
           <> lineIndent remainderDoc
 
     -- Find the bounds on the quantified variable from the constraints
-    disjunctedTensorBounds <- findTensorBounds var knownShape maybeConstraints
+    disjunctedTensorBounds <- findTensorBounds var maybeConstraints
     logDebug MaxDetail $ "number-of-constraint-partitions:" <+> pretty (length disjunctedTensorBounds)
 
     -- For each set of disjuncted bounds create a search expression.
@@ -244,19 +254,20 @@ compileConstraints p dims knownShape binder var (maybeConstraints, maybeRemainde
         remDoc <- maybe (return "") (fmap lineIndent . prettyFriendlyInCtx) remainingTree
         return $ "remaining-constraints:" <> remDoc
 
-      searchExpr <- compileSearch p dims binder remainingBody domain
+      searchExpr <- compileSearch p quantifyDomain dims binder remainingBody domain
       return $ singletonPartition (remainingTree, Just searchExpr)
     NonTrivial <$> disjunctPartitions IDimNil newPartitions
 
 compileSearch ::
   (MonadDomain m) =>
   Provenance ->
+  QuantifierDomain ->
   Expr Builtin ->
   Binder Builtin ->
   Expr Builtin ->
   Domain TensorConstantValue ->
   m (Expr Builtin)
-compileSearch p dims binder closure (Domain lowerBound upperBound) = do
+compileSearch p quantifyDomain dims binder closure (Domain lowerBound upperBound) = do
   -- Create the final expression
   -- NOTE that this is unsound as we discard the strictness information.
   lowerBound' <- unnormaliseInTensorCtx =<< foldConstant (lowerBoundValue lowerBound)
@@ -270,16 +281,15 @@ compileSearch p dims binder closure (Domain lowerBound upperBound) = do
               searchUpperBound = liftDBIndices (-1) upperBound',
               searchPredicate = Lam p binder closure
             }
-  return $ normAppList (Builtin p (BuiltinFunction $ QuantifyRatTensor Exists)) spine
+  return $ normAppList (Builtin p (BuiltinFunction $ QuantifyRatTensor Exists quantifyDomain)) spine
 
 findTensorBounds ::
   forall m.
   (MonadDomain m) =>
   NestedSliceVariable ->
-  (KnownPrefixOfTensorShape, Thunk Builtin) ->
   Maybe UserVariableConstraintTree ->
   m (DisjunctAll (TensorBounds TensorConstantValue, Maybe UserVariableConstraintTree))
-findTensorBounds parentVar (parentVarShapePrefix, _parentVarRemainingShape) constraints =
+findTensorBounds parentVar constraints =
   go (DisjunctAll [(emptyBounds, constraints)]) parentVar
   where
     go ::
@@ -293,8 +303,8 @@ findTensorBounds parentVar (parentVarShapePrefix, _parentVarRemainingShape) cons
             return $ DisjunctAll [(bounds, Nothing)]
           Just tree -> do
             let tensorVar = TensorVariable $ toSliceVar parentVar
-            let indices = findSliceIndices parentVar var
-            let varInfo = VariableInfo tensorVar parentVarShapePrefix indices
+            let path = findSlicePath parentVar var
+            let varInfo = VariableInfo tensorVar path
             disjunctedBoundsAndRemainders <- findAllBounds (findVarBound var varInfo) tree
             let finalBoundsAndRemainders = fmap (first (andBounds bounds)) disjunctedBoundsAndRemainders
             case childVariablesOf var of
@@ -313,8 +323,7 @@ findVarBound var VariableInfo {..} (NormalisedRelation rel expr)
   | otherwise = do
       (coef, expr') <- rearrangeExprToSolveFor (toSliceVar var) expr
       boundExpr <- tensorValueLinearExprToValue expr'
-      bounds <- convertToTensorBounds parentShape indices rel coef boundExpr
-      return $ Just bounds
+      return $ Just $ convertToTensorBounds slicePath rel coef boundExpr
 
 tensorValueLinearExprToValue ::
   (MonadNorm Builtin m) =>
@@ -453,7 +462,7 @@ compileBoolValue value = logEntryAndExit value $ do
     VQuantifyRatTensor args -> do
       tell $ Any True
       compileQuantifierInternal mempty args
-    VQuantifyRecord _args -> developerError "Non top-level record quantifiers are not supported yet"
+    VQuantifyRecord args -> compileBoolValue =<< eliminateRecordQuantifier args
     -------------------
     -- Blocked cases --
     -------------------
@@ -464,7 +473,7 @@ compileBoolValue value = logEntryAndExit value $ do
     VBoolParameter {} -> unblock forcedValue
     VBoolFoldList {} -> unblock forcedValue
     VBoolIf args -> compileBoolValue =<< unfoldIf args
-    VNot (TensorOp1Args dims xs) -> unblockWith (lowerNot unblockingActions $ TensorOp1Args dims xs) (Forced forcedValue)
+    VNot args -> unblockWith (lowerNot unblockingActions args) (Forced forcedValue)
 
   -- In the case where we only return one partition with no constraints then
   -- we can just return the unnormalised result.

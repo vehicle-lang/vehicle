@@ -152,9 +152,9 @@ instance BuiltinHasBoolLiterals Builtin where
   accessQuantifyRatTensorBuiltin =
     Access
       { getExpr = \case
-          BuiltinFunction (QuantifyRatTensor q) -> Just q
+          BuiltinFunction (QuantifyRatTensor q d) -> Just (q, d)
           _ -> Nothing,
-        mkExpr = BuiltinFunction . QuantifyRatTensor
+        mkExpr = BuiltinFunction . uncurry QuantifyRatTensor
       }
 
   accessQuantifyRecordBuiltin =

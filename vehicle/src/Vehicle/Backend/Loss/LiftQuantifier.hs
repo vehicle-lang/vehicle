@@ -7,9 +7,10 @@ where
 import Control.Monad (void)
 import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.RWS (MonadReader, ask)
+import Vehicle.Compile.EliminateRecords (eliminateRecordQuantifier)
 import Vehicle.Compile.Error
 import Vehicle.Compile.LiftIf (unfoldIf)
-import Vehicle.Compile.LowerNot (lowerNot, negateQuantifierBody, negateRecordQuantifierBody)
+import Vehicle.Compile.LowerNot (lowerNot, negateQuantifierBody)
 import Vehicle.Compile.Normalise.Builtin (elimImplies)
 import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.TypedValue
@@ -27,7 +28,8 @@ import Vehicle.Data.Variable.Bound.Context.Name.Class
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext)
 import Vehicle.Verify.Specification (Property, QuerySet (..))
 
-type QuantifierData = (Quantifier, Either (UnforcedDims Builtin, UnforcedDims Builtin) (UnforcedType Builtin), UnforcedBinder Builtin)
+-- | A lifted quantifier, i.e. the quantifier and its arguments without its body.
+type QuantifierData = (Quantifier, QuantifyRatTensorArgs (Thunk Builtin) ())
 
 type LiftedData = ([QuantifierData], Thunk Builtin)
 
@@ -43,29 +45,17 @@ type MonadLiftQuantifiers m =
   )
 
 compileHardBooleanTree ::
+  forall m.
   (MonadLiftQuantifiers m) =>
   Thunk Builtin ->
   m (Property LiftedData)
 compileHardBooleanTree value = do
   forcedValue <- forceThunk value
   case toBoolValue forcedValue of
-    VBoolLiteral bool ->
-      return $ Trivial bool
-    VAnd (TensorOp2Args _ arg1 arg2) -> do
-      arg1' <- compileHardBooleanTree arg1
-      arg2' <- compileHardBooleanTree arg2
-      return $ andTrivial andBoolExpr arg1' arg2'
-    VOr (TensorOp2Args _ arg1 arg2) -> do
-      arg1' <- compileHardBooleanTree arg1
-      arg2' <- compileHardBooleanTree arg2
-      return $ orTrivial orBoolExpr arg1' arg2'
-    VNot args -> do
-      errorOrResult <- runExceptT $ lowerNot noUnblocking args
-      case errorOrResult of
-        Left _ -> do
-          declProv <- ask
-          throwError [UnableToLiftQuantifiersInProperty declProv]
-        Right result -> compileHardBooleanTree result
+    VBoolLiteral bool -> return $ Trivial bool
+    VAnd (TensorOp2Args _ arg1 arg2) -> andTrivial andBoolExpr <$> compileHardBooleanTree arg1 <*> compileHardBooleanTree arg2
+    VOr (TensorOp2Args _ arg1 arg2) -> orTrivial orBoolExpr <$> compileHardBooleanTree arg1 <*> compileHardBooleanTree arg2
+    VNot args -> compileHardBooleanTree =<< notResult args
     VQuantifyRatTensor (quantifier, args) -> do
       case quantifier of
         -- If a universal quantifier is encountered, convert it to `not exists not` ...
@@ -82,25 +72,12 @@ compileHardBooleanTree value = do
           case leafDisjunction of
             NonTrivial disjuncts -> return $ NonTrivial $ Query $ QuerySet False disjuncts
             Trivial bool -> return $ Trivial bool
-    VQuantifyRecord (quantifier, args) -> do
-      case quantifier of
-        Forall -> do
-          let negatedBody = negateRecordQuantifierBody args
-          let existsExpr = Forced $ mkExpr accessQuantifyRecord (Exists, negatedBody)
-          leafDisjunction <- liftQuantifiers (existsExpr, [])
-          case leafDisjunction of
-            NonTrivial disjuncts -> return $ NonTrivial $ Query $ QuerySet True disjuncts
-            Trivial bool -> return $ Trivial $ not bool
-        Exists -> do
-          leafDisjunction <- liftQuantifiers (Forced forcedValue, [])
-          case leafDisjunction of
-            NonTrivial disjuncts -> return $ NonTrivial $ Query $ QuerySet False disjuncts
-            Trivial bool -> return $ Trivial bool
+    VQuantifyRecord args -> compileHardBooleanTree =<< eliminateRecordQuantifier args
+    VBoolIf args -> compileHardBooleanTree =<< unfoldIf args
+    VImplies args -> compileHardBooleanTree $ elimImplies args
     VCompareIndex _ -> unblock
     VCompareNat _ -> unblock
     VCompareRatTensor _ -> unblock
-    VBoolIf args -> compileHardBooleanTree =<< unfoldIf args
-    VImplies args -> compileHardBooleanTree $ elimImplies args
     VBoolVectorAt {} -> unblock
     VBoolFoldList {} -> unblock
     VReduceAndTensor {} -> unblock
@@ -108,6 +85,7 @@ compileHardBooleanTree value = do
     VBoolTensorAt {} -> unblock
     VBoolParameter {} -> unblock
   where
+    unblock :: m (Property LiftedData)
     unblock = do
       errorOrResult <- runExceptT $ unblockBoolExpr noUnblocking value
       case errorOrResult of
@@ -116,19 +94,77 @@ compileHardBooleanTree value = do
           throwError [UnableToLiftQuantifiersInProperty declProv]
         Right result -> compileHardBooleanTree result
 
+liftQuantifiers ::
+  forall m.
+  (MonadLiftQuantifiers m) =>
+  (Thunk Builtin, LiftedBinders) ->
+  m LeafDisjunction
+liftQuantifiers (value, liftedBinders) = logEntryAndExit value $ do
+  forcedValue <- forceThunk value
+  case toBoolValue forcedValue of
+    VBoolLiteral bool -> return $ Trivial bool
+    VAnd args -> andResult args liftedBinders
+    VOr args -> orResult args liftedBinders
+    VNot args -> do
+      result <- notResult args
+      liftQuantifiers (result, liftedBinders)
+    VQuantifyRatTensor (q, args) -> liftQuantifier q args liftedBinders
+    VQuantifyRecord args -> do
+      tensorQuantifier <- eliminateRecordQuantifier args
+      liftQuantifiers (tensorQuantifier, liftedBinders)
+    VCompareIndex _ -> do
+      newExpr <- updateVarLevels liftedBinders value
+      return $ NonTrivial $ DisjunctAll [([], newExpr)]
+    VCompareNat _ -> do
+      newExpr <- updateVarLevels liftedBinders value
+      return $ NonTrivial $ DisjunctAll [([], newExpr)]
+    VCompareRatTensor _ -> do
+      newExpr <- updateVarLevels liftedBinders value
+      return $ NonTrivial $ DisjunctAll [([], newExpr)]
+    VBoolIf args -> do
+      unfolded <- unfoldIf args
+      liftQuantifiers (unfolded, liftedBinders)
+    VImplies args -> liftQuantifiers (elimImplies args, liftedBinders)
+    VBoolVectorAt {} -> unblock
+    VBoolFoldList {} -> unblock
+    VReduceAndTensor {} -> unblock
+    VReduceOrTensor {} -> unblock
+    VBoolTensorAt {} -> unblock
+    VBoolParameter {} -> unblock
+  where
+    unblock :: m LeafDisjunction
+    unblock = do
+      errorOrResult <- runExceptT $ unblockBoolExpr noUnblocking value
+      case errorOrResult of
+        Left _ -> do
+          -- TODO: In order for this to be sound, we need to check that there are no quantifiers in value
+          newExpr <- updateVarLevels liftedBinders value
+          return $ NonTrivial $ DisjunctAll [([], newExpr)]
+        Right result -> liftQuantifiers (result, liftedBinders)
+
+notResult ::
+  (MonadLiftQuantifiers m) =>
+  TensorOp1Args (Thunk Builtin) ->
+  m (Thunk Builtin)
+notResult args = do
+  errorOrResult <- runExceptT $ lowerNot noUnblocking args
+  case errorOrResult of
+    Left _ -> do
+      declProv <- ask
+      throwError [UnableToLiftQuantifiersInProperty declProv]
+    Right result -> return result
+
 andResult ::
   forall m.
   (MonadLiftQuantifiers m) =>
-  UnforcedDims Builtin ->
-  Thunk Builtin ->
-  Thunk Builtin ->
+  TensorOp2Args (Thunk Builtin) ->
   LiftedBinders ->
   m LeafDisjunction
-andResult dims arg1 arg2 liftedBinders = do
+andResult (TensorOp2Args dims arg1 arg2) liftedBinders = do
   arg1' <- liftQuantifiers (arg1, liftedBinders)
   case arg1' of
     NonTrivial disjuncts -> do
-      things <- traverse (flip compileRHS arg2) disjuncts
+      things <- traverse (`compileRHS` arg2) disjuncts
       let eliminateTrivial = eliminateTrivialDisjunctions things
       case eliminateTrivial of
         NonTrivial disjuncts' -> return $ NonTrivial $ disjunctDisjuncts disjuncts'
@@ -139,7 +175,7 @@ andResult dims arg1 arg2 liftedBinders = do
   where
     compileRHS :: (MonadLiftQuantifiers m) => LiftedData -> Thunk Builtin -> m LeafDisjunction
     compileRHS leftLiftedData@(leftQuantifiers, _) arg = do
-      leafDisjunctionRHS <- liftQuantifiers (arg, liftedBinders ++ fmap (\(_, _, binder) -> binder) leftQuantifiers)
+      leafDisjunctionRHS <- liftQuantifiers (arg, liftedBinders ++ fmap (quantifyBinder . snd) leftQuantifiers)
       case leafDisjunctionRHS of
         NonTrivial disjuncts -> return $ NonTrivial $ fmap (constructAnd leftLiftedData) disjuncts
         Trivial True -> return $ NonTrivial $ DisjunctAll [leftLiftedData]
@@ -153,95 +189,39 @@ andResult dims arg1 arg2 liftedBinders = do
 
 orResult ::
   (MonadLiftQuantifiers m) =>
-  Thunk Builtin ->
-  Thunk Builtin ->
+  TensorOp2Args (Thunk Builtin) ->
   LiftedBinders ->
   m LeafDisjunction
-orResult arg1 arg2 liftedBinders = do
+orResult (TensorOp2Args _ arg1 arg2) liftedBinders = do
   arg1' <- liftQuantifiers (arg1, liftedBinders)
   arg2' <- liftQuantifiers (arg2, liftedBinders)
   return $ orTrivial (<>) arg1' arg2'
-
-liftQuantifiers ::
-  (MonadLiftQuantifiers m) =>
-  (Thunk Builtin, LiftedBinders) ->
-  m LeafDisjunction
-liftQuantifiers (value, liftedBinders) = logEntryAndExit value $ do
-  forcedValue <- forceThunk value
-  case toBoolValue forcedValue of
-    VBoolLiteral bool ->
-      return $ Trivial bool
-    VAnd (TensorOp2Args dims arg1 arg2) -> andResult dims arg1 arg2 liftedBinders
-    VOr (TensorOp2Args _ arg1 arg2) -> orResult arg1 arg2 liftedBinders
-    VNot args -> do
-      errorOrResult <- runExceptT $ lowerNot noUnblocking args
-      case errorOrResult of
-        Left _ -> do
-          declProv <- ask
-          throwError [UnableToLiftQuantifiersInProperty declProv]
-        Right result -> liftQuantifiers (result, liftedBinders)
-    VQuantifyRatTensor (quantifier, QuantifyRatTensorArgs pDims bDims binder closure) -> do
-      case quantifier of
-        Forall -> do
-          declProv <- ask
-          throwError [UnableToLiftQuantifiersInProperty declProv]
-        Exists -> do
-          lv <- getBinderDepth
-          let normBody = extendClosureWithBound closure binder lv
-          let quantifierData = (quantifier, Left (pDims, bDims), binder)
-          leafDisjunction <- addNameToContext binder $ liftQuantifiers (normBody, liftedBinders)
-          case leafDisjunction of
-            NonTrivial disjuncts -> return $ NonTrivial $ fmap (lowerQuantifier quantifierData) disjuncts
-            Trivial bool -> return $ Trivial bool
-    VQuantifyRecord (quantifier, QuantifyRecordArgs typ binder closure) -> do
-      case quantifier of
-        Forall -> do
-          declProv <- ask
-          throwError [UnableToLiftQuantifiersInProperty declProv]
-        Exists -> do
-          lv <- getBinderDepth
-          let normBody = extendClosureWithBound closure binder lv
-          let quantifierData = (quantifier, Right typ, binder)
-          leafDisjunction <- addNameToContext binder $ liftQuantifiers (normBody, liftedBinders)
-          case leafDisjunction of
-            NonTrivial disjuncts -> return $ NonTrivial $ fmap (lowerQuantifier quantifierData) disjuncts
-            Trivial bool -> return $ Trivial bool
-    VCompareIndex _ -> do
-      newExpr <- updateVarLevels liftedBinders value
-      return $ NonTrivial $ DisjunctAll [([], newExpr)]
-    VCompareNat _ -> do
-      newExpr <- updateVarLevels liftedBinders value
-      return $ NonTrivial $ DisjunctAll [([], newExpr)]
-    VCompareRatTensor _ -> do
-      newExpr <- updateVarLevels liftedBinders value
-      return $ NonTrivial $ DisjunctAll [([], newExpr)]
-    VBoolIf args -> do
-      unfolded <- unfoldIf args
-      liftQuantifiers (unfolded, liftedBinders)
-    VImplies args -> do
-      let noImplies = elimImplies args
-      liftQuantifiers (noImplies, liftedBinders)
-    VBoolVectorAt {} -> unblock
-    VBoolFoldList {} -> unblock
-    VReduceAndTensor {} -> unblock
-    VReduceOrTensor {} -> unblock
-    VBoolTensorAt {} -> unblock
-    VBoolParameter {} -> unblock
-  where
-    unblock = do
-      errorOrResult <- runExceptT $ unblockBoolExpr noUnblocking value
-      case errorOrResult of
-        Left _ -> do
-          -- TODO: In order for this to be sound, we need to check that there are no quantifiers in value
-          newExpr <- updateVarLevels liftedBinders value
-          return $ NonTrivial $ DisjunctAll [([], newExpr)]
-        Right result -> liftQuantifiers (result, liftedBinders)
 
 lowerQuantifier ::
   QuantifierData ->
   LiftedData ->
   LiftedData
 lowerQuantifier quantifierData (quantifiers, expr) = (quantifierData : quantifiers, expr)
+
+liftQuantifier ::
+  (MonadLiftQuantifiers m) =>
+  Quantifier ->
+  QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin) ->
+  LiftedBinders ->
+  m LeafDisjunction
+liftQuantifier q args liftedBinders = case q of
+  Forall -> do
+    declProv <- ask
+    throwError [UnableToLiftQuantifiersInProperty declProv]
+  Exists -> do
+    lv <- getBinderDepth
+    let binder = quantifyBinder args
+    let normBody = extendClosureWithBound (quantifyBody args) binder lv
+    let quantifierData = (q, args {quantifyBody = ()})
+    leafDisjunction <- addNameToContext binder $ liftQuantifiers (normBody, liftedBinders)
+    case leafDisjunction of
+      NonTrivial disjuncts -> return $ NonTrivial $ fmap (lowerQuantifier quantifierData) disjuncts
+      Trivial bool -> return $ Trivial bool
 
 updateVarLevels ::
   (MonadLiftQuantifiers m) =>

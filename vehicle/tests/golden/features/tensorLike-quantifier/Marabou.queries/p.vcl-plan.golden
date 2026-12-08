@@ -17,7 +17,40 @@
             "x"
           ],
           "userVariables": [
-            0
+            [
+              0,
+              {
+                "tag": "RecordTensor",
+                "contents": [
+                  {
+                    "modulePath": "User",
+                    "identifierName": "Pair"
+                  },
+                  [
+                    [
+                      "a",
+                      {
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
+                      }
+                    ],
+                    [
+                      "b",
+                      {
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
+                      }
+                    ]
+                  ]
+                ]
+              }
+            ]
           ]
         },
         "partitions": {
@@ -25,23 +58,15 @@
             {
               "partitionSteps": [
                 {
-                  "tag": "ConvertQuantifiedTensorLike",
-                  "contents": [
-                    "x",
-                    "x",
-                    [
-                      "a",
-                      "b"
-                    ]
-                  ]
-                },
-                {
                   "tag": "SolveEquality",
                   "contents": [
                     {
-                      "nestedTensorShape": {
-                        "tag": "UniModal",
-                        "contents": []
+                      "nestedTensorRep": {
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
                       },
                       "nestedStartingVariable": 2
                     },
@@ -72,9 +97,12 @@
                   "tag": "SolveEquality",
                   "contents": [
                     {
-                      "nestedTensorShape": {
-                        "tag": "UniModal",
-                        "contents": []
+                      "nestedTensorRep": {
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
                       },
                       "nestedStartingVariable": 1
                     },
@@ -105,10 +133,35 @@
                   "tag": "ReconstructTensorVariable",
                   "contents": [
                     {
-                      "nestedTensorShape": {
-                        "tag": "UniModal",
+                      "nestedTensorRep": {
+                        "tag": "RecordTensor",
                         "contents": [
-                          2
+                          {
+                            "modulePath": "User",
+                            "identifierName": "Pair"
+                          },
+                          [
+                            [
+                              "a",
+                              {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  []
+                                ]
+                              }
+                            ],
+                            [
+                              "b",
+                              {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  []
+                                ]
+                              }
+                            ]
+                          ]
                         ]
                       },
                       "nestedStartingVariable": 0
@@ -131,10 +184,35 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "RecordTensor",
                               "contents": [
-                                2
+                                {
+                                  "modulePath": "User",
+                                  "identifierName": "Pair"
+                                },
+                                [
+                                  [
+                                    "a",
+                                    {
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        []
+                                      ]
+                                    }
+                                  ],
+                                  [
+                                    "b",
+                                    {
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        []
+                                      ]
+                                    }
+                                  ]
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 3
@@ -146,10 +224,35 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "RecordTensor",
                               "contents": [
-                                2
+                                {
+                                  "modulePath": "User",
+                                  "identifierName": "Pair"
+                                },
+                                [
+                                  [
+                                    "a",
+                                    {
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        []
+                                      ]
+                                    }
+                                  ],
+                                  [
+                                    "b",
+                                    {
+                                      "tag": "PlainTensor",
+                                      "contents": [
+                                        [],
+                                        []
+                                      ]
+                                    }
+                                  ]
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 6
@@ -175,41 +278,69 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "RecordIOType",
-                                "contents": {
-                                  "recordTypeIdent": {
+                                "tag": "RecordTensor",
+                                "contents": [
+                                  {
                                     "modulePath": "User",
                                     "identifierName": "Pair"
                                   },
-                                  "recordFields": [
-                                    "a",
-                                    "b"
-                                  ],
-                                  "recordDims": [
-                                    2
-                                  ],
-                                  "baseRecordType": []
-                                }
+                                  [
+                                    [
+                                      "a",
+                                      {
+                                        "tag": "PlainTensor",
+                                        "contents": [
+                                          [],
+                                          []
+                                        ]
+                                      }
+                                    ],
+                                    [
+                                      "b",
+                                      {
+                                        "tag": "PlainTensor",
+                                        "contents": [
+                                          [],
+                                          []
+                                        ]
+                                      }
+                                    ]
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "RecordIOType",
-                                "contents": {
-                                  "recordTypeIdent": {
+                                "tag": "RecordTensor",
+                                "contents": [
+                                  {
                                     "modulePath": "User",
                                     "identifierName": "Pair"
                                   },
-                                  "recordFields": [
-                                    "a",
-                                    "b"
-                                  ],
-                                  "recordDims": [
-                                    2
-                                  ],
-                                  "baseRecordType": []
-                                }
+                                  [
+                                    [
+                                      "a",
+                                      {
+                                        "tag": "PlainTensor",
+                                        "contents": [
+                                          [],
+                                          []
+                                        ]
+                                      }
+                                    ],
+                                    [
+                                      "b",
+                                      {
+                                        "tag": "PlainTensor",
+                                        "contents": [
+                                          [],
+                                          []
+                                        ]
+                                      }
+                                    ]
+                                  ]
+                                ]
                               }
                             }
                           },

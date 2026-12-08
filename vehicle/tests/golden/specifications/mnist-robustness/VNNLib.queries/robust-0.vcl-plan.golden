@@ -1645,7 +1645,19 @@
             "perturbation"
           ],
           "userVariables": [
-            0
+            [
+              0,
+              {
+                "tag": "PlainTensor",
+                "contents": [
+                  [],
+                  [
+                    28,
+                    28
+                  ]
+                ]
+              }
+            ]
           ]
         },
         "partitions": {
@@ -1656,11 +1668,14 @@
                   "tag": "SolveEquality",
                   "contents": [
                     {
-                      "nestedTensorShape": {
-                        "tag": "UniModal",
+                      "nestedTensorRep": {
+                        "tag": "PlainTensor",
                         "contents": [
-                          28,
-                          28
+                          [],
+                          [
+                            28,
+                            28
+                          ]
                         ]
                       },
                       "nestedStartingVariable": 0
@@ -5630,11 +5645,14 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                28,
-                                28
+                                [],
+                                [
+                                  28,
+                                  28
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 813
@@ -5646,10 +5664,13 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                10
+                                [],
+                                [
+                                  10
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 1626
@@ -5677,26 +5698,26 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     10
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     28,
                                     28
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             }
                           },
@@ -6508,11 +6529,14 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                28,
-                                28
+                                [],
+                                [
+                                  28,
+                                  28
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 813
@@ -6524,10 +6548,13 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                10
+                                [],
+                                [
+                                  10
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 1626
@@ -6555,26 +6582,26 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     10
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     28,
                                     28
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             }
                           },
@@ -7386,11 +7413,14 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                28,
-                                28
+                                [],
+                                [
+                                  28,
+                                  28
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 813
@@ -7402,10 +7432,13 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                10
+                                [],
+                                [
+                                  10
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 1626
@@ -7433,26 +7466,26 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     10
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     28,
                                     28
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             }
                           },
@@ -8264,11 +8297,14 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                28,
-                                28
+                                [],
+                                [
+                                  28,
+                                  28
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 813
@@ -8280,10 +8316,13 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                10
+                                [],
+                                [
+                                  10
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 1626
@@ -8311,26 +8350,26 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     10
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     28,
                                     28
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             }
                           },
@@ -9142,11 +9181,14 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                28,
-                                28
+                                [],
+                                [
+                                  28,
+                                  28
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 813
@@ -9158,10 +9200,13 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                10
+                                [],
+                                [
+                                  10
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 1626
@@ -9189,26 +9234,26 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     10
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     28,
                                     28
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             }
                           },
@@ -10020,11 +10065,14 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                28,
-                                28
+                                [],
+                                [
+                                  28,
+                                  28
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 813
@@ -10036,10 +10084,13 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                10
+                                [],
+                                [
+                                  10
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 1626
@@ -10067,26 +10118,26 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     10
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     28,
                                     28
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             }
                           },
@@ -10898,11 +10949,14 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                28,
-                                28
+                                [],
+                                [
+                                  28,
+                                  28
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 813
@@ -10914,10 +10968,13 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                10
+                                [],
+                                [
+                                  10
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 1626
@@ -10945,26 +11002,26 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     10
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     28,
                                     28
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             }
                           },
@@ -11776,11 +11833,14 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                28,
-                                28
+                                [],
+                                [
+                                  28,
+                                  28
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 813
@@ -11792,10 +11852,13 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                10
+                                [],
+                                [
+                                  10
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 1626
@@ -11823,26 +11886,26 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     10
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     28,
                                     28
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             }
                           },
@@ -12654,11 +12717,14 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                28,
-                                28
+                                [],
+                                [
+                                  28,
+                                  28
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 813
@@ -12670,10 +12736,13 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                10
+                                [],
+                                [
+                                  10
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 1626
@@ -12701,26 +12770,26 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     10
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     28,
                                     28
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             }
                           },

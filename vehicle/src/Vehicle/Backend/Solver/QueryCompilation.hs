@@ -26,12 +26,13 @@ import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core (NetworkContext)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly)
+import Vehicle.Compile.Resource (modalityComponents)
 import Vehicle.Data.Assertion
 import Vehicle.Data.Bound (BoundedValue (..), Domain (..), unstackBounds)
 import Vehicle.Data.Code.BooleanExpr
 import Vehicle.Data.Code.LinearExpr
 import Vehicle.Data.MaybeTrivial
-import Vehicle.Data.Tensor as Tensor
+import Vehicle.Data.Tensor as Tensor hiding (toList)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Bound.Context.Tensor.Class
 import Vehicle.Data.Variable.Bound.Level
@@ -129,8 +130,7 @@ reduceAllRemainingNetworkTensorVariables metaNetwork (BoundedAssertions bounds a
 
     -- Update the compilation trace
     -- (Note that we could be more precise about which IO variables we actually use here.)
-    let toIOVar (_, app) = [toTensorVar $ inputVariable app, toTensorVar $ outputVariable app]
-    let ioVariables = concatMap toIOVar $ toListOfApplications metaNetwork
+    let ioVariables = concatMap (applicationIOVariables . snd) $ toListOfApplications metaNetwork
     newSteps <- forM ioVariables $ \var -> do
       nestedVar <- lookupNestedTensorVariable var
       return $ ReconstructTensorVariable nestedVar AllDimensions
@@ -226,8 +226,9 @@ compileQueryVariables compileVariable metaNetworkApps = do
       (Int, NetworkApplicationInfo) ->
       m IndexingState
     compileNetworkApplicationVariables networkName totalAppsWithName IndexingState {..} (appIndex, NetworkApplicationInfo {..}) = do
-      inputChildVars <- compileTensorVariables networkName (appIndex, totalAppsWithName) Input (toTensorVar inputVariable)
-      outputChildVars <- compileTensorVariables networkName (appIndex, totalAppsWithName) Output (toTensorVar outputVariable)
+      let compileVars io vars = concat <$> traverse (compileTensorVariables networkName (appIndex, totalAppsWithName) io) vars
+      inputChildVars <- compileVars Input (fmap toTensorVar <$> modalityComponents inputVariables)
+      outputChildVars <- compileVars Output (fmap toTensorVar <$> modalityComponents outputVariables)
       return $
         IndexingState
           { networkInputVariables = inputChildVars <> networkInputVariables,
@@ -238,25 +239,27 @@ compileQueryVariables compileVariable metaNetworkApps = do
       Name ->
       (Int, Int) ->
       InputOrOutput ->
-      TensorVariable ->
+      (Maybe Name, TensorVariable) ->
       m [(QueryVariable, NetworkIOElementVariable)]
-    compileTensorVariables networkName appIndex inputOrOutput var = do
+    compileTensorVariables networkName appIndex inputOrOutput (fieldName, var) = do
       nestedVar <- lookupNestedTensorVariable var
-      let compileVar = compileQueryVariable networkName appIndex inputOrOutput (shapeOf nestedVar)
+      let compileVar = compileQueryVariable networkName appIndex inputOrOutput fieldName (shapeOf nestedVar)
       traverse compileVar (elementVariablesOf nestedVar)
 
     compileQueryVariable ::
       Name ->
       (Int, Int) ->
       InputOrOutput ->
+      Maybe Name ->
       TensorShape ->
       (NetworkIOElementVariable, TensorIndices) ->
       m (QueryVariable, NetworkIOElementVariable)
-    compileQueryVariable networkName (appIndex, totalAppsWithName) io parentShape (var, indices) = do
+    compileQueryVariable networkName (appIndex, totalAppsWithName) io fieldName parentShape (var, indices) = do
       let queryInfo =
             QueryVariableInfo
               { networkName = networkName,
                 inputOrOutput = io,
+                ioFieldName = fieldName,
                 numberOfNetworkApps = totalAppsWithName,
                 networkAppIndex = appIndex,
                 parentVariableShape = parentShape,

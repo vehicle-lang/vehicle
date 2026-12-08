@@ -7,18 +7,21 @@ module Vehicle.Compile.Print.Error
   )
 where
 
-import Control.Monad (forM_)
+import Control.Monad (forM, forM_)
 import Control.Monad.Except (ExceptT, runExceptT)
 import Control.Monad.Identity (Identity (..))
+import Data.Bifunctor (second)
 import Data.Containers.ListUtils (nubOrd)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map qualified as Map
+import Data.Map.Ordered qualified as OMap
 import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Proxy (Proxy (..))
 import Data.Set (Set)
 import Data.Set qualified as Set
-import Data.These (these)
+import Data.Text qualified as Text
+import Data.These (These (..))
 import Prettyprinter (fill, surround)
 import System.FilePath
 import Vehicle.Compile.Error
@@ -30,7 +33,8 @@ import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error.Property (propertyTraversalErrorDetails)
 import Vehicle.Compile.Print.Error.Typing
-import Vehicle.Compile.Resource (NetworkIOBase (..), NetworkModality (..), NetworkName, NetworkRecordType (..))
+import Vehicle.Compile.Resource (IOModality (..), NetworkBaseType, NetworkName, TensorRepresentation (..), TensorSlicePath (..))
+import Vehicle.Compile.Scope.Records (constructFromTensorFreeVar)
 import Vehicle.Data.Builtin.Linearity
 import Vehicle.Data.Builtin.Polarity
 import Vehicle.Data.Builtin.Standard.Core
@@ -38,9 +42,10 @@ import Vehicle.Data.Builtin.Standard.Normalise ()
 import Vehicle.Data.Code.ForcedValue (Thunk, UnforcedType)
 import Vehicle.Data.Code.ForcedValue qualified as Forced
 import Vehicle.Data.DifferentiableLogic (TensorDifferentiableLogicField (..))
-import Vehicle.Data.Tensor (TensorIndices)
 import Vehicle.Data.Variable.Bound.Context.Name
+import Vehicle.Data.Variable.Bound.Level.Core (dbIndexToLevel)
 import Vehicle.Data.Variable.Free.Context (FreeContextT, runFreshFreeContextT)
+import Vehicle.Verify.QueryFormat.Core (QueryFormatID (..))
 
 --------------------------------------------------------------------------------
 -- User errors
@@ -590,6 +595,22 @@ backendErrorDetails = \case
         problem = multipleNetworkErrorMessages (pretty queryFormat) ctx apps,
         fix = Just "this is on our road map to fix with VNNLib 2.0, but please open an issue on the Issue tracker with your use-case."
       }
+  UnsupportedMultiModalNetwork queryFormat (ident, p) networkName ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "Cannot compile property"
+            <+> quotePretty (nameOf ident)
+            <+> "to"
+            <+> pretty queryFormat
+            <+> "because it uses the network"
+            <+> quotePretty networkName
+            <+> "which has multiple inputs or outputs (i.e. its input or output type is a record"
+            <+> "that is not annotated with @tensor), and"
+            <+> pretty queryFormat
+            <+> "does not support such networks.",
+        fix = Just $ "use a verifier that accepts queries in the" <+> pretty VNNLibQueries <+> "format."
+      }
   UnboundedNetworkInputVariables (ident, p) ctx networks unboundedInputs ->
     VehicleUserError
       { provenance = Just p,
@@ -707,20 +728,9 @@ datasetDimensionsFix feature ident file =
 
 frontendErrorDetails :: FrontendError -> VehicleError
 frontendErrorDetails = \case
-  -------------
-  -- Parsing --
-  -------------
-
   ParseError _module parseError -> parseErrorDetails parseError
-  -------------
-  -- Scoping --
-  -------------
   ScopeError scopeError -> scopeErrorDetails scopeError
-  ------------
-  -- Typing --
-  ------------
-  -- TODO: report all of the errors rather than just the first.
-  TypingErrors (t :| _) -> typingErrorDetails t
+  TypeError typeError -> typingErrorDetails typeError
   ---------------------------
   -- Declaration filtering --
   ---------------------------
@@ -1164,9 +1174,9 @@ supportedNetworkTypeDescription =
     <> line
     <> "where 'a_i' and 'b_i' are all constants at compile time."
 
-multipleNetworkErrorMessages :: Doc a -> CompleteNamedBoundCtx -> [(Name, Thunk Builtin)] -> Doc a
+multipleNetworkErrorMessages :: Doc a -> CompleteNamedBoundCtx -> [(Name, IOModality (Thunk Builtin))] -> Doc a
 multipleNetworkErrorMessages solver ctx networkNames = do
-  let prettyApp (n, v) = pretty n <+> prettyFriendly (WithContext v ctx)
+  let prettyApp (n, v) = pretty n <+> prettyFriendly (WithContext (networkArgValue v) ctx)
   "The"
     <+> solver
     <+> "currently doesn't support properties that involve"
@@ -1179,20 +1189,71 @@ multipleNetworkErrorMessages solver ctx networkNames = do
 --------------------------------------------------------------------------------
 -- Unbounded network inputs
 
--- | The quantified variables that the input to a network application is
--- computed from.
+-- | The part of the input to a network application that is unbounded, along
+-- with its representation. This is the whole input unless the network is
+-- multi-modal, in which case it is the unbounded field of the input.
+unboundedInputComponent :: UnboundedNetworkInput -> (TensorRepresentation NetworkBaseType, Thunk Builtin)
+unboundedInputComponent UnboundedNetworkInput {..} = case (unboundedInput, unboundedInputField) of
+  (UniModal component, Nothing) -> component
+  (MultiModal _ fields, Just field)
+    | Just component <- lookup field fields -> component
+  _ -> developerError "The unbounded field does not match the modality of the network input"
+
+-- | The value a network is applied to, given the value of each of its inputs.
+-- For a multi-modal network this is the record of the values of its inputs.
+networkArgValue :: IOModality (Thunk Builtin) -> Thunk Builtin
+networkArgValue = \case
+  UniModal value -> value
+  MultiModal recordIdent fields -> do
+    let recordType = Forced.Forced $ Forced.VFreeVar recordIdent []
+    let fieldValues = OMap.fromList [(FieldName mempty field, value) | (field, value) <- fields]
+    Forced.Forced $ Forced.VRecord recordType fieldValues
+
+-- | If the value is a record whose fields are the variables that a quantifier
+-- over a record was eliminated into (e.g. `{a = x.a, b = x.b}`), the name of
+-- the user's original variable (e.g. `x`). Note that the variable for a field
+-- that is a `@tensor` record is a tensor, and therefore is converted back to
+-- the record (e.g. `{a = x.a, b = _BFromTensor x.b}`).
+eliminatedRecordVariableName ::
+  CompleteNamedBoundCtx ->
+  [(Name, TensorRepresentation NetworkBaseType)] ->
+  Thunk Builtin ->
+  Maybe Name
+eliminatedRecordVariableName ctx fieldReps value = case unnormalise lv value :: Expr Builtin of
+  Record _ _ fields@(_ : _) -> do
+    prefixes <- forM fields $ \(FieldName _ field, fieldExpr) -> do
+      ix <- case (lookup field fieldReps, fieldExpr) of
+        (_, BoundVar _ ix) -> Just ix
+        (Just (RecordTensor recordIdent _), App (FreeVar _ fn) (arg :| []))
+          | fn == constructFromTensorFreeVar recordIdent,
+            isExplicit arg,
+            BoundVar _ ix <- argExpr arg ->
+              Just ix
+        _ -> Nothing
+      name <- lookupLv ctx (dbIndexToLevel lv ix)
+      Text.stripSuffix ("." <> field) name
+    case nubOrd prefixes of
+      [prefix] -> Just prefix
+      _ -> Nothing
+  _ -> Nothing
+  where
+    lv = boundCtxLv ctx
+
+-- | The quantified variables that the unbounded part of the input to a
+-- network application is computed from.
 inputUserVariables :: CompleteNamedBoundCtx -> UnboundedNetworkInput -> [Lv]
 inputUserVariables ctx input = do
   let lv = boundCtxLv ctx
   -- TODO we actually need to do this recursively on any network variables that
   -- live in this set.
-  Set.toList $ boundVariablesIn lv (unnormalise lv (unboundedInputValue input) :: Expr Builtin)
+  Set.toList $ boundVariablesIn lv (unnormalise lv (snd $ unboundedInputComponent input) :: Expr Builtin)
 
--- | Finds the networks whose outputs the input to a network application is
--- computed from. Vehicle cannot currently bound such inputs.
+-- | Finds the networks whose outputs the unbounded part of the input to a
+-- network application is computed from. Vehicle cannot currently bound such
+-- inputs.
 inputFeedingNetworks :: CompleteNamedBoundCtx -> Set NetworkName -> UnboundedNetworkInput -> [NetworkName]
 inputFeedingNetworks ctx networks input = do
-  let inputExpr = unnormalise (boundCtxLv ctx) (unboundedInputValue input) :: Expr Builtin
+  let inputExpr = unnormalise (boundCtxLv ctx) (snd $ unboundedInputComponent input) :: Expr Builtin
   filter (`Set.member` networks) $ fmap nameOf $ Set.toList $ freeVarsIn inputExpr
 
 -- | How an unbounded network input should be described to the user.
@@ -1209,58 +1270,69 @@ data UnboundedInputDescription a = UnboundedInputDescription
   }
 
 describeUnboundedInput :: CompleteNamedBoundCtx -> UnboundedNetworkInput -> UnboundedInputDescription a
-describeUnboundedInput ctx input@UnboundedNetworkInput {..} = case unboundedInputType of
-  UniModal (RecordIOType (NetworkRecordType _ _ _ fieldNames)) -> do
-    -- Internally record inputs are reconstructed from a tensor variable, so
-    -- where possible refer to the record by the user's quantified variable.
-    let (recordDoc, isVariable) = case inputUserVariables ctx input of
-          [v] | Just name <- lookupLv ctx v -> (pretty name, True)
-          _ -> (valueDoc, valueIsVariable)
-    let fieldDoc = \case
-          [] -> recordDoc
-          i : is -> parensUnless isVariable recordDoc <> "." <> pretty (fieldNames !! i) <> indicesDoc is
-    UnboundedInputDescription
-      { applicationDoc = pretty unboundedNetworkName <+> parensUnless isVariable recordDoc,
-        inputDoc = recordDoc,
-        inputIsVariable = isVariable,
-        missingBoundRows = rowsWith fieldDoc
-      }
-  UniModal _ -> do
-    let elementDoc = \case
-          [] -> valueDoc
-          is -> parensUnless valueIsVariable valueDoc <> indicesDoc is
-    UnboundedInputDescription
-      { applicationDoc = prettyFriendly (WithContext (Forced.VFreeVar (Identifier userModulePath unboundedNetworkName) [explicit unboundedInputValue]) ctx),
-        inputDoc = valueDoc,
-        inputIsVariable = valueIsVariable,
-        missingBoundRows = rowsWith elementDoc
-      }
-  MultiModal _ -> developerError "MultiModal IO is not implmeneted yet"
+describeUnboundedInput ctx input@UnboundedNetworkInput {..} = do
+  let (rep, value) = unboundedInputComponent input
+  let valueDoc = prettyFriendly (WithContext value ctx)
+  let valueIsVariable = case unnormalise (boundCtxLv ctx) value :: Expr Builtin of
+        BoundVar {} -> True
+        _ -> False
+
+  let (inputDoc, isVariable) = case rep of
+        -- Internally record inputs are reconstructed from a tensor variable, so
+        -- where possible refer to the record by the user's quantified variable.
+        RecordTensor {}
+          | [v] <- inputUserVariables ctx input,
+            Just name <- lookupLv ctx v ->
+              (pretty name, True)
+        _ -> (valueDoc, valueIsVariable)
+
+  let networkIdent = Identifier userModulePath unboundedNetworkName
+  let argValue = networkArgValue (fmap snd unboundedInput)
+  let prettyApplication = prettyFriendly (WithContext (Forced.VFreeVar networkIdent [explicit argValue]) ctx)
+  let applicationDoc = case unboundedInput of
+        UniModal (RecordTensor {}, _) -> pretty unboundedNetworkName <+> parensUnless isVariable inputDoc
+        UniModal (PlainTensor {}, _) -> prettyApplication
+        -- Where possible refer to the record by the user's quantified variable.
+        MultiModal _ fields -> case eliminatedRecordVariableName ctx (fmap (second fst) fields) argValue of
+          Just name -> pretty unboundedNetworkName <+> pretty name
+          Nothing -> prettyApplication
+
+  UnboundedInputDescription
+    { applicationDoc = applicationDoc,
+      inputDoc = inputDoc,
+      inputIsVariable = isVariable,
+      missingBoundRows = rowsWith (subinputDoc inputDoc isVariable) unboundedIndices
+    }
   where
-    valueDoc = prettyFriendly (WithContext unboundedInputValue ctx)
-    valueIsVariable = case unnormalise (boundCtxLv ctx) unboundedInputValue :: Expr Builtin of
-      BoundVar {} -> True
-      _ -> False
+    subinputDoc :: Doc a -> Bool -> TensorSlicePath -> Doc a
+    subinputDoc inputDoc isVariable = \case
+      TensorSlicePath [] -> inputDoc
+      slicePath -> parensUnless isVariable inputDoc <> pretty slicePath
 
-    parensUnless b d = if b then d else parens d
-    indicesDoc is = hcat (fmap (\i -> " !" <+> pretty i) is)
+    rowsWith :: (TensorSlicePath -> Doc a) -> UnboundedIndices -> [(Doc a, Doc a)]
+    rowsWith describeIndices indices =
+      [ (describeIndices slicePath, missingBoundStatus missing)
+        | (slicePath, missing) <-
+            Map.toList $
+              Map.fromListWith
+                combineMissingBounds
+                [ (slicePath, if isLower then This () else That ())
+                  | (slicePath, isLower) <- NonEmpty.toList indices
+                ]
+      ]
 
-    rowsWith describeIndices =
-      [(describeIndices indices, missingBoundStatus missing) | (indices, missing) <- missingBoundsByIndices unboundedIndices]
+    combineMissingBounds (This ()) (That ()) = These () ()
+    combineMissingBounds (That ()) (This ()) = These () ()
+    combineMissingBounds (These () ()) _ = These () ()
+    combineMissingBounds _ (These () ()) = These () ()
+    combineMissingBounds lowerMissing@This {} _ = lowerMissing
+    combineMissingBounds _ upperMissing@That {} = upperMissing
 
--- | Merges the indices missing lower and upper bounds, so that each index
--- appears once along with whether it is missing a lower and/or upper bound.
-missingBoundsByIndices :: UnboundedIndices -> [(TensorIndices, (Bool, Bool))]
-missingBoundsByIndices unbounded = do
-  let (lower, upper) = these (\l -> (NonEmpty.toList l, [])) (\u -> ([], NonEmpty.toList u)) (\l u -> (NonEmpty.toList l, NonEmpty.toList u)) unbounded
-  let entries = [(i, (True, False)) | i <- lower] <> [(i, (False, True)) | i <- upper]
-  Map.toList $ Map.fromListWith (\(l1, u1) (l2, u2) -> (l1 || l2, u1 || u2)) entries
-
-missingBoundStatus :: (Bool, Bool) -> Doc a
+missingBoundStatus :: These () () -> Doc a
 missingBoundStatus = \case
-  (True, True) -> "no lower or upper bound"
-  (True, False) -> "no lower bound"
-  _ -> "no upper bound"
+  These {} -> "no lower or upper bound"
+  This {} -> "no lower bound"
+  That {} -> "no upper bound"
 
 -- | The maximum number of missing bounds to display per network application.
 maxMissingBoundRows :: Int

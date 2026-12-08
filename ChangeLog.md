@@ -2,6 +2,28 @@
 
 ## Next release
 
+### Language
+
+* Quantification over plain records is now allowed as long as each of the fields is also quantifiable over, e.g.
+```
+record Point where
+  { x : Real
+  , y : Real
+  }
+
+record ColouredPoint where
+  { pt : Point
+  , colour  : Index 3
+  }
+
+@network
+f : Tensor Real [2] -> Tensor Real [1]
+
+@property
+r : Bool
+r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
+```
+
 ### Type-checker
 
 * Various major improvements to the readability of the error messages produced.
@@ -12,7 +34,23 @@
 
 * Gradient-based counter-example and witness search via `search` is now available for TensorFlow in `vehicle_lang.loss.tensorflow`, as well as the existing PyTorch implementation in `vehicle_lang.loss.pytorch`.
 
+* Fixed the implementation of plain records in the loss backend so that they now successfully compile.
+
 ### Solver backend
+
+* Networks with multiple inputs and/or outputs are now supported when compiling to VNNLIB queries. Such networks are declared by using a record as the input or output type, with a field for each input or output of the network, e.g.
+```
+record Input where
+  { image : Tensor Real [28, 28]
+  , meta  : Tensor Real [2]
+  }
+
+@network
+f : Input -> Tensor Real [10]
+```
+The fields are matched with the inputs (or outputs) of the network in the order in which they are declared. Marabou queries do not support such networks, and an error is now reported if one is used.
+
+* The VNNLIB queries produced now use the standard-compliant `real` type instead of `Real`.
 
 * The error message for a `@dataset` whose dimensions are not constant now correctly refers to it as a `@dataset` rather than a `@parameter`.
 

@@ -163,12 +163,14 @@ accessQuantifyRatTensor ::
 accessQuantifyRatTensor =
   Access
     { getExpr = \case
-        (getBuiltin accessQuantifyRatTensorBuiltin -> Just (q, spine)) ->
-          case getExpr accessQuantifyRatTensorSpine spine of
+        (getBuiltin accessQuantifyRatTensorBuiltin -> Just ((q, domain), spine)) ->
+          case getExpr accessQuantifyRatTensorSpine (domain, spine) of
             Just args -> Just (q, args)
             _ -> Nothing
         _ -> Nothing,
-      mkExpr = \(q, args) -> mkBuiltin accessQuantifyRatTensorBuiltin q (mkExpr accessQuantifyRatTensorSpine args)
+      mkExpr = \(q, args) -> do
+        let (domain, spine) = mkExpr accessQuantifyRatTensorSpine args
+        mkBuiltin accessQuantifyRatTensorBuiltin (q, domain) spine
     }
 
 accessQuantifyRecord ::

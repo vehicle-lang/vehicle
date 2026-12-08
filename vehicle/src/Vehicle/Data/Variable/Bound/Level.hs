@@ -18,8 +18,9 @@ module Vehicle.Data.Variable.Bound.Level
     childVariablesOfNonZeroRank,
     elementVariablesOf,
     numberOfSliceVariablesIn,
-    findSliceShape,
-    findSliceIndices,
+    childSlicesOf,
+    findSliceRepresentation,
+    findSlicePath,
   )
 where
 
@@ -28,7 +29,7 @@ import Data.Aeson (FromJSON, FromJSONKey, ToJSON, ToJSONKey)
 import Data.Coerce
 import Data.List.NonEmpty qualified as NonEmpty
 import GHC.Generics (Generic)
-import Vehicle.Compile.Resource (NetworkModality (..))
+import Vehicle.Compile.Resource (TensorRepresentation (..), TensorSliceOp (..), TensorSlicePath (..), sliceChildren)
 import Vehicle.Data.Tensor
 import Vehicle.Data.Variable.Bound.Level.Core as Core
 import Vehicle.Prelude
@@ -86,7 +87,7 @@ instance TensorVariableLike TensorVariable where
 -- | SliceVariables introduced by the user via a quantifier.
 newtype UserSliceVariable = UserSliceVariable Lv
   deriving stock (Show, Eq, Ord, Generic)
-  deriving anyclass (NFData, ToJSON, FromJSON)
+  deriving anyclass (NFData, ToJSON, ToJSONKey, FromJSON, FromJSONKey)
 
 instance VariableLike UserSliceVariable where
   toLv = coerce
@@ -190,21 +191,29 @@ instance SliceVariableLike NetworkIOElementVariable where
 --  - 4 variables x!0!0, x!0!1, x!1!0, x!1!1 represnting the second dimensions
 --  - 12 variables ... representing the element dimensions
 --
+-- The representation also records whether the tensor is really a record (or
+-- has records nested within it), so that slices can be described in terms
+-- of record fields (see `findSlicePath`). Note that this does not change the
+-- variables in the pyramid, as a record is stored as a tensor whose first
+-- dimension is its fields.
+--
+-- Note that a nested variable always represents a single tensor. The inputs
+-- (or outputs) of a multi-modal network are represented by a separate nested
+-- variable for each input (or output).
+--
 -- We store it like this in order to maximise space efficiency.
 data NestedSliceVariable = NestedSliceVariable
-  { nestedTensorShape :: NetworkModality TensorShape,
+  { nestedTensorRep :: TensorRepresentation (),
     nestedStartingVariable :: SliceVariable
   }
   deriving stock (Show, Eq, Ord, Generic)
   deriving anyclass (NFData, ToJSON, FromJSON)
 
 instance Pretty NestedSliceVariable where
-  pretty (NestedSliceVariable shape l) = pretty (toLv l) <> ":" <+> pretty shape
+  pretty var@(NestedSliceVariable _ l) = pretty (toLv l) <> ":" <+> pretty (shapeOf var)
 
 instance HasShape NestedSliceVariable where
-  shapeOf (NestedSliceVariable shapeOrShapes _) = case shapeOrShapes of
-    UniModal shape -> shape
-    MultiModal _shapes -> error "MultiModal IO is not implemented yet"
+  shapeOf = shapeOf . nestedTensorRep
 
 instance VariableLike NestedSliceVariable where
   toLv = toLv . nestedStartingVariable
@@ -215,18 +224,16 @@ instance SliceVariableLike NestedSliceVariable where
 numberOfSliceVariablesIn :: TensorShape -> Int
 numberOfSliceVariablesIn shape = sum $ NonEmpty.scanl (*) 1 shape
 
+-- | The immediate children of a variable, each along with the slice
+-- operation that selects it.
+childSlicesOf :: NestedSliceVariable -> Maybe [(TensorSliceOp, NestedSliceVariable)]
+childSlicesOf var = do
+  children <- sliceChildren (nestedTensorRep var)
+  let childStartingVars = scanl (+) (toLv var + 1) [Lv (numberOfSliceVariablesIn (shapeOf rep)) | (_, rep) <- children]
+  return [(op, NestedSliceVariable rep (SliceVariable lv)) | ((op, rep), lv) <- zip children childStartingVars]
+
 childVariablesOf :: NestedSliceVariable -> Maybe [NestedSliceVariable]
-childVariablesOf (NestedSliceVariable shapeOrShapes startingVar) = case shapeOrShapes of
-  UniModal shape -> getChildrenOf shape
-  MultiModal _shapes -> error "MultiModal IO is not implemented yet"
-  where
-    getChildrenOf :: TensorShape -> Maybe [NestedSliceVariable]
-    getChildrenOf s = case s of
-      [] -> Nothing
-      d : ds -> Just $ do
-        let subSize = numberOfSliceVariablesIn ds
-        let calculateChildStartingVar i = SliceVariable $ toLv startingVar + Lv (1 + subSize * i)
-        fmap (NestedSliceVariable (UniModal ds) . calculateChildStartingVar) [0 .. d - 1]
+childVariablesOf = fmap (fmap snd) . childSlicesOf
 
 -- | Returns the child variables of a variable that is known to have a
 -- non-zero rank.
@@ -243,35 +250,40 @@ elementVariablesOf = go mempty
       Nothing -> [(coerce (nestedStartingVariable var), reverse indices)]
       Just childVars -> concatMap (\(v, index) -> go (index : indices) v) $ zip childVars [0 ..]
 
--- | Returns the shape of the provided slice variable
-findSliceShape :: NestedSliceVariable -> SliceVariable -> NetworkModality TensorShape
-findSliceShape (NestedSliceVariable shapeOrShapes lv) var = case shapeOrShapes of
-  UniModal shape -> UniModal (go startIndex shape)
-  MultiModal _shapes -> error "MultiModal IO is not implemented yet"
+-- | Walks down from the provided parent variable to the provided slice
+-- variable, returning the variable for the slice along with the slice
+-- operations taken.
+findSlice ::
+  (SliceVariableLike variable) =>
+  NestedSliceVariable ->
+  variable ->
+  (NestedSliceVariable, [TensorSliceOp])
+findSlice parentVar var = go [] (nestedTensorRep parentVar) (toLv parentVar)
   where
-    startIndex :: Int
-    startIndex = unLv $ toLv var - toLv lv
+    target = toLv var
 
-    go :: Int -> TensorShape -> TensorShape
-    go 0 ds = ds
-    go _flatIndex [] = developerError "Malformed shape and index"
-    go flatIndex (_d : ds) = do
-      let newFlatIndex = (flatIndex - 1) `rem` numberOfSliceVariablesIn ds
-      go newFlatIndex ds
+    go steps rep start
+      | start == target = (NestedSliceVariable rep (SliceVariable start), reverse steps)
+      | otherwise = case rep of
+          PlainTensor t (_d : ds) -> do
+            let subSize = numberOfSliceVariablesIn ds
+            let index = (unLv (target - start) - 1) `div` subSize
+            go (TensorLookup index : steps) (PlainTensor t ds) (start + 1 + Lv (subSize * index))
+          RecordTensor _ fields -> do
+            -- The field whose pyramid contains the target is the last one
+            -- that starts at or before it.
+            let fieldSizes = [Lv (numberOfSliceVariablesIn (shapeOf fieldRep)) | (_, fieldRep) <- NonEmpty.toList fields]
+            let fieldStarts = scanl (+) (start + 1) fieldSizes
+            let candidates = takeWhile (\(_, fieldStart) -> fieldStart <= target) (zip (NonEmpty.toList fields) fieldStarts)
+            case reverse candidates of
+              ((name, fieldRep), fieldStart) : _ -> go (RecordLookup name : steps) fieldRep fieldStart
+              [] -> developerError "Malformed slice variable"
+          PlainTensor _ [] -> developerError "Malformed slice variable"
 
--- | Returns the indices into the provided parent variable of the provided slice variable
-findSliceIndices :: (SliceVariableLike variable) => NestedSliceVariable -> variable -> TensorIndices
-findSliceIndices (NestedSliceVariable shapeOrShapes lv) var = case shapeOrShapes of
-  UniModal shape -> go mempty startIndex shape
-  MultiModal _shapes -> error "MultiModal IO is not implemented yet"
-  where
-    startIndex :: Int
-    startIndex = unLv $ toLv var - toLv lv
+-- | Returns the representation of the provided slice variable
+findSliceRepresentation :: NestedSliceVariable -> SliceVariable -> TensorRepresentation ()
+findSliceRepresentation parentVar var = nestedTensorRep $ fst $ findSlice parentVar var
 
-    go :: TensorIndices -> Int -> TensorShape -> TensorIndices
-    go indices 0 _ = reverse indices
-    go _indices _flatIndex [] = developerError "Malformed shape and index"
-    go indices flatIndex (_d : ds) = do
-      let newIndex = (flatIndex - 1) `div` numberOfSliceVariablesIn ds
-      let newFlatIndex = (flatIndex - 1) `rem` numberOfSliceVariablesIn ds
-      go (newIndex : indices) newFlatIndex ds
+-- | Returns the path from the provided parent variable to the provided slice variable
+findSlicePath :: (SliceVariableLike variable) => NestedSliceVariable -> variable -> TensorSlicePath
+findSlicePath parentVar var = TensorSlicePath $ snd $ findSlice parentVar var

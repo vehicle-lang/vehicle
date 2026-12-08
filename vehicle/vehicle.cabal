@@ -198,6 +198,7 @@ library
     Vehicle.Compile.Constants.TensorValue
     Vehicle.Compile.Constants.TensorValue.Core
     Vehicle.Compile.Dependency
+    Vehicle.Compile.EliminateRecords
     Vehicle.Compile.ExpandResources.Dataset.IDX
     Vehicle.Compile.FunctionaliseResources
     Vehicle.Compile.LiftIf

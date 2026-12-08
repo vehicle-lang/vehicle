@@ -55,7 +55,7 @@ typeOfBuiltinFunction p = \case
   Implies -> typeOfOp2 maxLinearity
   And {} -> typeOfOp2 maxLinearity
   Or {} -> typeOfOp2 maxLinearity
-  QuantifyRatTensor q -> typeOfQuantifier q
+  QuantifyRatTensor q _ -> typeOfQuantifier q
   QuantifyRecord q -> typeOfQuantifier q
   If -> typeOfIf
   ReduceAndTensor -> typeOfOp1
@@ -194,6 +194,7 @@ instance HasTypeSystem LinearityBuiltin where
   solveAuxiliaryInstanceConstraint = solveLinearityConstraint
   addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (LinearityRelation . FunctionLinearity)
   generateDefaultAuxiliaryConstraint _ = return False
+  generaliseRecordDefinitions _ = False
 
 pattern LinearityExpr :: Provenance -> Linearity -> Expr LinearityBuiltin
 pattern LinearityExpr p lin = Builtin p (Linearity lin)

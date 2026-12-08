@@ -1,10 +1,39 @@
 {
+  "types": [
+    {
+      "typeText": "Tensor Real [28, 28]",
+      "tag": "TypeSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          5,
+          6,
+          5,
+          11
+        ]
+      },
+      "name": "Image"
+    },
+    {
+      "typeText": "Index 10",
+      "tag": "TypeSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          9,
+          6,
+          9,
+          11
+        ]
+      },
+      "name": "Label"
+    }
+  ],
   "tag": "SpecificationSummary",
   "properties": [
     {
       "typeText": "Vector Bool n",
       "tag": "PropertySummary",
-      "quantifiedVariables": null,
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -14,7 +43,8 @@
           7
         ]
       },
-      "name": "robust"
+      "name": "robust",
+      "dimensions": null
     }
   ],
   "parameters": [

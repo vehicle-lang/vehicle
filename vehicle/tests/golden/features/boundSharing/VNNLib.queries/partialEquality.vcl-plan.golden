@@ -43,8 +43,31 @@
             "x"
           ],
           "userVariables": [
-            0,
-            9
+            [
+              0,
+              {
+                "tag": "PlainTensor",
+                "contents": [
+                  [],
+                  [
+                    2,
+                    3
+                  ]
+                ]
+              }
+            ],
+            [
+              9,
+              {
+                "tag": "PlainTensor",
+                "contents": [
+                  [],
+                  [
+                    3
+                  ]
+                ]
+              }
+            ]
           ]
         },
         "partitions": {
@@ -55,11 +78,14 @@
                   "tag": "SolveEquality",
                   "contents": [
                     {
-                      "nestedTensorShape": {
-                        "tag": "UniModal",
+                      "nestedTensorRep": {
+                        "tag": "PlainTensor",
                         "contents": [
-                          2,
-                          3
+                          [],
+                          [
+                            2,
+                            3
+                          ]
                         ]
                       },
                       "nestedStartingVariable": 0
@@ -94,10 +120,13 @@
                   "tag": "SolveEquality",
                   "contents": [
                     {
-                      "nestedTensorShape": {
-                        "tag": "UniModal",
+                      "nestedTensorRep": {
+                        "tag": "PlainTensor",
                         "contents": [
-                          3
+                          [],
+                          [
+                            3
+                          ]
                         ]
                       },
                       "nestedStartingVariable": 9
@@ -152,11 +181,14 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                2,
-                                3
+                                [],
+                                [
+                                  2,
+                                  3
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 13
@@ -168,10 +200,13 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                1
+                                [],
+                                [
+                                  1
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 22
@@ -183,11 +218,14 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                2,
-                                3
+                                [],
+                                [
+                                  2,
+                                  3
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 24
@@ -199,10 +237,13 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
-                            "nestedTensorShape": {
-                              "tag": "UniModal",
+                            "nestedTensorRep": {
+                              "tag": "PlainTensor",
                               "contents": [
-                                1
+                                [],
+                                [
+                                  1
+                                ]
                               ]
                             },
                             "nestedStartingVariable": 33
@@ -228,26 +269,26 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     1
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     2,
                                     3
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             }
                           },
@@ -262,26 +303,26 @@
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     1
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             },
                             "networkInputType": {
                               "tag": "UniModal",
                               "contents": {
-                                "tag": "TensorIOType",
-                                "contents": {
-                                  "dimensions": [
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
                                     2,
                                     3
-                                  ],
-                                  "baseType": []
-                                }
+                                  ]
+                                ]
                               }
                             }
                           },

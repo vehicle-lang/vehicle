@@ -1,7 +1,6 @@
 {- HLINT ignore "Use fewer imports" -}
 module Vehicle.Backend.Solver.UserVariableElimination
   ( eliminateExists,
-    eliminateExistsRecord,
     eliminateExistless,
     compileBoolExpr,
   )
@@ -16,21 +15,23 @@ import Control.Monad.Trans.Writer.CPS (runWriterT)
 import Control.Monad.Writer.Class (MonadWriter (..))
 -- Needed as Applicative is exported by Prelude in GHC 9.6 and above.
 
+import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map qualified as Map
+import Data.Map.Ordered qualified as OMap
 import Data.Set (Set)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Backend.Solver.UserVariableElimination.EliminateExists (eliminateQuantifiedVariable)
 import Vehicle.Backend.Solver.UserVariableElimination.LinearExpr (LinearityError (..), compileLinearAssertion)
 import Vehicle.Backend.Solver.UserVariableElimination.PurifyAssertion (purifyAssertion)
 import Vehicle.Compile.Constants.Rational
+import Vehicle.Compile.EliminateRecords (eliminateRecordQuantifier, getQuantifiedVariableRepresentation)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core (lookupNetworkInfo)
 import Vehicle.Compile.LiftIf (unfoldIf)
 import Vehicle.Compile.LowerNot (lowerNot)
 import Vehicle.Compile.Normalise.Builtin
 import Vehicle.Compile.Normalise.Force
-import Vehicle.Compile.Normalise.Quote (unnormalise)
 import Vehicle.Compile.Normalise.RewriteRules (forceAndRewriteDims, forceAndRewriteTensor)
 import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
@@ -46,77 +47,18 @@ import Vehicle.Data.Code.BooleanExpr (IfTree, elimIfTree)
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.MaybeTrivial
-import Vehicle.Data.Variable.Bound.Context.Name (getFreshTensorBinderName, getNameContext, prettyFriendlyInCtx)
+import Vehicle.Data.Tensor (shapeOf)
+import Vehicle.Data.Variable.Bound.Context.Name (getNameContext, prettyFriendlyInCtx)
 import Vehicle.Data.Variable.Bound.Level
-import Vehicle.Data.Variable.Free.Context (getRecordFieldNames, getRecordFields, getRecordProvenance)
 import Vehicle.Verify.Core
 import Vehicle.Verify.QueryFormat (QueryFormat (..), QueryFormatID, supportsStrictInequalities)
-import Vehicle.Verify.Specification (CompilationStep (..))
 import Prelude hiding (Applicative (..))
-
-eliminateExistsRecord ::
-  (MonadQueryStructure m) =>
-  QuantifyRecordArgs (Thunk Builtin) (Closure Builtin) ->
-  m (MaybeTrivial Partitions)
-eliminateExistsRecord args = do
-  (wrappedBinderArgs, step) <- wrapQuantifyRecord args
-  maybePartitions <- eliminateExists wrappedBinderArgs
-
-  return $ case maybePartitions of
-    Trivial b -> Trivial b
-    NonTrivial (Partitions m) ->
-      NonTrivial (Partitions (Map.mapKeys ([step] ++) m))
-
--- | Takes a record quantifier and wraps the binder & body in a tensor quantifier
---  e.g. given Pair has fields { a : Real, b : Real }
---  forall (r : Pair) . (body)
---  becomes
---  forall (_t0 : tensor Real [2]) . (body (_PairFromTensor _t0))
-wrapQuantifyRecord ::
-  (MonadQueryStructure m) =>
-  QuantifyRecordArgs (Thunk Builtin) (Closure Builtin) ->
-  m (QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin), CompilationStep)
-wrapQuantifyRecord QuantifyRecordArgs {..} = do
-  namedCtx <- getNameContext
-  forcedType <- forceThunk quantifyRecordType
-  recordTypeIdent <- case forcedType of
-    VFreeVar v _spine -> pure v
-    _ -> developerError "Record binder is not of expected format."
-
-  -- Construct \r -> body from binder and body in record quantifier args
-  let recordQLam = unnormalise (boundCtxLv namedCtx) $ VLam quantifyRecordBinder quantifyRecordBody
-  fields <- getRecordFields recordTypeIdent
-  shape <- getTensorRecordShape fields
-  let dims = Forced $ mkDims shape
-
-  -- Build tensor binder with appropriate dims and type for record
-  let Closure boundEnv _body = quantifyRecordBody
-  let tensorType = Forced $ ITensorType (Forced IRatType) dims
-  -- Reuse the user's name for the record variable where possible so that
-  -- any errors refer to the variable the user actually wrote.
-  let tensorBinderName = case getMaybeNamedBinderInfo quantifyRecordBinder of
-        Just (userName, _) | Just userName `notElem` namedCtx -> userName
-        _ -> getFreshTensorBinderName namedCtx
-  let tensorBinder = mkExplicitBinder tensorType (Just (mempty, tensorBinderName))
-
-  let tensorBoundVar = explicit $ BoundVar mempty 0
-  recordTypeProv <- getRecordProvenance recordTypeIdent
-  -- Construct _PairFromTensor _t0
-  let fromTensorExpr = App (FreeVar recordTypeProv $ constructFromTensorFreeVar recordTypeIdent) [tensorBoundVar]
-
-  -- Construct body (_PairFromTensor _t0)
-  let nestedBody = App recordQLam [Arg Explicit Relevant fromTensorExpr]
-  let ratTensorArgs = QuantifyRatTensorArgs (Forced IDimNil) dims tensorBinder (Closure boundEnv nestedBody)
-
-  fieldNames <- getRecordFieldNames recordTypeIdent
-  let name = getBinderName quantifyRecordBinder
-  return (ratTensorArgs, ConvertQuantifiedTensorLike tensorBinderName name fieldNames)
 
 eliminateExists ::
   (MonadQueryStructure m) =>
   QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin) ->
   m (MaybeTrivial Partitions)
-eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure) = do
+eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure domain) = do
   let varName = getBinderName binder
   let subpassDoc = "elimination of existential quantifier over" <+> quotePretty varName
   logCompilerSection2 MidDetail subpassDoc $ do
@@ -129,9 +71,11 @@ eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure) = do
       Just shape -> return shape
       _ -> throwError [VariableSizeTensorQuantification propertyProv namedCtx binder userVarShapeValue]
 
-    -- Update the global context
+    -- Update the global context, remembering whether the variable was
+    -- originally a record so that it can be described as such.
+    userVarRep <- getQuantifiedVariableRepresentation domain userVarShape
     globalCtx <- get
-    (userVar, newGlobalCtx) <- addUserVarToGlobalContext binder (UniModal userVarShape) globalCtx
+    (userVar, newGlobalCtx) <- addUserVarToGlobalContext binder userVarRep globalCtx
     put newGlobalCtx
 
     -- Normalise the expression
@@ -177,12 +121,11 @@ compileBoolExpr value = do
     VBoolLiteral b -> return $ Trivial b
     VCompareRatTensor (op, args) -> purifyAndCompileAssertion op args
     VQuantifyRatTensor (Forall, _) -> throwUndiagnosed UnsupportedAlternatingQuantifiers
-    VQuantifyRecord (Forall, _) -> throwUndiagnosed UnsupportedAlternatingQuantifiers
     VAnd (TensorOp2Args _dims x y) -> andTrivial andPartitions <$> compileBoolExpr x <*> compileBoolExpr y
     VOr (TensorOp2Args _dims x y) -> orTrivial orPartitions <$> compileBoolExpr x <*> compileBoolExpr y
     VImplies args -> compileBoolExpr $ elimImplies args
     VQuantifyRatTensor (Exists, args) -> eliminateExists args
-    VQuantifyRecord (Exists, args) -> eliminateExistsRecord args
+    VQuantifyRecord args -> compileBoolExpr =<< eliminateRecordQuantifier args
     ---------------------
     -- Recursive cases --
     ---------------------
@@ -319,35 +262,32 @@ unblockNetworkApplication unblockFnTensor unblockFnRecord ident (NetworkAppArgs 
         modify $ \ctx -> ctx {networkApplicationCache = Map.insert (name, key) newApp (networkApplicationCache ctx)}
       return newApp
 
-  -- Note that even if the application is reused, the input equality must be
-  -- emitted again as we may be in a different scope to the one in which it
-  -- was originally created.
-  tell (Map.singleton cachedInputVariable cachedInputEquality)
-
-  -- If our network outputs a tensorisable, convert our output expression to a record
-  transformedOutputVarExpr <- case networkOutputType typ of
-    UniModal (RecordIOType (NetworkRecordType _ recordTyp _ _)) -> do
-      Forced <$> forceFreeVar (constructFromTensorFreeVar recordTyp) [explicit cachedOutputExpr]
-    MultiModal _ -> error "Multimodal IO is not implemented yet"
-    _ -> return cachedOutputExpr
+  -- Note that even if the application is reused, the input equalities must be
+  -- emitted again as we may be in a different scope to the one in which they
+  -- were originally created.
+  tell cachedInputEqualities
 
   logDebugM MaxDetail $ do
-    inputEqualityDoc <- prettyFriendlyInCtx cachedInputEquality
-    replacementExprDoc <- prettyFriendlyInCtx transformedOutputVarExpr
+    inputEqualityDoc <- vsep <$> traverse prettyFriendlyInCtx (Map.elems cachedInputEqualities)
+    replacementExprDoc <- prettyFriendlyInCtx cachedOutputExpr
     return $
       "note-input-equality" <+> inputEqualityDoc
         <> line
         <> "replace-expr" <+> replacementExprDoc
 
+  -- Unblock depending on the type of the output expression from our network
   case networkOutputType typ of
-    -- Unblock depending on the type of the output expression from our network
-    UniModal (RecordIOType (NetworkRecordType {})) -> unblockFnRecord transformedOutputVarExpr
-    UniModal (TensorIOType (NetworkTensorType {})) -> unblockFnTensor transformedOutputVarExpr
-    MultiModal _ -> error "Multimodal IO is not implemented yet"
+    UniModal (PlainTensor {}) -> unblockFnTensor cachedOutputExpr
+    UniModal (RecordTensor {}) -> unblockFnRecord cachedOutputExpr
+    MultiModal {} -> unblockFnRecord cachedOutputExpr
 
--- | Creates a new network application, returning the variable representing
--- its input, the expression representing its output and the equality between
--- the input variable and the value the network is applied to.
+-- | Creates a new network application, returning the expression representing
+-- its output and the equalities between its input variables and the value the
+-- network is applied to.
+--
+-- For a multi-modal network, the value the network is applied to is a record
+-- and each of its fields is equated with the corresponding input variable.
+-- Likewise the output is a record with a field for each output variable.
 createNetworkApplication ::
   (MonadQueryStructure m) =>
   Name ->
@@ -355,33 +295,89 @@ createNetworkApplication ::
   Thunk Builtin ->
   m CachedNetworkApplication
 createNetworkApplication name networkInfo arg = do
-  let typ = networkType networkInfo
+  let NetworkType inputReps outputReps = networkType networkInfo
+
+  -- Split the argument into the value for each of the network's inputs.
+  argComponents <- case inputReps of
+    UniModal _ -> return $ UniModal arg
+    MultiModal recordIdent reps -> do
+      forcedArg <- forceThunk arg
+      let projectField (field, _) = do
+            let fieldName = FieldName mempty field
+            fieldValue <- case forcedArg of
+              -- The value of the field is deliberately not forced, so that it
+              -- is displayed as written by the user in any error messages.
+              VRecord _ fields -> return $ lookupRecordFieldS fields fieldName
+              _ -> Forced <$> forceRecordAcc (recordType recordIdent) (Forced forcedArg) fieldName []
+            return (field, fieldValue)
+      MultiModal recordIdent <$> traverse projectField reps
 
   -- The low-level network representation works over tensors
-  -- Create two tensors representing the network input and output
-  (inputVar, inputVarExpr, outputVarExpr) <- addNetworkApplicationToGlobalCtx name networkInfo arg
+  -- Create tensors representing the network inputs and outputs
+  (inputVars, outputVarExprs) <- addNetworkApplicationToGlobalCtx name networkInfo argComponents
 
-  -- Create our input equality in terms of tensors (as record equality just converts to tensor equality anyway)
-  -- If our network input is a tensorisable, i.e. arg is tensorisable, convert it to a tensor
-  transformedArg <- case networkInputType typ of
-    UniModal (RecordIOType (NetworkRecordType _ recordTyp _ _)) -> do
-      Forced <$> forceFreeVar (constructToTensorFreeVar recordTyp) [explicit arg]
-    MultiModal _ -> error "Multimodal IO is not implemented yet"
-    _ -> return arg
+  -- Create the equality between each input variable and its value
+  let inputValues = zipModalities inputReps argComponents
+  inputEqualities <- forM (toList $ zipModalities inputVars inputValues) $ \(inputVar, (rep, value)) ->
+    (inputVar,) <$> mkNetworkInputEquality inputVar rep value
 
-  inputEquality <- case inputShape networkInfo of
-    MultiModal _ -> error "MultiModal IO is not implemented yet"
-    UniModal dims ->
-      toComparison
-        ( Eq,
-          TensorOp2Args
-            { tensorOp2Dims = Forced $ mkDims dims,
-              tensorOp2Arg1 = inputVarExpr,
-              tensorOp2Arg2 = transformedArg
-            }
-        )
+  -- Construct the expression representing the output of the network.
+  outputValues <- traverse (uncurry (convertNetworkIOValue Output)) (zipModalities outputReps outputVarExprs)
+  let outputExpr = case outputValues of
+        UniModal outputValue -> outputValue
+        MultiModal recordIdent fieldValues -> do
+          let fields = OMap.fromList [(FieldName mempty field, value) | (field, value) <- fieldValues]
+          Forced $ VRecord (recordType recordIdent) fields
 
-  return $ CachedNetworkApplication inputVar outputVarExpr inputEquality
+  return $
+    CachedNetworkApplication
+      { cachedOutputExpr = outputExpr,
+        cachedInputEqualities = Map.fromList inputEqualities
+      }
+  where
+    -- Note that the type arguments of a parameterised record are not stored,
+    -- and therefore its type is not fully applied. This is okay as the type of
+    -- a record value or field access is only used when printing it.
+    recordType recordIdent = Forced $ VFreeVar recordIdent []
+
+-- | Creates the equality between a network input variable and the value it
+-- is equal to.
+mkNetworkInputEquality ::
+  (MonadQueryStructure m) =>
+  NetworkInputTensorVariable ->
+  TensorRepresentation NetworkBaseType ->
+  Thunk Builtin ->
+  m (Thunk Builtin)
+mkNetworkInputEquality inputVar rep value = do
+  tensorValue <- convertNetworkIOValue Input rep value
+  let inputVarExpr = Forced $ VBoundVar (toLv inputVar) []
+  toComparison
+    ( Eq,
+      TensorOp2Args
+        { tensorOp2Dims = Forced $ mkDims (shapeOf rep),
+          tensorOp2Arg1 = inputVarExpr,
+          tensorOp2Arg2 = tensorValue
+        }
+    )
+
+-- | Converts between a value of the type of a network input or output (or one
+-- of its fields if the network is multi-modal) and the tensor used to
+-- represent it. For an input the value is converted to a tensor, and for an
+-- output the tensor is converted to a value. The two only differ if the value
+-- is a `@tensor` record.
+convertNetworkIOValue ::
+  (MonadQueryStructure m) =>
+  InputOrOutput ->
+  TensorRepresentation NetworkBaseType ->
+  Thunk Builtin ->
+  m (Thunk Builtin)
+convertNetworkIOValue io rep value = case rep of
+  PlainTensor {} -> return value
+  RecordTensor recordIdent _ -> do
+    let conversionFn = case io of
+          Input -> constructToTensorFreeVar
+          Output -> constructFromTensorFreeVar
+    Forced <$> forceFreeVar (conversionFn recordIdent) [explicit value]
 
 --------------------------------------------------------------------------------
 -- Elimination operations

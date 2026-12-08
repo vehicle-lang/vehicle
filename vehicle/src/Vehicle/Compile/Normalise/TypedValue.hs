@@ -1,5 +1,6 @@
 module Vehicle.Compile.Normalise.TypedValue where
 
+import Data.List.NonEmpty (NonEmpty (..))
 import GHC.Stack (HasCallStack)
 import Vehicle.Compile.Normalise.Builtin (getDims)
 import Vehicle.Compile.Normalise.Core
@@ -466,10 +467,10 @@ etaReduceTensor typ dim dims tensor = do
 
 getTensorRecordShape ::
   (MonadFreeContext Builtin m, MonadNameContext m, NormalisableBuiltin Builtin) =>
-  GenericRecordFields (Expr Builtin) ->
+  NonEmpty (Name, Expr Builtin) ->
   m TensorShape
 getTensorRecordShape [] = developerError "@tensor record should not have empty fields"
-getTensorRecordShape fields@((_n, typ) : _fs) = do
+getTensorRecordShape fields@((_n, typ) :| _) = do
   value <- forceThunk $ Unforced emptyBoundEnv typ
   case toTypeValue value of
     VTensorType _ dims -> do

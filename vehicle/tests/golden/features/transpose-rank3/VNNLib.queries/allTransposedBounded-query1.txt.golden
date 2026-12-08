@@ -8,8 +8,8 @@
 
 ; Networks
 (declare-network g
-  (declare-input g_X Real [2])
-  (declare-output g_Y Real [2, 3, 4])
+  (declare-input g_X real [2])
+  (declare-output g_Y real [2, 3, 4])
 )
 
 ; Assertions

@@ -398,7 +398,7 @@ compileExpr expr = do
     App fun args -> compileApp fun args
     Record _p _i fs -> do
       fs' <- traverse compileRecordField fs
-      return $ encloseSep (lbrace <> "|" <> space) (space <> "|" <> rbrace) (semi <> space) fs'
+      return $ annotateConstant [] $ encloseSep (lbrace <> "|" <> space) (space <> "|" <> rbrace) (semi <> space) fs'
     RecordProj _p _t r field ->
       compileNotationAndArgs [] NotAssociative Nothing ("$0.(" <> nameOf field <> ")") (Just $ nameOf field) [explicit r]
   logExit result
@@ -570,7 +570,7 @@ compileBuiltin p b args = case b of
     ReduceMaxRatTensor -> unsupportedError
     ReduceMulRatTensor -> compileApplication [] "reduceMul" args
     ConstTensor -> compileApplication [MathcompImport Algebra] "const_t" args
-    QuantifyRatTensor q -> compileQuantifierFunction p q args
+    QuantifyRatTensor q _ -> compileQuantifierFunction p q args
     AtTensor -> compileNotationAndArgs [MathcompImport Algebra, Open RingScope] NotAssociative (Just 30) "$0 ^^ $1" (Just "nindex") args
     If -> compileNotationAndArgs [MathcompImport Boot] NotAssociative (Just 200) "if $0 then $1 else $2" Nothing args
     ForeachTensor -> compileApplication [MathcompImport Algebra] "nstack" args

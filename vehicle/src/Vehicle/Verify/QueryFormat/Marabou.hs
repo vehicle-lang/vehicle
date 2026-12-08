@@ -25,6 +25,7 @@ marabouQueryFormat =
     { queryFormatID = MarabouQueries,
       supportsStrictInequalities = False,
       supportsMultipleNetworks = False,
+      supportsMultiModalNetworks = False,
       queryOutputFormat = outputFormat,
       compileQuery = compileMarabouQuery,
       compileVariable = compileMarabouVar

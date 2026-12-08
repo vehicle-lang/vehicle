@@ -1,0 +1,38 @@
+[
+  {
+    "name": "TypeCheck",
+    "run": "vehicle typecheck -s spec.vcl",
+    "needs": ["spec.vcl"]
+  },
+  {
+    "name": "Marabou",
+    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -o Marabou.queries/ --network f:fake.onnx",
+    "needs": ["spec.vcl", "fake.onnx"],
+    "produces": [
+      "Marabou.queries/*.txt",
+      "Marabou.queries/p.vcl-plan",
+      "Marabou.queries/r.vcl-plan"
+    ],
+    "ignore": {
+      "lines": ".*\"fileHash\".*"
+    }
+  },
+  {
+    "name": "Rocq",
+    "run": "vehicle compile itp -s spec.vcl -t Rocq -o Rocq.v --network f:fake.onnx",
+    "needs": ["spec.vcl", "fake.onnx"],
+    "produces": ["Rocq.v"]
+  },
+  {
+    "name": "Agda",
+    "run": "vehicle compile itp -s spec.vcl -t Agda -o Agda.agda --network f:fake.onnx",
+    "needs": ["spec.vcl", "fake.onnx"],
+    "produces": ["Agda.agda"]
+  },
+  {
+    "name": "Search",
+    "run": "vehicle compile loss --lossMode Search -s spec.vcl -l DL2Loss -o Search.vcl",
+    "needs": ["spec.vcl"],
+    "produces": ["Search.vcl"]
+  }
+]

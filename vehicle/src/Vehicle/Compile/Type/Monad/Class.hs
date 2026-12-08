@@ -1,14 +1,16 @@
 module Vehicle.Compile.Type.Monad.Class where
 
-import Control.Monad (foldM, unless)
+import Control.Monad (forM, unless)
 import Control.Monad.Except (MonadError)
 import Control.Monad.Reader (ReaderT (..))
 import Control.Monad.State (StateT (..))
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.Maybe (MaybeT)
 import Control.Monad.Writer.Strict (WriterT (..))
+import Data.Foldable (toList)
 import Data.IntSet (IntSet)
 import Data.IntSet qualified as IntSet
+import Data.List (partition)
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Maybe (fromMaybe)
@@ -54,7 +56,13 @@ data TypeCheckerDeclState builtin = TypeCheckerDeclState
     -- | Instance constraints not solvable by instance class resolution
     auxiliaryInstanceConstraints :: !(Seq (WithContext (InstanceConstraint builtin))),
     freshNameState :: !FreshNameState,
-    nextConstraintID :: !ConstraintID
+    nextConstraintID :: !ConstraintID,
+    -- | Errors found in the current declaration that did not prevent
+    -- type-checking from continuing. Stored in the order they were found.
+    recordedErrors :: !(Seq (TypingError builtin)),
+    -- | Constraints that have failed and been discarded without halting
+    -- type-checking (see `recordFailedConstraint`).
+    discardedConstraints :: !(Seq (WithContext (Constraint builtin)))
   }
 
 emptyTypeCheckerDeclState ::
@@ -69,7 +77,9 @@ emptyTypeCheckerDeclState =
       instanceConstraints = mempty,
       auxiliaryInstanceConstraints = mempty,
       freshNameState = 0,
-      nextConstraintID = 0
+      nextConstraintID = 0,
+      recordedErrors = mempty,
+      discardedConstraints = mempty
     }
 
 -- | The meta-variables and constraints relating the variables currently in scope.
@@ -384,27 +394,19 @@ getMetasLinkedToMetasIn ::
   Type builtin ->
   m MetaSet
 getMetasLinkedToMetasIn allConstraints typeOfInterest = do
-  let constraints = fmap objectIn allConstraints
   metasInType <- metasIn (Proxy @builtin) typeOfInterest
-  loopOverConstraints constraints metasInType
-  where
-    loopOverConstraints :: (Foldable t) => t (Constraint builtin) -> MetaSet -> m MetaSet
-    loopOverConstraints constraints metas = do
-      (unrelatedConstraints, newMetas) <- foldM processConstraint ([], metas) constraints
-      if metas /= newMetas
-        then loopOverConstraints unrelatedConstraints newMetas
-        else return metas
+  constraintMetas <- traverse (metasIn (Proxy @builtin) . objectIn) (toList allConstraints)
+  return $ linkedMetas constraintMetas metasInType
 
-    processConstraint ::
-      ([Constraint builtin], MetaSet) ->
-      Constraint builtin ->
-      m ([Constraint builtin], MetaSet)
-    processConstraint (nonRelatedConstraints, typeMetas) constraint = do
-      constraintMetas <- metasIn (Proxy @builtin) constraint
-      return $
-        if MetaSet.disjoint constraintMetas typeMetas
-          then (constraint : nonRelatedConstraints, typeMetas)
-          else (nonRelatedConstraints, MetaSet.unions [constraintMetas, typeMetas])
+-- | Given a collection of groups of linked meta-variables, computes the set
+-- of all meta-variables that are transitively linked to the initial set.
+linkedMetas :: [MetaSet] -> MetaSet -> MetaSet
+linkedMetas groups metas = do
+  let (linkedGroups, unlinkedGroups) = partition (not . MetaSet.disjoint metas) groups
+  let newMetas = MetaSet.unions (metas : linkedGroups)
+  if newMetas == metas
+    then metas
+    else linkedMetas unlinkedGroups newMetas
 
 -- calculateMetaSolutions :: MetaVariableContext builtin -> MetaMap MetaSet
 -- calculateMetaSolutions ctx = MetaMap.filter _ $ _
@@ -445,6 +447,78 @@ prettyMeta _ meta = fill 3 . prettyMetaInternal meta <$> getMetaType @builtin me
 
 prettyMetaInternal :: (PrintableBuiltin builtin) => MetaID -> Type builtin -> Doc a
 prettyMetaInternal m t = pretty m <+> ":" <+> prettyVerbose t
+
+-- | Records an error in the current declaration without halting
+-- type-checking. All recorded errors are reported when checking of the
+-- declaration finishes.
+recordTypingError :: forall builtin m. (MonadTypeChecker builtin m) => TypingError builtin -> m ()
+recordTypingError err =
+  modifyTypeCheckerDeclState @builtin $ \state ->
+    state {recordedErrors = recordedErrors state |> err}
+
+-- | The errors recorded so far in the current declaration.
+getRecordedTypingErrors :: forall builtin m. (MonadTypeChecker builtin m) => m (Seq (TypingError builtin))
+getRecordedTypingErrors = recordedErrors <$> getTypeCheckerDeclState @builtin
+
+-- | Records that a constraint has failed with the provided error. The
+-- constraint should then be discarded rather than re-added. Any meta-variables
+-- or constraints left unsolved as a consequence of the failure are not
+-- reported as additional errors (see `getMetasAffectedByFailedConstraints`).
+recordFailedConstraint ::
+  forall builtin m.
+  (MonadTypeChecker builtin m) =>
+  TypingError builtin ->
+  WithContext (Constraint builtin) ->
+  m ()
+recordFailedConstraint err constraint = do
+  recordTypingError err
+  modifyTypeCheckerDeclState @builtin $ \state ->
+    state {discardedConstraints = discardedConstraints state |> constraint}
+
+-- | The constraints that have failed so far in the current declaration.
+getFailedConstraints :: forall builtin m. (MonadTypeChecker builtin m) => m (Seq (WithContext (Constraint builtin)))
+getFailedConstraints = discardedConstraints <$> getTypeCheckerDeclState @builtin
+
+-- | Computes the set of unsolved meta-variables that may be unsolved only
+-- because a constraint failed. These are the meta-variables in the failed
+-- constraints, together with any meta-variables linked to them, either via an
+-- active constraint or via the type of an unsolved meta-variable.
+getMetasAffectedByFailedConstraints ::
+  forall builtin m.
+  (MonadTypeChecker builtin m) =>
+  Proxy builtin ->
+  m MetaSet
+getMetasAffectedByFailedConstraints proxy = do
+  failed <- getFailedConstraints @builtin
+  if null failed
+    then return mempty
+    else do
+      failedMetas <- MetaSet.unions <$> traverse (failedConstraintMetas . objectIn) (toList failed)
+      activeConstraints <- getActiveConstraints @builtin
+      constraintMetas <- traverse (metasIn proxy . objectIn) (toList activeConstraints)
+      unsolvedMetas <- getUnsolvedMetas proxy
+      metaTypeMetas <- forM (MetaSet.toList unsolvedMetas) $ \meta -> do
+        metaType <- getMetaType @builtin meta
+        MetaSet.insert meta <$> metasIn proxy metaType
+      let affectedMetas = linkedMetas (constraintMetas <> metaTypeMetas) failedMetas
+      logDebug MaxDetail $ "Metas affected by failed constraints:" <+> pretty affectedMetas
+      return affectedMetas
+  where
+    -- The metas standing for the solution of an application constraint are
+    -- not counted as occurring in it, but are never solved if it fails.
+    failedConstraintMetas :: Constraint builtin -> m MetaSet
+    failedConstraintMetas c = do
+      metas <- metasIn proxy c
+      return $ case c of
+        ApplicationConstraint InferArgs {..} ->
+          MetaSet.insert typeSolution $ MetaSet.insert exprSolution metas
+        _ -> metas
+
+-- | Returns whether the provided object mentions none of the provided metas.
+isUnaffectedBy :: forall builtin m a. (MonadTypeChecker builtin m, HasMetas a) => Proxy builtin -> MetaSet -> a -> m Bool
+isUnaffectedBy proxy affectedMetas x
+  | MetaSet.null affectedMetas = return True
+  | otherwise = MetaSet.disjoint affectedMetas <$> metasIn proxy x
 
 -- | Resets all the state associated with the declaration currently being
 -- checked, i.e. the current declaration, the meta-variable context, the

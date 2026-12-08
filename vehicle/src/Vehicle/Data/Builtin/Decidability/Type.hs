@@ -194,6 +194,7 @@ instance HasTypeSystem DecidabilityBuiltin where
   solveAuxiliaryInstanceConstraint _ = return ()
   addAuxiliaryInputOutputConstraints = return
   generateDefaultAuxiliaryConstraint _ = return False
+  generaliseRecordDefinitions _ = False
 
 convertToDecidabilityBuiltins ::
   forall m.
@@ -217,7 +218,7 @@ convertToDecidabilityBuiltins p b args = return $
         AtTensor -> insertTypeArgumentAndConvertTo (TensorTypeClassFieldTC FieldAtTensor)
         CompareIndex op -> insertTypeArgumentAndConvertTo (TensorTypeClassFieldTC $ FieldCompareIndex op)
         CompareNat op -> insertTypeArgumentAndConvertTo (TensorTypeClassFieldTC $ FieldCompareNat op)
-        QuantifyRatTensor q -> quantifier q
+        QuantifyRatTensor q d -> quantifier q d
         -- Nothing needs to change
         QuantifyRecord {} -> sameFunction f
         If -> sameFunction f
@@ -266,10 +267,10 @@ convertToDecidabilityBuiltins p b args = return $
     -- Nothing changes
     sameDerivedFunction f = normAppList (Builtin p (StandardBuiltinDerivedFunction f)) args
     sameFunction f = normAppList (Builtin p (StandardBuiltinFunction f)) args
-    quantifier q = case args of
+    quantifier q d = case args of
       [] -> developerError "unexpected quantifier args"
       -- We remove the extra unused _pDims in this pass as we don't need it in the decidability backend.
-      _pDims : as -> normAppList (Builtin p (StandardBuiltinFunction $ QuantifyRatTensor q)) as
+      _pDims : as -> normAppList (Builtin p (StandardBuiltinFunction $ QuantifyRatTensor q d)) as
 
     -- Apply a cast
     castWith f original = normAppList (Builtin p $ DecidabilityBuiltinTypeClassOp f) [explicit original]

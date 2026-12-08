@@ -454,7 +454,7 @@ extractForallBinders moduleDefs = \case
         (restNames, cBody) <- addNameToContext binder $ extractForallBinders moduleDefs result
         return (binderName : restNames, cBody)
   -- Handle QuantifyRatTensor Forall applied to a lambda
-  App (Builtin _ (StandardBuiltinFunction (QuantifyRatTensor Forall))) args
+  App (Builtin _ (StandardBuiltinFunction (QuantifyRatTensor Forall _))) args
     | [ExplicitArg _ (Lam _ binder body)] <- NonEmpty.filter (not . wasInsertedByCompiler) args -> do
         let binderName = pretty (getBinderName binder)
         (restNames, cBody) <- addNameToContext binder $ extractForallBinders moduleDefs body
@@ -691,10 +691,8 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
     ConstTensor -> do
       bracketedArgs <- compileArgs moduleDefs 1 args
       return $ annotate ([RequireImport ImlVehicle], maxPrecedence) (parens $ "flextensor_from_vec [" <> pretty (length args) <> "] [" <> concatWith (\x y -> x <> "; " <> y) bracketedArgs <> "]")
-    QuantifyRatTensor q -> case reverse args of
-      (ExplicitArg _ (Lam _ binder body)) : _ -> compileTypeLevelQuantifier moduleDefs q [binder] body
-      _ -> unsupportedArgsError
-    QuantifyRecord _ -> unsupportedTensorLikeQuantifier
+    QuantifyRatTensor q _ -> compileQuantifier q
+    QuantifyRecord q -> compileQuantifier q
     AtTensor -> annotateApp moduleDefs [RequireImport ImlVehicle] "flex_subtensor" args
     If -> annotateNotation moduleDefs [] minPrecedence "if $0 then $1 else $2" Nothing args
     ForeachTensor -> idxBasedOp moduleDefs p "foreach" args
@@ -736,6 +734,12 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
   where
     unsupportedError = throwError [UnimplementedFeature p (unsupportedBuiltinFeature b "Imandra")]
     unsupportedArgsError = throwError [UnimplementedFeature p (unsupportedQuantifierArgsFeature b "Imandra")]
+
+    -- Quantifiers over both tensors and records are compiled to quantifiers
+    -- over the type of their binder.
+    compileQuantifier q = case reverse args of
+      (ExplicitArg _ (Lam _ binder body)) : _ -> compileTypeLevelQuantifier moduleDefs q [binder] body
+      _ -> unsupportedArgsError
 
     monoError :: a
     monoError =

@@ -5,13 +5,15 @@ where
 
 import Control.Monad (forM, when)
 import Control.Monad.Except (MonadError (..))
+import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Proxy (Proxy (..))
 import Data.Sequence qualified as Seq
 import Data.Set (Set)
 import Data.Set qualified as Set
-import Vehicle.Compile.Dependency (completelyUnusedDeclarations)
+import Vehicle.Compile.Dependency (completelyUnusedDeclarations, declDependencies)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Prelude
@@ -43,21 +45,59 @@ typeCheckModuleDecls ::
   m ([Decl builtin], ModuleTypingInterface builtin, FreeCtx builtin)
 typeCheckModuleDecls modulePath instances importedCtx decls = do
   logCompilerPass Typing $ do
-    runTypeCheckerTInitially instances importedCtx $ do
-      let unusedDecls
-            | modulePath == userModulePath = completelyUnusedDeclarations decls
-            | otherwise = mempty
-      typeCheckDecls unusedDecls decls
+    let unusedDecls
+          | modulePath == userModulePath = completelyUnusedDeclarations decls
+          | otherwise = mempty
 
-typeCheckDecls :: forall builtin m. (TCM builtin m) => Set Identifier -> [Decl Builtin] -> m [Decl builtin]
-typeCheckDecls unusedDecls = \case
-  [] -> return []
+    ((typedDecls, errs), typingInterface, freeCtx) <-
+      runTypeCheckerTInitially instances importedCtx $
+        typeCheckDecls unusedDecls mempty decls
+
+    case errs of
+      [] -> return (typedDecls, typingInterface, freeCtx)
+      e : es -> throwError $ fmap TypeError (e :| es)
+
+-- | Type-checks the declarations in order. If a declaration fails to
+-- type-check then the error is recorded and checking continues with the
+-- remaining declarations. Any declaration that refers to a declaration that
+-- failed (or was itself skipped) is skipped, as it cannot be meaningfully
+-- checked and would otherwise only produce spurious follow-on errors.
+typeCheckDecls ::
+  forall builtin m.
+  (TCM builtin m) =>
+  -- | Declarations that are never used.
+  Set Identifier ->
+  -- | Declarations that failed to type-check or were skipped.
+  Set Identifier ->
+  [Decl Builtin] ->
+  m ([Decl builtin], [TypingError builtin])
+typeCheckDecls unusedDecls failedDecls = \case
+  [] -> return ([], [])
   d : ds -> do
-    let isUnused = identifierOf d `Set.member` unusedDecls
-    result <- recoverDecl (typeCheckDecl d isUnused)
-    typedDecl <- either throwError return result
-    checkedDecls <- addTypedDeclToContext typedDecl $ typeCheckDecls unusedDecls ds
-    return $ typedDecl : checkedDecls
+    let ident = identifierOf d
+    let failedDependencies = declDependencies d `Set.intersection` failedDecls
+    let skipAndCheckRemainder = typeCheckDecls unusedDecls (Set.insert ident failedDecls) ds
+    if not (Set.null failedDependencies)
+      then do
+        logDebug MinDetail $
+          "Skipping type-checking of"
+            <+> quotePretty ident
+            <+> "as it depends on declarations that failed to type-check:"
+            <+> prettySet quotePretty failedDependencies
+            <> line
+        skipAndCheckRemainder
+      else do
+        let isUnused = ident `Set.member` unusedDecls
+        result <- recoverDecl (typeCheckDecl d isUnused)
+        case result of
+          Left declErrs -> do
+            (checkedDecls, errs) <- skipAndCheckRemainder
+            return (checkedDecls, NonEmpty.toList declErrs <> errs)
+          Right typedDecl -> do
+            (checkedDecls, errs) <-
+              addTypedDeclToContext typedDecl $
+                typeCheckDecls unusedDecls failedDecls ds
+            return (typedDecl : checkedDecls, errs)
 
 -------------------------------------------------------------------------------
 -- Type-class for things that can be type-checked
@@ -79,7 +119,6 @@ typeCheckDecl uncheckedDecl isUnused =
       DefFunction p n s t e -> typeCheckFunctionDef p n s t e isUnused
       DefRecord p n s t f o -> typeCheckRecordDef p n s t f o isUnused
     checkAllUnknownsSolved (Proxy @builtin)
-    resetDeclState (Proxy @builtin)
     finalDecl <- substMetaVariables decl
     logCompilerPassOutput $ prettyExternal finalDecl
 
@@ -192,7 +231,15 @@ typeCheckRecordDef p ident anns uncheckedTelescope uncheckedFields operations is
   -- Solve constraints and substitute through.
   setCurrentDecl $ Just (checkedDecl, isUnused)
   solveConstraints (Proxy @builtin)
-  substMetaVariables checkedDecl
+  substDecl <- substMetaVariables checkedDecl
+
+  -- Some type subsystems insert holes into the field types that can only be
+  -- resolved at the use sites of the record, so turn them into parameters.
+  if generaliseRecordDefinitions (Proxy @builtin)
+    then do
+      logUnsolvedUnknowns (Proxy @builtin)
+      generaliseOverUnsolvedMetasAndConstraints substDecl
+    else return substDecl
 
 checkDeclType :: (TCM builtin m, HasName name Name) => name -> Type builtin -> m (Type builtin)
 checkDeclType ident declType = do
@@ -216,27 +263,43 @@ restrictAbstractDefType resource decl@(ident, _) defType = do
       NetworkDef -> restrictDeclType RestrictedNetwork decl defType
       BuiltinDef {} -> return defType
 
--- | Runs the type-checking of a single declaration, catching any typing errors.
--- If a typing error is thrown then the type-checker's state (including the
--- free context and the instance database) is restored to what it was before
--- the declaration was checked, and the error is returned.
+-- | Runs the type-checking of a single declaration, collecting any typing
+-- errors, both those recorded during checking and any error thrown. If there
+-- are any errors then the type-checker's state (including the free context and
+-- the instance database) is restored to what it was before the declaration was
+-- checked, and the errors are returned. In all cases the declaration state is
+-- reset afterwards.
 recoverDecl ::
   forall builtin m.
   (MonadTypeChecker builtin m) =>
   m (Decl builtin) ->
-  m (Either (TypingError builtin) (Decl builtin))
+  m (Either (NonEmpty (TypingError builtin)) (Decl builtin))
 recoverDecl action = do
   callDepth <- getCallDepth
   state <- getTypeCheckerState @builtin
-  (Right <$> action) `catchError` \err -> do
-    -- The logging call depth is not restored when an error is thrown.
-    setCallDepth callDepth
-    -- The handler runs in the state at the point the error was thrown, so
-    -- substitute any meta-variables solved by then before rolling back.
-    substErr <- substMetaVariables err
-    modifyTypeCheckerState (const state)
-    resetDeclState (Proxy @builtin)
-    return $ Left substErr
+  result <-
+    (Right <$> action) `catchError` \err -> do
+      -- The logging call depth is not restored when an error is thrown.
+      setCallDepth callDepth
+      return $ Left err
+
+  -- Both branches run in the state at the point checking stopped, so
+  -- substitute any meta-variables solved by then into the errors before
+  -- resetting the declaration state.
+  recordedErrs <- toList <$> getRecordedTypingErrors @builtin
+  allErrs <- traverse substMetaVariables $ case result of
+    Left thrownErr -> recordedErrs <> [thrownErr]
+    Right _ -> recordedErrs
+
+  case (result, allErrs) of
+    (Right decl, []) -> do
+      resetDeclState (Proxy @builtin)
+      return $ Right decl
+    (_, e : es) -> do
+      modifyTypeCheckerState (const state)
+      resetDeclState (Proxy @builtin)
+      return $ Left (e :| es)
+    (Left _, []) -> developerError "Unreachable: a thrown error is always collected"
 
 -------------------------------------------------------------------------------
 -- Constraint solving
@@ -309,9 +372,12 @@ checkAllUnknownsSolved proxy = do
   -- Then check all meta-variables have been solved.
   checkAllMetasSolved proxy
 
+-- | Checks that all meta-variables have been solved, ignoring those that may
+-- be unsolved only because a constraint failed.
 checkAllMetasSolved :: forall builtin m. (MonadTypeChecker builtin m, Eq builtin, NormalisableBuiltin builtin) => Proxy builtin -> m ()
 checkAllMetasSolved proxy = do
-  unsolvedMetas <- getUnsolvedMetas proxy
+  affectedMetas <- getMetasAffectedByFailedConstraints proxy
+  unsolvedMetas <- (`MetaSet.difference` affectedMetas) <$> getUnsolvedMetas proxy
   case MetaSet.toList unsolvedMetas of
     [] -> return ()
     m : ms -> do

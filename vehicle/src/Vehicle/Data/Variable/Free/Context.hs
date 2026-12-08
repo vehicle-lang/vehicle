@@ -2,13 +2,17 @@ module Vehicle.Data.Variable.Free.Context
   ( module X,
     addDeclToContext,
     getRecordFields,
+    getInstanceRecordType,
     getRecordProvenance,
-    getRecordFieldNames,
+    getTensorisableRecordFields,
+    getInstantiatedRecordFields,
+    isTensorRecord,
     traverseProgDecls,
     isFunctionWhoseReturnType,
   )
 where
 
+import Data.Bifunctor (Bifunctor (..))
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Proxy (Proxy (..))
@@ -32,26 +36,76 @@ addDeclToContext ::
 addDeclToContext = addDeclEntryToContext
 
 getRecordFields ::
-  (MonadFreeContext Builtin m) =>
+  (MonadFreeContext builtin m) =>
+  Proxy builtin ->
   Identifier ->
-  m (GenericRecordFields (Expr Builtin))
-getRecordFields ident = do
-  decl <- getDeclEntry (Proxy @Builtin) ident
+  m (GenericRecordFields (Type builtin))
+getRecordFields proxy ident = do
+  decl <- getDeclEntry proxy ident
   case decl of
     DefRecord _ _ _ _ fields _ -> return fields
     _ -> developerError "Record declaration is not of expected format."
 
-getRecordFieldNames ::
+-- | The record (if any) that an instance with the provided type is an
+-- instance for, e.g. `Point` for `{{HasQuantifier Real}} -> HasQuantifier Point`.
+-- The record is the head of the first explicit argument of the type class.
+getInstanceRecordType ::
+  forall builtin m.
+  (MonadFreeContext builtin m) =>
+  Type builtin ->
+  m (Maybe Identifier)
+getInstanceRecordType = \case
+  Pi _ _ body -> getInstanceRecordType body
+  App _ args
+    | arg : _ <- filter isExplicit (NonEmpty.toList args),
+      (FreeVar _ ident, _) <- toHead (argExpr arg) -> do
+        decl <- getDeclEntry (Proxy @builtin) ident
+        return $ case decl of
+          DefRecord {} -> Just ident
+          _ -> Nothing
+  _ -> return Nothing
+
+getTensorisableRecordFields ::
   (MonadFreeContext Builtin m) =>
   Identifier ->
-  m (NonEmpty Name)
-getRecordFieldNames ident = do
+  m (NonEmpty (Name, Type Builtin))
+getTensorisableRecordFields ident = do
   decl <- getDeclEntry (Proxy @Builtin) ident
   let fields = getRecordFieldsFromDecl decl
 
   case NonEmpty.nonEmpty fields of
-    Just nonEmptyFields -> return $ fmap (\(field, _typ) -> nameOf field) nonEmptyFields
+    Just nonEmptyFields -> return $ fmap (first nameOf) nonEmptyFields
     Nothing -> developerError "Record contains no fields when fields are expected"
+
+-- | Whether the record is annotated with `@tensor`.
+isTensorRecord ::
+  (MonadFreeContext Builtin m) =>
+  Identifier ->
+  m Bool
+isTensorRecord ident = do
+  decl <- getDeclEntry (Proxy @Builtin) ident
+  return $ case decl of
+    DefRecord _ _ sort _ _ _ -> isAnnotatedAsTensor sort
+    _ -> False
+
+-- | The fields of the record applied to the provided type arguments, in the
+-- order in which they are declared. The type of each field is instantiated
+-- with the type arguments.
+getInstantiatedRecordFields ::
+  (MonadFreeContext Builtin m) =>
+  Identifier ->
+  UnforcedSpine Builtin ->
+  m [(Name, UnforcedType Builtin)]
+getInstantiatedRecordFields ident typeArgs = do
+  decl <- getDeclEntry (Proxy @Builtin) ident
+  case decl of
+    DefRecord _ _ _ telescope fields _
+      | length telescope == length typeArgs -> do
+          -- The types of the fields may refer to the record's type parameters.
+          let extendEnv env (binder, arg) = extendEnvWithDefined (argExpr arg) binder env
+          let env = foldl extendEnv emptyBoundEnv (zip telescope typeArgs)
+          return [(nameOf field, Unforced env fieldType) | (field, fieldType) <- fields]
+    _ -> developerError $ "Unexpected application of record" <+> quotePretty ident
 
 getRecordProvenance ::
   (MonadFreeContext Builtin m) =>

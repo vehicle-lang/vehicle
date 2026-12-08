@@ -326,9 +326,9 @@ instance BuiltinHasBoolLiterals (LossBuiltin mode) where
   accessQuantifyRatTensorBuiltin =
     Access
       { getExpr = \case
-          StandardBuiltinFunction (QuantifyRatTensor q) -> Just q
+          StandardBuiltinFunction (QuantifyRatTensor q d) -> Just (q, d)
           _ -> Nothing,
-        mkExpr = StandardBuiltinFunction . QuantifyRatTensor
+        mkExpr = StandardBuiltinFunction . uncurry QuantifyRatTensor
       }
 
   accessQuantifyRecordBuiltin =
@@ -575,7 +575,7 @@ instance PrintableBuiltin (LossBuiltin mode) where
   isDerivedBuiltin = \case
     StandardDerivedFunction f -> Just $ identifierOf f
     _ -> Nothing
-  explainInstanceFailure _ _ _ _ = Nothing
+  explainInstanceFailure _ = Nothing
 
 tGradient :: DSLExpr (LossBuiltin mode)
 tGradient = builtin $ LossBuiltinType GradientType

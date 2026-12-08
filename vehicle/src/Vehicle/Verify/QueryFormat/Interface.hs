@@ -26,6 +26,9 @@ data QueryVariableInfo = QueryVariableInfo
     networkAppIndex :: Int,
     -- | Does the variable represent an input or output tensor
     inputOrOutput :: InputOrOutput,
+    -- | If the network is multi-modal, the name of the field of the input or
+    -- output record that the tensor represents.
+    ioFieldName :: Maybe Name,
     -- | The shape of the tensor
     parentVariableShape :: TensorShape,
     -- | The indices into the tensor to get the element of the tensor.
@@ -59,6 +62,8 @@ data QueryFormat = QueryFormat
     queryOutputFormat :: ExternalOutputFormat,
     supportsStrictInequalities :: Bool,
     supportsMultipleNetworks :: Bool,
+    -- | Whether the format supports networks with multiple inputs or outputs.
+    supportsMultiModalNetworks :: Bool,
     compileVariable :: CompileQueryVariable,
     compileQuery :: CompileQuery
   }

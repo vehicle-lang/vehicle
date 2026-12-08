@@ -8,8 +8,8 @@
 
 ; Networks
 (declare-network f
-  (declare-input f_X Real [2])
-  (declare-output f_Y Real [3, 2])
+  (declare-input f_X real [2])
+  (declare-output f_Y real [3, 2])
 )
 
 ; Assertions

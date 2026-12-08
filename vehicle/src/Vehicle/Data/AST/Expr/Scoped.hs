@@ -395,7 +395,7 @@ instance (BuiltinHasBoolLiterals builtin, BuiltinHasForeach builtin) => HasBuilt
     case getLastArgLambda expr of
       Just (b, binder, body) ->
         case getExpr accessQuantifyRatTensorBuiltin b of
-          (Just q') | q == q' -> Just (binder, body)
+          (Just (q', _)) | q == q' -> Just (binder, body)
           _ -> Nothing
       _ -> Nothing
 

@@ -61,7 +61,7 @@ class BuiltinHasBoolLiterals builtin where
   accessCompareNatBuiltin :: Accessor builtin ComparisonOp
   accessCompareRatTensorBuiltin :: Accessor builtin ComparisonOp
 
-  accessQuantifyRatTensorBuiltin :: Accessor builtin Quantifier
+  accessQuantifyRatTensorBuiltin :: Accessor builtin (Quantifier, QuantifierDomain)
   accessQuantifyRecordBuiltin :: Accessor builtin Quantifier
 
 --------------------------------------------------------------------------------

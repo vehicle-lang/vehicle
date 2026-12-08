@@ -270,10 +270,7 @@ prependBinderAndSolve decl (meta, binder) =
     finalDecl <- case substDecl of
       DefFunction _ i s t e -> DefFunction p i (incrLHSBinderCount 1 s) <$> alterType t <*> alterBody e
       DefAbstract _ i s t -> DefAbstract p i s <$> alterType t
-      _ ->
-        developerError $
-          "Unsupported definition type in generalistion:"
-            <> lineIndent (prettyVerbose substDecl)
+      DefRecord _ i s telescope fields ops -> return $ DefRecord p i s (typeBinder : telescope) fields ops
 
     -- Substitute the new meta solution through.
     setCurrentDecl $ Just (finalDecl, False)
