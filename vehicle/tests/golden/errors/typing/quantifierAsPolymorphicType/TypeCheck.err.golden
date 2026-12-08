@@ -1,0 +1,2 @@
+Error in file 'quantifierAsPolymorphicType.vcl' at Line 3, Columns 16-17: the variable 'A' bound by 'forall' is implicit but quantified variables must be explicit.
+Fix: 'forall' quantifies over values rather than types. If you meant to write a polymorphic type then use '{A : Type} -> ...' rather than 'forall {A : Type} . ...'.
