@@ -41,21 +41,22 @@ collectSemanticTokens ::
   DeclHeadMap ->
   m [SemanticTokenAbsolute]
 collectSemanticTokens filePath declMap = do
-  (errorOrToks, _warnings) <- runSilentLoggerT $ logCompileErrors $ do
-    -- TODO: This means a specification has to successfully type check before we can
-    -- produce semantic tokens for it, which sucks. We should just do scope checking
-    -- here instead.
-    (Main userDecls, builtinModules, _) <- loadUserSpecification filePath
-    let builtinDecls = concat (Map.elems builtinModules)
+  (errorOrToks, _warnings) <-
+    runSilentLoggerT $ logCompileErrors $ do
+      -- TODO: This means a specification has to successfully type check before we can
+      -- produce semantic tokens for it, which sucks. We should just do scope checking
+      -- here instead.
+      (Main userDecls, builtinModules, _) <- loadUserSpecification filePath
+      let builtinDecls = concat (Map.elems builtinModules)
 
-    maybeToks <-
-      runFreshFreeContextT (Proxy @Builtin) $
-        populateFreeContext builtinDecls $
-          runFreshBoundContextT (Proxy @(Expr Builtin)) $
-            flip runReaderT (filePath, declMap) $
-              collectDeclsTokens userDecls
+      maybeToks <-
+        runFreshFreeContextT (Proxy @Builtin) $
+          populateFreeContext builtinDecls $
+            runFreshBoundContextT (Proxy @(Expr Builtin)) $
+              flip runReaderT (filePath, declMap) $
+                collectDeclsTokens userDecls
 
-    return $ catMaybes maybeToks
+      return $ catMaybes maybeToks
 
   return $ case errorOrToks of
     Left _ -> []
