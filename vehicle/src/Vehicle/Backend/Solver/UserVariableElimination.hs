@@ -37,7 +37,6 @@ import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly, prettyVerbose)
 import Vehicle.Compile.Resource
-import Vehicle.Compile.Scope.Records (constructFromTensorFreeVar, constructToTensorFreeVar)
 import Vehicle.Compile.Unblock (OperationUnblockingFunction, TypeUnblockingFunction, UnblockingActions (..), unblockSliceVariable)
 import Vehicle.Compile.Unblock qualified as Unblocking
 import Vehicle.Compile.Variable (createUserVar)
@@ -73,7 +72,7 @@ eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure domain) = do
 
     -- Update the global context, remembering whether the variable was
     -- originally a record so that it can be described as such.
-    userVarRep <- getQuantifiedVariableRepresentation domain userVarShape
+    let userVarRep = getQuantifiedVariableRepresentation domain userVarShape
     globalCtx <- get
     (userVar, newGlobalCtx) <- addUserVarToGlobalContext binder userVarRep globalCtx
     put newGlobalCtx
@@ -125,7 +124,9 @@ compileBoolExpr value = do
     VOr (TensorOp2Args _dims x y) -> orTrivial orPartitions <$> compileBoolExpr x <*> compileBoolExpr y
     VImplies args -> compileBoolExpr $ elimImplies args
     VQuantifyRatTensor (Exists, args) -> eliminateExists args
-    VQuantifyRecord args -> compileBoolExpr =<< eliminateRecordQuantifier args
+    VQuantifyRecord args -> do
+      recordFields <- asks recordCtx
+      compileBoolExpr =<< eliminateRecordQuantifier recordFields args
     ---------------------
     -- Recursive cases --
     ---------------------
@@ -277,8 +278,7 @@ unblockNetworkApplication unblockFnTensor unblockFnRecord ident (NetworkAppArgs 
 
   -- Unblock depending on the type of the output expression from our network
   case networkOutputType typ of
-    UniModal (PlainTensor {}) -> unblockFnTensor cachedOutputExpr
-    UniModal (RecordTensor {}) -> unblockFnRecord cachedOutputExpr
+    UniModal {} -> unblockFnTensor cachedOutputExpr
     MultiModal {} -> unblockFnRecord cachedOutputExpr
 
 -- | Creates a new network application, returning the expression representing
@@ -295,7 +295,7 @@ createNetworkApplication ::
   Thunk Builtin ->
   m CachedNetworkApplication
 createNetworkApplication name networkInfo arg = do
-  let NetworkType inputReps outputReps = networkType networkInfo
+  let NetworkType inputReps _ = networkType networkInfo
 
   -- Split the argument into the value for each of the network's inputs.
   argComponents <- case inputReps of
@@ -322,8 +322,7 @@ createNetworkApplication name networkInfo arg = do
     (inputVar,) <$> mkNetworkInputEquality inputVar rep value
 
   -- Construct the expression representing the output of the network.
-  outputValues <- traverse (uncurry (convertNetworkIOValue Output)) (zipModalities outputReps outputVarExprs)
-  let outputExpr = case outputValues of
+  let outputExpr = case outputVarExprs of
         UniModal outputValue -> outputValue
         MultiModal recordIdent fieldValues -> do
           let fields = OMap.fromList [(FieldName mempty field, value) | (field, value) <- fieldValues]
@@ -349,35 +348,15 @@ mkNetworkInputEquality ::
   Thunk Builtin ->
   m (Thunk Builtin)
 mkNetworkInputEquality inputVar rep value = do
-  tensorValue <- convertNetworkIOValue Input rep value
   let inputVarExpr = Forced $ VBoundVar (toLv inputVar) []
   toComparison
     ( Eq,
       TensorOp2Args
         { tensorOp2Dims = Forced $ mkDims (shapeOf rep),
           tensorOp2Arg1 = inputVarExpr,
-          tensorOp2Arg2 = tensorValue
+          tensorOp2Arg2 = value
         }
     )
-
--- | Converts between a value of the type of a network input or output (or one
--- of its fields if the network is multi-modal) and the tensor used to
--- represent it. For an input the value is converted to a tensor, and for an
--- output the tensor is converted to a value. The two only differ if the value
--- is a `@tensor` record.
-convertNetworkIOValue ::
-  (MonadQueryStructure m) =>
-  InputOrOutput ->
-  TensorRepresentation NetworkBaseType ->
-  Thunk Builtin ->
-  m (Thunk Builtin)
-convertNetworkIOValue io rep value = case rep of
-  PlainTensor {} -> return value
-  RecordTensor recordIdent _ -> do
-    let conversionFn = case io of
-          Input -> constructToTensorFreeVar
-          Output -> constructFromTensorFreeVar
-    Forced <$> forceFreeVar (conversionFn recordIdent) [explicit value]
 
 --------------------------------------------------------------------------------
 -- Elimination operations

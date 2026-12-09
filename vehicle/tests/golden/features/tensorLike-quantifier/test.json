@@ -22,5 +22,11 @@
     "run": "vehicle compile itp -s spec.vcl -t Rocq -o Rocq.v --network f:fake.onnx",
     "needs": ["spec.vcl", "fake.onnx"],
     "produces": ["Rocq.v"]
+  },
+  {
+    "name": "DL2Loss",
+    "run": "vehicle compile loss -s spec.vcl -l DL2Loss -o DL2Loss.vcl",
+    "needs": ["spec.vcl"],
+    "produces": ["DL2Loss.vcl"]
   }
 ]

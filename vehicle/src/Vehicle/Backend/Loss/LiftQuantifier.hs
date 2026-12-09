@@ -72,7 +72,7 @@ compileHardBooleanTree value = do
           case leafDisjunction of
             NonTrivial disjuncts -> return $ NonTrivial $ Query $ QuerySet False disjuncts
             Trivial bool -> return $ Trivial bool
-    VQuantifyRecord args -> compileHardBooleanTree =<< eliminateRecordQuantifier args
+    VQuantifyRecord args -> compileHardBooleanTree =<< eliminateRecordQuantifier mempty args
     VBoolIf args -> compileHardBooleanTree =<< unfoldIf args
     VImplies args -> compileHardBooleanTree $ elimImplies args
     VCompareIndex _ -> unblock
@@ -110,7 +110,7 @@ liftQuantifiers (value, liftedBinders) = logEntryAndExit value $ do
       liftQuantifiers (result, liftedBinders)
     VQuantifyRatTensor (q, args) -> liftQuantifier q args liftedBinders
     VQuantifyRecord args -> do
-      tensorQuantifier <- eliminateRecordQuantifier args
+      tensorQuantifier <- eliminateRecordQuantifier mempty args
       liftQuantifiers (tensorQuantifier, liftedBinders)
     VCompareIndex _ -> do
       newExpr <- updateVarLevels liftedBinders value
