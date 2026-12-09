@@ -48,11 +48,19 @@ parseExternalExpr = runExternalParser False External.pExpr
 
 -- | The location(s) of the error are buried in the error text by the upstream parser.
 -- We try our best here to pull it back out with regex.
+-- We also remove the first instance of "at line N, column M" to avoid printing the
+-- location twice downstream.
 mkParseError :: String -> ExternalParseError
-mkParseError str = (str, findPositions matches)
+mkParseError str = (provenanceRemoved, findPositions posMatches)
   where
-    matches :: [[String]]
-    matches = str =~ posRegex
+    provenanceRemoved :: String
+    provenanceRemoved = do
+      let provenanceRemovedRegex = " at " ++ posRegex
+      let (bf, _, af) = str =~ provenanceRemovedRegex :: (String, String, String)
+      bf ++ af
+
+    posMatches :: [[String]]
+    posMatches = str =~ posRegex
 
     posRegex :: String
     posRegex = "line ([0-9]+), column ([0-9]+)"
