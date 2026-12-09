@@ -10,6 +10,7 @@ import Data.Hashable (Hashable (..))
 import Data.Serialize (Serialize)
 import Data.Vector.Internal.Check (HasCallStack)
 import GHC.Generics (Generic)
+import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Prelude
 
 --------------------------------------------------------------------------------
@@ -22,7 +23,7 @@ newtype Ix = InnerIx
   }
   deriving stock (Eq, Ord, Show, Generic)
   deriving newtype (Num, Enum)
-  deriving anyclass (NFData, Hashable, Serialize)
+  deriving anyclass (NFData, Hashable, Serialize, ProvenanceTraversable)
 
 pattern Ix :: (HasCallStack) => Int -> Ix
 pattern Ix i <- InnerIx i

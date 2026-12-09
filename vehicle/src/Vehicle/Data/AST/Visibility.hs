@@ -7,6 +7,7 @@ import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..))
 import Vehicle.Data.AST.Provenance
+import Vehicle.Data.AST.Provenance.Traversable
 
 --------------------------------------------------------------------------------
 -- Definitions
@@ -23,7 +24,7 @@ data Visibility
   | -- | Inferred via instance search/type class resolution
     Instance InsertedByCompiler
   deriving stock (Show, Generic)
-  deriving anyclass (NFData, ToJSON, Serialize)
+  deriving anyclass (NFData, ToJSON, Serialize, ProvenanceTraversable)
 
 instance Eq Visibility where
   Explicit {} == Explicit {} = True

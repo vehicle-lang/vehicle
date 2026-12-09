@@ -5,6 +5,7 @@ import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Vehicle.Data.AST.Binder
 import Vehicle.Data.AST.Provenance
+import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Data.AST.Relevance
 import Vehicle.Data.AST.Visibility
 
@@ -22,7 +23,7 @@ data GenericArg expr = Arg
     argExpr :: expr
   }
   deriving stock (Eq, Ord, Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
 instance (HasProvenance expr) => HasProvenance (GenericArg expr) where
   provenanceOf Arg {..} =
