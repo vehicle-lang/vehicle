@@ -10,7 +10,6 @@ where
 import Control.Monad (forM, forM_)
 import Control.Monad.Except (ExceptT, runExceptT)
 import Control.Monad.Identity (Identity (..))
-import Data.Bifunctor (second)
 import Data.Containers.ListUtils (nubOrd)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
@@ -34,7 +33,6 @@ import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error.Property (propertyTraversalErrorDetails)
 import Vehicle.Compile.Print.Error.Typing
 import Vehicle.Compile.Resource (IOModality (..), NetworkBaseType, NetworkName, TensorRepresentation (..), TensorSlicePath (..))
-import Vehicle.Compile.Scope.Records (constructFromTensorFreeVar)
 import Vehicle.Data.Builtin.Linearity
 import Vehicle.Data.Builtin.Polarity
 import Vehicle.Data.Builtin.Standard.Core
@@ -1248,24 +1246,16 @@ networkArgValue = \case
 
 -- | If the value is a record whose fields are the variables that a quantifier
 -- over a record was eliminated into (e.g. `{a = x.a, b = x.b}`), the name of
--- the user's original variable (e.g. `x`). Note that the variable for a field
--- that is a `@tensor` record is a tensor, and therefore is converted back to
--- the record (e.g. `{a = x.a, b = _BFromTensor x.b}`).
+-- the user's original variable (e.g. `x`).
 eliminatedRecordVariableName ::
   CompleteNamedBoundCtx ->
-  [(Name, TensorRepresentation NetworkBaseType)] ->
   Thunk Builtin ->
   Maybe Name
-eliminatedRecordVariableName ctx fieldReps value = case unnormalise lv value :: Expr Builtin of
+eliminatedRecordVariableName ctx value = case unnormalise lv value :: Expr Builtin of
   Record _ _ fields@(_ : _) -> do
     prefixes <- forM fields $ \(FieldName _ field, fieldExpr) -> do
-      ix <- case (lookup field fieldReps, fieldExpr) of
-        (_, BoundVar _ ix) -> Just ix
-        (Just (RecordTensor recordIdent _), App (FreeVar _ fn) (arg :| []))
-          | fn == constructFromTensorFreeVar recordIdent,
-            isExplicit arg,
-            BoundVar _ ix <- argExpr arg ->
-              Just ix
+      ix <- case fieldExpr of
+        BoundVar _ ix -> Just ix
         _ -> Nothing
       name <- lookupLv ctx (dbIndexToLevel lv ix)
       Text.stripSuffix ("." <> field) name
@@ -1330,7 +1320,7 @@ describeUnboundedInput ctx input@UnboundedNetworkInput {..} = do
         UniModal (RecordTensor {}, _) -> pretty unboundedNetworkName <+> parensUnless isVariable inputDoc
         UniModal (PlainTensor {}, _) -> prettyApplication
         -- Where possible refer to the record by the user's quantified variable.
-        MultiModal _ fields -> case eliminatedRecordVariableName ctx (fmap (second fst) fields) argValue of
+        MultiModal {} -> case eliminatedRecordVariableName ctx argValue of
           Just name -> pretty unboundedNetworkName <+> pretty name
           Nothing -> prettyApplication
 

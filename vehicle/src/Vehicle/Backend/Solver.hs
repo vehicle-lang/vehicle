@@ -16,7 +16,7 @@ import Vehicle.Backend.Solver.QueryCompilation (compilePartitionsToQueries)
 import Vehicle.Backend.Solver.UserVariableElimination (eliminateExistless, eliminateExists)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Backend.Solver.UserVariableElimination.Error
-import Vehicle.Compile.EliminateRecords (eliminateRecordQuantifier)
+import Vehicle.Compile.EliminateRecords (RecordCtx, eliminateRecordQuantifier, eliminateTensorRecords)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources (expandResources)
 import Vehicle.Compile.ExpandResources.Core
@@ -73,17 +73,23 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
     (_, r : rs) -> throwError [InferableParametersUninferrable (r :| rs)]
     ([], []) -> return ()
 
+  -- Replace the `@tensor` records in the specification with their underlying
+  -- tensors. Note that this must happen after the resources are expanded, as
+  -- the types of the networks are calculated from the original records.
+  (tensorRecordFreeProg, recordCtx) <- eliminateTensorRecords resourceFreeProg
+
   -- Create the global settings object
   let settings =
         CompilationSettings
           { originalProg = typedProg,
             queryFormat = queryFormat,
             networkCtx = networkCtx,
+            recordCtx = recordCtx,
             outputLocation = maybeVerificationFolder
           }
 
   -- Perform the actual compilation
-  properties <- compileProg settings resourceFreeProg
+  properties <- compileProg settings tensorRecordFreeProg
 
   -- Check that there were actually properties in the specification.
   when (null properties) $
@@ -103,6 +109,7 @@ data CompilationSettings = CompilationSettings
   { originalProg :: Prog Builtin,
     queryFormat :: QueryFormat,
     networkCtx :: NetworkContext,
+    recordCtx :: RecordCtx,
     outputLocation :: Maybe FilePath
   }
 
@@ -215,7 +222,9 @@ compileQueries expr = do
       logDebug MaxDetail $ "negate" <+> pretty Forall
       let negatedArgs = negateQuantifierBody args
       compileQuantifiedQuerySet True negatedArgs
-    VQuantifyRecord args -> compileQueries =<< runFreshNameBoundContextT (eliminateRecordQuantifier args)
+    VQuantifyRecord args -> do
+      PropertyMetaData {recordCtx = recordFields} <- ask
+      compileQueries =<< runFreshNameBoundContextT (eliminateRecordQuantifier recordFields args)
     ---------------------
     -- Recursive cases --
     ---------------------

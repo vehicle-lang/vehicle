@@ -7,7 +7,7 @@ where
 import Data.Map.Ordered qualified as OMap
 import GHC.Stack (HasCallStack)
 import Vehicle.Compile.Normalise.Core (MetaLike (..))
-import Vehicle.Compile.Resource (TensorSliceOp (..), TensorSlicePath (..))
+import Vehicle.Compile.Resource (slicePathToIndices)
 import Vehicle.Data.AST.Expr.Scoped (Arg, Binder, Expr (..), Substitution, normAppList, substituteDB)
 import Vehicle.Data.Builtin.Interface (BuiltinHasRatType)
 import Vehicle.Data.Builtin.Interface.Print
@@ -17,7 +17,7 @@ import Vehicle.Data.Tensor (HasShape (..))
 import Vehicle.Data.Variable.Bound.Context.Core (boundCtxLv)
 import Vehicle.Data.Variable.Bound.Context.Tensor.Class (MonadReadableTensorBoundContext (..))
 import Vehicle.Data.Variable.Bound.Context.Tensor.Core
-import Vehicle.Data.Variable.Bound.Level (Lv, dbLevelToIndex, findSlicePath)
+import Vehicle.Data.Variable.Bound.Level (Lv, NestedSliceVariable (..), dbLevelToIndex, findSlicePath)
 import Vehicle.Prelude
 
 -- | Converts from a normalised representation to an unnormalised representation.
@@ -52,14 +52,9 @@ unnormaliseInTensorCtx value = do
       case maybeVars of
         Nothing -> tensorVar
         Just (parentVar, sliceVar) -> do
-          let TensorSlicePath ops = findSlicePath parentVar sliceVar
-          let indices = fmap sliceOpToIndex ops
+          let path = findSlicePath parentVar sliceVar
+          let indices = slicePathToIndices (nestedTensorRep parentVar) path
           mkIndexInto IRatType tensorVar (shapeOf parentVar) indices
-
-    sliceOpToIndex :: TensorSliceOp -> Int
-    sliceOpToIndex = \case
-      TensorLookup index -> index
-      RecordLookup name -> developerError $ "Quoting slices of records is not yet supported:" <+> quotePretty name
 
 -----------------------------------------------------------------------------
 -- Quoting

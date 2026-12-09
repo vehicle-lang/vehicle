@@ -88,11 +88,7 @@ decidabilityTypeCheck prog = do
   -- typed in the decidability system as `HasQuantifier` fixes their result type
   -- to `Bool` whereas quantifiers over infinite domains are typed as `Prop`.
   -- See #1418.
-  --
-  -- Tensor coercions (generated for `@tensor` records) are also not used as
-  -- roots, as they are only ever inserted by the loss and solver backends and
-  -- so are never needed in the output of the ITP backends.
-  let isRoot d = isUserCode d && not (isQuantifierInstance d) && not (isTensorCoercionDecl d)
+  let isRoot d = isUserCode d && not (isQuantifierInstance d)
   prunedProg <- pruneUnusedDeclarations isRoot prog
   errorOrDecProg <- typeCheckWithSubsystem DecidabilityTypes decidabilityBuiltinInstances prunedProg
   decProg <- case errorOrDecProg of
