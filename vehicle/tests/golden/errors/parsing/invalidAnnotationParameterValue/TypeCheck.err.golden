@@ -1,1 +1,1 @@
-Error in file 'invalidAnnotationParameterValue.vcl' at Line 1, Columns 20-21: syntax error at line 1, column 20 before `xsd'
+Error in file 'invalidAnnotationParameterValue.vcl' at Line 1, Columns 20-21: syntax error before `xsd'

@@ -10,7 +10,7 @@
         24
       ]
     },
-    "problem": "syntax error at line 6, column 23 before `;'",
+    "problem": "syntax error before `;'",
     "fix": null
   }
 ]
