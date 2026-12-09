@@ -305,6 +305,7 @@ library
     Vehicle.Data.Variable.Free.Context.Class
     Vehicle.Data.Variable.Free.Context.Core
     Vehicle.Data.Variable.Free.Context.Instance
+    Vehicle.LSP.Common
     Vehicle.LSP.Config
     Vehicle.LSP.Diagnostics
     Vehicle.LSP.Handlers

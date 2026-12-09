@@ -3,7 +3,7 @@ module Vehicle.LSP.Diagnostics
   )
 where
 
-import Control.Monad.IO.Class (MonadIO)
+import Control.Monad.IO.Unlift (MonadUnliftIO (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Language.LSP.Protocol.Types
   ( Diagnostic (..),
@@ -20,13 +20,12 @@ import Language.LSP.Protocol.Types qualified as Lsp
 import Vehicle.Compile.Error
 import Vehicle.Compile.Print.Error
 import Vehicle.Data.AST.Provenance
-import Vehicle.Prelude (userModulePath)
-import Vehicle.Prelude.Logging (runSilentLoggerT)
+import Vehicle.LSP.Common
+import Vehicle.Prelude (DeveloperError (..), userModulePath)
 import Vehicle.Prelude.Prettyprinter
-import Vehicle.TypeCheck (loadUserSpecification)
 import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
 
-generateDiagnostics :: (MonadReadSpecification m, MonadIO m) => NormalizedUri -> m [Diagnostic]
+generateDiagnostics :: (MonadReadSpecification m, MonadUnliftIO m) => NormalizedUri -> m [Diagnostic]
 generateDiagnostics uri = do
   case maybeFilePath of
     Nothing ->
@@ -37,16 +36,15 @@ generateDiagnostics uri = do
               (userModulePath, "unknown")
               (RawParseError mempty $ "invalid file path: " ++ show uri)
     Just filePath -> do
-      (result, _warnings) <-
-        runSilentLoggerT $
-          logCompileErrors $
-            loadUserSpecification filePath
+      rawResult <- safeLoadModule filePath
 
       -- TODO: Also return warnings as diagnostics
       -- (Can't do that currently because they do not carry provenance)
-      case result of
-        Left errs -> return $ concatMap (errorDiagnostics . formatError) $ NonEmpty.toList errs
-        Right _ -> return []
+      case rawResult of
+        Left (DeveloperError err) -> return $ mkDiagnostics [] err
+        Right (result, _warnings) -> case result of
+          Left errs -> return $ concatMap (errorDiagnostics . formatError) $ NonEmpty.toList errs
+          Right _ -> return []
   where
     maybeFilePath = uriToFilePath $ fromNormalizedUri uri
 

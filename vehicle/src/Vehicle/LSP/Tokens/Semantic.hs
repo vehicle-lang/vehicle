@@ -4,7 +4,8 @@ module Vehicle.LSP.Tokens.Semantic
 where
 
 import Control.Monad (forM)
-import Control.Monad.Reader (MonadIO, MonadReader, ask, runReaderT)
+import Control.Monad.IO.Unlift (MonadUnliftIO)
+import Control.Monad.Reader (MonadReader, ask, runReaderT)
 import Data.Functor ((<&>))
 import Data.List
 import Data.List.NonEmpty qualified as NonEmpty
@@ -15,7 +16,6 @@ import Language.LSP.Protocol.Types as Lsp
   ( SemanticTokenAbsolute,
     SemanticTokenTypes (..),
   )
-import Vehicle.Compile.Print.Error (logCompileErrors)
 import Vehicle.Data.AST.Expr.Scoped
 import Vehicle.Data.AST.Prog (GenericProg (..))
 import Vehicle.Data.Builtin.Standard
@@ -25,41 +25,40 @@ import Vehicle.Data.Variable.Bound.Context.Core (lookupIx)
 import Vehicle.Data.Variable.Bound.Context.Generic (MonadBoundContext (..), runFreshBoundContextT)
 import Vehicle.Data.Variable.Bound.Index (Ix (..))
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext, addDeclToContext, getDeclEntry, runFreshFreeContextT)
+import Vehicle.LSP.Common
 import Vehicle.LSP.Tokens.Common
 import Vehicle.Prelude
 import Vehicle.Prelude.Logging (runSilentLoggerT)
-import Vehicle.TypeCheck (loadUserSpecification)
 import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
 
 --------------------------------------------------------------------------------
 -- API
 
 collectSemanticTokens ::
-  (MonadReadSpecification m, MonadIO m) =>
+  (MonadReadSpecification m, MonadUnliftIO m) =>
   FilePath ->
   DeclHeadMap ->
   m [SemanticTokenAbsolute]
 collectSemanticTokens filePath declMap = do
-  (errorOrToks, _warnings) <-
-    runSilentLoggerT $ logCompileErrors $ do
-      -- TODO: This means a specification has to successfully type check before we can
-      -- produce semantic tokens for it, which sucks. We should just do scope checking
-      -- here instead.
-      (Main userDecls, builtinModules, _) <- loadUserSpecification filePath
+  -- TODO: This means a specification has to successfully type check before we can
+  -- produce semantic tokens for it, which sucks. We should just do scope checking
+  -- here instead.
+  errOrModule <- safeLoadModule filePath
+  case errOrModule of
+    Left (DeveloperError _) -> return []
+    Right (Left _, _) -> return []
+    Right (Right (Main userDecls, builtinModules, _), _) -> do
       let builtinDecls = concat (Map.elems builtinModules)
 
-      maybeToks <-
-        runFreshFreeContextT (Proxy @Builtin) $
-          populateFreeContext builtinDecls $
-            runFreshBoundContextT (Proxy @(Expr Builtin)) $
-              flip runReaderT (filePath, declMap) $
-                collectDeclsTokens userDecls
+      (maybeToks, _) <-
+        runSilentLoggerT $
+          runFreshFreeContextT (Proxy @Builtin) $
+            populateFreeContext builtinDecls $
+              runFreshBoundContextT (Proxy @(Expr Builtin)) $
+                flip runReaderT (filePath, declMap) $
+                  collectDeclsTokens userDecls
 
       return $ catMaybes maybeToks
-
-  return $ case errorOrToks of
-    Left _ -> []
-    Right toks -> toks
   where
     populateFreeContext :: (MonadFreeContext Builtin n) => [Decl Builtin] -> n a -> n a
     populateFreeContext [] f = f
