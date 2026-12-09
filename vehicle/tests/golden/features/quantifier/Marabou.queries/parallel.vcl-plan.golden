@@ -1,4 +1,5 @@
 {
+  "tag": "PropertyVerificationPlan",
   "propertyPlan": {
     "tag": "NonTrivial",
     "contents": {
@@ -8,6 +9,7 @@
           {
             "tag": "Query",
             "contents": {
+              "tag": "QuerySetPlan",
               "querySetVariables": {
                 "vehicleVariableCtx": [
                   "f₀[output]",
@@ -25,16 +27,19 @@
                       ]
                     }
                   ]
-                ]
+                ],
+                "tag": "QuerySetVariables"
               },
               "partitions": {
                 "unDisjunctAll": [
                   {
+                    "tag": "PartitionPlan",
                     "partitionSteps": [
                       {
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -45,6 +50,7 @@
                             "nestedStartingVariable": 0
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -71,6 +77,7 @@
                     "partitionQueries": {
                       "unDisjunctAll": [
                         {
+                          "tag": "QueryPlan",
                           "queryVariableMapping": {
                             "y0": 2,
                             "x0": 1
@@ -80,6 +87,7 @@
                               "tag": "ReconstructTensorVariable",
                               "contents": [
                                 {
+                                  "tag": "NestedSliceVariable",
                                   "nestedTensorRep": {
                                     "tag": "PlainTensor",
                                     "contents": [
@@ -96,6 +104,7 @@
                               "tag": "ReconstructTensorVariable",
                               "contents": [
                                 {
+                                  "tag": "NestedSliceVariable",
                                   "nestedTensorRep": {
                                     "tag": "PlainTensor",
                                     "contents": [
@@ -122,7 +131,9 @@
                             [
                               "f",
                               {
+                                "tag": "NetworkContextInfo",
                                 "networkType": {
+                                  "tag": "NetworkType",
                                   "networkOutputType": {
                                     "tag": "UniModal",
                                     "contents": {
@@ -150,10 +161,12 @@
                             ]
                           ]
                         }
-                      ]
+                      ],
+                      "tag": "DisjunctAll"
                     }
                   }
-                ]
+                ],
+                "tag": "DisjunctAll"
               },
               "negated": true
             }
@@ -161,6 +174,7 @@
           {
             "tag": "Query",
             "contents": {
+              "tag": "QuerySetPlan",
               "querySetVariables": {
                 "vehicleVariableCtx": [
                   "f₀[output]",
@@ -178,16 +192,19 @@
                       ]
                     }
                   ]
-                ]
+                ],
+                "tag": "QuerySetVariables"
               },
               "partitions": {
                 "unDisjunctAll": [
                   {
+                    "tag": "PartitionPlan",
                     "partitionSteps": [
                       {
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -198,6 +215,7 @@
                             "nestedStartingVariable": 0
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -224,6 +242,7 @@
                     "partitionQueries": {
                       "unDisjunctAll": [
                         {
+                          "tag": "QueryPlan",
                           "queryVariableMapping": {
                             "y0": 2,
                             "x0": 1
@@ -233,6 +252,7 @@
                               "tag": "ReconstructTensorVariable",
                               "contents": [
                                 {
+                                  "tag": "NestedSliceVariable",
                                   "nestedTensorRep": {
                                     "tag": "PlainTensor",
                                     "contents": [
@@ -249,6 +269,7 @@
                               "tag": "ReconstructTensorVariable",
                               "contents": [
                                 {
+                                  "tag": "NestedSliceVariable",
                                   "nestedTensorRep": {
                                     "tag": "PlainTensor",
                                     "contents": [
@@ -275,7 +296,9 @@
                             [
                               "f",
                               {
+                                "tag": "NetworkContextInfo",
                                 "networkType": {
+                                  "tag": "NetworkType",
                                   "networkOutputType": {
                                     "tag": "UniModal",
                                     "contents": {
@@ -303,15 +326,18 @@
                             ]
                           ]
                         }
-                      ]
+                      ],
+                      "tag": "DisjunctAll"
                     }
                   }
-                ]
+                ],
+                "tag": "DisjunctAll"
               },
               "negated": false
             }
           }
-        ]
+        ],
+        "tag": "ConjunctAll"
       }
     }
   }

@@ -28,7 +28,6 @@ import Vehicle.Prelude
 import Vehicle.Prelude.Logging (LoggingLevel (..))
 import Vehicle.TypeCheck (TypeCheckOptions (..))
 import Vehicle.Validate (ValidateOptions (..))
-import Vehicle.Verify (VerifyOptions (..))
 
 commandLineParserTests :: TestTree
 commandLineParserTests =
@@ -36,7 +35,7 @@ commandLineParserTests =
     "CommandLineParser"
     [ noModeTests,
       checkModeTests,
-      verifyTests,
+      globalOptionTests,
       validateModeTests,
       listModeTests,
       exportModeTests
@@ -187,118 +186,38 @@ exportModeTests =
           }
     ]
 
-noWarningsVerifyOptions :: Options
-noWarningsVerifyOptions =
+noWarningsTypeCheckOptions :: Options
+noWarningsTypeCheckOptions =
   Options
     { globalOptions = defaultGlobalOptions {noWarnings = True},
       modeOptions =
         Just $
-          Verify $
-            VerifyOptions
+          TypeCheck $
+            TypeCheckOptions
               { specification = "spec.vcl",
-                properties = mempty,
-                networkLocations = mempty,
-                datasetLocations = mempty,
-                parameterValues = mempty,
-                solverExecutable = "Marabou",
-                verificationCache = Nothing,
-                solverExtraArgs = Nothing,
-                noSatPrint = False
+                secondaryTypeSystem = Nothing,
+                declarationsToCompile = mempty
               }
     }
 
-verifyTests :: TestTree
-verifyTests =
+-- | Global options may be given anywhere, including amongst the options of
+-- the mode.
+globalOptionTests :: TestTree
+globalOptionTests =
   testGroup
-    "verifyMode"
+    "globalOptions"
     [ parserTest
         "globalOptionBeforeModeOptions"
-        "vehicle verify --no-warnings -s spec.vcl -v Marabou"
-        noWarningsVerifyOptions,
+        "vehicle typecheck --no-warnings -s spec.vcl"
+        noWarningsTypeCheckOptions,
       parserTest
         "globalOptionAfterModeOptions"
-        "vehicle verify -s spec.vcl -v Marabou --no-warnings"
-        noWarningsVerifyOptions,
+        "vehicle typecheck -s spec.vcl --no-warnings"
+        noWarningsTypeCheckOptions,
       parserTest
         "globalOptionBeforeMode"
-        "vehicle --no-warnings verify -s spec.vcl -v Marabou"
-        noWarningsVerifyOptions,
-      parserTest
-        "basic"
-        "vehicle verify \
-        \--specification queries \
-        \--solver bin/Marabou \
-        \--cache local/outputFolder"
-        Options
-          { globalOptions = defaultGlobalOptions,
-            modeOptions =
-              Just $
-                Verify $
-                  VerifyOptions
-                    { specification = "queries",
-                      properties = mempty,
-                      networkLocations = mempty,
-                      datasetLocations = mempty,
-                      parameterValues = mempty,
-                      solverExecutable = "bin/Marabou",
-                      verificationCache = Just "local/outputFolder",
-                      solverExtraArgs = Nothing,
-                      noSatPrint = False
-                    }
-          },
-      parserTest
-        "preCompileBasic"
-        "vehicle verify \
-        \--specification test/spec.vcl \
-        \--network f:test/myNetwork.onnx \
-        \--solver Marabou"
-        Options
-          { globalOptions = defaultGlobalOptions,
-            modeOptions =
-              Just $
-                Verify $
-                  VerifyOptions
-                    { specification = "test/spec.vcl",
-                      properties = mempty,
-                      networkLocations = Map.fromList [("f", "test/myNetwork.onnx")],
-                      datasetLocations = mempty,
-                      parameterValues = mempty,
-                      solverExecutable = "Marabou",
-                      verificationCache = Nothing,
-                      solverExtraArgs = Nothing,
-                      noSatPrint = False
-                    }
-          },
-      parserTest
-        "preCompileComplex"
-        "vehicle verify \
-        \--specification test/spec.vcl \
-        \--property p1 \
-        \--property p2 \
-        \--dataset d:test/myDataset.idx \
-        \--network f1:test/myNetwork1.onnx \
-        \--parameter p:7.3 \
-        \--network f2:test/myNetwork2.onnx \
-        \--solver Marabou \
-        \--solver-args --verbose=True \
-        \--no-sat-print"
-        Options
-          { globalOptions = defaultGlobalOptions,
-            modeOptions =
-              Just $
-                Verify $
-                  VerifyOptions
-                    { specification = "test/spec.vcl",
-                      properties = ["p1", "p2"],
-                      networkLocations = Map.fromList [("f1", "test/myNetwork1.onnx"), ("f2", "test/myNetwork2.onnx")],
-                      datasetLocations = Map.fromList [("d", "test/myDataset.idx")],
-                      parameterValues = Map.fromList [("p", "7.3")],
-                      solverExecutable = "Marabou",
-                      verificationCache = Nothing,
-                      solverExtraArgs = Just "--verbose=True",
-                      noSatPrint = True
-                    }
-          }
+        "vehicle --no-warnings typecheck -s spec.vcl"
+        noWarningsTypeCheckOptions
     ]
 
 parserTest :: String -> String -> Options -> TestTree

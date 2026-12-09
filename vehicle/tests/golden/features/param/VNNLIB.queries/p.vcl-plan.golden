@@ -1,23 +1,28 @@
 {
+  "tag": "PropertyVerificationPlan",
   "propertyPlan": {
     "tag": "NonTrivial",
     "contents": {
       "tag": "Query",
       "contents": {
+        "tag": "QuerySetPlan",
         "querySetVariables": {
           "vehicleVariableCtx": [
             "f₀[output]",
             "f₀[input]"
           ],
-          "userVariables": []
+          "userVariables": [],
+          "tag": "QuerySetVariables"
         },
         "partitions": {
           "unDisjunctAll": [
             {
+              "tag": "PartitionPlan",
               "partitionSteps": [],
               "partitionQueries": {
                 "unDisjunctAll": [
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "f_Y": 1,
                       "f_X": 0
@@ -27,6 +32,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -43,6 +49,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -69,7 +76,9 @@
                       [
                         "f",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -97,10 +106,12 @@
                       ]
                     ]
                   }
-                ]
+                ],
+                "tag": "DisjunctAll"
               }
             }
-          ]
+          ],
+          "tag": "DisjunctAll"
         },
         "negated": false
       }

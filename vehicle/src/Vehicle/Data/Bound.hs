@@ -2,7 +2,7 @@ module Vehicle.Data.Bound where
 
 import Control.DeepSeq (NFData)
 import Control.Monad (mapAndUnzipM)
-import Data.Aeson (FromJSON, ToJSON)
+import Data.Aeson (FromJSON, ToJSON (..), genericToJSON)
 import Data.Bifunctor (Bifunctor (..))
 import Data.Foldable (foldrM)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -18,6 +18,7 @@ import Vehicle.Data.Hashing ()
 import Vehicle.Data.Tensor (HasShape (..), RatTensor, allTensor, zipWithTensor)
 import Vehicle.Data.Variable.Bound.Context.Name.Class
 import Vehicle.Data.Variable.Bound.Level
+import Vehicle.Prelude.Misc (jsonOptions)
 
 --------------------------------------------------------------------------------
 -- BoundedValue
@@ -85,7 +86,10 @@ data LowerBound expr = LowerBound
     lowerBoundValue :: expr
   }
   deriving stock (Show, Eq, Ord, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, ToJSON, FromJSON)
+  deriving anyclass (NFData, FromJSON)
+
+instance (ToJSON expr) => ToJSON (LowerBound expr) where
+  toJSON = genericToJSON jsonOptions
 
 instance (HasShape expr) => HasShape (LowerBound expr) where
   shapeOf = shapeOf . lowerBoundValue
@@ -109,7 +113,10 @@ data UpperBound expr = UpperBound
     upperBoundValue :: expr
   }
   deriving stock (Show, Eq, Ord, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, ToJSON, FromJSON)
+  deriving anyclass (NFData, FromJSON)
+
+instance (ToJSON expr) => ToJSON (UpperBound expr) where
+  toJSON = genericToJSON jsonOptions
 
 instance (ConstantLike expr m) => IsBound UpperBound expr m where
   andBound (UpperBound r1 v1) (UpperBound r2 v2) = do
@@ -140,7 +147,10 @@ data SliceBounds expr = SliceBounds
     upperBounds :: [UpperBound expr]
   }
   deriving stock (Show, Eq, Ord, Generic)
-  deriving anyclass (NFData, ToJSON, FromJSON)
+  deriving anyclass (NFData, FromJSON)
+
+instance (ToJSON expr) => ToJSON (SliceBounds expr) where
+  toJSON = genericToJSON jsonOptions
 
 instance IsBounds SliceBounds constant where
   emptyBounds = SliceBounds mempty mempty

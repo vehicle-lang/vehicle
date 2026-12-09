@@ -5,7 +5,7 @@ module Vehicle.Compile.Resource
 where
 
 import Control.DeepSeq (NFData)
-import Data.Aeson (ToJSON)
+import Data.Aeson (ToJSON (..), genericToJSON)
 import Data.Aeson.Types (FromJSON)
 import Data.Bifunctor (Bifunctor (..))
 import GHC.Generics
@@ -50,7 +50,10 @@ data NetworkType = NetworkType
     networkOutputType :: NetworkIOType
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData, ToJSON, FromJSON)
+  deriving anyclass (NFData, FromJSON)
+
+instance ToJSON NetworkType where
+  toJSON = genericToJSON jsonOptions
 
 instance Pretty NetworkType where
   pretty (NetworkType input output) =

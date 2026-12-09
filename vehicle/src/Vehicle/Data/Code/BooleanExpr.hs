@@ -4,7 +4,7 @@ module Vehicle.Data.Code.BooleanExpr where
 
 import Control.DeepSeq (NFData)
 import Control.Monad.Identity (Identity (..))
-import Data.Aeson (FromJSON, ToJSON)
+import Data.Aeson (FromJSON, ToJSON (..), genericToJSON)
 import Data.Coerce (coerce)
 import Data.Either (partitionEithers)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -12,7 +12,7 @@ import Data.List.NonEmpty qualified as NonEmpty
 import Data.Semigroup (Semigroup (..))
 import GHC.Generics (Generic)
 import Vehicle.Data.MaybeTrivial
-import Vehicle.Prelude (Pretty (..), lineIndent, nonEmptyCartesianProductM, prependList)
+import Vehicle.Prelude (Pretty (..), jsonOptions, lineIndent, nonEmptyCartesianProductM, prependList)
 
 --------------------------------------------------------------------------------
 -- Disjunctions
@@ -22,7 +22,10 @@ newtype DisjunctAll a = DisjunctAll
   }
   deriving stock (Show, Eq, Ord, Generic, Traversable)
   deriving newtype (Semigroup, Functor, Applicative, Monad, Foldable)
-  deriving anyclass (NFData, ToJSON, FromJSON)
+  deriving anyclass (NFData, FromJSON)
+
+instance (ToJSON a) => ToJSON (DisjunctAll a) where
+  toJSON = genericToJSON jsonOptions
 
 instance (Pretty a) => Pretty (DisjunctAll a) where
   pretty x = "Or" <> lineIndent (pretty (unDisjunctAll x))
@@ -58,7 +61,10 @@ newtype ConjunctAll a = ConjunctAll
   }
   deriving stock (Show, Eq, Ord, Traversable, Generic)
   deriving newtype (Semigroup, Functor, Applicative, Monad, Foldable)
-  deriving anyclass (NFData, ToJSON, FromJSON)
+  deriving anyclass (NFData, FromJSON)
+
+instance (ToJSON a) => ToJSON (ConjunctAll a) where
+  toJSON = genericToJSON jsonOptions
 
 instance (Pretty a) => Pretty (ConjunctAll a) where
   pretty x = "And" <> lineIndent (pretty (unConjunctAll x))

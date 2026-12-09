@@ -2,7 +2,7 @@ module Vehicle.Data.Code.LinearExpr where
 
 import Control.DeepSeq (NFData)
 import Control.Monad.Identity (Identity (..))
-import Data.Aeson (FromJSON, ToJSON)
+import Data.Aeson (FromJSON, ToJSON (..), ToJSONKey, genericToJSON)
 import Data.Foldable (foldrM)
 import Data.Hashable (Hashable)
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -48,7 +48,10 @@ data LinearExpr variable constant = Sparse
     constantValue :: constant
   }
   deriving stock (Show, Eq, Ord, Generic)
-  deriving anyclass (NFData, ToJSON, FromJSON, Hashable)
+  deriving anyclass (NFData, FromJSON, Hashable)
+
+instance (ToJSON variable, ToJSONKey variable, ToJSON constant) => ToJSON (LinearExpr variable constant) where
+  toJSON = genericToJSON jsonOptions
 
 instance (HasShape constant) => HasShape (LinearExpr variable constant) where
   shapeOf = shapeOf . constantValue

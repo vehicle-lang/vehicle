@@ -1,4 +1,5 @@
 {
+  "tag": "PropertyVerificationPlan",
   "propertyPlan": {
     "tag": "NonTrivial",
     "contents": {
@@ -8,6 +9,7 @@
           {
             "tag": "Query",
             "contents": {
+              "tag": "QuerySetPlan",
               "querySetVariables": {
                 "vehicleVariableCtx": [
                   "f₀[output]!1",
@@ -27,6 +29,7 @@
                       "tag": "RecordTensor",
                       "contents": [
                         {
+                          "tag": "Identifier",
                           "modulePath": "User",
                           "identifierName": "Pair"
                         },
@@ -55,20 +58,24 @@
                       ]
                     }
                   ]
-                ]
+                ],
+                "tag": "QuerySetVariables"
               },
               "partitions": {
                 "unDisjunctAll": [
                   {
+                    "tag": "PartitionPlan",
                     "partitionSteps": [
                       {
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "RecordTensor",
                               "contents": [
                                 {
+                                  "tag": "Identifier",
                                   "modulePath": "User",
                                   "identifierName": "Pair"
                                 },
@@ -99,6 +106,7 @@
                             "nestedStartingVariable": 0
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -127,6 +135,7 @@
                     "partitionQueries": {
                       "unDisjunctAll": [
                         {
+                          "tag": "QueryPlan",
                           "queryVariableMapping": {
                             "y1": 8,
                             "y0": 7,
@@ -138,10 +147,12 @@
                               "tag": "ReconstructTensorVariable",
                               "contents": [
                                 {
+                                  "tag": "NestedSliceVariable",
                                   "nestedTensorRep": {
                                     "tag": "RecordTensor",
                                     "contents": [
                                       {
+                                        "tag": "Identifier",
                                         "modulePath": "User",
                                         "identifierName": "Pair"
                                       },
@@ -178,10 +189,12 @@
                               "tag": "ReconstructTensorVariable",
                               "contents": [
                                 {
+                                  "tag": "NestedSliceVariable",
                                   "nestedTensorRep": {
                                     "tag": "RecordTensor",
                                     "contents": [
                                       {
+                                        "tag": "Identifier",
                                         "modulePath": "User",
                                         "identifierName": "Pair"
                                       },
@@ -228,13 +241,16 @@
                             [
                               "f",
                               {
+                                "tag": "NetworkContextInfo",
                                 "networkType": {
+                                  "tag": "NetworkType",
                                   "networkOutputType": {
                                     "tag": "UniModal",
                                     "contents": {
                                       "tag": "RecordTensor",
                                       "contents": [
                                         {
+                                          "tag": "Identifier",
                                           "modulePath": "User",
                                           "identifierName": "Pair"
                                         },
@@ -269,6 +285,7 @@
                                       "tag": "RecordTensor",
                                       "contents": [
                                         {
+                                          "tag": "Identifier",
                                           "modulePath": "User",
                                           "identifierName": "Pair"
                                         },
@@ -304,10 +321,12 @@
                             ]
                           ]
                         }
-                      ]
+                      ],
+                      "tag": "DisjunctAll"
                     }
                   }
-                ]
+                ],
+                "tag": "DisjunctAll"
               },
               "negated": true
             }
@@ -315,6 +334,7 @@
           {
             "tag": "Query",
             "contents": {
+              "tag": "QuerySetPlan",
               "querySetVariables": {
                 "vehicleVariableCtx": [
                   "f₀[output]!1",
@@ -334,6 +354,7 @@
                       "tag": "RecordTensor",
                       "contents": [
                         {
+                          "tag": "Identifier",
                           "modulePath": "User",
                           "identifierName": "Pair"
                         },
@@ -362,20 +383,24 @@
                       ]
                     }
                   ]
-                ]
+                ],
+                "tag": "QuerySetVariables"
               },
               "partitions": {
                 "unDisjunctAll": [
                   {
+                    "tag": "PartitionPlan",
                     "partitionSteps": [
                       {
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "RecordTensor",
                               "contents": [
                                 {
+                                  "tag": "Identifier",
                                   "modulePath": "User",
                                   "identifierName": "Pair"
                                 },
@@ -406,6 +431,7 @@
                             "nestedStartingVariable": 0
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -434,6 +460,7 @@
                     "partitionQueries": {
                       "unDisjunctAll": [
                         {
+                          "tag": "QueryPlan",
                           "queryVariableMapping": {
                             "y1": 8,
                             "y0": 7,
@@ -445,10 +472,12 @@
                               "tag": "ReconstructTensorVariable",
                               "contents": [
                                 {
+                                  "tag": "NestedSliceVariable",
                                   "nestedTensorRep": {
                                     "tag": "RecordTensor",
                                     "contents": [
                                       {
+                                        "tag": "Identifier",
                                         "modulePath": "User",
                                         "identifierName": "Pair"
                                       },
@@ -485,10 +514,12 @@
                               "tag": "ReconstructTensorVariable",
                               "contents": [
                                 {
+                                  "tag": "NestedSliceVariable",
                                   "nestedTensorRep": {
                                     "tag": "RecordTensor",
                                     "contents": [
                                       {
+                                        "tag": "Identifier",
                                         "modulePath": "User",
                                         "identifierName": "Pair"
                                       },
@@ -535,13 +566,16 @@
                             [
                               "f",
                               {
+                                "tag": "NetworkContextInfo",
                                 "networkType": {
+                                  "tag": "NetworkType",
                                   "networkOutputType": {
                                     "tag": "UniModal",
                                     "contents": {
                                       "tag": "RecordTensor",
                                       "contents": [
                                         {
+                                          "tag": "Identifier",
                                           "modulePath": "User",
                                           "identifierName": "Pair"
                                         },
@@ -576,6 +610,7 @@
                                       "tag": "RecordTensor",
                                       "contents": [
                                         {
+                                          "tag": "Identifier",
                                           "modulePath": "User",
                                           "identifierName": "Pair"
                                         },
@@ -611,15 +646,18 @@
                             ]
                           ]
                         }
-                      ]
+                      ],
+                      "tag": "DisjunctAll"
                     }
                   }
-                ]
+                ],
+                "tag": "DisjunctAll"
               },
               "negated": false
             }
           }
-        ]
+        ],
+        "tag": "ConjunctAll"
       }
     }
   }

@@ -4,11 +4,8 @@ module Vehicle.Verify.Core where
 
 import Control.DeepSeq (NFData)
 import Data.Aeson (FromJSON, ToJSON (..), genericToJSON)
-import Data.Bifunctor qualified
 import Data.Functor (void)
 import Data.List (intercalate)
-import Data.List.NonEmpty (NonEmpty (..))
-import Data.List.NonEmpty qualified as NonEmpty
 import Data.Text (Text, unpack)
 import GHC.Generics (Generic)
 import Prettyprinter (brackets)
@@ -16,7 +13,7 @@ import System.FilePath ((<.>), (</>))
 import Vehicle.Compile.Resource
 import Vehicle.Data.Assertion (InequalityRelation (..), Relation (..))
 import Vehicle.Data.Builtin.Core
-import Vehicle.Data.Tensor (HasShape (..), RatTensor, TensorIndices, TensorShape)
+import Vehicle.Data.Tensor (HasShape (..), TensorIndices, TensorShape)
 import Vehicle.Prelude
 
 --------------------------------------------------------------------------------
@@ -27,7 +24,10 @@ data NetworkContextInfo = NetworkContextInfo
     networkType :: NetworkType
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData, ToJSON, FromJSON)
+  deriving anyclass (NFData, FromJSON)
+
+instance ToJSON NetworkContextInfo where
+  toJSON = genericToJSON jsonOptions
 
 -- | A list of neural networks used in a given query.
 -- The last `int` refers to the number of times it is applied.
@@ -47,9 +47,6 @@ outputRepresentation = fmap void . networkOutputType . networkType
 --------------------------------------------------------------------------------
 -- Queries misc
 
--- | Location of a solver query file.
-type QueryFile = FilePath
-
 type QueryText = Text
 
 -- | Tracks whether or not the result of the query set should be negated.
@@ -57,25 +54,6 @@ type QueryText = Text
 -- or not the property is negated, but recall a property can have multiple
 -- query sets. e.g. prop = (forall x . P x) and (exists x . Q y).
 type QuerySetNegationStatus = Bool
-
---------------------------------------------------------------------------------
--- Query results
-
-data QueryResult witness
-  = SAT (Maybe witness)
-  | UnSAT
-  deriving stock (Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (FromJSON, ToJSON)
-
-instance (Pretty witness) => Pretty (QueryResult witness) where
-  pretty = \case
-    SAT w -> "SAT:" <+> pretty w
-    UnSAT -> "UNSAT"
-
-querySatisified :: QueryResult witness -> Bool
-querySatisified = \case
-  SAT {} -> True
-  UnSAT -> False
 
 --------------------------------------------------------------------------------
 -- Property addresses
@@ -170,27 +148,3 @@ flipQueryRel = \case
   LtRel -> GtRel
   GeRel -> LeRel
   GtRel -> GtRel
-
---------------------------------------------------------------------------------
--- User variable assignments
-
--- | A (satisfying) assignment to a set of user-level variables.
-newtype UserVariableAssignment
-  = UserVariableAssignment [(Name, UserVariableValue)]
-  deriving stock (Generic)
-  deriving anyclass (ToJSON, FromJSON)
-
-instance Pretty UserVariableAssignment where
-  pretty (UserVariableAssignment assignments) =
-    vsep (fmap pretty assignments)
-
-data UserVariableValue
-  = TensorValue RatTensor
-  | RecordValue (NonEmpty (Name, RatTensor))
-  deriving stock (Show, Generic, Eq)
-  deriving anyclass (ToJSON, FromJSON)
-
-instance Pretty UserVariableValue where
-  pretty t = case t of
-    TensorValue tens -> pretty tens
-    RecordValue fields -> prettyRecordValueEntries $ map (Data.Bifunctor.bimap pretty pretty) (NonEmpty.toList fields)

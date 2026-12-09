@@ -44,6 +44,8 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
 
 ### Type-checker
 
+* Type-checker now produces multiple error messages instead of one-at-a-time.
+
 * Various major improvements to the readability of the error messages produced.
 
 * Fixed a bug where numeric literals could not be used as the exponent of `^`, e.g. `x ^ 2` previously failed to type-check with the error `'Real' is not equal to 'Real'`.
@@ -79,6 +81,16 @@ The fields are matched with the inputs (or outputs) of the network in the order 
 * The error message for network inputs that cannot be bounded has been rewritten to be clearer.
 
 * Fixed a bug where a query was passed to the solver even though the bounds on some of its network input elements were inconsistent (e.g. `0 <= x ! 0 <= 1 and x ! 0 >= 31`). Such queries are now correctly detected as unsatisfiable without calling the solver. Previously, Marabou could incorrectly return a witness or counter-example for them.
+
+* Added `vehicle_lang.verify_iter` and `vehicle_lang.verify_async`, which yield the progress events of a verification as they happen, rather than returning them all at the end as `verify` does. Closing the iterator early cancels the verification and stops the solver.
+
+* `verify`, `verify_iter` and `verify_async` take a new `timeout` argument, the time limit in seconds for each query. The `solver_args` argument is now a sequence of strings that comes after `cache`, so it should be passed by keyword.
+
+* `PropertyFinish` events now carry the witness or counterexample found, if any, in a `witness` field mapping the names of the quantified variables in the specification to their values. `QueryFinish` events carry the solver's raw satisfying assignment to the variables of the query, if any, in an `assignment` field.
+
+* `QueryError` events now carry a structured `failure`, rather than only an error message.
+
+* Problems that prevent verification from starting are raised as exceptions, including the new `SolverNotFoundError` if the solver cannot be found, and `SolverNotSupportedError` if it does not implement the VNN-LIB 2 solver interface.
 
 ### All ITP backends
 

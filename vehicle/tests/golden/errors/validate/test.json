@@ -1,28 +1,19 @@
 [
   {
-  "name": "missingNetwork",
-  "run": "vehicle verify -s spec.vcl -v testVerifier --network f:fake.onnx --property trivial --solver-args='sat 'f_X[0]=0.2,f_Y[0]=3.0'' --cache verify-cache > /dev/null ; mv fake.onnx fake-changed.onnx && vehicle validate -c verify-cache -j && mv fake-changed.onnx fake.onnx",
-  "needs": ["fake.onnx", "spec.vcl", "../../../testVerifier"],
-  "external": ["TestVerifier"],
-  "ignore": {
-    "files": [
-      "verify-cache/*",
-      "verify-cache/*/*"
-    ],
-    "lines": ".*[fileHash][filePath].*"
+    "name": "missingNetwork",
+    "run": "vehicle validate -c missingNetwork-cache -j",
+    "needs": [
+      "spec.vcl",
+      "missingNetwork-cache/.vcl-cache-index"
+    ]
+  },
+  {
+    "name": "alteredNetwork",
+    "run": "vehicle validate -c alteredNetwork-cache -j",
+    "needs": [
+      "spec.vcl",
+      "fake.onnx",
+      "alteredNetwork-cache/.vcl-cache-index"
+    ]
   }
-},
-{
-  "name": "alteredNetwork",
-  "run": "vehicle verify -s spec.vcl -v testVerifier --network f:fake.onnx --property trivial --solver-args='sat 'f_X[0]=0.2,f_Y[0]=3.0'' --cache verify-cache > /dev/null ; echo \"FAKE CHANGED ONNX NETWORK\" > fake.onnx && vehicle validate -c verify-cache -j && echo \"FAKE ONNX NETWORK\n\" > fake.onnx",
-  "needs": ["fake.onnx", "spec.vcl", "../../../testVerifier"],
-  "external": ["TestVerifier"],
-  "ignore": {
-    "files": [
-      "verify-cache/*",
-      "verify-cache/*/*"
-    ],
-    "lines": ".*[fileHash][filePath].*"
-  }
-}
 ]

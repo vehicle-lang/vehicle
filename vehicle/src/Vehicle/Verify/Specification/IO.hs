@@ -5,11 +5,8 @@ module Vehicle.Verify.Specification.IO
     readSpecificationCacheIndex,
     writeVerificationQuery,
     writePropertyVerificationPlan,
-    readPropertyVerificationPlan,
-    writePropertyResult,
     readPropertyResult,
     specificationCacheIndexFileName,
-    isValidQueryFolder,
     propertyPlanFileName,
   )
 where
@@ -19,7 +16,6 @@ import Control.Monad.IO.Class (MonadIO (..))
 import Data.Aeson (decode)
 import Data.Aeson.Encode.Pretty (encodePretty')
 import Data.ByteString.Lazy qualified as BIO
-import System.Directory (doesFileExist)
 import System.FilePath ((<.>), (</>))
 import Vehicle.Backend.Prelude (writeResultToFile)
 import Vehicle.Compile.Prelude
@@ -100,33 +96,6 @@ writePropertyVerificationPlan folder propertyAddress plan = do
           <> indent 2 ("error:" <+> pretty (show err))
     Right () -> return ()
 
-readPropertyVerificationPlan ::
-  (MonadLogger m, MonadStdIO m) =>
-  FilePath ->
-  m PropertyVerificationPlan
-readPropertyVerificationPlan planFile = do
-  errorOrResult <-
-    liftIO $
-      catch
-        (Right <$> BIO.readFile planFile)
-        (\(e :: IOException) -> return $ Left e)
-
-  case errorOrResult of
-    Left err ->
-      fatalError $
-        "Unable to read the verification plan from file"
-          <+> quotePretty planFile
-          <> line
-          <> indent 2 ("error:" <+> pretty (show err))
-    Right result -> case decode result of
-      Nothing ->
-        fatalError $
-          "Unabled to decode verification plan from file"
-            <+> quotePretty planFile
-            <> "."
-              <+> ""
-      Just plan -> return plan
-
 writeVerificationQuery ::
   (MonadLogger m, MonadIO m, MonadStdIO m) =>
   QueryFormat ->
@@ -138,16 +107,6 @@ writeVerificationQuery queryFormat verificationCache (queryAddress, queryText) =
   let queryFilePath = calculateQueryFileName verificationCache queryAddress
   writeResultToFile (Just queryOutputForm) (Just queryFilePath) (pretty queryText)
 
-writePropertyResult ::
-  (MonadIO m) =>
-  FilePath ->
-  PropertyAddress ->
-  Bool ->
-  m ()
-writePropertyResult verificationCache address result = do
-  let resultFile = propertyResultFileName verificationCache address
-  liftIO $ writeFile resultFile (show result)
-
 readPropertyResult ::
   (MonadIO m) =>
   FilePath ->
@@ -157,9 +116,6 @@ readPropertyResult verificationCache address = do
   let resultFile = propertyResultFileName verificationCache address
   value <- liftIO $ readFile resultFile
   return $ read value
-
-isValidQueryFolder :: (MonadIO m) => FilePath -> m Bool
-isValidQueryFolder folder = liftIO $ doesFileExist (specificationCacheIndexFileName folder)
 
 specificationCacheIndexFileName :: FilePath -> FilePath
 specificationCacheIndexFileName folder =

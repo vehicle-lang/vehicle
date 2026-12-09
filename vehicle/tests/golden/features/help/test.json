@@ -24,10 +24,6 @@
     "run": "vehicle compile itp --help"
   },
   {
-    "name": "vehicle-verify",
-    "run": "vehicle verify --help"
-  },
-  {
     "name": "vehicle-export",
     "run": "vehicle export --help"
   },

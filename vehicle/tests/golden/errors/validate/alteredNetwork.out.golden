@@ -4,9 +4,10 @@
     "tag": "AlteredResources",
     "contents": [
       {
+        "tag": "ResourceIntegrityInfo",
         "name": "f",
-        "filePath": "/tmp/alteredNetwork-f913843b586609f9/fake.onnx",
-        "fileHash": -1645482762009093786
+        "filePath": "fake.onnx",
+        "fileHash": "90685370c666fef6672dcbafb86eb182c3e3d584150c10d7391a45102a9d8f39"
       }
     ]
   }

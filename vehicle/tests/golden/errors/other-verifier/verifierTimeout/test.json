@@ -1,8 +1,0 @@
-[
-  {
-    "name": "TestVerify",
-    "run": "vehicle verify -s spec.vcl -v testVerifier --network f:fake.onnx --solver-args='timeout'",
-    "needs": ["spec.vcl", "fake.onnx", "../../../../testVerifier"],
-    "external": ["TestVerifier"]
-  }
-]

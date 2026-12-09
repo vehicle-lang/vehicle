@@ -4,9 +4,10 @@
     "tag": "MissingResources",
     "contents": [
       {
+        "tag": "ResourceIntegrityInfo",
         "name": "f",
-        "filePath": "/tmp/missingNetwork-f3cef4e295ad892f/fake.onnx",
-        "fileHash": -1645482762009093786
+        "filePath": "fake.onnx",
+        "fileHash": "5133ca9da0a5613f86babd19c38e3a441432b864b020c257f02a119d95f3b389"
       }
     ]
   }

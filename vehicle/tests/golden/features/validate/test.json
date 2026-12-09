@@ -1,14 +1,5 @@
 [
   {
-  "name": "simple",
-  "run": "vehicle verify -s spec.vcl -v testVerifier --network f:fake.onnx --property trivial --solver-args='sat 'f_X[0]=0,f_Y[0]=3.0'' --cache verify-cache ; vehicle validate -c verify-cache -j",
-  "needs": ["fake.onnx", "spec.vcl", "../../../testVerifier"],
-  "external": ["TestVerifier"],
-  "ignore": {
-    "files": ["verify-cache/*", "verify-cache/*/*"]
-  }
-},
-{
   "name": "Agda",
   "run": "vehicle compile itp -s spec.vcl -t Agda -o Agda.agda",
   "needs": ["spec.vcl"],

@@ -33,8 +33,9 @@ from .verify import (
     QueryStart,
     VerificationFinish,
     VerificationStart,
-    decode_progress_event,
     verify,
+    verify_async,
+    verify_iter,
 )
 
 __all__: List[str] = [
@@ -51,7 +52,8 @@ __all__: List[str] = [
     "call_vehicle",
     # Verify
     "verify",
-    "decode_progress_event",
+    "verify_async",
+    "verify_iter",
     "PropertyAddress",
     "QueryAddress",
     "ProgressEvent",

@@ -1,9 +1,11 @@
 {
+  "tag": "PropertyVerificationPlan",
   "propertyPlan": {
     "tag": "NonTrivial",
     "contents": {
       "tag": "Query",
       "contents": {
+        "tag": "QuerySetPlan",
         "querySetVariables": {
           "vehicleVariableCtx": [
             "classifier₁₁[output]!5",
@@ -31826,16 +31828,19 @@
                 ]
               }
             ]
-          ]
+          ],
+          "tag": "QuerySetVariables"
         },
         "partitions": {
           "unDisjunctAll": [
             {
+              "tag": "PartitionPlan",
               "partitionSteps": [
                 {
                   "tag": "SolveEquality",
                   "contents": [
                     {
+                      "tag": "NestedSliceVariable",
                       "nestedTensorRep": {
                         "tag": "PlainTensor",
                         "contents": [
@@ -31849,6 +31854,7 @@
                       "nestedStartingVariable": 1627
                     },
                     {
+                      "tag": "Sparse",
                       "constantValue": {
                         "tag": "DenseTensor",
                         "contents": [
@@ -35012,6 +35018,7 @@
                   "tag": "SolveEquality",
                   "contents": [
                     {
+                      "tag": "NestedSliceVariable",
                       "nestedTensorRep": {
                         "tag": "PlainTensor",
                         "contents": [
@@ -35025,6 +35032,7 @@
                       "nestedStartingVariable": 814
                     },
                     {
+                      "tag": "Sparse",
                       "constantValue": {
                         "tag": "DenseTensor",
                         "contents": [
@@ -38188,6 +38196,7 @@
                   "tag": "SolveEquality",
                   "contents": [
                     {
+                      "tag": "NestedSliceVariable",
                       "nestedTensorRep": {
                         "tag": "PlainTensor",
                         "contents": [
@@ -38201,6 +38210,7 @@
                       "nestedStartingVariable": 1
                     },
                     {
+                      "tag": "Sparse",
                       "constantValue": {
                         "tag": "DenseTensor",
                         "contents": [
@@ -41364,6 +41374,7 @@
                   "tag": "ReconstructTensorVariable",
                   "contents": [
                     {
+                      "tag": "NestedSliceVariable",
                       "nestedTensorRep": {
                         "tag": "PlainTensor",
                         "contents": [
@@ -41384,6 +41395,7 @@
               "partitionQueries": {
                 "unDisjunctAll": [
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[5]": 4886,
                       "classifier_Y[4]": 4885,
@@ -43749,6 +43761,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -43769,6 +43782,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -43787,6 +43801,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -43799,6 +43814,7 @@
                             "nestedStartingVariable": 7327
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -43827,6 +43843,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -43841,6 +43858,7 @@
                             "nestedStartingVariable": 4887
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -43871,6 +43889,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -43883,6 +43902,7 @@
                             "nestedStartingVariable": 9774
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -43911,6 +43931,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -43925,6 +43946,7 @@
                             "nestedStartingVariable": 7334
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -43955,6 +43977,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -43967,6 +43990,7 @@
                             "nestedStartingVariable": 12221
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -43995,6 +44019,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44009,6 +44034,7 @@
                             "nestedStartingVariable": 9781
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44039,6 +44065,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44051,6 +44078,7 @@
                             "nestedStartingVariable": 14668
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44079,6 +44107,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44093,6 +44122,7 @@
                             "nestedStartingVariable": 12228
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44123,6 +44153,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44135,6 +44166,7 @@
                             "nestedStartingVariable": 17115
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44163,6 +44195,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44177,6 +44210,7 @@
                             "nestedStartingVariable": 14675
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44207,6 +44241,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44219,6 +44254,7 @@
                             "nestedStartingVariable": 19562
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44247,6 +44283,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44261,6 +44298,7 @@
                             "nestedStartingVariable": 17122
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44291,6 +44329,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44303,6 +44342,7 @@
                             "nestedStartingVariable": 22009
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44331,6 +44371,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44345,6 +44386,7 @@
                             "nestedStartingVariable": 19569
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44375,6 +44417,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44387,6 +44430,7 @@
                             "nestedStartingVariable": 24456
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44415,6 +44459,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44429,6 +44474,7 @@
                             "nestedStartingVariable": 22016
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44459,6 +44505,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44471,6 +44518,7 @@
                             "nestedStartingVariable": 26903
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44499,6 +44547,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44513,6 +44562,7 @@
                             "nestedStartingVariable": 24463
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44543,6 +44593,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44555,6 +44606,7 @@
                             "nestedStartingVariable": 29350
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44583,6 +44635,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44597,6 +44650,7 @@
                             "nestedStartingVariable": 26910
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44627,6 +44681,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44639,6 +44694,7 @@
                             "nestedStartingVariable": 31797
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44667,6 +44723,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -44681,6 +44738,7 @@
                             "nestedStartingVariable": 29357
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -44723,7 +44781,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -44758,6 +44818,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[5]": 4886,
                       "classifier_Y[4]": 4885,
@@ -47123,6 +47184,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47143,6 +47205,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47161,6 +47224,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47173,6 +47237,7 @@
                             "nestedStartingVariable": 7327
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47201,6 +47266,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47215,6 +47281,7 @@
                             "nestedStartingVariable": 4887
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47245,6 +47312,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47257,6 +47325,7 @@
                             "nestedStartingVariable": 9774
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47285,6 +47354,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47299,6 +47369,7 @@
                             "nestedStartingVariable": 7334
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47329,6 +47400,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47341,6 +47413,7 @@
                             "nestedStartingVariable": 12221
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47369,6 +47442,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47383,6 +47457,7 @@
                             "nestedStartingVariable": 9781
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47413,6 +47488,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47425,6 +47501,7 @@
                             "nestedStartingVariable": 14668
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47453,6 +47530,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47467,6 +47545,7 @@
                             "nestedStartingVariable": 12228
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47497,6 +47576,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47509,6 +47589,7 @@
                             "nestedStartingVariable": 17115
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47537,6 +47618,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47551,6 +47633,7 @@
                             "nestedStartingVariable": 14675
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47581,6 +47664,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47593,6 +47677,7 @@
                             "nestedStartingVariable": 19562
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47621,6 +47706,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47635,6 +47721,7 @@
                             "nestedStartingVariable": 17122
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47665,6 +47752,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47677,6 +47765,7 @@
                             "nestedStartingVariable": 22009
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47705,6 +47794,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47719,6 +47809,7 @@
                             "nestedStartingVariable": 19569
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47749,6 +47840,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47761,6 +47853,7 @@
                             "nestedStartingVariable": 24456
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47789,6 +47882,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47803,6 +47897,7 @@
                             "nestedStartingVariable": 22016
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47833,6 +47928,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47845,6 +47941,7 @@
                             "nestedStartingVariable": 26903
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47873,6 +47970,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47887,6 +47985,7 @@
                             "nestedStartingVariable": 24463
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47917,6 +48016,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47929,6 +48029,7 @@
                             "nestedStartingVariable": 29350
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -47957,6 +48058,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -47971,6 +48073,7 @@
                             "nestedStartingVariable": 26910
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -48001,6 +48104,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -48013,6 +48117,7 @@
                             "nestedStartingVariable": 31797
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -48041,6 +48146,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -48055,6 +48161,7 @@
                             "nestedStartingVariable": 29357
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -48097,7 +48204,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -48132,6 +48241,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[5]": 4886,
                       "classifier_Y[4]": 4885,
@@ -50497,6 +50607,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -50517,6 +50628,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -50535,6 +50647,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -50547,6 +50660,7 @@
                             "nestedStartingVariable": 7327
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -50575,6 +50689,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -50589,6 +50704,7 @@
                             "nestedStartingVariable": 4887
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -50619,6 +50735,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -50631,6 +50748,7 @@
                             "nestedStartingVariable": 9774
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -50659,6 +50777,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -50673,6 +50792,7 @@
                             "nestedStartingVariable": 7334
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -50703,6 +50823,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -50715,6 +50836,7 @@
                             "nestedStartingVariable": 12221
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -50743,6 +50865,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -50757,6 +50880,7 @@
                             "nestedStartingVariable": 9781
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -50787,6 +50911,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -50799,6 +50924,7 @@
                             "nestedStartingVariable": 14668
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -50827,6 +50953,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -50841,6 +50968,7 @@
                             "nestedStartingVariable": 12228
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -50871,6 +50999,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -50883,6 +51012,7 @@
                             "nestedStartingVariable": 17115
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -50911,6 +51041,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -50925,6 +51056,7 @@
                             "nestedStartingVariable": 14675
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -50955,6 +51087,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -50967,6 +51100,7 @@
                             "nestedStartingVariable": 19562
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -50995,6 +51129,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -51009,6 +51144,7 @@
                             "nestedStartingVariable": 17122
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -51039,6 +51175,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -51051,6 +51188,7 @@
                             "nestedStartingVariable": 22009
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -51079,6 +51217,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -51093,6 +51232,7 @@
                             "nestedStartingVariable": 19569
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -51123,6 +51263,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -51135,6 +51276,7 @@
                             "nestedStartingVariable": 24456
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -51163,6 +51305,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -51177,6 +51320,7 @@
                             "nestedStartingVariable": 22016
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -51207,6 +51351,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -51219,6 +51364,7 @@
                             "nestedStartingVariable": 26903
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -51247,6 +51393,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -51261,6 +51408,7 @@
                             "nestedStartingVariable": 24463
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -51291,6 +51439,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -51303,6 +51452,7 @@
                             "nestedStartingVariable": 29350
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -51331,6 +51481,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -51345,6 +51496,7 @@
                             "nestedStartingVariable": 26910
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -51375,6 +51527,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -51387,6 +51540,7 @@
                             "nestedStartingVariable": 31797
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -51415,6 +51569,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -51429,6 +51584,7 @@
                             "nestedStartingVariable": 29357
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -51471,7 +51627,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -51506,6 +51664,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[5]": 4886,
                       "classifier_Y[4]": 4885,
@@ -53871,6 +54030,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -53891,6 +54051,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -53909,6 +54070,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -53921,6 +54083,7 @@
                             "nestedStartingVariable": 7327
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -53949,6 +54112,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -53963,6 +54127,7 @@
                             "nestedStartingVariable": 4887
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -53993,6 +54158,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54005,6 +54171,7 @@
                             "nestedStartingVariable": 9774
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54033,6 +54200,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54047,6 +54215,7 @@
                             "nestedStartingVariable": 7334
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54077,6 +54246,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54089,6 +54259,7 @@
                             "nestedStartingVariable": 12221
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54117,6 +54288,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54131,6 +54303,7 @@
                             "nestedStartingVariable": 9781
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54161,6 +54334,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54173,6 +54347,7 @@
                             "nestedStartingVariable": 14668
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54201,6 +54376,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54215,6 +54391,7 @@
                             "nestedStartingVariable": 12228
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54245,6 +54422,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54257,6 +54435,7 @@
                             "nestedStartingVariable": 17115
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54285,6 +54464,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54299,6 +54479,7 @@
                             "nestedStartingVariable": 14675
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54329,6 +54510,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54341,6 +54523,7 @@
                             "nestedStartingVariable": 19562
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54369,6 +54552,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54383,6 +54567,7 @@
                             "nestedStartingVariable": 17122
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54413,6 +54598,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54425,6 +54611,7 @@
                             "nestedStartingVariable": 22009
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54453,6 +54640,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54467,6 +54655,7 @@
                             "nestedStartingVariable": 19569
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54497,6 +54686,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54509,6 +54699,7 @@
                             "nestedStartingVariable": 24456
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54537,6 +54728,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54551,6 +54743,7 @@
                             "nestedStartingVariable": 22016
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54581,6 +54774,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54593,6 +54787,7 @@
                             "nestedStartingVariable": 26903
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54621,6 +54816,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54635,6 +54831,7 @@
                             "nestedStartingVariable": 24463
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54665,6 +54862,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54677,6 +54875,7 @@
                             "nestedStartingVariable": 29350
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54705,6 +54904,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54719,6 +54919,7 @@
                             "nestedStartingVariable": 26910
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54749,6 +54950,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54761,6 +54963,7 @@
                             "nestedStartingVariable": 31797
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54789,6 +54992,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -54803,6 +55007,7 @@
                             "nestedStartingVariable": 29357
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -54845,7 +55050,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -54880,6 +55087,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[5]": 4886,
                       "classifier_Y[4]": 4885,
@@ -57245,6 +57453,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57265,6 +57474,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57283,6 +57493,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57295,6 +57506,7 @@
                             "nestedStartingVariable": 7327
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57323,6 +57535,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57337,6 +57550,7 @@
                             "nestedStartingVariable": 4887
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57367,6 +57581,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57379,6 +57594,7 @@
                             "nestedStartingVariable": 9774
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57407,6 +57623,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57421,6 +57638,7 @@
                             "nestedStartingVariable": 7334
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57451,6 +57669,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57463,6 +57682,7 @@
                             "nestedStartingVariable": 12221
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57491,6 +57711,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57505,6 +57726,7 @@
                             "nestedStartingVariable": 9781
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57535,6 +57757,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57547,6 +57770,7 @@
                             "nestedStartingVariable": 14668
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57575,6 +57799,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57589,6 +57814,7 @@
                             "nestedStartingVariable": 12228
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57619,6 +57845,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57631,6 +57858,7 @@
                             "nestedStartingVariable": 17115
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57659,6 +57887,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57673,6 +57902,7 @@
                             "nestedStartingVariable": 14675
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57703,6 +57933,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57715,6 +57946,7 @@
                             "nestedStartingVariable": 19562
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57743,6 +57975,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57757,6 +57990,7 @@
                             "nestedStartingVariable": 17122
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57787,6 +58021,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57799,6 +58034,7 @@
                             "nestedStartingVariable": 22009
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57827,6 +58063,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57841,6 +58078,7 @@
                             "nestedStartingVariable": 19569
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57871,6 +58109,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57883,6 +58122,7 @@
                             "nestedStartingVariable": 24456
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57911,6 +58151,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57925,6 +58166,7 @@
                             "nestedStartingVariable": 22016
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57955,6 +58197,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -57967,6 +58210,7 @@
                             "nestedStartingVariable": 26903
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -57995,6 +58239,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -58009,6 +58254,7 @@
                             "nestedStartingVariable": 24463
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -58039,6 +58285,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -58051,6 +58298,7 @@
                             "nestedStartingVariable": 29350
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -58079,6 +58327,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -58093,6 +58342,7 @@
                             "nestedStartingVariable": 26910
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -58123,6 +58373,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -58135,6 +58386,7 @@
                             "nestedStartingVariable": 31797
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -58163,6 +58415,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -58177,6 +58430,7 @@
                             "nestedStartingVariable": 29357
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -58219,7 +58473,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -58254,6 +58510,7 @@
                     ]
                   },
                   {
+                    "tag": "QueryPlan",
                     "queryVariableMapping": {
                       "classifier_Y[5]": 4886,
                       "classifier_Y[4]": 4885,
@@ -60619,6 +60876,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -60639,6 +60897,7 @@
                         "tag": "ReconstructTensorVariable",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -60657,6 +60916,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -60669,6 +60929,7 @@
                             "nestedStartingVariable": 7327
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -60697,6 +60958,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -60711,6 +60973,7 @@
                             "nestedStartingVariable": 4887
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -60741,6 +61004,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -60753,6 +61017,7 @@
                             "nestedStartingVariable": 9774
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -60781,6 +61046,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -60795,6 +61061,7 @@
                             "nestedStartingVariable": 7334
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -60825,6 +61092,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -60837,6 +61105,7 @@
                             "nestedStartingVariable": 12221
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -60865,6 +61134,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -60879,6 +61149,7 @@
                             "nestedStartingVariable": 9781
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -60909,6 +61180,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -60921,6 +61193,7 @@
                             "nestedStartingVariable": 14668
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -60949,6 +61222,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -60963,6 +61237,7 @@
                             "nestedStartingVariable": 12228
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -60993,6 +61268,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61005,6 +61281,7 @@
                             "nestedStartingVariable": 17115
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61033,6 +61310,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61047,6 +61325,7 @@
                             "nestedStartingVariable": 14675
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61077,6 +61356,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61089,6 +61369,7 @@
                             "nestedStartingVariable": 19562
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61117,6 +61398,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61131,6 +61413,7 @@
                             "nestedStartingVariable": 17122
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61161,6 +61444,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61173,6 +61457,7 @@
                             "nestedStartingVariable": 22009
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61201,6 +61486,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61215,6 +61501,7 @@
                             "nestedStartingVariable": 19569
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61245,6 +61532,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61257,6 +61545,7 @@
                             "nestedStartingVariable": 24456
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61285,6 +61574,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61299,6 +61589,7 @@
                             "nestedStartingVariable": 22016
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61329,6 +61620,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61341,6 +61633,7 @@
                             "nestedStartingVariable": 26903
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61369,6 +61662,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61383,6 +61677,7 @@
                             "nestedStartingVariable": 24463
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61413,6 +61708,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61425,6 +61721,7 @@
                             "nestedStartingVariable": 29350
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61453,6 +61750,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61467,6 +61765,7 @@
                             "nestedStartingVariable": 26910
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61497,6 +61796,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61509,6 +61809,7 @@
                             "nestedStartingVariable": 31797
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61537,6 +61838,7 @@
                         "tag": "SolveEquality",
                         "contents": [
                           {
+                            "tag": "NestedSliceVariable",
                             "nestedTensorRep": {
                               "tag": "PlainTensor",
                               "contents": [
@@ -61551,6 +61853,7 @@
                             "nestedStartingVariable": 29357
                           },
                           {
+                            "tag": "Sparse",
                             "constantValue": {
                               "tag": "ConstantTensor",
                               "contents": [
@@ -61593,7 +61896,9 @@
                       [
                         "classifier",
                         {
+                          "tag": "NetworkContextInfo",
                           "networkType": {
+                            "tag": "NetworkType",
                             "networkOutputType": {
                               "tag": "UniModal",
                               "contents": {
@@ -61627,10 +61932,12 @@
                       ]
                     ]
                   }
-                ]
+                ],
+                "tag": "DisjunctAll"
               }
             }
-          ]
+          ],
+          "tag": "DisjunctAll"
         },
         "negated": true
       }

@@ -168,9 +168,7 @@ library
     Vehicle.Resource
     Vehicle.TypeCheck
     Vehicle.Validate
-    Vehicle.Verify
     Vehicle.Verify.QueryFormat
-    Vehicle.Verify.Solver
 
   other-modules:
     Paths_vehicle
@@ -193,7 +191,6 @@ library
     Vehicle.Backend.Solver.UserVariableElimination.EliminateExists
     Vehicle.Backend.Solver.UserVariableElimination.LinearExpr
     Vehicle.Backend.Solver.UserVariableElimination.PurifyAssertion
-    Vehicle.Backend.Solver.UserVariableElimination.VariableReconstruction
     Vehicle.Compile.Arity
     Vehicle.Compile.CapitaliseTypeNames
     Vehicle.Compile.Constants.TensorValue
@@ -332,69 +329,57 @@ library
     Vehicle.Verify.QueryFormat.Interface
     Vehicle.Verify.QueryFormat.Marabou
     Vehicle.Verify.QueryFormat.VNNLIB
-    Vehicle.Verify.Solver.Marabou
-    Vehicle.Verify.Solver.Test
-    Vehicle.Verify.Solver.VNNLIB
     Vehicle.Verify.Specification
-    Vehicle.Verify.Specification.Execute
-    Vehicle.Verify.Specification.Execute.Reporting
     Vehicle.Verify.Specification.IO
     Vehicle.Verify.Specification.IO.Read
-    Vehicle.Verify.Specification.Status
 
   autogen-modules: Paths_vehicle
   build-depends:
-    , aeson                  >=2.1.1    && <2.3
-    , aeson-pretty           >=0.8.9    && <0.9
-    , ansi-terminal          >=0.6      && <1.2
-    , base                   >=4.17     && <5
-    , bytestring             >=0.10.12  && <0.12
-    , cereal                 >=0.5      && <1
-    , cereal-text            >=0.1      && <1
-    , cereal-vector          >=0.2      && <1
-    , co-log                 >=0.6      && <0.8
-    , co-log-core            >=0.3      && <0.4
-    , containers             >=0.5      && <1
-    , data-default           >=0.7      && <1
-    , data-default-class     >=0.1.2    && <0.2
-    , data-fix               >=0.2      && <1
-    , deepseq                >=1.4      && <2
-    , directory              >=1.3.6    && <1.4
-    , disjoint-containers    >=0.3.0    && <1
-    , edit-distance          >=0.2.2    && <1
-    , file-embed             >=0.0.15.0 && <0.1
-    , filelock               >=0.1.1.8  && <0.2
-    , filepath               >=1.4      && <2
-    , generic-data           >=1.0      && <2
-    , hashable               >=1.3      && <2
-    , lens                   >=5.1      && <6
-    , lsp                    >=2.7.0.1  && <2.9
-    , lsp-types              >=2.3      && <2.5
-    , mnist-idx              >=0.1.3.1  && <0.2
-    , mtl                    >=2.2      && <3
-    , optparse-applicative   >=0.16     && <1
-    , ordered-containers     >=0.2      && <1
-    , prettyprinter          >=1.7      && <2
-    , process                >=1.6.13   && <1.7
-    , random                 >=1.2
-    , sorted-list            >=0.2.1    && <0.4
-    , split                  >=0.2.3    && <0.3
-    , sscript                >=0.1.0.2  && <1
-    , stm                    >=2.5      && <2.6
-    , temporary              >=1.3      && <1.4
-    , terminal-progress-bar  >=0.4.1    && <1
-    , text                   >=1.2      && <3
-    , these                  >=1.2      && <2
-    , transformers           >=0.4      && <0.7
-    , unliftio-core          >=0.2      && <0.3
-    , unordered-containers   >=0.2.19   && <0.3
-    , vector                 >=0.12.3   && <0.14
-    , vector-instances       >=3        && <4
+    , aeson                 >=2.1.1    && <2.3
+    , aeson-pretty          >=0.8.9    && <0.9
+    , ansi-terminal         >=0.6      && <1.2
+    , base                  >=4.17     && <5
+    , bytestring            >=0.10.12  && <0.12
+    , cereal                >=0.5      && <1
+    , cereal-text           >=0.1      && <1
+    , cereal-vector         >=0.2      && <1
+    , co-log                >=0.6      && <0.8
+    , co-log-core           >=0.3      && <0.4
+    , containers            >=0.5      && <1
+    , data-default          >=0.7      && <1
+    , data-default-class    >=0.1.2    && <0.2
+    , data-fix              >=0.2      && <1
+    , deepseq               >=1.4      && <2
+    , directory             >=1.3.6    && <1.4
+    , disjoint-containers   >=0.3.0    && <1
+    , edit-distance         >=0.2.2    && <1
+    , file-embed            >=0.0.15.0 && <0.1
+    , filelock              >=0.1.1.8  && <0.2
+    , filepath              >=1.4      && <2
+    , generic-data          >=1.0      && <2
+    , hashable              >=1.3      && <2
+    , lens                  >=5.1      && <6
+    , lsp                   >=2.7.0.1  && <2.9
+    , lsp-types             >=2.3      && <2.5
+    , mnist-idx             >=0.1.3.1  && <0.2
+    , mtl                   >=2.2      && <3
+    , optparse-applicative  >=0.16     && <1
+    , ordered-containers    >=0.2      && <1
+    , prettyprinter         >=1.7      && <2
+    , random                >=1.2
+    , SHA                   >=1.6.4    && <1.7
+    , sorted-list           >=0.2.1    && <0.4
+    , split                 >=0.2.3    && <0.3
+    , sscript               >=0.1.0.2  && <1
+    , stm                   >=2.5      && <2.6
+    , text                  >=1.2      && <3
+    , these                 >=1.2      && <2
+    , transformers          >=0.4      && <0.7
+    , unliftio-core         >=0.2      && <0.3
+    , unordered-containers  >=0.2.19   && <0.3
+    , vector                >=0.12.3   && <0.14
+    , vector-instances      >=3        && <4
     , vehicle-syntax
-
-  if (os(linux) || os(osx))
-    -- For Solver exit code analysis
-    build-depends: unix >=2.7
 
 executable vehicle
   import:         common-library, common-executable

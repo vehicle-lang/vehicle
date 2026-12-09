@@ -19,7 +19,7 @@ import Data.Bitraversable
 import Data.ByteString.Lazy.Char8 (unpack)
 import Data.Graph (Edge, Vertex, buildG, topSort)
 import Data.Hashable (Hashable)
-import Data.List (find, sortOn)
+import Data.List (find)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
@@ -35,8 +35,6 @@ import Data.Text qualified as Text
 import GHC.Generics (Generic)
 import Numeric (readFloat, readSigned)
 import System.Console.ANSI
-import Text.EditDistance (defaultEditCosts, levenshteinDistance)
-import Vehicle.Data.AST.Name (HasName, Name, nameOf)
 import Vehicle.Prelude.Error (developerError)
 import Vehicle.Prelude.Prettyprinter (Doc, Pretty (pretty), (<+>))
 
@@ -45,9 +43,6 @@ data VehicleLang = External | Internal
 
 -- | A textual representation of a Vehicle module.
 type ModuleText = Text
-
--- | A set of declarations in the specification.
-type DeclarationNames = [Name]
 
 (!?) :: (Eq a) => [(a, b)] -> a -> Maybe b
 [] !? _ = Nothing
@@ -366,23 +361,6 @@ readRat :: Text -> Prelude.Rational
 readRat str = case readFloat (Text.unpack str) of
   ((n, []) : _) -> n
   _ -> developerError "Invalid number"
-
---------------------------------------------------------------------------------
--- Spelling
-
-misspellingsSortedByLikelihood :: (HasName object Name) => object -> [object] -> [object]
-misspellingsSortedByLikelihood symbol possibilities = do
-  let scoredPossibilities = mapMaybe (symbol `isMisspellingOf`) possibilities
-  let finalPossibilities = sortOn snd scoredPossibilities
-  fmap fst finalPossibilities
-
-isMisspellingOf :: (HasName object Name) => object -> object -> Maybe (object, Int)
-isMisspellingOf symbol possibility = do
-  let fieldName = Text.unpack $ nameOf symbol
-  let distance = levenshteinDistance defaultEditCosts fieldName (Text.unpack $ nameOf possibility)
-  if distance <= length fieldName `div` 2
-    then Just (possibility, distance)
-    else Nothing
 
 --------------------------------------------------------------------------------
 -- Serialization instances missing from Cereal

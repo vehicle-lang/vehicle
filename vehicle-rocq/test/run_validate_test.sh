@@ -1,14 +1,14 @@
 #!/bin/sh
 # End-to-end test for the vehicle_validate tactic.
 #
-# Builds a real verification cache against the windController spec using
-# the TestVerifier mock, then exercises the three outcome paths:
+# Builds a verification cache for the windController spec, recording its
+# property as verified, then exercises the three outcome paths:
 #   1. Valid cache:    Lemma is proven, .vo file produced.
 #   2. Tampered cache: tactic fails with validator's "altered resources" error.
 #   3. Missing cache:  tactic fails with "cache index file not found" error.
 #
 # Usage: run from this directory after `dune build` + `dune install`.
-# Requires `vehicle`, `rocq`, and a mock `testVerifier` on PATH.
+# Requires `vehicle` and `rocq` on PATH.
 
 set -e
 
@@ -26,20 +26,14 @@ trap "rm -rf $WORK" EXIT
 CACHE="$WORK/cache"
 GEN_V="$WORK/spec.v"
 
-# Install mock testVerifier on PATH.
-cat > "$WORK/testVerifier" <<'EOF'
-#!/bin/sh
-echo "unsat"
-EOF
-chmod +x "$WORK/testVerifier"
-export PATH="$WORK:$PATH"
-
-# 1. Build a real verified cache.
-echo "[1/4] Verifying spec against TestVerifier..."
-( cd "$VEHICLE_ROOT" && vehicle verify -v TestVerifier \
+# 1. Build a verification cache, and record its property as verified, as
+# `vehicle verify` would if the solver proved it, so no solver is needed.
+echo "[1/4] Building a verified cache..."
+( cd "$VEHICLE_ROOT" && vehicle compile queries --format VNNLibQueries \
     --specification "$SPEC" --network controller:"$NETWORK" \
-    --cache "$CACHE" ) > /dev/null
+    --output "$CACHE" ) > /dev/null
 [ -f "$CACHE/.vcl-cache-index" ] || { echo "FAIL: cache not produced"; exit 1; }
+printf 'True' > "$CACHE/safe.vcl-result"
 
 # 2. Generate the Rocq spec referencing the cache.
 echo "[2/4] Generating cached Rocq spec..."
@@ -57,7 +51,7 @@ rm -f "$GEN_VO" "${GEN_V%.v}.glob"
 # 4. Tampered cache: rocq compile must fail with the validator's error.
 echo "[4/4] Compiling against tampered cache (expect failure)..."
 # Flip the spec hash in the cache index.
-sed -i.bak 's/"fileHash": -[0-9]*/&_tampered/' "$CACHE/.vcl-cache-index"
+sed -i.bak 's/"fileHash": "[0-9a-f]*/&_tampered/' "$CACHE/.vcl-cache-index"
 if ( cd "$VEHICLE_ROOT" && rocq compile "$GEN_V" ) > "$WORK/rocq.log" 2>&1; then
   echo "FAIL: rocq compile succeeded for tampered cache"
   exit 1

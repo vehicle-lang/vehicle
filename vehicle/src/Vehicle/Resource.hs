@@ -4,17 +4,19 @@ module Vehicle.Resource where
 
 import Control.Exception (IOException, catch, try)
 import Control.Monad.IO.Class (MonadIO, liftIO)
-import Data.Aeson (FromJSON, ToJSON)
+import Data.Aeson (FromJSON, ToJSON (..), genericToJSON)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as ByteString
-import Data.Hashable (Hashable (hash))
+import Data.ByteString.Lazy qualified as LazyByteString
+import Data.Digest.Pure.SHA (sha256, showDigest)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as Text
 import GHC.Generics (Generic)
 import System.Directory (makeAbsolute)
-import Vehicle.Prelude (Name)
+import Vehicle.Prelude (Name, jsonOptions)
 import Vehicle.Prelude.IO (MonadStdIO, fatalError)
 import Vehicle.Prelude.Prettyprinter
 
@@ -73,10 +75,13 @@ instance Pretty Resources where
 data ResourceIntegrityInfo = ResourceIntegrityInfo
   { name :: Text,
     filePath :: FilePath,
-    fileHash :: Int
+    fileHash :: Text
   }
   deriving stock (Show, Generic)
-  deriving anyclass (FromJSON, ToJSON)
+  deriving anyclass (FromJSON)
+
+instance ToJSON ResourceIntegrityInfo where
+  toJSON = genericToJSON jsonOptions
 
 instance Pretty ResourceIntegrityInfo where
   pretty ResourceIntegrityInfo {..} =
@@ -89,7 +94,10 @@ data ResourcesIntegrityInfo = ResourcesIntegrityInfo
     parameterSummaries :: ParameterValues
   }
   deriving stock (Show, Generic)
-  deriving anyclass (FromJSON, ToJSON)
+  deriving anyclass (FromJSON)
+
+instance ToJSON ResourcesIntegrityInfo where
+  toJSON = genericToJSON jsonOptions
 
 data ResourceIntegrityError
   = MissingResources (NonEmpty ResourceIntegrityInfo)
@@ -125,6 +133,11 @@ instance Pretty ResourceIntegrityError where
 --------------------------------------------------------------------------------
 -- Hashing
 
+-- | Computes the SHA-256 hash of the contents of a file as a lowercase
+-- hexadecimal string.
+hashFileContents :: ByteString -> Text
+hashFileContents = Text.pack . showDigest . sha256 . LazyByteString.fromStrict
+
 mkResourceIntegrityInfo :: (MonadIO m) => Name -> FilePath -> ByteString -> m ResourceIntegrityInfo
 mkResourceIntegrityInfo name filePath contents = do
   absFilePath <- liftIO $ makeAbsolute filePath
@@ -132,7 +145,7 @@ mkResourceIntegrityInfo name filePath contents = do
     ResourceIntegrityInfo
       { name = name,
         filePath = absFilePath,
-        fileHash = hash contents
+        fileHash = hashFileContents contents
       }
 
 generateResourceIntegrityInfo :: (MonadStdIO m) => (Name, FilePath) -> m ResourceIntegrityInfo
@@ -183,7 +196,7 @@ checkResourceIntegrity ResourceIntegrityInfo {..} = do
   maybeNewHash <-
     liftIO $
       catch @IOException
-        (Just <$> hashFileContents)
+        (Just . hashFileContents <$> ByteString.readFile filePath)
         (const $ return Nothing)
 
   return $ case maybeNewHash of
@@ -191,11 +204,6 @@ checkResourceIntegrity ResourceIntegrityInfo {..} = do
     Just newFileHash
       | fileHash /= newFileHash -> ResourceAltered
       | otherwise -> ResourceUnchanged
-  where
-    hashFileContents :: (MonadIO m) => m Int
-    hashFileContents = do
-      fileContents <- liftIO $ ByteString.readFile filePath
-      return $ hash fileContents
 
 checkResourcesIntegrity ::
   (MonadIO m) =>
