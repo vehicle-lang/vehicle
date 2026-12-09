@@ -152,6 +152,7 @@ library
     Vehicle.Data.Meta
     Vehicle.Data.Real
     Vehicle.Data.Tensor
+    Vehicle.Data.Tensor.Representation
     Vehicle.Data.Variable.Bound.Index
     Vehicle.Data.Variable.Bound.Level
     Vehicle.Data.Variable.Free.Context

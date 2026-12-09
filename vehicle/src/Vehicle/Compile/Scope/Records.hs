@@ -3,7 +3,7 @@
 module Vehicle.Compile.Scope.Records where
 
 import Control.Monad.Writer.Strict (MonadWriter (..))
-import Data.List.NonEmpty (NonEmpty (..), toList)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Traversable (forM)
@@ -11,7 +11,6 @@ import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
 import Vehicle.Data.Builtin.Core.StdlibTypeClassOp
 import Vehicle.Data.Builtin.Standard.Core
-import Vehicle.Data.Code.DSL
 import Vehicle.Data.Code.Interface.Patterns
 import Vehicle.Data.DSL
 import Vehicle.Libraries.Stdlib
@@ -43,10 +42,10 @@ generateBuiltinAuxiliaryRecordDefinitions p ident sort telescope fields derivedO
               createRecordComparisonInstance p ident telescope fields
             ]
 
-  -- Generate the conversion  tensor conversion functions
-  tensorConversionFunctionsAndInstances <-
+  -- Generate the instances for `@tensor` records
+  tensorInstances <-
     if isAnnotatedAsTensor sort
-      then createTensorRecordConversionFunctions p ident telescope fields
+      then createTensorRecordInstances p ident telescope fields
       else return []
 
   -- Records can be quantified over if all their fields can be quantified over.
@@ -60,7 +59,7 @@ generateBuiltinAuxiliaryRecordDefinitions p ident sort telescope fields derivedO
   return $
     recordProjectionFunctions
       <> validNetworkIOInstances
-      <> tensorConversionFunctionsAndInstances
+      <> tensorInstances
       <> quantifierInstances
       <> derivedInstances
 
@@ -318,9 +317,11 @@ createRecordHasQuantifierInstance p recordIdent telescope fields = do
   -- The constraints on the fields are not used in the body of the instance,
   -- but ensure that the record can only be quantified over if all of its
   -- fields can be. The quantifier is kept as a single `QuantifyRecord` so
-  -- that the backends can still refer to the user's variable. It is split
-  -- into quantifiers over each field by the backends that need to do so
-  -- (see `Vehicle.Compile.EliminateRecords`).
+  -- that the backends can still refer to the user's variable. For a `@tensor`
+  -- record it is replaced by a quantifier over the underlying tensor by
+  -- `eliminateTensorRecords`, and otherwise it is split into quantifiers over
+  -- each field by the backends that need to do so (see
+  -- `Vehicle.Compile.EliminateRecords`).
 
   let instanceName = Text.pack "record" <> nameOf recordIdent <> "HasQuantifier"
   let instanceIdent = Identifier (modulePath recordIdent) instanceName
@@ -358,14 +359,14 @@ createRecordHasQuantifierInstance p recordIdent telescope fields = do
 -- @tensor annotations
 --------------------------------------------------------------------------------
 
-createTensorRecordConversionFunctions ::
+createTensorRecordInstances ::
   (MonadLogger m, MonadWriter [ScopeError] m) =>
   Provenance ->
   Identifier ->
   Telescope Builtin ->
   RecordFields Builtin ->
   m [Decl Builtin]
-createTensorRecordConversionFunctions p ident telescope fields
+createTensorRecordInstances p ident telescope fields
   | not (null telescope) = do
       tell [ParameterisedTensorLike (ident, p)]
       return []
@@ -373,35 +374,13 @@ createTensorRecordConversionFunctions p ident telescope fields
       [] -> do
         tell [ZeroFieldTensorLike (ident, p)]
         return []
-      f : fs -> do
-        let nonEmptyFields = f :| fs
-        -- We can't actually know the element and the field types at scope checking
-        -- time because the user may be using type synonyms for the tensors, e.g.
-        --
-        --    type Image = Tensor Real [28, 28]
-        --
-        --    @tensor
-        --    record Input where
-        --      { red   : Image
-        --      , green : Image
-        --      , blue  : Image
-        --      }
-        --
-        -- but if we make holes for them, the type checker should be able to fill
-        -- them in.
-        let fieldElementType = hole
-        let fieldDimensions = hole
-
-        let recordToTensorDecl = createRecordToTensor p ident fieldElementType fieldDimensions nonEmptyFields
-        let tensorToRecordDecl = createTensorToRecord p ident fieldElementType fieldDimensions nonEmptyFields
+      _ : _ -> do
         let validNetworkFieldInstance = createValidNetworkFieldInstance p ident
         let validDatasetTypeInstance = createValidDatasetTypeInstance p ident
         let validDatasetListElementTypeInstance = createValidDatasetListElementTypeInstance p ident
 
         let instances =
-              [ recordToTensorDecl,
-                tensorToRecordDecl,
-                validNetworkFieldInstance,
+              [ validNetworkFieldInstance,
                 validDatasetTypeInstance,
                 validDatasetListElementTypeInstance
               ]
@@ -447,59 +426,6 @@ createValidDatasetListElementTypeInstance p recordIdent = do
   let functionIdent = Identifier (modulePath recordIdent) functionName
 
   DefFunction p functionIdent (FunctionDecl 1 (Just (AnnInstance Nothing))) recordType functionBody
-
-createTensorToRecord ::
-  Provenance ->
-  Identifier ->
-  DSLExpr Builtin ->
-  DSLExpr Builtin ->
-  NonEmpty (GenericRecordField (Type Builtin)) ->
-  Decl Builtin
-createTensorToRecord p recordIdent fieldElementType fieldDimensions fields = do
-  -- Create the name
-  let functionName = Text.pack "_" <> nameOf recordIdent <> "FromTensor"
-  let functionIdent = Identifier (modulePath recordIdent) functionName
-
-  -- Create the type
-  let firstDimension = dim (length fields)
-  let recordType = freeVar recordIdent
-  let tensorType = tTensor fieldElementType (dimCons firstDimension fieldDimensions)
-  let functionType = fromDSL mempty $ tensorType ~> recordType
-
-  let fieldNames = fmap fst (toList fields)
-  let tensorIndices = fmap indexLit ([0 .. length fields - 1] :: [Int]) :: [DSLExpr Builtin]
-
-  -- Create the body
-  let functionBody = fromDSL mempty $ explLam "x" tensorType $ \tensor -> do
-        let fieldContents = fmap (\index -> atTensor fieldElementType firstDimension fieldDimensions tensor index) tensorIndices
-        record recordType (zip fieldNames fieldContents)
-
-  DefFunction p functionIdent (TensorCoercionDecl 1) functionType functionBody
-
-createRecordToTensor ::
-  Provenance ->
-  Identifier ->
-  DSLExpr Builtin ->
-  DSLExpr Builtin ->
-  NonEmpty (GenericRecordField (Type Builtin)) ->
-  Decl Builtin
-createRecordToTensor p recordIdent fieldElementType fieldDimensions fields = do
-  -- Create the name
-  let functionName = Text.pack "_" <> nameOf recordIdent <> "ToTensor"
-  let functionIdent = Identifier (modulePath recordIdent) functionName
-
-  -- Create the type
-  let firstDimension = dim (length fields)
-  let allDimensions = dimCons firstDimension fieldDimensions
-  let recordType = freeVar recordIdent
-  let functionType = fromDSL mempty $ recordType ~> tTensor fieldElementType allDimensions
-
-  -- Create the body
-  let functionBody = fromDSL mempty $ explLam "x" recordType $ \r -> do
-        let tensorElements = fmap (\(fieldName, _) -> recordProj (freeVar recordIdent) r fieldName) fields
-        stackTensor fieldElementType firstDimension fieldDimensions tensorElements
-
-  DefFunction p functionIdent (TensorCoercionDecl 1) functionType functionBody
 
 --------------------------------------------------------------------------------
 -- Derivable operations
@@ -579,21 +505,6 @@ deriveArithmeticOp2 typeclassIdent typeclassOp p recordIdent telescope fields = 
 
 -- -----------------------------------------------------------------------------------------------
 -- Record/Tensorisable util functions
--- Not sure if these should go here or if they are at the right level of abstraction
-
-constructFromTensorFreeVar ::
-  Identifier ->
-  Identifier
-constructFromTensorFreeVar ident = do
-  let name = Text.pack "_" <> identifierName ident <> "FromTensor"
-  Identifier (modulePath ident) name
-
-constructToTensorFreeVar ::
-  Identifier ->
-  Identifier
-constructToTensorFreeVar ident = do
-  let name = Text.pack "_" <> identifierName ident <> "ToTensor"
-  Identifier (modulePath ident) name
 
 createImplicitTelescope :: Telescope Builtin -> Telescope Builtin
 createImplicitTelescope = fmap (flip setBinderVisibility $ Implicit True)

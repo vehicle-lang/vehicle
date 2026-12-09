@@ -19,6 +19,7 @@ import Vehicle.Backend.LossSearch (convertToSearchTree)
 import Vehicle.Backend.LossTraining (convertToLossTensors)
 import Vehicle.Backend.Prelude
 import Vehicle.Backend.Solver
+import Vehicle.Compile.EliminateRecords (eliminateTensorRecords)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources (expandResources)
 import Vehicle.Compile.FunctionaliseResources (functionaliseResources)
@@ -161,10 +162,15 @@ compileToLossFunction ::
   Prog Builtin ->
   OutputAsJSON ->
   m ()
-compileToLossFunction LossOptions {..} typedProg outputAsJSON =
+compileToLossFunction LossOptions {..} typedProg outputAsJSON = do
+  -- Replace the `@tensor` records in the specification with their underlying
+  -- tensors. The loss functions do not need to describe the quantified
+  -- variables in terms of the original records, so the information about the
+  -- fields of the remaining records is not needed.
+  (tensorRecordFreeProg, _) <- eliminateTensorRecords typedProg
   if lossFunctionMode == Training
-    then compileToTrainingLoss differentiableLogicID outputFile typedProg outputAsJSON
-    else compileToSearchLoss differentiableLogicID outputFile typedProg outputAsJSON
+    then compileToTrainingLoss differentiableLogicID outputFile tensorRecordFreeProg outputAsJSON
+    else compileToSearchLoss differentiableLogicID outputFile tensorRecordFreeProg outputAsJSON
 
 compileToTrainingLoss ::
   forall m.

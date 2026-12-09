@@ -102,19 +102,11 @@ checkDeclarationNamesPresent (Main decls) requestedDeclNames = do
     [] -> return ()
     n : ns -> throwError [MissingRequestedDeclarations (n :| ns)]
 
-  let isRootDecl :: Decl Builtin -> Bool
-      isRootDecl
-        | null requestedDeclNames = \d -> isUserCode d
-        | otherwise = do
-            let declsToCompile = Set.fromList requestedDeclNames
-            \d -> Set.member (nameOf $ identifierOf d) declsToCompile
-
-  return $ \d ->
-    -- Keep the declarations the users requested
-    isRootDecl d
-      ||
-      -- Keep tensor coercions as they may be inserted by Loss or Solver backends.
-      isTensorCoercionDecl d
+  if null requestedDeclNames
+    then return isUserCode
+    else do
+      let declsToCompile = Set.fromList requestedDeclNames
+      return $ \d -> Set.member (nameOf $ identifierOf d) declsToCompile
 
 printPropertyTypes ::
   (MonadStdIO m, MonadFrontend m, PrintableBuiltin builtin) =>

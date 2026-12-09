@@ -86,11 +86,6 @@ isProjectionDecl = \case
   DefFunction _ _ ProjectionDecl {} _ _ -> True
   _ -> False
 
-isTensorCoercionDecl :: GenericDecl expr -> Bool
-isTensorCoercionDecl = \case
-  DefFunction _ _ TensorCoercionDecl {} _ _ -> True
-  _ -> False
-
 isAbstractDecl :: GenericDecl expr -> Bool
 isAbstractDecl = \case
   DefAbstract {} -> True
@@ -176,8 +171,6 @@ data DefFunctionSort
     FunctionDecl LHSBinderCount (Maybe FunctionDeclAnnotation)
   | -- | The function was generated as a projection from a record
     ProjectionDecl LHSBinderCount
-  | -- | The function was generated as a tensor coercion
-    TensorCoercionDecl LHSBinderCount
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData, Serialize)
 
@@ -186,14 +179,12 @@ incrLHSBinderCount amount = \case
   TypeDecl count -> TypeDecl (count + amount)
   FunctionDecl count ann -> FunctionDecl (count + amount) ann
   ProjectionDecl count -> ProjectionDecl (count + amount)
-  TensorCoercionDecl count -> TensorCoercionDecl (count + amount)
 
 lhsBinderCount :: DefFunctionSort -> LHSBinderCount
 lhsBinderCount = \case
   TypeDecl count -> count
   FunctionDecl count _ann -> count
   ProjectionDecl count -> count
-  TensorCoercionDecl count -> count
 
 -- | The priority of the candidate when trying to find a default.
 -- Instances with lower priority will be used as a default in
