@@ -6,6 +6,7 @@ import Data.Set (Set)
 import GHC.Generics (Generic)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Core (InstanceDatabase, emptyInstanceDatabase)
+import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Data.Builtin.Standard.Core
 
 --------------------------------------------------------------------------------
@@ -25,6 +26,8 @@ data ModuleScopingInterface builtin = ModuleScopingInterface
 
 instance Serialize (ModuleScopingInterface Builtin)
 
+instance ProvenanceTraversable (ModuleScopingInterface Builtin)
+
 emptyModuleScopingInterface :: ModuleScopingInterface builtin
 emptyModuleScopingInterface =
   ModuleScopingInterface
@@ -41,6 +44,8 @@ data ModuleTypingInterface builtin = ModuleTypingInterface
   deriving stock (Generic)
 
 instance Serialize (ModuleTypingInterface Builtin)
+
+instance ProvenanceTraversable (ModuleTypingInterface Builtin)
 
 emptyModuleTypingInterface :: (Ord builtin) => ModuleTypingInterface builtin
 emptyModuleTypingInterface =
@@ -61,6 +66,8 @@ data ModuleInterface builtin = ModuleInterface
   deriving stock (Generic)
 
 instance Serialize (ModuleInterface Builtin)
+
+instance ProvenanceTraversable (ModuleInterface Builtin)
 
 --------------------------------------------------------------------------------
 -- ModuleContext

@@ -49,6 +49,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import GHC.Generics (Generic)
 import Vehicle.Compile.Sugar.Binders (HasBasicBinders (..), HasBuiltinBinders (..))
+import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Code.Interface (HasBuiltinConstructor (..), HasLambdaConstructor)
 import Vehicle.Data.Code.Interface.Args (HasLambdaConstructor (..))
@@ -129,7 +130,7 @@ data Expr builtin
       (Expr builtin) -- The actual record, e.g. `{a = 1, b = 1}`
       FieldName -- The field to access, e.g. `a`
   deriving stock (Eq, Ord, Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
 --------------------------------------------------------------------------------
 -- Safe applications

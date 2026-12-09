@@ -12,6 +12,7 @@ import GHC.Generics (Generic)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Meta.Set (MetaSet)
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
+import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Data.Code.ForcedValue (ForcedValueWithMetas, GenericForcedValue (..), ThunkWithMetas, UnforcedSpineWithMetas, UnforcedTypeWithMetas)
 import Vehicle.Data.Variable.Bound.Context.Generic.Core
 import Vehicle.Data.Variable.Bound.Context.Name.Core (NamedBoundCtx)
@@ -196,7 +197,7 @@ data InstanceCandidate builtin = InstanceCandidate
     candidatePriority :: Maybe InstancePriority
   }
   deriving stock (Generic, Show)
-  deriving anyclass (Serialize)
+  deriving anyclass (Serialize, ProvenanceTraversable)
 
 findInstanceGoalHead :: Expr builtin -> Either (Expr builtin) (InstanceHead builtin)
 findInstanceGoalHead = \case
@@ -247,7 +248,7 @@ newtype InstanceDatabase builtin = InstanceDatabase
   { instances :: Map (InstanceHead builtin) [InstanceCandidate builtin]
   }
   deriving stock (Generic)
-  deriving anyclass (Serialize)
+  deriving anyclass (Serialize, ProvenanceTraversable)
 
 emptyInstanceDatabase :: (Ord builtin) => InstanceDatabase builtin
 emptyInstanceDatabase = InstanceDatabase mempty

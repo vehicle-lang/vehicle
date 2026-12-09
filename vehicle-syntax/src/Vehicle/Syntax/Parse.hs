@@ -1,10 +1,14 @@
 module Vehicle.Syntax.Parse
   ( parseExternalModule,
+    ExternalParseError,
   )
 where
 
+import Control.Exception (ErrorCall (..), evaluate, try)
+import Control.Monad.IO.Class (MonadIO (liftIO))
 import Data.Text (Text)
 import Data.Text qualified as Text
+import Text.Regex.TDFA
 import Vehicle.Syntax.External.Abs qualified as External (Module)
 import Vehicle.Syntax.External.Layout as External (resolveLayout)
 import Vehicle.Syntax.External.Lex as External (Posn (..), Tok (..), Token (..), tokenText, pattern TS)
@@ -15,8 +19,18 @@ import Vehicle.Syntax.External.Par as External (myLexer, pModule)
 
 type ExternalParser a = [External.Token] -> Either String a
 
-parseExternalModule :: Text -> Either String External.Module
-parseExternalModule = runExternalParser True External.pModule
+type ExternalParseError =
+  ( String, -- Error message
+    [(Int, Int)] -- Positions mentioned in the error message
+  )
+
+parseExternalModule :: (MonadIO m) => Text -> m (Either ExternalParseError External.Module)
+parseExternalModule text = do
+  res <- liftIO $ try $ evaluate $ runExternalParser True External.pModule text
+  return $ case res of
+    Left (ErrorCall err) -> Left $ mkParseError err
+    Right (Left err) -> Left $ mkParseError err
+    Right (Right mo) -> Right mo
 
 runExternalParser :: Bool -> ExternalParser a -> Text -> Either String a
 runExternalParser topLevel p t = p (runExternalLexer topLevel t)
@@ -31,6 +45,30 @@ runExternalLexer topLevel =
 parseExternalExpr :: Text -> Either String External.Expr
 parseExternalExpr = runExternalParser False External.pExpr
 -}
+
+-- | The location(s) of the error are buried in the error text by the upstream parser.
+-- We try our best here to pull it back out with regex.
+-- We also remove the first instance of "at line N, column M" to avoid printing the
+-- location twice downstream.
+mkParseError :: String -> ExternalParseError
+mkParseError str = (provenanceRemoved, findPositions posMatches)
+  where
+    provenanceRemoved :: String
+    provenanceRemoved = do
+      let provenanceRemovedRegex = " at " ++ posRegex
+      let (bf, _, af) = str =~ provenanceRemovedRegex :: (String, String, String)
+      bf ++ af
+
+    posMatches :: [[String]]
+    posMatches = str =~ posRegex
+
+    posRegex :: String
+    posRegex = "line ([0-9]+), column ([0-9]+)"
+
+    findPositions :: [[String]] -> [(Int, Int)]
+    findPositions ((_ : l : c : _) : rest) = ((read l), (read c)) : findPositions rest
+    findPositions (_ : rest) = findPositions rest
+    findPositions [] = []
 
 --------------------------------------------------------------------------------
 -- Quantifier separators

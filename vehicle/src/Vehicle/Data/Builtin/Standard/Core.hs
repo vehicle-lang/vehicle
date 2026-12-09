@@ -20,6 +20,7 @@ import Data.Hashable (Hashable)
 import Data.Serialize (Serialize)
 import Data.Text (Text)
 import GHC.Generics (Generic)
+import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Data.Builtin.Core as Syntax
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Code.DSL
@@ -42,6 +43,10 @@ data Builtin
   | NatInDomainConstraint
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (NFData, Hashable, Serialize)
+
+-- | Builtins never contain provenance.
+instance ProvenanceTraversable Builtin where
+  traverseProvenances _ = pure
 
 -- TODO all the show instances should really be obtainable from the grammar
 -- somehow.
