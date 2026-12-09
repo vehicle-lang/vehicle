@@ -4,6 +4,7 @@ module Tests
   )
 where
 
+import Diagnostics.Editing (test_diagnosticsEditing)
 import SemanticTokens.Binders (test_tokensBinders)
 import SemanticTokens.Comments (test_tokensComments)
 import SemanticTokens.Declarations (test_tokensDeclarations)
@@ -20,6 +21,7 @@ tests =
     testGroup
       "LSP Tests"
       [ test_sessionSmoke,
+        test_diagnosticsEditing,
         test_tokensSimple,
         test_tokensBinders,
         test_tokensComments,

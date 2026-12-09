@@ -306,7 +306,9 @@ library
     Vehicle.Data.Variable.Free.Context.Class
     Vehicle.Data.Variable.Free.Context.Core
     Vehicle.Data.Variable.Free.Context.Instance
+    Vehicle.LSP.Common
     Vehicle.LSP.Config
+    Vehicle.LSP.Diagnostics
     Vehicle.LSP.Handlers
     Vehicle.LSP.Monad
     Vehicle.LSP.State
@@ -374,6 +376,7 @@ library
     , prettyprinter          >=1.7      && <2
     , process                >=1.6.13   && <1.7
     , random                 >=1.2
+    , sorted-list            >=0.2.1    && <0.4
     , split                  >=0.2.3    && <0.3
     , sscript                >=0.1.0.2  && <1
     , stm                    >=2.5      && <2.6
@@ -457,6 +460,7 @@ test-suite lsp-tests
   main-is:            Main.hs
   hs-source-dirs:     tests/LSP
   other-modules:
+    Diagnostics.Editing
     SemanticTokens.Binders
     SemanticTokens.Comments
     SemanticTokens.Common
@@ -477,5 +481,6 @@ test-suite lsp-tests
     , tasty
     , tasty-hunit
     , temporary
+    , text
 
   build-tool-depends: vehicle:vehicle

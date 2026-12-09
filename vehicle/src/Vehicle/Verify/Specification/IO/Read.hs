@@ -1,18 +1,21 @@
 module Vehicle.Verify.Specification.IO.Read
   ( MonadReadSpecification,
     readSpecification,
+    ReadSpecificationException (..),
   )
 where
 
 import Colog.Core.Action
 import Colog.Core.Severity
-import Control.Exception (IOException, try)
+import Control.Exception (Exception, IOException, throwIO, try)
 import Control.Monad.Except (ExceptT)
 import Control.Monad.IO.Class (MonadIO (..))
 import Control.Monad.IO.Unlift (MonadUnliftIO)
 import Control.Monad.Reader (ReaderT (..))
 import Control.Monad.State (StateT (..))
 import Control.Monad.Trans.Class (MonadTrans (lift))
+import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Text.Encoding qualified as TIO
 import Language.LSP.Logging
 import Language.LSP.Protocol.Types (filePathToUri, toNormalizedUri)
@@ -20,7 +23,6 @@ import Language.LSP.Server (LspT, MonadLsp (..), getVirtualFile)
 import Language.LSP.VFS (virtualFileText)
 import Prettyprinter (defaultLayoutOptions, layoutPretty)
 import Prettyprinter.Render.Text (renderStrict)
-import System.Exit (exitFailure)
 import System.FilePath (takeExtension)
 import Vehicle.Compile.Prelude
 import Vehicle.LSP.Config (Config)
@@ -31,6 +33,13 @@ import Vehicle.LSP.Monad (LspTc (..))
 
 class (Monad m) => MonadReadSpecification m where
   readSpecification :: FilePath -> m ModuleText
+
+-- | Thrown by `readSpecificationFromLspVfs` if it cannot read the file.
+newtype ReadSpecificationException = ReadSpecificationException Text
+  deriving anyclass (Exception)
+
+instance Show ReadSpecificationException where
+  show (ReadSpecificationException text) = T.unpack text
 
 instance (MonadStdIO IO) => MonadReadSpecification IO where
   readSpecification = readSpecificationFromDisk
@@ -105,9 +114,7 @@ readSpecificationFromLspVfs inputFile = do
 
       case errorOrContents of
         Left err -> do
-          logToShowMessage
-            <& ( renderStrict $ layoutPretty defaultLayoutOptions $ err
-               )
-              `WithSeverity` Error
-          liftIO exitFailure -- TODO: probably should handle this more gracefully
+          let errText = renderStrict $ layoutPretty defaultLayoutOptions err
+          logToShowMessage <& errText `WithSeverity` Error
+          liftIO $ throwIO $ ReadSpecificationException errText
         Right contents -> return contents

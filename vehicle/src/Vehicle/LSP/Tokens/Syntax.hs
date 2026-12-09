@@ -52,11 +52,12 @@ type SyntaxTokensResult =
   )
 
 -- | Collect tokens from static syntax constructs (i.e. those that don't require semantic info to identify).
-collectSyntaxTokens :: (MonadReadSpecification m) => FilePath -> m (Either LspErrorMessage SyntaxTokensResult)
+collectSyntaxTokens :: (MonadReadSpecification m, MonadIO m) => FilePath -> m (Maybe SyntaxTokensResult)
 collectSyntaxTokens filePath = do
   moduleText <- readSpecification filePath
-  case parseExternalModule moduleText of
-    Left err -> return $ Left (T.pack err)
+  result <- parseExternalModule moduleText
+  case result of
+    Left _ -> return Nothing
     Right modul -> do
       (maybeToks, (searchTokenRanges, declMapEntries)) <- runWriterT $ collect modul
       let searchToks = map (findSearchToken moduleText) searchTokenRanges
@@ -66,7 +67,7 @@ collectSyntaxTokens filePath = do
             Map.fromListWith (++) $
               map (\(name, tkProv) -> (name, [tkProv filePath])) declMapEntries
 
-      return $ Right (allToks, declMap)
+      return $ Just (allToks, declMap)
 
 --------------------------------------------------------------------------------
 -- Token creation

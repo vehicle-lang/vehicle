@@ -4,6 +4,7 @@ module Vehicle.Data.AST.Provenance
     noProvenance,
     HasProvenance (..),
     expandProvenance,
+    expandRange,
     fillInProvenance,
     Position (..),
     Range (..),
