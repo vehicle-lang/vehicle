@@ -43,9 +43,9 @@ collectSemanticTokens filePath declMap = do
   -- TODO: This means a specification has to successfully type check before we can
   -- produce semantic tokens for it, which sucks. We should just do scope checking
   -- here instead.
-  errOrModule <- safeLoadModule filePath
-  case errOrModule of
-    Left (DeveloperError _) -> return []
+  moduleResult <- safeLoadModule filePath
+  case moduleResult of
+    Left _ -> return []
     Right (Left _, _) -> return []
     Right (Right (Main userDecls, builtinModules, _), _) -> do
       let builtinDecls = concat (Map.elems builtinModules)

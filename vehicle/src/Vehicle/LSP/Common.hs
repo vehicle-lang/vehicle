@@ -1,35 +1,36 @@
 module Vehicle.LSP.Common
-  ( safeLoadModule,
+  ( ModuleResult,
+    safeLoadModule,
   )
 where
 
-import Control.Exception (Exception, try)
+import Control.Exception (try)
 import Control.Monad.IO.Unlift (MonadUnliftIO (..))
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map (Map)
 import Vehicle.Compile.Dependency (AdjacencyGraph)
 import Vehicle.Compile.Error (FrontendError)
-import Vehicle.Compile.Prelude (Decl, Prog)
+import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print.Error (logCompileErrors)
 import Vehicle.Data.Builtin.Standard (Builtin)
-import Vehicle.Prelude (ModulePath)
 import Vehicle.Prelude.Logging.Instance (runSilentLoggerT)
 import Vehicle.Prelude.Warning (CompileWarning)
 import Vehicle.TypeCheck (loadUserSpecification)
 import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
 
-safeLoadModule ::
-  (MonadReadSpecification m, MonadUnliftIO m, Exception e) =>
-  FilePath ->
-  m
+type ModuleResult =
+  Either
+    DeveloperError
     ( Either
-        e
-        ( Either
-            (NonEmpty FrontendError)
-            (Prog Builtin, Map ModulePath [Decl Builtin], AdjacencyGraph ModulePath),
-          [CompileWarning]
-        )
+        (NonEmpty FrontendError)
+        (Prog Builtin, Map ModulePath [Decl Builtin], AdjacencyGraph ModulePath),
+      [CompileWarning]
     )
+
+safeLoadModule ::
+  (MonadReadSpecification m, MonadUnliftIO m) =>
+  FilePath ->
+  m ModuleResult
 safeLoadModule filePath =
   withRunInIO $ \runInIO ->
     try $ runInIO $ do

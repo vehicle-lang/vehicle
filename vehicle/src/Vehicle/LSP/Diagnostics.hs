@@ -36,11 +36,11 @@ generateDiagnostics uri = do
               (userModulePath, "unknown")
               (RawParseError mempty $ "invalid file path: " ++ show uri)
     Just filePath -> do
-      rawResult <- safeLoadModule filePath
+      moduleResult <- safeLoadModule filePath
 
       -- TODO: Also return warnings as diagnostics
       -- (Can't do that currently because they do not carry provenance)
-      case rawResult of
+      case moduleResult of
         Left (DeveloperError err) -> return $ mkDiagnostics [] err
         Right (result, _warnings) -> case result of
           Left errs -> return $ concatMap (errorDiagnostics . formatError) $ NonEmpty.toList errs
