@@ -10,6 +10,7 @@ from vehicle_lang._ast._nodes import (
 )
 from vehicle_lang.loss._abc import ABCSampler
 from vehicle_lang.loss._common import BoundVarData, SearchData
+from vehicle_lang.loss._python._translation import py_identifier
 
 InitialPointFn = Callable[[BoundVarData], Any]
 """
@@ -96,8 +97,8 @@ def search_tree(
 
     def search_query(node: NonTrivialQuery) -> tuple[bool, Sequence[dict[str, Any]]]:
         for query_disjunct in node.disjunct_all:
-            loss_fn = declarations[query_disjunct]
-            bool_fn = declarations[f"{query_disjunct}_bool"]
+            loss_fn = _with_variable_names(declarations[query_disjunct])
+            bool_fn = _with_variable_names(declarations[f"{query_disjunct}_bool"])
             bound_var_data = bound_vars[query_disjunct]
 
             sample = search_witness(bound_var_data, loss_fn, samplers, initial_point)
@@ -158,6 +159,14 @@ def search_tree(
 
     _, samples = traverse_boolean_expr(boolean_tree.boolean_expression)
     return samples
+
+
+def _with_variable_names(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """Allows a compiled query to be called with the names of the variables in
+    the specification, which may not be valid Python identifiers (e.g. `r.a`)."""
+    return lambda **inputs: fn(
+        **{py_identifier(name): value for name, value in inputs.items()}
+    )
 
 
 def search_witness(

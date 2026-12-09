@@ -125,3 +125,91 @@ to a sequence of conjunctions as follows:
 
    myListInRange : Bool
    myListInRange = 0 <= f 0.4 <= 1 and 0 <= f 1.1 <= 1 and 0 <= f 0.2 <= 1
+
+Quantifying over records
+------------------------
+
+| |backendloss_full|
+| |backendverification_part| (:ref:`⤴ <verifying-quantifier-limitations>`)
+| |backendagda_full|
+| |backendrocq_full|
+| |backendimandra_full|
+| |backendisabelle_full|
+
+Quantified variables may also have a record type, as long as every field of the
+record can itself be quantified over, i.e. every field is either a ``Real``, a
+tensor of ``Real`` values, an ``Index`` or another record that can be quantified over.
+For example, given the following records:
+
+.. code-block:: agda
+
+   record Point where
+     { x : Real
+     , y : Real
+     }
+
+   record LabelledPoint where
+     { point : Point
+     , label : Index 3
+     }
+
+the property *for any point in the unit square, the network's score for the
+point's label is positive* can be written as follows:
+
+.. code-block:: agda
+
+   @network
+   f : Tensor Real [2] -> Tensor Real [3]
+
+   inUnitSquare : Point -> Bool
+   inUnitSquare p = 0 <= p.x <= 1 and 0 <= p.y <= 1
+
+   @property
+   positive : Bool
+   positive = forall (w : LabelledPoint) .
+     inUnitSquare w.point => f [w.point.x, w.point.y] ! w.label > 0
+
+Quantifying over a record is equivalent to quantifying over each of its fields
+separately, and so the above property is equivalent to:
+
+.. code-block:: agda
+
+   positive : Bool
+   positive = forall (wx : Real) (wy : Real) (wl : Index 3) .
+     0 <= wx <= 1 and 0 <= wy <= 1 => f [wx, wy] ! wl > 0
+
+When Vehicle needs to refer to the variables for the individual fields, e.g. when
+reporting a counter-example or an error, it names them after the path to the
+field in the record, e.g. ``w.point.x``, ``w.point.y`` and ``w.label``.
+
+Quantifying over tensor records
++++++++++++++++++++++++++++++++
+
+A record annotated with ``@tensor`` (see :ref:`tensor records <tensor-records>`)
+is quantified over as a single tensor, rather than one field at a time.
+As records can be compared (see :doc:`records <records>`), the domain of such a
+variable can conveniently be restricted using bounds that are themselves
+records, e.g.
+
+.. code-block:: agda
+
+   @tensor
+   record Pair where
+     { a : Real
+     , b : Real
+     }
+
+   lowerBound : Pair
+   lowerBound = { a = 0, b = 0 }
+
+   upperBound : Pair
+   upperBound = { a = 10, b = 10 }
+
+   @network
+   f : Pair -> Pair
+
+   @property
+   increasing : Bool
+   increasing = forall x . lowerBound <= x <= upperBound => (f x).a > x.a
+
+Any counter-examples or witnesses found for ``x`` are displayed as records.

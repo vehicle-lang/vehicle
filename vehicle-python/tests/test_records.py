@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, List, Tuple
 
 import pytest
+
 import vehicle_lang as vcl
 
 SPEC_PATH = Path(__file__).parent / "data" / "test_records.vcl"
@@ -16,6 +17,7 @@ PROPERTIES = [
     "boolFieldBothWays",
     "parameterisedRecord",
     "recordIf",
+    "indexField",
 ]
 
 

@@ -78,3 +78,14 @@ parameterisedRecord = forall x . -1 <= x ! 0 <= 1 and -1 <= x ! 1 <= 1 =>
 recordIf : Bool
 recordIf = forall x . -1 <= x ! 0 <= 1 and -1 <= x ! 1 <= 1 =>
   (let r = choose (f x) in r.a >= r.b)
+
+record Labelled where
+  { point : Tensor Real [2]
+  , label : Index 2
+  }
+
+-- A quantified record with an `Index` field.
+@property
+indexField : Bool
+indexField = forall r . -1 <= r.point ! 0 <= 1 and -1 <= r.point ! 1 <= 1 =>
+  f r.point ! r.label >= -10
