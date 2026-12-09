@@ -462,7 +462,7 @@ compileBoolValue value = logEntryAndExit value $ do
     VQuantifyRatTensor args -> do
       tell $ Any True
       compileQuantifierInternal mempty args
-    VQuantifyRecord args -> compileBoolValue =<< eliminateRecordQuantifier args
+    VQuantifyRecord args -> compileBoolValue =<< eliminateRecordQuantifier mempty args
     -------------------
     -- Blocked cases --
     -------------------

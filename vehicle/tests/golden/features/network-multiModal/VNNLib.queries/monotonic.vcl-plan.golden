@@ -192,82 +192,6 @@
                     {
                       "tag": "NestedSliceVariable",
                       "nestedTensorRep": {
-                        "tag": "PlainTensor",
-                        "contents": [
-                          [],
-                          []
-                        ]
-                      },
-                      "nestedStartingVariable": 5
-                    },
-                    {
-                      "tag": "Sparse",
-                      "constantValue": {
-                        "tag": "ConstantTensor",
-                        "contents": [
-                          [],
-                          {
-                            "numerator": 0,
-                            "denominator": 1
-                          }
-                        ]
-                      },
-                      "coefficients": [
-                        [
-                          17,
-                          {
-                            "numerator": 1,
-                            "denominator": 1
-                          }
-                        ]
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "tag": "SolveEquality",
-                  "contents": [
-                    {
-                      "tag": "NestedSliceVariable",
-                      "nestedTensorRep": {
-                        "tag": "PlainTensor",
-                        "contents": [
-                          [],
-                          []
-                        ]
-                      },
-                      "nestedStartingVariable": 4
-                    },
-                    {
-                      "tag": "Sparse",
-                      "constantValue": {
-                        "tag": "ConstantTensor",
-                        "contents": [
-                          [],
-                          {
-                            "numerator": 0,
-                            "denominator": 1
-                          }
-                        ]
-                      },
-                      "coefficients": [
-                        [
-                          16,
-                          {
-                            "numerator": 1,
-                            "denominator": 1
-                          }
-                        ]
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "tag": "ReconstructTensorVariable",
-                  "contents": [
-                    {
-                      "tag": "NestedSliceVariable",
-                      "nestedTensorRep": {
                         "tag": "RecordTensor",
                         "contents": [
                           {
@@ -301,7 +225,30 @@
                       },
                       "nestedStartingVariable": 3
                     },
-                    "OneDimension"
+                    {
+                      "tag": "Sparse",
+                      "constantValue": {
+                        "tag": "ConstantTensor",
+                        "contents": [
+                          [
+                            2
+                          ],
+                          {
+                            "numerator": 0,
+                            "denominator": 1
+                          }
+                        ]
+                      },
+                      "coefficients": [
+                        [
+                          15,
+                          {
+                            "numerator": 1,
+                            "denominator": 1
+                          }
+                        ]
+                      ]
+                    }
                   ]
                 },
                 {
@@ -352,82 +299,6 @@
                     {
                       "tag": "NestedSliceVariable",
                       "nestedTensorRep": {
-                        "tag": "PlainTensor",
-                        "contents": [
-                          [],
-                          []
-                        ]
-                      },
-                      "nestedStartingVariable": 11
-                    },
-                    {
-                      "tag": "Sparse",
-                      "constantValue": {
-                        "tag": "ConstantTensor",
-                        "contents": [
-                          [],
-                          {
-                            "numerator": 0,
-                            "denominator": 1
-                          }
-                        ]
-                      },
-                      "coefficients": [
-                        [
-                          27,
-                          {
-                            "numerator": 1,
-                            "denominator": 1
-                          }
-                        ]
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "tag": "SolveEquality",
-                  "contents": [
-                    {
-                      "tag": "NestedSliceVariable",
-                      "nestedTensorRep": {
-                        "tag": "PlainTensor",
-                        "contents": [
-                          [],
-                          []
-                        ]
-                      },
-                      "nestedStartingVariable": 10
-                    },
-                    {
-                      "tag": "Sparse",
-                      "constantValue": {
-                        "tag": "ConstantTensor",
-                        "contents": [
-                          [],
-                          {
-                            "numerator": 0,
-                            "denominator": 1
-                          }
-                        ]
-                      },
-                      "coefficients": [
-                        [
-                          26,
-                          {
-                            "numerator": 1,
-                            "denominator": 1
-                          }
-                        ]
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "tag": "ReconstructTensorVariable",
-                  "contents": [
-                    {
-                      "tag": "NestedSliceVariable",
-                      "nestedTensorRep": {
                         "tag": "RecordTensor",
                         "contents": [
                           {
@@ -461,7 +332,30 @@
                       },
                       "nestedStartingVariable": 9
                     },
-                    "OneDimension"
+                    {
+                      "tag": "Sparse",
+                      "constantValue": {
+                        "tag": "ConstantTensor",
+                        "contents": [
+                          [
+                            2
+                          ],
+                          {
+                            "numerator": 0,
+                            "denominator": 1
+                          }
+                        ]
+                      },
+                      "coefficients": [
+                        [
+                          25,
+                          {
+                            "numerator": 1,
+                            "denominator": 1
+                          }
+                        ]
+                      ]
+                    }
                   ]
                 }
               ],

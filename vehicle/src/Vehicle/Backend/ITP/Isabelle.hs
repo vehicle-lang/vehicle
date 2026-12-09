@@ -413,7 +413,6 @@ gatherLocaleDefines typedefDeps localeNets = \case
     | n `Set.member` typedefDeps -> pure []
     | otherwise -> case funSort of
         FunctionDecl binderCount Nothing -> emit binderCount
-        TensorCoercionDecl binderCount -> emit binderCount
         _ -> pure []
     where
       emit :: LHSBinderCount -> m [LocaleDef]
@@ -449,7 +448,6 @@ compileDecl _opts localeAssms = \case
     FunctionDecl _ (Just AnnProperty) -> developerError "Properties should have been filtered out"
     FunctionDecl _ (Just AnnInstance {}) -> throwError [UnimplementedFeature p "Compiling instances to Isabelle"]
     ProjectionDecl {} -> developerError "ProjectionDecl should have been filtered out"
-    TensorCoercionDecl binderCount -> compileTermDef localeAssms n binderCount t e
   DefRecord p n _ telescope fields _supports -> compileRecordDecl localeAssms p n telescope fields
 
 filterRelevantDecls :: Set Identifier -> Decl DecidabilityBuiltin -> Bool
@@ -458,7 +456,6 @@ filterRelevantDecls typedefDeps = \case
   DefFunction _ n funSort _ _ -> case funSort of
     TypeDecl {} -> True
     FunctionDecl _ Nothing -> n `Set.member` typedefDeps
-    TensorCoercionDecl _ -> n `Set.member` typedefDeps
     _ -> False
   DefRecord {} -> True
 
