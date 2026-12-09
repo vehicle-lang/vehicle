@@ -110,7 +110,54 @@ Pass a ``samplers`` dictionary if you want to override the default implementatio
 
 
 
+Records
+-------
 
+Records annotated with ``@tensor`` (see :ref:`tensor records <tensor-records>`)
+are passed to and from Python as their underlying tensors.
+For example, given the following specification:
+
+.. code-block:: agda
+
+   @tensor
+   record Measurements where
+     { temperature : Real
+     , pressure    : Real
+     , humidity    : Real
+     }
+
+   @tensor
+   record Forecast where
+     { rain : Real
+     , sun  : Real
+     }
+
+   @network
+   predict : Measurements -> Forecast
+
+   @dataset
+   history : Vector Measurements 1000
+
+the Python callable passed for ``predict`` will be called with a tensor of
+shape ``(3,)`` and should return a tensor of shape ``(2,)``, where the entries
+of the tensors are the values of the fields in the order in which they are declared.
+Likewise, the value passed for ``history`` should be either a single tensor of shape
+``(1000, 3)`` or a sequence of 1000 tensors of shape ``(3,)``.
+
+The way that quantified variables are sampled depends on the type of the variable:
+
+- a variable whose type is a record annotated with ``@tensor`` is sampled as
+  a single tensor, under the name of the variable, e.g. ``x``.
+
+- a variable whose type is any other record is split into one variable per field,
+  each named after the path to the field, e.g. ``w.point.x``, and these
+  are then sampled separately.
+
+These are the names that should be used as the keys of the ``samplers``
+dictionary described above.
+
+Networks with multiple inputs or outputs (i.e. whose input or output type is a
+record that is not annotated with ``@tensor``) are not yet supported when training.
 
 Loss API reference
 ------------------

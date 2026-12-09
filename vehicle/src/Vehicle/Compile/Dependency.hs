@@ -106,6 +106,11 @@ declDependencies d = execWriter (traverse_ go d)
       Builtin _ b -> case b of
         DerivedFunction f -> do
           tell [identifierOf f]
+        -- A quantifier over a record is later split into quantifiers over its
+        -- fields, which may introduce quantifiers over indices (of either
+        -- kind, as the quantifier may be negated in the meantime).
+        BuiltinFunction QuantifyRecord {} -> do
+          tell [identifierOf (QuantifyIndex Forall), identifierOf (QuantifyIndex Exists)]
         _ -> return ()
       FreeVar _ v -> do
         tell [v]

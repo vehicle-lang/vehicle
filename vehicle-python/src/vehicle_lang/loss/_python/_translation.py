@@ -1,4 +1,6 @@
 import ast as py
+import keyword
+import re
 from abc import ABCMeta
 from dataclasses import asdict, dataclass, field
 from fractions import Fraction
@@ -154,7 +156,7 @@ class PythonTranslation(metaclass=ABCMeta):
 
     def translate_binder(self, binder: vcl.Binder) -> py.arg:
         return py.arg(
-            arg=binder.name,
+            arg=py_identifier(binder.name),
             annotation=None,
             **asdict(binder.provenance),
         )
@@ -631,10 +633,22 @@ class PythonTranslation(metaclass=ABCMeta):
 ################################################################################
 
 
+def py_identifier(name: vcl.Name) -> str:
+    """Make a valid Python identifier from a Vehicle name.
+
+    Most names are already valid identifiers, but some generated names are
+    not, e.g. the variable `r.a` introduced for the field `a` when quantifying
+    over a variable `r` whose type is a record.
+    """
+    if name.isidentifier() and not keyword.iskeyword(name):
+        return name
+    return "_vcl_" + re.sub(r"\W", lambda m: f"_{ord(m.group()):x}_", name)
+
+
 def py_name(name: vcl.Name) -> py.Name:
     """Make a name."""
     return py.Name(
-        id=name,
+        id=py_identifier(name),
         ctx=py.Load(),
         **asdict(vcl.MISSING),
     )

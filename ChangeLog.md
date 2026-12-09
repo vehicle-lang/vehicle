@@ -4,6 +4,27 @@
 
 ### Language
 
+* Added the `@tensor` annotation for records, which allows tensors whose indices each have their own meaning
+  to be represented as records, e.g.
+```
+@tensor
+record Measurements where
+  { temperature : Real
+  , pressure    : Real
+  , humidity    : Real
+  }
+
+@network
+predict : Measurements -> Tensor Real [1]
+
+@property
+p : Bool
+p = forall x . 0 <= x.humidity <= 0.1 => predict x ! 0 <= 0.1
+```
+  Fields can then be referred to by name (e.g. `x.humidity` rather than `x ! 2`). These can be used as inputs and outputs of networks and elements of datasets. The loss and
+  verification backends still compile the records down to their underlying tensors (here `Tensor Real [3]`), while ITP backends use the record interface.
+  See the documentation for documentation.
+
 * Quantification over plain records is now allowed as long as each of the fields is also quantifiable over, e.g.
 ```
 record Point where

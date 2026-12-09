@@ -94,6 +94,7 @@ processExpr expr = case expr of
   Meta {} -> unexpectedExprError currentPass "Meta"
   Universe {} -> unexpectedExprError currentPass "Universe"
   (getExpr accessQuantifyRatTensor -> Just (q, args)) -> compileTopLevelQuantifier (provenanceOf expr) (q, args)
+  (getExpr accessQuantifyRecord -> Just (q, args)) -> compileTopLevelRecordQuantifier (q, args)
   Builtin {} -> return expr
   FreeVar {} -> return expr
   BoundVar {} -> return expr
@@ -122,6 +123,23 @@ compileTopLevelQuantifier p (q, QuantifyRatTensorArgs pDims bDims binder body do
   result <- compileQuantifier p (q, vArgs)
   let mkOr x y = mkExpr accessOrTensor $ TensorOp2Args pDims x y
   return $ foldr1 mkOr result
+
+-- | Compiles a quantifier over a record by first splitting it into
+-- quantifiers over each of the record's fields.
+compileTopLevelRecordQuantifier ::
+  (MonadDomain m) =>
+  (Quantifier, QuantifyRecordArgs (Expr Builtin) (Expr Builtin)) ->
+  m (Expr Builtin)
+compileTopLevelRecordQuantifier (q, QuantifyRecordArgs recordType binder body) = do
+  boundEnv <- boundContextToEnv <$> getShrunkenContext
+  let vArgs =
+        QuantifyRecordArgs
+          { quantifyRecordType = Unforced boundEnv recordType,
+            quantifyRecordBinder = fmap (Unforced boundEnv) binder,
+            quantifyRecordBody = Closure boundEnv body
+          }
+  fieldQuantifiers <- eliminateRecordQuantifier mempty (q, vArgs)
+  processExpr =<< unnormaliseInTensorCtx fieldQuantifiers
 
 compileQuantifier ::
   (MonadDomain m) =>

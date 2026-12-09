@@ -33,8 +33,68 @@ compile time via the ``--network`` command line option.
 For example, you can provide a concrete implementation ``path/to/network/network.onnx``
 for ``myNetwork`` by passing ``--network myNetwork:path/to/network/network.onnx``.
 
+Tensor records as inputs and outputs
+------------------------------------
+
+|backendall_full|
+
+The inputs and outputs of a network often consist of a number of different
+quantities, each with their own meaning, which are stored together in a single tensor.
+For example, a network that predicts the weather might take a temperature,
+a pressure and a humidity as input.
+Rather than having to remember which index of the input tensor corresponds
+to which quantity, it is often clearer to describe the input using a record
+annotated with ``@tensor`` (see :ref:`tensor records <tensor-records>`), e.g.
+
+.. code-block:: agda
+
+   @tensor
+   record Measurements where
+     { temperature : Real
+     , pressure    : Real
+     , humidity    : Real
+     }
+
+   @tensor
+   record Forecast where
+     { rain : Real
+     , sun  : Real
+     }
+
+   @network
+   predict : Measurements -> Forecast
+
+The network implementation is then expected to take a tensor of type
+``Tensor Real [3]`` and return a tensor of type ``Tensor Real [2]``,
+where the entries correspond to the fields of the records **in the order in
+which the fields are declared**, and not by name.
+For example, in the network above, ``temperature`` must be the first entry of the input
+tensor and ``rain`` must be the first entry of the output tensor.
+
+The fields can then be accessed via the usual ``.`` notation, and bounds on the
+inputs can be given using record comparisons, e.g.
+
+.. code-block:: agda
+
+   dryLower : Measurements
+   dryLower = { temperature = -10, pressure = 0.9, humidity = 0.0 }
+
+   dryUpper : Measurements
+   dryUpper = { temperature = 40, pressure = 1.1, humidity = 0.1 }
+
+   @property
+   noRainWhenDry : Bool
+   noRainWhenDry = forall x . dryLower <= x <= dryUpper => (predict x).rain <= 0.1
+
 Multiple inputs and outputs
 ---------------------------
+
+| |backendloss_easy|
+| |backendverification_part|
+| |backendagda_full|
+| |backendrocq_full|
+| |backendimandra_full|
+| |backendisabelle_full|
 
 Networks with multiple inputs or outputs are declared by using a record
 with one field for each of the inputs or outputs.
@@ -72,3 +132,7 @@ to ensure that the order of the fields matches the network implementation.
 
 Note that a record annotated with ``@tensor`` is treated as a single input (or output) of the
 network, rather than one per field.
+
+Networks with multiple inputs or outputs can currently only be verified using the
+``VNNLibQueries`` query format, as the ``MarabouQueries`` format does not support them.
+They are also not yet supported when training.

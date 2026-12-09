@@ -16,6 +16,7 @@ PROPERTIES = [
     "boolFieldBothWays",
     "parameterisedRecord",
     "recordIf",
+    "indexField",
 ]
 
 
