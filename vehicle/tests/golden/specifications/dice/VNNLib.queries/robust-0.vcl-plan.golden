@@ -31817,15 +31817,19 @@
             [
               0,
               {
-                "tag": "PlainTensor",
-                "contents": [
-                  [],
-                  [
-                    3,
-                    28,
-                    28
+                "userVariableType": "UnnormalisedImage",
+                "userVariableRep": {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    [
+                      3,
+                      28,
+                      28
+                    ]
                   ]
-                ]
+                },
+                "tag": "UserVariableInfo"
               }
             ]
           ],

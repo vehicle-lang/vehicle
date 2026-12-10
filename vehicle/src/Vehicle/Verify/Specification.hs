@@ -12,6 +12,7 @@ module Vehicle.Verify.Specification
     PropertyPlan,
     QuerySetPlan (..),
     QuerySetVariables (..),
+    UserVariableInfo (..),
     PartitionPlan (..),
     QueryPlan (..),
     CompilationStep (..),
@@ -22,6 +23,7 @@ where
 import Control.DeepSeq (NFData)
 import Data.Aeson (FromJSON, ToJSON (..), genericToJSON)
 import Data.Map (Map)
+import Data.Text (Text)
 import GHC.Generics (Generic)
 import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Prelude (Name, Pretty (..), jsonOptions)
@@ -160,13 +162,28 @@ data QuerySetPlan = QuerySetPlan
 instance ToJSON QuerySetPlan where
   toJSON = genericToJSON jsonOptions
 
+-- | The information about a user variable needed to reconstruct and describe
+-- its value.
+data UserVariableInfo = UserVariableInfo
+  { -- | The representation of the variable, e.g. whether it was originally a
+    -- record.
+    userVariableRep :: !(TensorRepresentation () TensorShape),
+    -- | The name of the variable's type as it would be written in the
+    -- specification, e.g. `Image` for a variable declared as `x : Image`.
+    userVariableType :: !Text
+  }
+  deriving stock (Generic)
+  deriving anyclass (NFData, FromJSON)
+
+instance ToJSON UserVariableInfo where
+  toJSON = genericToJSON jsonOptions
+
 -- | The variable information that is shared between every query in a query
 -- set.
 data QuerySetVariables = QuerySetVariables
   { vehicleVariableCtx :: !CompleteNamedBoundCtx,
-    -- | The user variables, along with their representation (e.g. whether
-    -- they were originally a record).
-    userVariables :: !(Map UserSliceVariable (TensorRepresentation () TensorShape))
+    -- | The user variables.
+    userVariables :: !(Map UserSliceVariable UserVariableInfo)
   }
   deriving stock (Generic)
   deriving anyclass (NFData, FromJSON)

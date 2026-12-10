@@ -26,36 +26,40 @@
                   [
                     0,
                     {
-                      "tag": "RecordTensor",
-                      "contents": [
-                        {
-                          "tag": "Identifier",
-                          "modulePath": "User",
-                          "identifierName": "Pair"
-                        },
-                        [
+                      "userVariableType": "Pair",
+                      "userVariableRep": {
+                        "tag": "RecordTensor",
+                        "contents": [
+                          {
+                            "tag": "Identifier",
+                            "modulePath": "User",
+                            "identifierName": "Pair"
+                          },
                           [
-                            "a",
-                            {
-                              "tag": "PlainTensor",
-                              "contents": [
-                                [],
-                                []
-                              ]
-                            }
-                          ],
-                          [
-                            "b",
-                            {
-                              "tag": "PlainTensor",
-                              "contents": [
-                                [],
-                                []
-                              ]
-                            }
+                            [
+                              "a",
+                              {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  []
+                                ]
+                              }
+                            ],
+                            [
+                              "b",
+                              {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  []
+                                ]
+                              }
+                            ]
                           ]
                         ]
-                      ]
+                      },
+                      "tag": "UserVariableInfo"
                     }
                   ]
                 ],
@@ -351,36 +355,40 @@
                   [
                     0,
                     {
-                      "tag": "RecordTensor",
-                      "contents": [
-                        {
-                          "tag": "Identifier",
-                          "modulePath": "User",
-                          "identifierName": "Pair"
-                        },
-                        [
+                      "userVariableType": "Pair",
+                      "userVariableRep": {
+                        "tag": "RecordTensor",
+                        "contents": [
+                          {
+                            "tag": "Identifier",
+                            "modulePath": "User",
+                            "identifierName": "Pair"
+                          },
                           [
-                            "a",
-                            {
-                              "tag": "PlainTensor",
-                              "contents": [
-                                [],
-                                []
-                              ]
-                            }
-                          ],
-                          [
-                            "b",
-                            {
-                              "tag": "PlainTensor",
-                              "contents": [
-                                [],
-                                []
-                              ]
-                            }
+                            [
+                              "a",
+                              {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  []
+                                ]
+                              }
+                            ],
+                            [
+                              "b",
+                              {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  []
+                                ]
+                              }
+                            ]
                           ]
                         ]
-                      ]
+                      },
+                      "tag": "UserVariableInfo"
                     }
                   ]
                 ],

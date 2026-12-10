@@ -2474,14 +2474,18 @@
             [
               0,
               {
-                "tag": "PlainTensor",
-                "contents": [
-                  [],
-                  [
-                    28,
-                    28
+                "userVariableType": "Tensor Real [28, 28]",
+                "userVariableRep": {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    [
+                      28,
+                      28
+                    ]
                   ]
-                ]
+                },
+                "tag": "UserVariableInfo"
               }
             ]
           ],

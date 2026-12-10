@@ -29,48 +29,56 @@
             [
               0,
               {
-                "tag": "PlainTensor",
-                "contents": [
-                  [],
-                  [
-                    2
+                "userVariableType": "Tensor Real [2]",
+                "userVariableRep": {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    [
+                      2
+                    ]
                   ]
-                ]
+                },
+                "tag": "UserVariableInfo"
               }
             ],
             [
               3,
               {
-                "tag": "RecordTensor",
-                "contents": [
-                  {
-                    "tag": "Identifier",
-                    "modulePath": "User",
-                    "identifierName": "Pair"
-                  },
-                  [
+                "userVariableType": "Pair",
+                "userVariableRep": {
+                  "tag": "RecordTensor",
+                  "contents": [
+                    {
+                      "tag": "Identifier",
+                      "modulePath": "User",
+                      "identifierName": "Pair"
+                    },
                     [
-                      "p1",
-                      {
-                        "tag": "PlainTensor",
-                        "contents": [
-                          [],
-                          []
-                        ]
-                      }
-                    ],
-                    [
-                      "p2",
-                      {
-                        "tag": "PlainTensor",
-                        "contents": [
-                          [],
-                          []
-                        ]
-                      }
+                      [
+                        "p1",
+                        {
+                          "tag": "PlainTensor",
+                          "contents": [
+                            [],
+                            []
+                          ]
+                        }
+                      ],
+                      [
+                        "p2",
+                        {
+                          "tag": "PlainTensor",
+                          "contents": [
+                            [],
+                            []
+                          ]
+                        }
+                      ]
                     ]
                   ]
-                ]
+                },
+                "tag": "UserVariableInfo"
               }
             ]
           ],

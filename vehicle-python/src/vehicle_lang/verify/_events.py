@@ -2,8 +2,9 @@
 The events that report the progress of verification.
 """
 
+import time
 from abc import ABCMeta
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 from ._address import PropertyAddress, QueryAddress
@@ -13,6 +14,13 @@ from ._solver import QueryFailure, QueryVariableAssignment
 
 @dataclass(init=False)
 class ProgressEvent(metaclass=ABCMeta):
+    # When the event happened, in seconds since the epoch as given by
+    # `time.time()`. It is taken when the work is done rather than when the
+    # event is received, so e.g. the time the solver spent on a query is the
+    # difference between the timestamps of its `QueryStart` event and its
+    # `QueryFinish` or `QueryError` event. It is ignored when comparing events.
+    timestamp: float = field(default_factory=time.time, compare=False, kw_only=True)
+
     def __init__(self) -> None:
         raise TypeError("Cannot instantiate abstract class ProgressEvent")
 
@@ -40,6 +48,10 @@ class MultiPropertyFinish(ProgressEvent):
 @dataclass
 class PropertyStart(ProgressEvent):
     propertyAddress: PropertyAddress
+    # The number of queries in the property. Each of them is either run, and
+    # has a `QueryStart` event, or skipped, and has a `QuerySkipped` event,
+    # unless one of them fails, ending the property with a `QueryError` event.
+    totalQueries: int
 
 
 @dataclass
@@ -57,6 +69,16 @@ class PropertyFinish(ProgressEvent):
 
 @dataclass
 class QueryStart(ProgressEvent):
+    queryAddress: QueryAddress
+
+
+@dataclass
+class QuerySkipped(ProgressEvent):
+    """
+    The query was not run, as the result of its property was decided without
+    it, e.g. because an earlier query in a conjunction was false.
+    """
+
     queryAddress: QueryAddress
 
 

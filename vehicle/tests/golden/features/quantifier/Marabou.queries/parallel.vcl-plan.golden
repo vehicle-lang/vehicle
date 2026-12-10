@@ -20,11 +20,15 @@
                   [
                     0,
                     {
-                      "tag": "PlainTensor",
-                      "contents": [
-                        [],
-                        []
-                      ]
+                      "userVariableType": "Real",
+                      "userVariableRep": {
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
+                      },
+                      "tag": "UserVariableInfo"
                     }
                   ]
                 ],
@@ -185,11 +189,15 @@
                   [
                     0,
                     {
-                      "tag": "PlainTensor",
-                      "contents": [
-                        [],
-                        []
-                      ]
+                      "userVariableType": "Real",
+                      "userVariableRep": {
+                        "tag": "PlainTensor",
+                        "contents": [
+                          [],
+                          []
+                        ]
+                      },
+                      "tag": "UserVariableInfo"
                     }
                   ]
                 ],

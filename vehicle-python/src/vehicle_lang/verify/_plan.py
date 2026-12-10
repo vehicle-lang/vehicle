@@ -214,12 +214,20 @@ class PartitionPlan:
 
 
 @dataclass(frozen=True)
+class UserVariableInfo:
+    # The representation of the variable, which records whether it was
+    # originally a record.
+    userVariableRep: TensorRepresentation[TensorShape]
+    # The name of the variable's type as it would be written in the
+    # specification, e.g. `Image` for a variable declared as `x : Image`.
+    userVariableType: str
+
+
+@dataclass(frozen=True)
 class QuerySetVariables:
     # The names of the variables, innermost first.
     vehicleVariableCtx: Tuple[str, ...]
-    # The user variables, each with its representation, which records whether
-    # the variable was originally a record.
-    userVariables: Tuple[Tuple[SliceVariable, TensorRepresentation[TensorShape]], ...]
+    userVariables: Tuple[Tuple[SliceVariable, UserVariableInfo], ...]
 
     def variable_name(self, variable: SliceVariable) -> str:
         """The name of the variable at the given level."""
