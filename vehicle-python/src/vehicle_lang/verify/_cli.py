@@ -30,8 +30,8 @@ from ._events import (
     QueryFinish,
     VerificationStart,
 )
-from ._plan import is_verification_cache, property_plan_size, read_property_plan
-from ._reconstruct import Witness, WitnessValue
+from ._plan import is_verification_cache
+from ._reconstruct import WitnessValue
 from ._solver import Solver, SolverTimedOut
 from ._verify import (
     SPECIFICATION_FILE_EXTENSION,
@@ -294,7 +294,7 @@ def _verify(folder: Path, solver: Solver, no_sat_print: bool) -> int:
         verification = Verification(folder, solver)
     except VehicleError as e:
         return _fatal(str(e))
-    reporter = TextReporter(folder, solver.name, no_sat_print)
+    reporter = TextReporter(solver.name, no_sat_print)
     finished = False
     try:
         for event in verification.events:
@@ -348,13 +348,11 @@ class TextReporter:
 
     def __init__(
         self,
-        cache: Path,
         solver_name: str,
         no_sat_print: bool = False,
         out: Optional[IO[str]] = None,
         err: Optional[IO[str]] = None,
     ) -> None:
-        self.cache = cache
         self.solver_name = solver_name
         self.no_sat_print = no_sat_print
         self.out = out or sys.stdout
@@ -371,10 +369,7 @@ class TextReporter:
         elif isinstance(event, MultiPropertyStart):
             self._counts = dict.fromkeys(["verified", "falsified", "unknown"], 0)
         elif isinstance(event, PropertyStart):
-            queries = None
-            if self._terminal:
-                plan = read_property_plan(self.cache, event.propertyAddress)
-                queries = property_plan_size(plan)
+            queries = event.totalQueries if self._terminal else None
             self._property = _PropertyProgress(event.propertyAddress, queries)
             self._show_progress()
         elif isinstance(event, QueryFinish):
@@ -395,8 +390,8 @@ class TextReporter:
             status = "verified" if event.verified else "falsified"
             self._result(status, self._evidence(progress, event))
             if event.witness and not self.no_sat_print:
-                for name, value in event.witness.items():
-                    self._write(f"      {name}: {_value_text(value)}\n")
+                for name, variable in event.witness.items():
+                    self._write(f"      {name}: {_value_text(variable.value)}\n")
         elif isinstance(event, MultiPropertyFinish):
             total = sum(self._counts.values())
             if total > 1:

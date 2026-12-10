@@ -63,9 +63,23 @@ RecordValue: TypeAlias = Dict[str, DenseTensor]
 # case, or a record.
 WitnessValue: TypeAlias = Union[DenseTensor, RecordValue]
 
-# The values of the user variables of a property, in the order in which the
-# variables are bound.
-Witness: TypeAlias = Dict[str, WitnessValue]
+
+@dataclass(frozen=True)
+class WitnessVariable:
+    """The value of a quantified variable in a witness, and its type."""
+
+    # The name of the variable's type as it would be written in the
+    # specification, e.g. `Image` for a variable declared as `x : Image`, where
+    # `type Image = Tensor Real [28, 28]`. The type of a variable without a
+    # type annotation is the type inferred for it, e.g. `Tensor Real [28, 28]`
+    # or `Real`, and the type of a record variable is the name of the record.
+    typeName: str
+    value: WitnessValue
+
+
+# The values of the user variables of a property, keyed by their names, in the
+# order in which the variables are bound.
+Witness: TypeAlias = Dict[str, WitnessVariable]
 
 
 @dataclass(eq=False)
@@ -383,12 +397,13 @@ def reconstruct_witness(
         _apply_step(assignment, step)
 
     witness: Witness = {}
-    for variable, representation in sorted(
+    for variable, user_variable in sorted(
         variables.userVariables, key=lambda pair: pair[0]
     ):
         if variable in assignment:
             name = variables.variable_name(variable)
-            witness[name] = _user_variable_value(
-                name, representation, assignment[variable]
+            value = _user_variable_value(
+                name, user_variable.userVariableRep, assignment[variable]
             )
+            witness[name] = WitnessVariable(user_variable.userVariableType, value)
     return witness

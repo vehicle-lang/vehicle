@@ -48,26 +48,34 @@
             [
               0,
               {
-                "tag": "PlainTensor",
-                "contents": [
-                  [],
-                  [
-                    2,
-                    3
+                "userVariableType": "Tensor Real [2, 3]",
+                "userVariableRep": {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    [
+                      2,
+                      3
+                    ]
                   ]
-                ]
+                },
+                "tag": "UserVariableInfo"
               }
             ],
             [
               9,
               {
-                "tag": "PlainTensor",
-                "contents": [
-                  [],
-                  [
-                    3
+                "userVariableType": "Tensor Real [3]",
+                "userVariableRep": {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    [
+                      3
+                    ]
                   ]
-                ]
+                },
+                "tag": "UserVariableInfo"
               }
             ]
           ],

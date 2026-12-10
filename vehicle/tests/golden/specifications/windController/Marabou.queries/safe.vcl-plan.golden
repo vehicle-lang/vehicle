@@ -26,13 +26,17 @@
             [
               0,
               {
-                "tag": "PlainTensor",
-                "contents": [
-                  [],
-                  [
-                    2
+                "userVariableType": "Tensor Real [2]",
+                "userVariableRep": {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    [
+                      2
+                    ]
                   ]
-                ]
+                },
+                "tag": "UserVariableInfo"
               }
             ]
           ],

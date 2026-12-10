@@ -12,6 +12,7 @@ import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Map.Ordered qualified as OMap
+import Data.Text (Text)
 import Prettyprinter (brackets)
 import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.EliminateRecords (RecordCtx)
@@ -146,8 +147,8 @@ data CachedNetworkApplication = CachedNetworkApplication
 type NetworkInputEqualities = Map NetworkInputTensorVariable (Thunk Builtin)
 
 data GlobalCtx = GlobalCtx
-  { -- | The user variables, along with their representation.
-    userTensorVariables :: !(Map UserSliceVariable (TensorRepresentation ())),
+  { -- | The user variables, along with their representation and type.
+    userTensorVariables :: !(Map UserSliceVariable UserVariableInfo),
     networkApplications :: !NetworkApplications,
     networkApplicationCache :: !(Map (NetworkName, NetworkArgKey) CachedNetworkApplication)
   }
@@ -164,14 +165,16 @@ addUserVarToGlobalContext ::
   (MonadLogger m, MonadTensorBoundContext m) =>
   UnforcedBinder Builtin ->
   TensorRepresentation () ->
+  -- | The name of the variable's type.
+  Text ->
   GlobalCtx ->
   m (UserTensorVariable, GlobalCtx)
-addUserVarToGlobalContext binder rep GlobalCtx {..} = do
+addUserVarToGlobalContext binder rep typeName GlobalCtx {..} = do
   let (name, p) = getNamedBinderInfo binder
   -- Create the unreduced and reduced versions of the user variables.
   tensorVar <- toSliceVar <$> addTensorBinderToContextPermenantly p name rep
   let userVar = coerce tensorVar
-  let newUserVars = Map.insert userVar rep userTensorVariables
+  let newUserVars = Map.insert userVar (UserVariableInfo rep typeName) userTensorVariables
   let newGlobalCtx =
         GlobalCtx
           { userTensorVariables = newUserVars,

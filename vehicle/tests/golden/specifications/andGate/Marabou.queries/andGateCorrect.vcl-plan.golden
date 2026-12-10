@@ -20,21 +20,29 @@
             [
               0,
               {
-                "tag": "PlainTensor",
-                "contents": [
-                  [],
-                  []
-                ]
+                "userVariableType": "Real",
+                "userVariableRep": {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    []
+                  ]
+                },
+                "tag": "UserVariableInfo"
               }
             ],
             [
               1,
               {
-                "tag": "PlainTensor",
-                "contents": [
-                  [],
-                  []
-                ]
+                "userVariableType": "Real",
+                "userVariableRep": {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    []
+                  ]
+                },
+                "tag": "UserVariableInfo"
               }
             ]
           ],

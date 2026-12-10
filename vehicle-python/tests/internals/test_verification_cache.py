@@ -229,9 +229,10 @@ def test_decode_golden_record_plan() -> None:
     assert isinstance(plan.value, Query)
     query_set: QuerySetPlan = plan.value.value
     variables = query_set.querySetVariables
-    [(variable, user_representation)] = variables.userVariables
+    [(variable, user_variable)] = variables.userVariables
     assert variables.variable_name(variable) == "x"
-    assert user_representation == record
+    assert user_variable.userVariableRep == record
+    assert user_variable.userVariableType == "Pair"
 
 
 def test_decode_golden_cache_index() -> None:
