@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Collection, Dict, List, Optional, Union
 
 import pytest
-
 from vehicle_lang import session
 from vehicle_lang.verify._address import (
     PropertyAddress,
