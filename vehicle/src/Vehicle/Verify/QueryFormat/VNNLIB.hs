@@ -6,7 +6,7 @@ import Data.Version (Version (..))
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Resource (NetworkType (..), modalityComponents)
 import Vehicle.Data.Bound (BoundedValue (..), Domain (..), LowerBound (..), UpperBound (..))
-import Vehicle.Data.Tensor (HasShape (..))
+import Vehicle.Data.Tensor (HasShape (..), TensorShape)
 import Vehicle.Verify.Core
 import Vehicle.Verify.QueryFormat.Core
 import Vehicle.Verify.QueryFormat.Interface
@@ -81,7 +81,7 @@ compileNetwork (name, info, apps) = do
 -- | Compiles the declarations for a network query. A multi-modal network
 -- has a declaration for each of its inputs and outputs, in the order in which
 -- the fields of the corresponding record are declared.
-compileNetworkApp :: Name -> NetworkType -> Int -> Doc a
+compileNetworkApp :: Name -> NetworkType TensorShape -> Int -> Doc a
 compileNetworkApp networkName networkType appIndex = do
   let equalToDoc
         | appIndex > 1 = "(equal-to" <+> compileNetworkName networkName 1 <> ")" <> line

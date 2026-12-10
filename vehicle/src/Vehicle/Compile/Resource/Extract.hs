@@ -1,0 +1,221 @@
+-- | Functions for extracting the structured types of resources (see
+-- `Vehicle.Compile.Resource`) from the types of their declarations.
+module Vehicle.Compile.Resource.Extract
+  ( getParameterType,
+    getDatasetType,
+    getNetworkType,
+    resourceTypingError,
+    summariseSize,
+    summariseDims,
+  )
+where
+
+import Control.Monad (filterM, unless)
+import Data.Proxy (Proxy (..))
+import Data.Set qualified as Set
+import Data.Text (Text, pack)
+import Data.Void (Void)
+import Vehicle.Compile.Normalise.Force (deepEval, forceThunk)
+import Vehicle.Compile.Normalise.TypedValue (TypeValue (..), toTypeValue)
+import Vehicle.Compile.Prelude
+import Vehicle.Compile.Print (prettyFriendlyEmptyCtx, prettyVerbose)
+import Vehicle.Compile.Resource
+import Vehicle.Data.Builtin.Standard (Builtin)
+import Vehicle.Data.Code.ForcedValue
+import Vehicle.Data.Code.Interface.Patterns
+import Vehicle.Data.Variable.Bound.Context.Name (MonadNameContext (..), runFreshNameBoundContextT)
+import Vehicle.Data.Variable.Free.Context
+  ( MonadFreeContext (..),
+    getInstantiatedRecordFields,
+    getRecordFields,
+    getTensorisableRecordFields,
+    isTensorRecord,
+  )
+
+type MonadExtract m =
+  ( MonadLogger m,
+    MonadFreeContext Builtin m
+  )
+
+resourceTypingError :: Doc Void -> ForcedType Builtin -> m b
+resourceTypingError doc invalidType =
+  developerError $
+    "Invalid"
+      <+> doc
+      <+> "type"
+      <+> squotes (prettyVerbose invalidType)
+      <+> "should have been caught during type-checking"
+
+--------------------------------------------------------------------------------
+-- Parameters
+
+getParameterType ::
+  (MonadExtract m) =>
+  UnforcedType Builtin ->
+  m (ParameterType (Thunk Builtin))
+getParameterType typ = do
+  forcedType <- runFreshNameBoundContextT $ forceThunk typ
+  case toTypeValue forcedType of
+    VTensorType tType _ -> do
+      forcedElementType <- runFreshNameBoundContextT $ forceThunk tType
+      case forcedElementType of
+        IBoolType -> return ParameterBoolType
+        IRatType -> return ParameterRealType
+        _ -> resourceTypingError "parameter" forcedType
+    VNatType {} -> return ParameterNatType
+    VIndexType size -> return $ ParameterIndexType size
+    _ -> resourceTypingError "parameter" forcedType
+
+--------------------------------------------------------------------------------
+-- Datasets
+
+getDatasetType ::
+  (MonadExtract m) =>
+  UnforcedType Builtin ->
+  m (DatasetType (Thunk Builtin) (Thunk Builtin))
+getDatasetType typ = do
+  forcedType <- runFreshNameBoundContextT $ forceThunk typ
+  case toTypeValue forcedType of
+    VListType tElem -> DatasetListType <$> getDatasetType tElem
+    VVectorType tElem dim -> DatasetVectorType <$> getDatasetType tElem <*> pure dim
+    VTensorType tElem dims -> DatasetTensorType <$> getDatasetElementType tElem <*> pure dims
+    VTypeFreeVar ident spine -> case spine of
+      _ : _ -> developerError "Parameterised dataset types not yet supported"
+      [] -> do
+        fieldDeclarations <- getRecordFields (Proxy @Builtin) ident
+        fieldTypes <- traverse (\(field, fieldType) -> (nameOf field,) <$> getDatasetType (Unforced emptyBoundEnv fieldType)) fieldDeclarations
+        return $ DatasetRecordType ident fieldTypes
+    _ -> DatasetElementType <$> getDatasetElementType (Forced forcedType)
+
+getDatasetElementType ::
+  (MonadExtract m) =>
+  UnforcedType Builtin ->
+  m (DatasetElementType (Thunk Builtin))
+getDatasetElementType tElem = do
+  forcedTElem <- runFreshNameBoundContextT $ forceThunk tElem
+  case forcedTElem of
+    IRatType -> return DatasetRealType
+    INatType -> return DatasetNatType
+    IIndexType size -> return $ DatasetIndexType size
+    _ -> resourceTypingError "dataset element" forcedTElem
+
+--------------------------------------------------------------------------------
+-- Networks
+
+-- | Decomposes the Pi types in a network type signature, checking that the
+-- binders are explicit and their types are equal. The provided function
+-- is used to calculate the shapes of the input and output tensors.
+getNetworkType ::
+  forall m dims.
+  (MonadExtract m, MonadNameContext m) =>
+  (InputOrOutput -> UnforcedDims Builtin -> m dims) ->
+  Type Builtin ->
+  m (NetworkType dims)
+getNetworkType tensorDimensions networkType = do
+  forcedType <- forceThunk $ Unforced emptyBoundEnv networkType
+  case forcedType of
+    VPi binder closure
+      | visibilityOf binder /= Explicit ->
+          resourceTypingError "network" forcedType
+      | otherwise -> do
+          inputType <- ioType Input (typeOf binder)
+          outputType <- addNameToContext binder $ ioType Output (extendClosureWithBound closure binder 0)
+          return $ NetworkType inputType outputType
+    _ -> developerError "Should have caught the fact that the network type is not a function during type-checking"
+  where
+    -- The type-checker guarantees that the input and output types of the network
+    -- are either a tensor, a `@tensor` record, or a record whose fields are
+    -- tensors or `@tensor` records. In the last case, the network is
+    -- multi-modal, with an input (or output) for each field of the record in
+    -- the order in which the fields are declared.
+    ioType :: InputOrOutput -> UnforcedType Builtin -> m (NetworkIOType dims)
+    ioType io tElem = do
+      forcedType <- forceThunk tElem
+      case toTypeValue forcedType of
+        VTypeFreeVar ident typeArgs -> do
+          isTensor <- isTensorRecord ident
+          if isTensor
+            then UniModal <$> tensorRepresentation io tElem
+            else do
+              fields <- getInstantiatedRecordFields ident typeArgs
+              MultiModal ident <$> traverse (\(name, typ) -> (name,) <$> tensorRepresentation io typ) fields
+        _ -> UniModal <$> tensorRepresentation io tElem
+
+    -- The representation of a tensor or a `@tensor` record.
+    tensorRepresentation :: InputOrOutput -> UnforcedType Builtin -> m (TensorRepresentation NetworkBaseType dims)
+    tensorRepresentation io tElem = do
+      forcedType <- forceThunk tElem
+      case toTypeValue forcedType of
+        VTensorType _ dims -> PlainTensor NetworkRatType <$> tensorDimensions io dims
+        VTypeFreeVar ident _spine -> do
+          isTensor <- isTensorRecord ident
+          unless isTensor $
+            resourceTypingError ("network" <+> pretty io <+> "tensor") forcedType
+          fields <- getTensorisableRecordFields ident
+          recFields <- traverse (\(name, typ) -> (name,) <$> tensorRepresentation io (Unforced emptyBoundEnv typ)) fields
+          return $ RecordTensor ident recFields
+        _ -> resourceTypingError ("network" <+> pretty io <+> "tensor") forcedType
+
+--------------------------------------------------------------------------------
+-- Summaries
+
+-- | Summarises the size of a dimension, which may depend on the value of
+-- parameters that are not known.
+summariseSize ::
+  (MonadExtract m) =>
+  Thunk Builtin ->
+  m SizeSummary
+summariseSize size = do
+  forcedSize <- runFreshNameBoundContextT $ forceThunk size
+  case forcedSize of
+    INatLiteral n -> return $ KnownSize n
+    _ -> uncurry OpaqueSize <$> summariseOpaque forcedSize
+
+-- | The printed form of a value that cannot be reduced any further, along with
+-- the names of the parameters that it depends on.
+summariseOpaque ::
+  (MonadExtract m) =>
+  ForcedValue Builtin ->
+  m (Text, [Name])
+summariseOpaque value = do
+  -- Fully evaluate the value so that any definitions that depend on
+  -- parameters are unfolded, and then find the parameters remaining.
+  expr <- runFreshNameBoundContextT $ deepEval (Forced value)
+  let text = pack $ show $ prettyFriendlyEmptyCtx expr
+  parameters <- filterM isParameter (Set.toList $ freeVarsIn expr)
+  return (text, fmap nameOf parameters)
+  where
+    isParameter ident = do
+      decl <- getDeclEntry (Proxy @Builtin) ident
+      return $ case decl of
+        DefAbstract _ _ ParameterDef {} _ -> True
+        _ -> False
+
+-- | Summarises the list of dimensions of a tensor, returning `Nothing` if
+-- the list cannot be reduced to a fixed number of dimensions.
+summariseTensorDims ::
+  (MonadExtract m) =>
+  Thunk Builtin ->
+  m (Maybe [SizeSummary])
+summariseTensorDims dims = do
+  forcedDims <- runFreshNameBoundContextT $ forceThunk dims
+  case forcedDims of
+    IDimNil -> return $ Just []
+    IDimCons d ds -> do
+      size <- summariseSize d
+      fmap (size :) <$> summariseTensorDims ds
+    _ -> return Nothing
+
+-- | Summarises the dimensions of a tensor, which may depend on the value of
+-- parameters that are not known.
+summariseDims ::
+  (MonadExtract m) =>
+  Thunk Builtin ->
+  m DimsSummary
+summariseDims dims = do
+  maybeSizes <- summariseTensorDims dims
+  case maybeSizes of
+    Just sizes -> return $ KnownDims sizes
+    Nothing -> do
+      forcedDims <- runFreshNameBoundContextT $ forceThunk dims
+      uncurry OpaqueDims <$> summariseOpaque forcedDims

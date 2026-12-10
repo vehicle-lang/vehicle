@@ -28,7 +28,7 @@ import Vehicle.Data.Bound.FourierMotzkinElimination (fourierMotzkinTensorBoundsE
 import Vehicle.Data.Code.BooleanExpr
 import Vehicle.Data.Code.LinearExpr (LinearExpr (..))
 import Vehicle.Data.MaybeTrivial (MaybeTrivial (..))
-import Vehicle.Data.Tensor (RatTensor, at, isTensorOfAll, mapTensor)
+import Vehicle.Data.Tensor (RatTensor, TensorShape, at, isTensorOfAll, mapTensor)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Bound.Context.Tensor.Class (MonadReadableTensorBoundContext, getCompleteNamedCtx, lookupParentTensorVariable)
 import Vehicle.Data.Variable.Bound.Level
@@ -85,7 +85,7 @@ data NetworkInputInfo = NetworkInputInfo
     -- the variable represents.
     inputFieldName :: Maybe Name,
     -- | The representation of the input.
-    inputRep :: TensorRepresentation NetworkBaseType
+    inputRep :: TensorRepresentation NetworkBaseType TensorShape
   }
 
 isNetworkTensorInputVar :: BoundsState -> SliceVariable -> Maybe NetworkInputTensorVariable
@@ -96,7 +96,7 @@ isNetworkTensorInputVar (_, _, networkNames) var = do
     else Nothing
 
 -- | The representation of the network input tensor variable.
-lookupInputRepresentation :: BoundsState -> NetworkInputTensorVariable -> TensorRepresentation NetworkBaseType
+lookupInputRepresentation :: BoundsState -> NetworkInputTensorVariable -> TensorRepresentation NetworkBaseType TensorShape
 lookupInputRepresentation (_, _, networkInputs) var = case Map.lookup var networkInputs of
   Just info -> inputRep info
   Nothing -> developerError "Unknown network input variable"
@@ -280,7 +280,7 @@ combineSliceBounds allSliceBounds =
 -- of the equality. If the equality is at a lower dimension than the bound then
 -- the bound is restricted to the part of the slice covered by the equality.
 propagateBound ::
-  (NetworkInputTensorVariable -> TensorRepresentation NetworkBaseType) ->
+  (NetworkInputTensorVariable -> TensorRepresentation NetworkBaseType TensorShape) ->
   Map NetworkInputTensorVariable [SliceEquality] ->
   (SliceLocation, SliceBounds RatTensor) ->
   [(SliceLocation, SliceBounds RatTensor)]
@@ -320,7 +320,7 @@ propagateBound lookupRep equalities (startLocation, startBounds) =
         TensorSlicePath ops1 = locationSlicePath location1
         TensorSlicePath ops2 = locationSlicePath location2
 
-    sliceRepAt :: SliceLocation -> TensorRepresentation NetworkBaseType
+    sliceRepAt :: SliceLocation -> TensorRepresentation NetworkBaseType TensorShape
     sliceRepAt l = sliceRepresentation (lookupRep (locationVariable l)) (locationSlicePath l)
 
 --------------------------------------------------------------------------------

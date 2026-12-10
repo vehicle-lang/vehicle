@@ -174,7 +174,7 @@ def _child_variables(
 ) -> Optional[List[NestedSliceVariable]]:
     """The variables for the immediate slices of a tensor variable, if any."""
     representation = variable.nestedTensorRep
-    children: List[TensorRepresentation]
+    children: List[TensorRepresentation[TensorShape]]
     if isinstance(representation, PlainTensor):
         if not representation.dimensions:
             return None
@@ -336,7 +336,7 @@ def _apply_step(assignment: _Assignment, step: CompilationStep) -> None:
 
 
 def _user_variable_value(
-    name: str, representation: TensorRepresentation, value: DenseTensor
+    name: str, representation: TensorRepresentation[TensorShape], value: DenseTensor
 ) -> WitnessValue:
     """
     Converts the value of a user variable back into the form that the variable

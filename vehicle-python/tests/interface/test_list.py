@@ -1,8 +1,31 @@
+import json
 from pathlib import Path
 
 import pytest
 import vehicle_lang as vcl
 from vehicle_lang import session
+from vehicle_lang._ast._decode import decode
+from vehicle_lang.list import (
+    DatasetElementType,
+    DatasetIndexType,
+    DatasetListType,
+    DatasetRecordType,
+    DatasetTensorType,
+    DatasetVectorType,
+    KnownDims,
+    KnownSize,
+    MultiModal,
+    NetworkType,
+    OpaqueDims,
+    OpaqueSize,
+    ParameterIndexType,
+    ParameterNatType,
+    PlainTensor,
+    RecordTensor,
+    SizeSummary,
+    SpecificationSummary,
+    UniModal,
+)
 from vehicle_lang.verify import PropertyAddress
 from vehicle_lang.verify._plan import multi_property_addresses, read_cache_index
 
@@ -51,3 +74,104 @@ def test_property_addresses_match_verification(tmp_path: Path) -> None:
     assert summary.addresses() == multi_property_addresses(tree)
     # The element `[1][0]` has its indices stored innermost first.
     assert summary.addresses()[1] == PropertyAddress("multiProperty", (0, 1))
+
+
+def test_resource_types() -> None:
+    """
+    Tests that the structured types of the resources are decoded, including
+    sizes that depend on parameters whose values are not provided.
+    """
+    spec = HASKELL_GOLDEN_TESTS_PATH / "features/list-resourceTypes/spec.vcl"
+    summary = vcl.list_entities(spec)
+    networks = {n.name: n.networkType for n in summary.networks}
+    datasets = {d.name: d.datasetType for d in summary.datasets}
+    parameters = {p.name: p.parameterType for p in summary.parameters}
+
+    # A multi-modal network whose dimensions depend on parameters.
+    f = networks["f"]
+    assert isinstance(f, NetworkType)
+    assert f.networkOutputType == UniModal(
+        PlainTensor((), KnownDims((OpaqueSize("numClasses", ("numClasses",)),)))
+    )
+    f_input = f.networkInputType
+    assert isinstance(f_input, MultiModal)
+    assert [name for name, _ in f_input.representations] == ["image", "meta"]
+    [(_, image), (_, meta)] = f_input.representations
+    assert image == PlainTensor(
+        (), KnownDims((OpaqueSize("inputSize", ("inputSize",)),))
+    )
+    assert isinstance(meta, RecordTensor)
+    assert meta.shape == (2,)
+
+    # A network whose input and output are `@tensor` records.
+    g = networks["g"]
+    assert isinstance(g.networkInputType, UniModal)
+    assert isinstance(g.networkInputType.representation, RecordTensor)
+    assert g.networkInputType.representation.shape == (2,)
+
+    # A network whose number of input dimensions depends on a parameter.
+    h_input = networks["h"].networkInputType
+    assert isinstance(h_input, UniModal)
+    assert isinstance(h_input.representation, PlainTensor)
+    assert isinstance(h_input.representation.dimensions, OpaqueDims)
+    assert h_input.representation.dimensions.parameters == ("flag",)
+    with pytest.raises(ValueError):
+        h_input.representation.shape
+
+    # Datasets.
+    pairs = datasets["pairs"]
+    assert isinstance(pairs, DatasetVectorType)
+    assert pairs.size == OpaqueSize("n", ("n",))
+    assert isinstance(pairs.elementType, DatasetRecordType)
+    assert [name for name, _ in pairs.elementType.fields] == ["a", "b"]
+
+    images = datasets["images"]
+    assert isinstance(images, DatasetTensorType)
+    assert images.dimensions == KnownDims(
+        (OpaqueSize("n", ("n",)), OpaqueSize("inputSize", ("inputSize",)))
+    )
+
+    assert datasets["labels"] == DatasetListType(
+        DatasetElementType(DatasetIndexType(OpaqueSize("numClasses", ("numClasses",))))
+    )
+
+    shifted = datasets["shifted"]
+    assert isinstance(shifted, DatasetVectorType)
+    assert shifted.size == OpaqueSize("inputSize + 1", ("inputSize",))
+
+    # Parameters.
+    assert parameters["inputSize"] == ParameterNatType()
+    assert parameters["label"] == ParameterIndexType(
+        OpaqueSize("numClasses", ("numClasses",))
+    )
+
+
+def test_resource_types_known_sizes() -> None:
+    """Tests that the sizes are known once the parameters are provided."""
+    spec = HASKELL_GOLDEN_TESTS_PATH / "features/list-resourceTypes/spec.vcl"
+    out = session.execute_command(
+        [
+            "list",
+            "--specification",
+            str(spec),
+            "--parameter",
+            "inputSize:3",
+            "--parameter",
+            "numClasses:2",
+            "--json",
+        ]
+    )
+    assert out is not None
+    summary = decode(SpecificationSummary, json.loads(out))
+    [f] = [n.networkType for n in summary.networks if n.name == "f"]
+    assert f.networkOutputType == UniModal(PlainTensor((), KnownDims((KnownSize(2),))))
+    assert isinstance(f.networkOutputType, UniModal)
+    assert f.networkOutputType.representation.shape == (2,)
+    # Provided parameters no longer appear among the dependencies of a size.
+    [shifted] = [d.datasetType for d in summary.datasets if d.name == "shifted"]
+    assert isinstance(shifted, DatasetVectorType)
+    assert shifted.size == OpaqueSize("3 + 1", ())
+    size: SizeSummary = KnownSize(3)
+    assert size.value == 3
+    with pytest.raises(ValueError):
+        OpaqueSize("n", ("n",)).value

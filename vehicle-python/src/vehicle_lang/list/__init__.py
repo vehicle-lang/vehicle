@@ -9,6 +9,37 @@ from vehicle_lang.verify import PropertyAddress
 from .. import session
 from .._ast._decode import decode
 from .._ast._nodes import Provenance
+from .._ast.common import (
+    DatasetElementType,
+    DatasetElementTypeBase,
+    DatasetIndexType,
+    DatasetListType,
+    DatasetNatType,
+    DatasetRealType,
+    DatasetRecordType,
+    DatasetTensorType,
+    DatasetType,
+    DatasetVectorType,
+    DimsSummary,
+    Identifier,
+    IOModality,
+    KnownDims,
+    KnownSize,
+    MultiModal,
+    NetworkType,
+    OpaqueDims,
+    OpaqueSize,
+    ParameterBoolType,
+    ParameterIndexType,
+    ParameterNatType,
+    ParameterRealType,
+    ParameterType,
+    PlainTensor,
+    RecordTensor,
+    SizeSummary,
+    TensorRepresentation,
+    UniModal,
+)
 from ..error import VehicleInternalError
 
 
@@ -24,6 +55,7 @@ class NetworkSummary:
     provenance: Provenance
     name: str
     typeText: str
+    networkType: NetworkType[DimsSummary]
 
 
 @dataclass(frozen=True)
@@ -31,6 +63,7 @@ class DatasetSummary:
     provenance: Provenance
     name: str
     typeText: str
+    datasetType: DatasetType
 
 
 @dataclass(frozen=True)
@@ -38,6 +71,7 @@ class ParameterSummary:
     provenance: Provenance
     name: str
     typeText: str
+    parameterType: ParameterType
     inferable: bool
 
 
@@ -101,4 +135,37 @@ __all__ = [
     "ParameterSummary",
     "PropertySummary",
     "list_entities",
+    # Sizes
+    "SizeSummary",
+    "KnownSize",
+    "OpaqueSize",
+    "DimsSummary",
+    "KnownDims",
+    "OpaqueDims",
+    # Networks
+    "Identifier",
+    "NetworkType",
+    "IOModality",
+    "UniModal",
+    "MultiModal",
+    "TensorRepresentation",
+    "PlainTensor",
+    "RecordTensor",
+    # Parameters
+    "ParameterType",
+    "ParameterBoolType",
+    "ParameterRealType",
+    "ParameterNatType",
+    "ParameterIndexType",
+    # Datasets
+    "DatasetType",
+    "DatasetVectorType",
+    "DatasetListType",
+    "DatasetTensorType",
+    "DatasetRecordType",
+    "DatasetElementType",
+    "DatasetElementTypeBase",
+    "DatasetRealType",
+    "DatasetNatType",
+    "DatasetIndexType",
 ]
