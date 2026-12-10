@@ -47,7 +47,7 @@ import Vehicle.Data.Code.BooleanExpr (IfTree, elimIfTree)
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.MaybeTrivial
-import Vehicle.Data.Tensor (shapeOf)
+import Vehicle.Data.Tensor (TensorShape, shapeOf)
 import Vehicle.Data.Variable.Bound.Context.Name (getNameContext, prettyFriendlyInCtx)
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Verify.Core
@@ -104,7 +104,7 @@ eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure domain) = do
 getUserVariableTypeName ::
   (MonadQueryStructure m) =>
   UnforcedBinder Builtin ->
-  TensorRepresentation () ->
+  TensorRepresentation () TensorShape ->
   m Text
 getUserVariableTypeName binder = \case
   RecordTensor ident _ -> return $ nameOf ident
@@ -360,7 +360,7 @@ createNetworkApplication name networkInfo arg = do
 mkNetworkInputEquality ::
   (MonadQueryStructure m) =>
   NetworkInputTensorVariable ->
-  TensorRepresentation NetworkBaseType ->
+  TensorRepresentation NetworkBaseType TensorShape ->
   Thunk Builtin ->
   m (Thunk Builtin)
 mkNetworkInputEquality inputVar rep value = do

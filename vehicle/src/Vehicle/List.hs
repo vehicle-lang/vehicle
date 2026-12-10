@@ -4,6 +4,7 @@ module Vehicle.List
   )
 where
 
+import Control.Monad (unless)
 import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.State (MonadState, execStateT, modify)
 import Data.Aeson (ToJSON (..), genericToJSON)
@@ -18,6 +19,8 @@ import Vehicle.Compile.Normalise.TypedValue (TypeValue (..), toTypeValue)
 import Vehicle.Compile.Prelude hiding (Dataset, Network, Parameter, datasets, name, networks, parameters)
 import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error (prettyCompileErrors)
+import Vehicle.Compile.Resource (DatasetType, DimsSummary, NetworkType, ParameterType, SizeSummary, traverseDatasetType)
+import Vehicle.Compile.Resource.Extract (getDatasetType, getNetworkType, getParameterType, summariseDims, summariseSize)
 import Vehicle.Data.Builtin.Standard (Builtin (..))
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Tensor (TensorShape)
@@ -56,8 +59,12 @@ list loggingSettings outputAsJSON ListOptions {..} = do
     let resources = Resources specification networkLocations datasetLocations parameterValues
     (expandedProg, _, _, _, _) <- expandResources resources typedProg
 
-    -- Search for entities
-    entities <- searchProg expandedProg
+    -- Search for entities. The declarations of the original program are used to
+    -- find the entities, as any provided or inferred resources are replaced by
+    -- ordinary definitions in the expanded program. The expanded declarations
+    -- are used to evaluate the types of entities so the sizes in them are known
+    -- wherever possible.
+    entities <- searchProg typedProg expandedProg
 
     -- Produce the output (at the moment only support JSON)
     programOutput $ prettyAsJSON entities
@@ -78,14 +85,16 @@ data SpecificationSummary = SpecificationSummary
 data NetworkSummary = NetworkSummary
   { provenance :: Provenance,
     name :: Text,
-    typeText :: Text
+    typeText :: Text,
+    networkType :: NetworkType DimsSummary
   }
   deriving stock (Generic)
 
 data DatasetSummary = DatasetSummary
   { provenance :: Provenance,
     name :: Text,
-    typeText :: Text
+    typeText :: Text,
+    datasetType :: DatasetType SizeSummary DimsSummary
   }
   deriving stock (Generic)
 
@@ -93,6 +102,7 @@ data ParameterSummary = ParameterSummary
   { provenance :: Provenance,
     name :: Text,
     typeText :: Text,
+    parameterType :: ParameterType SizeSummary,
     inferable :: Bool
   }
   deriving stock (Generic)
@@ -140,11 +150,15 @@ type MonadList m =
     MonadFreeContext Builtin m
   )
 
--- | Print all the listable entities in the program
-searchProg :: (MonadLogger m, MonadStdIO m) => Prog Builtin -> m SpecificationSummary
-searchProg (Main decls) = do
+-- | Print all the listable entities in the program, given the program before
+-- and after the expansion of resources.
+searchProg :: (MonadLogger m, MonadStdIO m) => Prog Builtin -> Prog Builtin -> m SpecificationSummary
+searchProg (Main decls) (Main expandedDecls) = do
   let initialSummary = SpecificationSummary mempty mempty mempty mempty mempty
-  summary <- runFreshFreeContextT (Proxy @Builtin) $ execStateT (searchDecls decls) initialSummary
+  unless (length decls == length expandedDecls) $
+    developerError "Expected the expansion of resources to preserve the number of declarations"
+  let declPairs = zip decls expandedDecls
+  summary <- runFreshFreeContextT (Proxy @Builtin) $ execStateT (searchDecls declPairs) initialSummary
   return $
     SpecificationSummary
       { types = reverse $ types summary,
@@ -154,12 +168,14 @@ searchProg (Main decls) = do
         properties = reverse $ properties summary
       }
 
-searchDecls :: (MonadList m) => [Decl Builtin] -> m ()
+-- | Searches each declaration of the original program, adding the
+-- corresponding expanded declaration to the context afterwards.
+searchDecls :: (MonadList m) => [(Decl Builtin, Decl Builtin)] -> m ()
 searchDecls = \case
   [] -> return ()
-  d : ds -> do
+  (d, expandedD) : ds -> do
     searchDecl d
-    addDeclEntryToContext d $ searchDecls ds
+    addDeclEntryToContext expandedD $ searchDecls ds
 
 searchDecl :: (MonadList m) => Decl Builtin -> m ()
 searchDecl decl = do
@@ -167,7 +183,7 @@ searchDecl decl = do
     DefAbstract p ident sort typ -> do
       let normType = Unforced emptyBoundEnv typ
       case sort of
-        NetworkDef -> addNetwork p ident normType
+        NetworkDef -> addNetwork p ident typ
         DatasetDef -> addDataset p ident normType
         ParameterDef s -> addParameter p ident normType s
         BuiltinDef -> return ()
@@ -187,33 +203,39 @@ addType p ident body = do
           }
   modify $ \s -> s {types = summary : types s}
 
-addNetwork :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
+addNetwork :: (MonadList m) => Provenance -> Identifier -> Type Builtin -> m ()
 addNetwork p ident typ = do
+  structuredType <- summariseNetworkType typ
   let summary =
         NetworkSummary
           { provenance = p,
             name = nameOf ident,
-            typeText = entityTypeText typ
+            typeText = entityTypeText (Unforced emptyBoundEnv typ),
+            networkType = structuredType
           }
   modify $ \s -> s {networks = summary : networks s}
 
 addDataset :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
 addDataset p ident typ = do
+  structuredType <- traverseDatasetType summariseSize summariseDims =<< getDatasetType typ
   let summary =
         DatasetSummary
           { provenance = p,
             name = nameOf ident,
-            typeText = entityTypeText typ
+            typeText = entityTypeText typ,
+            datasetType = structuredType
           }
   modify $ \s -> s {datasets = summary : datasets s}
 
 addParameter :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> ParameterSort -> m ()
 addParameter p ident typ sort = do
+  structuredType <- traverse summariseSize =<< getParameterType typ
   let summary =
         ParameterSummary
           { provenance = p,
             name = nameOf ident,
             typeText = entityTypeText typ,
+            parameterType = structuredType,
             inferable = isInferable sort
           }
   modify $ \s -> s {parameters = summary : parameters s}
@@ -260,6 +282,11 @@ searchPropertyDecl prov declType = do
             Nothing -> throwError $ UnsupportedTensorDimensions dimsValue
             Just dims -> return dims
         _ -> throwError $ UnreducableType typ
+
+-- | Calculates the structured type of a network.
+summariseNetworkType :: (MonadList m) => Type Builtin -> m (NetworkType DimsSummary)
+summariseNetworkType typ =
+  runFreshNameBoundContextT $ getNetworkType (const summariseDims) typ
 
 entityTypeText :: UnforcedType Builtin -> Text
 entityTypeText entityType = pack $ show $ prettyFriendlyEmptyCtx entityType

@@ -210,6 +210,45 @@
           7
         ]
       },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 5
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 5
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
       "name": "acasXu"
     }
   ],

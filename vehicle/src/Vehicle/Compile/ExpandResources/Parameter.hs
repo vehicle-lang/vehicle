@@ -1,6 +1,5 @@
 module Vehicle.Compile.ExpandResources.Parameter
   ( parseParameterValue,
-    getParameterType,
   )
 where
 
@@ -15,12 +14,12 @@ import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Resource (ParameterType (..))
+import Vehicle.Compile.Resource.Extract (getParameterType)
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Real (ExtendedRational (..))
 import Vehicle.Data.Variable.Bound.Context.Name (runFreshNameBoundContextT)
-import Vehicle.Data.Variable.Free.Context (MonadFreeContext)
 
 --------------------------------------------------------------------------------
 -- Parameter parsing
@@ -52,26 +51,6 @@ parseParameterValue decl parameterType providedValue = do
         _ -> do
           let gluedType = Glued parameterType (fromParameterType parameterSort)
           throwError [ParameterTypeVariableSizeIndex decl gluedType forcedSize]
-
-getParameterType ::
-  forall m.
-  (MonadFreeContext Builtin m, MonadBackend m) =>
-  UnforcedType Builtin ->
-  m (ParameterType (Thunk Builtin))
-getParameterType typ = do
-  forcedType <- runFreshNameBoundContextT $ forceThunk typ
-  case toTypeValue forcedType of
-    VTensorType tType _ -> do
-      forcedElementType <-
-        runFreshNameBoundContextT $
-          forceThunk tType
-      case forcedElementType of
-        IBoolType -> return ParameterBoolType
-        IRatType -> return ParameterRealType
-        _ -> resourceTypingError "parameter" forcedType
-    VNatType {} -> return ParameterNatType
-    VIndexType size -> return $ ParameterIndexType size
-    _ -> resourceTypingError "parameter" forcedType
 
 parseBool :: (MonadBackend m) => DeclProvenance -> String -> m (Thunk Builtin)
 parseBool decl value = case readMaybe value of

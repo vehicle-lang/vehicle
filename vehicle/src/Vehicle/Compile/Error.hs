@@ -169,7 +169,7 @@ data UnboundedNetworkInput = UnboundedNetworkInput
   { -- | The network being applied.
     unboundedNetworkName :: NetworkName,
     -- | The representation and value of each of the inputs of the network.
-    unboundedInput :: IOModality (TensorRepresentation NetworkBaseType, Thunk Builtin),
+    unboundedInput :: IOModality (TensorRepresentation NetworkBaseType TensorShape, Thunk Builtin),
     -- | If the network is multi-modal, the field of the input that is
     -- unbounded. The unbounded indices are relative to this field.
     unboundedInputField :: Maybe Name,

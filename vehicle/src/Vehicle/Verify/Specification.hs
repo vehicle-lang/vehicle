@@ -30,6 +30,7 @@ import Vehicle.Compile.Prelude (Name, Pretty (..), jsonOptions)
 import Vehicle.Compile.Resource (TensorRepresentation)
 import Vehicle.Data.Code.BooleanExpr
 import Vehicle.Data.MaybeTrivial
+import Vehicle.Data.Tensor (TensorShape)
 import Vehicle.Data.Variable.Bound.Context.Name.Core
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Resource (ResourcesIntegrityInfo)
@@ -166,7 +167,7 @@ instance ToJSON QuerySetPlan where
 data UserVariableInfo = UserVariableInfo
   { -- | The representation of the variable, e.g. whether it was originally a
     -- record.
-    userVariableRep :: !(TensorRepresentation ()),
+    userVariableRep :: !(TensorRepresentation () TensorShape),
     -- | The name of the variable's type as it would be written in the
     -- specification, e.g. `Image` for a variable declared as `x : Image`.
     userVariableType :: !Text

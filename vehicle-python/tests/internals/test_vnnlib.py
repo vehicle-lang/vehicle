@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 import pytest
-from vehicle_lang._ast.common import NetworkType, PlainTensor, UniModal
+from vehicle_lang._ast.common import NetworkType, PlainTensor, TensorShape, UniModal
 from vehicle_lang.verify._plan import MetaNetwork, NetworkContextInfo
 from vehicle_lang.verify._solver import (
     QueryResult,
@@ -46,7 +46,7 @@ QUERY = """\
 VARIABLES = ["f_X[0]", "f_X[1]", "f_Y"]
 
 
-def _network_type() -> NetworkType:
+def _network_type() -> NetworkType[TensorShape]:
     return NetworkType(UniModal(PlainTensor((), (2,))), UniModal(PlainTensor((), ())))
 
 

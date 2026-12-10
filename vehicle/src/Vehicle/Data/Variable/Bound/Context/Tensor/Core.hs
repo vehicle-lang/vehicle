@@ -95,7 +95,7 @@ appendNonTensorVariableToNestedCtx binder (NestedTensorVariableCtx ctx nameCtx i
 
 appendTensorVariableToNestedCtx ::
   GenericBinder () ->
-  TensorRepresentation () ->
+  TensorRepresentation () TensorShape ->
   NestedTensorVariableCtx ->
   NestedTensorVariableCtx
 appendTensorVariableToNestedCtx binder rep (NestedTensorVariableCtx ctx nameCtx index) = do

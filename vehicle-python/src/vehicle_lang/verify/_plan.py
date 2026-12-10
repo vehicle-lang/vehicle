@@ -40,6 +40,7 @@ from .._ast.common import (
     Query,
     RatTensor,
     TensorRepresentation,
+    TensorShape,
     boolean_expr_children,
 )
 from ..error import VehicleError
@@ -90,7 +91,7 @@ class NestedSliceVariable:
     `v + 4` (the elements of the first row), `v + 5` (its second row) etc.
     """
 
-    nestedTensorRep: TensorRepresentation
+    nestedTensorRep: TensorRepresentation[TensorShape]
     nestedStartingVariable: SliceVariable
 
 
@@ -179,7 +180,7 @@ class ReconstructTensorVariable(CompilationStep):
 @dataclass(frozen=True)
 class NetworkContextInfo:
     networkFilepath: str
-    networkType: NetworkType
+    networkType: NetworkType[TensorShape]
 
 
 # The networks used in a query, each with the number of times it is applied.
@@ -216,7 +217,7 @@ class PartitionPlan:
 class UserVariableInfo:
     # The representation of the variable, which records whether it was
     # originally a record.
-    userVariableRep: TensorRepresentation
+    userVariableRep: TensorRepresentation[TensorShape]
     # The name of the variable's type as it would be written in the
     # specification, e.g. `Image` for a variable declared as `x : Image`.
     userVariableType: str
