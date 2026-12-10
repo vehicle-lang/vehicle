@@ -111,6 +111,14 @@ The fields are matched with the inputs (or outputs) of the network in the order 
 
 * `QueryError` events now carry a structured `failure`, rather than only an error message.
 
+* Each variable in a `PropertyFinish` event's `witness` is now a `WitnessVariable` holding both its `value` and the name of its type as written in the specification, `typeName`, so type synonyms such as `Image` are preserved. A variable without a type annotation has the type inferred for it, e.g. `Tensor Real [28, 28]`. Verification plans compiled by earlier versions of Vehicle can no longer be read, and must be recompiled.
+
+* `PropertyStart` events now carry `totalQueries`, the number of queries in the property, so that progress through a property can be shown.
+
+* Added a `QuerySkipped` event, which is reported for each query that is not run because the result of its property was decided without it.
+
+* Every progress event now has a `timestamp`, the time at which it happened as given by `time.time()`, so that the time spent on a property or query can be measured from its start and finish events.
+
 * Problems that prevent verification from starting are raised as exceptions, including the new `SolverNotFoundError` if the solver cannot be found, and `SolverNotSupportedError` if it does not implement the VNN-LIB 2 solver interface.
 
 ### All ITP backends

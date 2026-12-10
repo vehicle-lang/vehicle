@@ -21,6 +21,7 @@ from ._events import PropertyFinish as PropertyFinish
 from ._events import PropertyStart as PropertyStart
 from ._events import QueryError as QueryError
 from ._events import QueryFinish as QueryFinish
+from ._events import QuerySkipped as QuerySkipped
 from ._events import QueryStart as QueryStart
 from ._events import VerificationFinish as VerificationFinish
 from ._events import VerificationStart as VerificationStart
@@ -31,6 +32,7 @@ from ._plan import VerificationCacheError as VerificationCacheError
 from ._reconstruct import RecordValue as RecordValue
 from ._reconstruct import Witness as Witness
 from ._reconstruct import WitnessValue as WitnessValue
+from ._reconstruct import WitnessVariable as WitnessVariable
 from ._solver import QueryFailure as QueryFailure
 from ._solver import QueryVariableAssignment as QueryVariableAssignment
 from ._solver import SolverAssignmentInvalid as SolverAssignmentInvalid
@@ -81,6 +83,10 @@ def verify_iter(
         - For every PropertyStart event, there is a corresponding PropertyFinish or QueryError event with the same property.
           A QueryError event means that the property could not be decided, and its `failure` says why.
         - For every QueryStart event, there is a corresponding QueryFinish or QueryError event with the same queryAddress.
+        - A PropertyStart event gives the number of queries in the property, `totalQueries`. If the property ends with a PropertyFinish event,
+          each of those queries has exactly one QueryStart event, if it was run, or QuerySkipped event, if its result was not needed, in between.
+          If it ends with a QueryError event, the queries that had not yet been run or skipped are not reported.
+        - Every event has a `timestamp`, the time at which it happened, as given by `time.time()`.
         - Higher-level property events (VerificationStart, MultiPropertyStart, PropertyStart) always start before lower-level property events, and finish after lower-level property events. For example, if a PropertyStart event for property P occurs between a MultiPropertyStart event for property P and its corresponding MultiPropertyFinish event, then the corresponding PropertyFinish event for property P also occurs between the same MultiPropertyStart and MultiPropertyFinish events.
     Other than that, the order is not guaranteed, and in particular, events from different properties may be interleaved in any order.
 

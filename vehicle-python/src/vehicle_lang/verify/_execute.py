@@ -15,6 +15,7 @@ from typing import (
     Callable,
     Collection,
     Generator,
+    Iterable,
     Iterator,
     Optional,
     Protocol,
@@ -40,6 +41,7 @@ from ._events import (
     PropertyStart,
     QueryError,
     QueryFinish,
+    QuerySkipped,
     QueryStart,
     VerificationFinish,
     VerificationStart,
@@ -54,6 +56,8 @@ from ._plan import (
     QuerySetPlan,
     QuerySetVariables,
     multi_property_addresses,
+    property_plan_size,
+    query_plans,
     read_cache_index,
     read_property_plan,
 )
@@ -139,7 +143,7 @@ def _verify_property(
     cache: Path, solver: QuerySolver, address: PropertyAddress
 ) -> Iterator[ProgressEvent]:
     plan = read_property_plan(cache, address)
-    yield PropertyStart(address)
+    yield PropertyStart(address, property_plan_size(plan))
     verified = False
     witness: Optional[Witness] = None
     try:
@@ -156,9 +160,10 @@ def _verify_property(
             if result.outcome.reconstruct_witness is not None:
                 witness = result.outcome.reconstruct_witness()
     except _PropertyErrored:
-        # The `QueryError` event takes the
-        # place of the `PropertyFinish` event, and the property is recorded
-        # as not verified.
+        # The `QueryError` event takes the place of the `PropertyFinish`
+        # event, and the property is recorded as not verified. The queries
+        # that were not run are not reported as skipped, as the property has
+        # already ended.
         _write_property_result(cache, address, False)
         return
     _write_property_result(cache, address, verified)
@@ -180,9 +185,11 @@ def _verify_boolean_expr(
         assert isinstance(expr, Disjunct)
         children = expr.disjuncts.unDisjunctAll
         stop_when = True
-    for child in children[:-1]:
+    for index, child in enumerate(children[:-1]):
         result = yield from _verify_boolean_expr(cache, solver, child)
         if result.value == stop_when:
+            for skipped in children[index + 1 :]:
+                yield from _skip_queries(query_plans(skipped))
             return result
     return (yield from _verify_boolean_expr(cache, solver, children[-1]))
 
@@ -197,6 +204,7 @@ def _verify_query_set(
         lambda partition: _verify_partition(
             cache, solver, query_set.querySetVariables, partition
         ),
+        lambda partition: partition.partitionQueries.unDisjunctAll,
     )
     return _QuerySetResult(query_set.negated, outcome)
 
@@ -213,6 +221,7 @@ def _verify_partition(
             lambda query: _verify_query(
                 cache, solver, variables, partition.partitionSteps, query
             ),
+            lambda query: (query,),
         )
     )
 
@@ -220,13 +229,25 @@ def _verify_partition(
 def _until_satisfiable(
     disjuncts: DisjunctAll[_A],
     verify: Callable[[_A], Generator[ProgressEvent, None, _QueryOutcome]],
+    queries: Callable[[_A], Iterable[QueryPlan]],
 ) -> Generator[ProgressEvent, None, _QueryOutcome]:
+    """
+    Verifies the disjuncts in turn until one is satisfiable, skipping the
+    queries of the rest.
+    """
     items = disjuncts.unDisjunctAll
-    for item in items[:-1]:
+    for index, item in enumerate(items[:-1]):
         result = yield from verify(item)
         if result.satisfiable:
+            for skipped in items[index + 1 :]:
+                yield from _skip_queries(queries(skipped))
             return result
     return (yield from verify(items[-1]))
+
+
+def _skip_queries(queries: Iterable[QueryPlan]) -> Iterator[ProgressEvent]:
+    for query in queries:
+        yield QuerySkipped(query.queryAddress)
 
 
 def _verify_query(

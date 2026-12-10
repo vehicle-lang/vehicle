@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Collection, Dict, List, Union
 
 import pytest
+
 from vehicle_lang._ast.common import (
     DenseTensor,
     Identifier,
@@ -21,6 +22,7 @@ from vehicle_lang.verify._plan import MetaNetwork, NestedSliceVariable
 from vehicle_lang.verify._reconstruct import (
     ReconstructionError,
     Witness,
+    WitnessVariable,
     _child_variables,
     _number_of_slice_variables,
 )
@@ -50,6 +52,10 @@ def _scalar(value: Union[int, Fraction]) -> DenseTensor:
     return DenseTensor((), (Fraction(value),))
 
 
+def _real(value: Union[int, Fraction]) -> WitnessVariable:
+    return WitnessVariable("Real", _scalar(value))
+
+
 def _property_witness(events: List[ProgressEvent], name: str) -> Witness:
     [finish] = [
         e
@@ -65,7 +71,7 @@ def test_counterexample(tmp_path: Path) -> None:
     cache = _compile(tmp_path, spec)
     solver = AssigningSolver({"f_X": Fraction(1, 2), "f_Y": 2})
     events = list(execute_verification(cache, solver))
-    witness: Witness = {"x": _scalar(Fraction(1, 2))}
+    witness: Witness = {"x": _real(Fraction(1, 2))}
     p1 = PropertyAddress("p", (1,))
     # The query of `p!1` is negated, so the witness is a counterexample.
     assert PropertyFinish(p1, False, witness) in events
@@ -117,7 +123,34 @@ p = exists (x : Tensor Real [2]) . (forall i . 0 <= x ! i <= 1) and f x ! 0 >= 0
     cache = _compile(tmp_path, spec)
     solver = AssigningSolver({"f_X[0]": Fraction(1, 4), "f_X[1]": 1, "f_Y[0]": 3})
     witness = _property_witness(list(execute_verification(cache, solver)), "p")
-    assert witness == {"x": DenseTensor((2,), (Fraction(1, 4), Fraction(1)))}
+    assert witness == {
+        "x": WitnessVariable(
+            "Tensor Real [2]", DenseTensor((2,), (Fraction(1, 4), Fraction(1)))
+        )
+    }
+
+
+def test_type_synonym(tmp_path: Path) -> None:
+    spec = """\
+type Input = Tensor Real [2]
+type Vec n = Tensor Real [n]
+
+@network
+f : Input -> Tensor Real [1]
+
+@property
+p : Bool
+p = exists (x : Input) . (forall i . 0 <= x ! i <= 1) and
+  (exists (y : Vec 1) . y ! 0 == x ! 1 and f [x ! 0, y ! 0] ! 0 >= 0)
+"""
+    cache = _compile(tmp_path, spec)
+    solver = AssigningSolver({"f_X[0]": Fraction(1, 4), "f_X[1]": 1, "f_Y[0]": 3})
+    witness = _property_witness(list(execute_verification(cache, solver)), "p")
+    # The types are as written in the specification.
+    assert {name: v.typeName for name, v in witness.items()} == {
+        "x": "Input",
+        "y": "Vec 1",
+    }
 
 
 def test_equality(tmp_path: Path) -> None:
@@ -132,7 +165,7 @@ p = exists x y . 0 <= x <= 1 and y == 2 * x + 1 and f [ y ] ! 0 >= 0
     cache = _compile(tmp_path, spec)
     solver = AssigningSolver({"f_X[0]": 2, "f_Y[0]": 0})
     witness = _property_witness(list(execute_verification(cache, solver)), "p")
-    assert witness == {"x": _scalar(Fraction(1, 2)), "y": _scalar(2)}
+    assert witness == {"x": _real(Fraction(1, 2)), "y": _real(2)}
 
 
 def test_fourier_motzkin(tmp_path: Path) -> None:
@@ -147,7 +180,7 @@ p = exists x y . x < 2 and y < 3 and x >= 1 and y >= 2 and f [x + y] ! 0 >= 0
     cache = _compile(tmp_path, spec)
     solver = AssigningSolver({"f_X[0]": 4, "f_Y[0]": 0})
     witness = _property_witness(list(execute_verification(cache, solver)), "p")
-    x, y = witness["x"], witness["y"]
+    x, y = witness["x"].value, witness["y"].value
     assert isinstance(x, DenseTensor) and isinstance(y, DenseTensor)
     [xv], [yv] = x.values, y.values
     assert 1 <= xv < 2 and 2 <= yv < 3 and xv + yv == 4
@@ -178,7 +211,9 @@ p = exists (x : Tensor Real [5]) .
         Fraction(23, 8),
         Fraction(5),
     )
-    assert witness == {"x": DenseTensor((5,), values)}
+    assert witness == {
+        "x": WitnessVariable("Tensor Real [5]", DenseTensor((5,), values))
+    }
 
 
 def test_record(tmp_path: Path) -> None:
@@ -201,7 +236,7 @@ p = forall x . { a = 0, b = 0 } <= x <= { a = 10, b = 10 } => (f x).a > x.a
         {"f_X[0]": 1, "f_X[1]": 2, "f_Y[0]": 0, "f_Y[1]": Fraction(1, 3)}
     )
     witness = _property_witness(list(execute_verification(cache, solver)), "p")
-    assert witness == {"x": {"a": _scalar(1), "b": _scalar(2)}}
+    assert witness == {"x": WitnessVariable("Pair", {"a": _scalar(1), "b": _scalar(2)})}
 
 
 def test_slice_variables() -> None:

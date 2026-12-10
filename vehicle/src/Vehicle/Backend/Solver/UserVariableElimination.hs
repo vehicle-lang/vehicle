@@ -20,6 +20,7 @@ import Data.List.NonEmpty (NonEmpty)
 import Data.Map qualified as Map
 import Data.Map.Ordered qualified as OMap
 import Data.Set (Set)
+import Data.Text (Text)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Backend.Solver.UserVariableElimination.EliminateExists (eliminateQuantifiedVariable)
 import Vehicle.Backend.Solver.UserVariableElimination.LinearExpr (LinearityError (..), compileLinearAssertion)
@@ -73,8 +74,9 @@ eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure domain) = do
     -- Update the global context, remembering whether the variable was
     -- originally a record so that it can be described as such.
     let userVarRep = getQuantifiedVariableRepresentation domain userVarShape
+    userVarType <- getUserVariableTypeName binder userVarRep
     globalCtx <- get
-    (userVar, newGlobalCtx) <- addUserVarToGlobalContext binder userVarRep globalCtx
+    (userVar, newGlobalCtx) <- addUserVarToGlobalContext binder userVarRep userVarType globalCtx
     put newGlobalCtx
 
     -- Normalise the expression
@@ -93,6 +95,20 @@ eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure domain) = do
 
     -- Solve for the user variable
     eliminateQuantifiedVariable finalPartitions userVar
+
+-- | The name of the type of a user variable, as it would be written in the
+-- specification. Type synonyms, e.g. `Image`, are preserved, as the type of
+-- the binder has not yet been normalised. The type of a record variable has
+-- already been replaced by its tensor representation, so the name of the
+-- record is used instead.
+getUserVariableTypeName ::
+  (MonadQueryStructure m) =>
+  UnforcedBinder Builtin ->
+  TensorRepresentation () ->
+  m Text
+getUserVariableTypeName binder = \case
+  RecordTensor ident _ -> return $ nameOf ident
+  PlainTensor {} -> layoutAsText <$> prettyFriendlyInCtx (typeOf binder)
 
 eliminateExistless ::
   (MonadQueryStructure m) =>

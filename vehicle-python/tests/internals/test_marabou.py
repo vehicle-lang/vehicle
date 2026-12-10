@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
+
 from vehicle_lang._ast.common import DenseTensor
 from vehicle_lang.verify import (
     MultiPropertyFinish,
@@ -23,10 +24,12 @@ from vehicle_lang.verify import (
     PropertyStart,
     QueryAddress,
     QueryFinish,
+    QuerySkipped,
     QueryStart,
     VerificationFinish,
     VerificationStart,
     Witness,
+    WitnessVariable,
     verify,
 )
 from vehicle_lang.verify._marabou import (
@@ -254,17 +257,20 @@ def test_verify_specification(marabou: FakeMarabou, tmp_path: Path) -> None:
         )
     p0 = PropertyAddress("p", (0,))
     p1 = PropertyAddress("p", (1,))
-    witness: Witness = {"x": DenseTensor((), (Fraction(1, 2),))}
+    witness: Witness = {
+        "x": WitnessVariable("Real", DenseTensor((), (Fraction(1, 2),)))
+    }
     assert events == [
         VerificationStart(),
         MultiPropertyStart("p"),
-        PropertyStart(p0),
+        PropertyStart(p0, 2),
         QueryStart(QueryAddress(1, p0)),
         QueryFinish(
             QueryAddress(1, p0), True, {"x0": Fraction(1, 2), "y0": Fraction(1, 4)}
         ),
+        QuerySkipped(QueryAddress(2, p0)),
         PropertyFinish(p0, True, witness),
-        PropertyStart(p1),
+        PropertyStart(p1, 1),
         QueryStart(QueryAddress(1, p1)),
         QueryFinish(QueryAddress(1, p1), False),
         PropertyFinish(p1, True),

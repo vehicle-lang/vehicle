@@ -4,10 +4,12 @@ solver that answers each query as it is told to.
 """
 
 import shutil
+import time
 from pathlib import Path
 from typing import Collection, Dict, List, Optional, Union
 
 import pytest
+
 from vehicle_lang import session
 from vehicle_lang.verify._address import (
     PropertyAddress,
@@ -22,6 +24,7 @@ from vehicle_lang.verify._events import (
     PropertyStart,
     QueryError,
     QueryFinish,
+    QuerySkipped,
     QueryStart,
     VerificationFinish,
     VerificationStart,
@@ -58,8 +61,13 @@ c = (forall x . 0 < x < 1 => f x <= 1) and (exists x . 0 < x < 1 and f x >= 3)
 class FakeSolver:
     """Answers each query by looking up the name of its file."""
 
-    def __init__(self, answers: Dict[str, Union[QueryResult, QueryFailure]]) -> None:
+    def __init__(
+        self,
+        answers: Dict[str, Union[QueryResult, QueryFailure]],
+        delay: float = 0,
+    ) -> None:
         self.answers = answers
+        self.delay = delay
         self.queries: List[str] = []
 
     def verify(
@@ -72,6 +80,7 @@ class FakeSolver:
         assert [name for name, _, _ in meta_network] == ["f"]
         assert set(variables) == {"f_X", "f_Y"}
         self.queries.append(query_file.name)
+        time.sleep(self.delay)
         answer = self.answers[query_file.name]
         if isinstance(answer, QueryFailure):
             raise answer
@@ -114,6 +123,10 @@ def _check_event_order(events: List[ProgressEvent]) -> None:
     multi_property: Optional[str] = None
     property: Optional[PropertyAddress] = None
     query: Optional[QueryAddress] = None
+    # The number of queries of the current property not yet run or skipped.
+    remaining = 0
+    for previous, event in zip(events, events[1:]):
+        assert previous.timestamp <= event.timestamp
     for event in events[1:-1]:
         if isinstance(event, MultiPropertyStart):
             assert multi_property is None
@@ -125,12 +138,19 @@ def _check_event_order(events: List[ProgressEvent]) -> None:
             assert multi_property == event.propertyAddress.propertyName
             assert property is None
             property = event.propertyAddress
+            remaining = event.totalQueries
         elif isinstance(event, PropertyFinish):
             assert query is None and event.propertyAddress == property
+            # Every query was either run or skipped.
+            assert remaining == 0
             property = None
         elif isinstance(event, QueryStart):
             assert query is None and event.queryAddress.property == property
             query = event.queryAddress
+            remaining -= 1
+        elif isinstance(event, QuerySkipped):
+            assert query is None and event.queryAddress.property == property
+            remaining -= 1
         elif isinstance(event, QueryFinish):
             assert event.queryAddress == query
             query = None
@@ -159,11 +179,12 @@ def test_events(tmp_path: Path) -> None:
     assert _run(cache, solver) == [
         VerificationStart(),
         MultiPropertyStart("p"),
-        PropertyStart(P0),
+        PropertyStart(P0, 2),
         QueryStart(QueryAddress(1, P0)),
         QueryFinish(QueryAddress(1, P0), True),
+        QuerySkipped(QueryAddress(2, P0)),
         PropertyFinish(P0, True),
-        PropertyStart(P1),
+        PropertyStart(P1, 1),
         QueryStart(QueryAddress(1, P1)),
         QueryFinish(QueryAddress(1, P1), False),
         PropertyFinish(P1, True),
@@ -213,7 +234,7 @@ def test_trivial_property(tmp_path: Path) -> None:
     solver = FakeSolver({"c-query1.txt": UNSAT, "c-query2.txt": SAT})
     events = _run(cache, solver)
     t = PropertyAddress("t", ())
-    start = events.index(PropertyStart(t))
+    start = events.index(PropertyStart(t, 0))
     assert events[start + 1] == PropertyFinish(t, True)
     assert _result(cache, t) == "True"
 
@@ -234,6 +255,11 @@ def test_conjunction(
     solver = FakeSolver({"c-query1.txt": answers[0], "c-query2.txt": answers[1]})
     events = _run(cache, solver)
     assert solver.queries == queries
+    skipped = [e.queryAddress for e in events if isinstance(e, QuerySkipped)]
+    # The queries that were not run were skipped.
+    expected = [QueryAddress(2, C)] if len(queries) == 1 else []
+    assert skipped == expected
+    assert PropertyStart(C, 2) in events
     assert PropertyFinish(C, verified) in events
     assert _result(cache, C) == str(verified)
 
@@ -249,13 +275,35 @@ def test_query_failure(tmp_path: Path) -> None:
     )
     # The error takes the place of the property's `PropertyFinish` event, and
     # the remaining properties are still verified.
-    assert events[2:5] == [PropertyStart(P0), QueryStart(QueryAddress(1, P0)), error]
+    assert events[2:5] == [
+        PropertyStart(P0, 2),
+        QueryStart(QueryAddress(1, P0)),
+        error,
+    ]
+    # The remaining query of the property is not reported as skipped.
+    assert not any(isinstance(e, QuerySkipped) for e in events)
     assert not any(
         isinstance(e, PropertyFinish) and e.propertyAddress == P0 for e in events
     )
     assert PropertyFinish(P1, True) in events
     assert solver.queries == ["p-0-query1.txt", "p-1-query1.txt"]
     assert _result(cache, P0) == "False"
+
+
+def test_timestamps(tmp_path: Path) -> None:
+    cache = _compile(tmp_path, MULTIPROPERTY_SPEC)
+    delay = 0.1
+    solver = FakeSolver({"p-0-query1.txt": SAT, "p-1-query1.txt": UNSAT}, delay)
+    before = time.time()
+    events = _run(cache, solver)
+    after = time.time()
+    assert all(before <= e.timestamp <= after for e in events)
+    # The time the solver spent on a query is between its start and finish.
+    starts = {e.queryAddress: e.timestamp for e in events if isinstance(e, QueryStart)}
+    finishes = [e for e in events if isinstance(e, QueryFinish)]
+    assert len(finishes) == 2
+    for finish in finishes:
+        assert finish.timestamp - starts[finish.queryAddress] >= delay
 
 
 def test_resources_checked_before_verification(tmp_path: Path) -> None:

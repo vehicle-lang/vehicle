@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
+
 from vehicle_lang import session
 from vehicle_lang._ast.common import DenseTensor
 from vehicle_lang.error import VehicleUserError
@@ -28,6 +29,7 @@ from vehicle_lang.verify import (
     QueryAddress,
     QueryError,
     QueryFinish,
+    QuerySkipped,
     QueryStart,
     SolverFailed,
     SolverNotFoundError,
@@ -36,6 +38,7 @@ from vehicle_lang.verify import (
     VerificationFinish,
     VerificationStart,
     Witness,
+    WitnessVariable,
     verify,
     verify_async,
     verify_iter,
@@ -62,18 +65,20 @@ RULES: List[Dict[str, Any]] = [
     {"match": "*", "result": "unsat"},
 ]
 
-WITNESS: Witness = {"x": DenseTensor((), (Fraction(1, 2),))}
+WITNESS: Witness = {"x": WitnessVariable("Real", DenseTensor((), (Fraction(1, 2),)))}
 
 EVENTS: List[ProgressEvent] = [
     VerificationStart(),
     MultiPropertyStart("p"),
-    PropertyStart(P0),
+    PropertyStart(P0, 2),
     QueryStart(QueryAddress(1, P0)),
     QueryFinish(
         QueryAddress(1, P0), True, {"f_X": Fraction(1, 2), "f_Y": Fraction(1, 4)}
     ),
+    # The second query of `p!0` is not needed.
+    QuerySkipped(QueryAddress(2, P0)),
     PropertyFinish(P0, True, WITNESS),
-    PropertyStart(P1),
+    PropertyStart(P1, 1),
     QueryStart(QueryAddress(1, P1)),
     QueryFinish(QueryAddress(1, P1), False),
     PropertyFinish(P1, True),
