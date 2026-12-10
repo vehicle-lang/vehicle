@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 import pytest
-
 from vehicle_lang._ast.common import NetworkType, PlainTensor, TensorShape, UniModal
 from vehicle_lang.verify._plan import MetaNetwork, NetworkContextInfo
 from vehicle_lang.verify._solver import (
