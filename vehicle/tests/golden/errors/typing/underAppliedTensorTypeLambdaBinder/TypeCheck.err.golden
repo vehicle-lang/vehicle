@@ -1,0 +1,9 @@
+Error in file 'underAppliedTensorTypeLambdaBinder.vcl' at Line 2, Columns 14-20: 'Tensor Bool' does not have the expected type.
+  Expected: Type
+  Actual:   (@0 List Nat) -> {{ IsTensorType Bool _ }} -> Type
+Error in file 'underAppliedTensorTypeLambdaBinder.vcl' at Line 2, Columns 33-34: 'y' does not have the expected type.
+  Expected: Tensor Bool
+  Actual:   Bool
+Error in file 'underAppliedTensorTypeLambdaBinder.vcl' at Line 2, Columns 8-9: '(\(x : Tensor Bool) -> x) y' does not have the expected type.
+  Expected: Bool
+  Actual:   Tensor Bool

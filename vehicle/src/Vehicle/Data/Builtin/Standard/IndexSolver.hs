@@ -40,7 +40,7 @@ solveIndexConstraint constraint = do
     IndexFailed err ->
       -- Record the failure and discard the constraint, rather than halting,
       -- so that other independent errors in the declaration can be found.
-      recordFailedConstraint err (mapObject InstanceConstraint constraint)
+      recordTypingError err
 
 -- | The outcome of an attempt to solve an index constraint.
 data IndexProgress

@@ -39,8 +39,7 @@ solveApplicationConstraint (WithContext InferArgs {..} ctx) = do
       let newConstraint = InferArgs {argInsertionProblem = blockedProblem, ..}
       let finalConstraint = WithContext newConstraint (blockCtxOn blockingMetas ctx)
       addApplicationConstraint finalConstraint
-    ArgInsertionFailed failedProblem err -> do
+    ArgInsertionFailed _ err ->
       -- Record the failure and discard the constraint, rather than halting,
       -- so that other independent errors in the declaration can be found.
-      let failedConstraint = InferArgs {argInsertionProblem = failedProblem, ..}
-      recordFailedConstraint err (WithContext (ApplicationConstraint failedConstraint) ctx)
+      recordTypingError err

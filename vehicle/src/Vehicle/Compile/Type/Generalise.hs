@@ -43,29 +43,22 @@ generaliseOverUnsolvedMetasAndConstraints ::
   (MonadGeneralise builtin m) =>
   Decl builtin ->
   m (Decl builtin)
-generaliseOverUnsolvedMetasAndConstraints decl = do
-  -- If a constraint has already failed then the declaration will be rejected
-  -- anyway. Generalising would solve the metas affected by the failure in terms
-  -- of the new binders, leaving any remaining constraints that mention them
-  -- referring to variables that are not in their context and so unprintable.
-  failedConstraints <- getFailedConstraints @builtin
-  if not (null failedConstraints)
-    then return decl
-    else logCompilerSection2 MaxDetail "generalisation over unsolved metas and constraints" $ do
-      let proxy = Proxy @builtin
-      -- Check unification and application constraints solved
-      checkAllConstraintsSolved proxy getActiveUnificationConstraints UnificationConstraint
-      checkAllConstraintsSolved proxy getActiveApplicationConstraints ApplicationConstraint
+generaliseOverUnsolvedMetasAndConstraints decl =
+  logCompilerSection2 MaxDetail "generalisation over unsolved metas and constraints" $ do
+    let proxy = Proxy @builtin
+    -- Check unification and application constraints solved
+    checkAllConstraintsSolved getActiveUnificationConstraints UnificationConstraint
+    checkAllConstraintsSolved getActiveApplicationConstraints ApplicationConstraint
 
-      -- Remaining constraints and metas to be generalised can have no dependencies on
-      -- the variables inside the term to remove them.
-      dependencyFreeDecl <- removeAllDependencies decl
+    -- Remaining constraints and metas to be generalised can have no dependencies on
+    -- the variables inside the term to remove them.
+    dependencyFreeDecl <- removeAllDependencies decl
 
-      -- Generalise over the unsolved metas
-      generalisedDecl <- generaliseOverUnsolvedMetas dependencyFreeDecl
+    -- Generalise over the unsolved metas
+    generalisedDecl <- generaliseOverUnsolvedMetas dependencyFreeDecl
 
-      logUnsolvedUnknowns proxy
-      return generalisedDecl
+    logUnsolvedUnknowns proxy
+    return generalisedDecl
 
 --------------------------------------------------------------------------------
 -- Context removal
