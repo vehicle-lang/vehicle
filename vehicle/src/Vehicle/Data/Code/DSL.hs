@@ -165,7 +165,7 @@ forAllDims :: (BuiltinHasStandardTypes builtin) => (DSLExpr builtin -> DSLExpr b
 forAllDims = forAllIrrelevant "ds" tDims
 
 lamType :: (DSLExpr builtin -> DSLExpr builtin) -> DSLExpr builtin
-lamType = lam "t" Explicit Irrelevant type0
+lamType = lam "t" (Implicit False) Irrelevant type0
 
 lamDim :: (BuiltinHasStandardTypes builtin) => (DSLExpr builtin -> DSLExpr builtin) -> DSLExpr builtin
 lamDim = lam "d" (Implicit False) Irrelevant tDim

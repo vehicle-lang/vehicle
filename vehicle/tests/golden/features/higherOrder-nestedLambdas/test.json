@@ -1,0 +1,25 @@
+[
+  {
+    "name": "TypeCheck",
+    "run": "vehicle typecheck -s spec.vcl",
+    "needs": ["spec.vcl"]
+  },
+  {
+    "name": "Rocq",
+    "run": "vehicle compile itp -s spec.vcl -t Rocq -o Rocq.v --network net:fake.onnx",
+    "needs": ["spec.vcl", "fake.onnx"],
+    "produces": ["Rocq.v"]
+  },
+  {
+    "name": "Isabelle",
+    "run": "vehicle compile itp -s spec.vcl -t Isabelle -o Isabelle.thy --network net:fake.onnx",
+    "needs": ["spec.vcl", "fake.onnx"],
+    "produces": ["Isabelle.thy"]
+  },
+  {
+    "name": "DL2Loss",
+    "run": "vehicle compile loss -s spec.vcl -l DL2Loss -o DL2Loss.vcl",
+    "needs": ["spec.vcl"],
+    "produces": ["DL2Loss.vcl"]
+  }
+]
