@@ -9,16 +9,26 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import pytest
+
 from vehicle_lang import session
 from vehicle_lang.__main__ import find_command
 from vehicle_lang.verify._cli import main
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH
 from ..conftest import TestSolver
-from .test_verify import NETWORK, RULES, SLOW_RULES, SPEC, _running_solvers
+from .test_verify import (
+    NETWORK,
+    RULES,
+    SLOW_RULES,
+    SPEC,
+    _running_solvers,
+    _running_workers,
+    _slow_spec,
+    _wait_until_compiling,
+)
 
 ################################################################################
 # Finding the command
@@ -220,12 +230,15 @@ def test_invalid_arguments(capsys: pytest.CaptureFixture[str]) -> None:
 # Running Vehicle
 
 
-def _vehicle(*args: str) -> "subprocess.Popen[str]":
+def _vehicle(
+    *args: str, env: Optional[Dict[str, str]] = None
+) -> "subprocess.Popen[str]":
     return subprocess.Popen(
         [sys.executable, "-m", "vehicle_lang", *args],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        env=env,
     )
 
 
@@ -261,3 +274,57 @@ def test_interrupt(test_solver: TestSolver) -> None:
     _, err = process.communicate(timeout=10)
     assert process.returncode == 130, err
     assert _running_solvers() == []
+
+
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="Finds the worker's process in /proc"
+)  # type: ignore[untyped-decorator]
+def test_interrupt_during_compilation(test_solver: TestSolver, tmp_path: Path) -> None:
+    # The temporary folder for the queries is made in `temporary`.
+    temporary = tmp_path / "temporary"
+    temporary.mkdir()
+    spec = _slow_spec(tmp_path)
+    process = _vehicle(
+        "verify",
+        "-s",
+        str(spec),
+        "-v",
+        test_solver.executable,
+        "-n",
+        f"f:{NETWORK}",
+        env={**os.environ, "TMPDIR": str(temporary)},
+    )
+    _wait_until_compiling(temporary)
+    # As by Ctrl+C.
+    os.kill(process.pid, signal.SIGINT)
+    _, err = process.communicate(timeout=10)
+    assert process.returncode == 130, err
+    # Only Vehicle's file locks, which are shared with other runs, are left.
+    assert [p.name for p in temporary.iterdir()] == ["vehicle-locks"]
+    assert _running_workers() == []
+
+
+def test_compile_error_reported(
+    test_solver: TestSolver, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    spec = HASKELL_GOLDEN_TESTS_PATH / "errors/linearity/quadraticInput/spec.vcl"
+    logs = tmp_path / "logs.txt"
+    exit_code, out, err = _run(
+        capsys,
+        [
+            "-s",
+            str(spec),
+            "-v",
+            test_solver.executable,
+            "-n",
+            f"f:{NETWORK}",
+            "--logging=MinDetail",
+            f"--redirect-logs={logs}",
+        ],
+    )
+    assert exit_code == 1
+    assert out == ""
+    assert "non-linear" in err
+    # The logs are written to the file given, rather than shown.
+    assert logs.read_text() != ""
+    assert logs.read_text() not in err

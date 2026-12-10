@@ -1,11 +1,14 @@
 """
-Runs the solver in a separate worker process, so that verification can be
-cancelled at any time.
+Compiles the specification and runs the solver in a separate worker process,
+so that verification can be cancelled at any time.
 
-`vnnlib.solver.Solver.verify` cannot be interrupted: it returns only once the
-solver exits. Each verification run therefore starts a worker process, in a
-new process group, that runs the solver for each query in turn. Cancelling
-verification kills the whole process group, which includes the solver.
+Neither can be interrupted in this process: compiling is a call into the
+Haskell runtime that returns only once compilation finishes, and
+`vnnlib.solver.Solver.verify` returns only once the solver exits. Each
+verification run therefore starts a worker process, in a new process group,
+that compiles the specification and then runs the solver for each query in
+turn. Cancelling verification kills the whole process group, which includes
+the solver.
 
 The worker reads requests from its standard input and writes the responses to
 its standard output, using `pickle`. It is started by `SolverProcess`.
@@ -16,13 +19,16 @@ import pickle
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 from dataclasses import dataclass, fields
 from pathlib import Path
 from types import TracebackType
-from typing import IO, Any, Collection, Dict, Optional, Tuple, Type
+from typing import IO, Any, Collection, Dict, Optional, Sequence, Tuple, Type
 
-from ..error import VehicleError
+from .. import session
+from ..error import VehicleError, VehicleInternalError
+from ..session._functions import CommandOutput
 from ._plan import MetaNetwork
 from ._solver import (
     QueryFailure,
@@ -57,7 +63,15 @@ class _Request:
     variables: Tuple[str, ...]
 
 
-# Either `("result", QueryResult)` or `("failure", name, fields)`.
+@dataclass(frozen=True)
+class _CompileRequest:
+    """Runs Vehicle with the arguments, capturing its output."""
+
+    args: Tuple[str, ...]
+
+
+# Either `("result", QueryResult)` or `("failure", name, fields)` for a
+# `_Request`, or `("output", CommandOutput)` for a `_CompileRequest`.
 _Response = Tuple[Any, ...]
 
 
@@ -82,7 +96,9 @@ class VerificationCancelled(VehicleError):
 # The worker process
 
 
-def _handle(request: _Request) -> _Response:
+def _handle(request: Any) -> _Response:
+    if isinstance(request, _CompileRequest):
+        return ("output", session.check_output(request.args))
     try:
         result = request.solver.verify(
             request.query_file, request.meta_network, request.variables
@@ -124,28 +140,46 @@ def main() -> None:
 # different version.
 _SYS_PATH = "VEHICLE_WORKER_SYS_PATH"
 
+# The environment variable in which the worker is given the folder in which to
+# make its temporary files, e.g. the logs of compiling. The folder is removed
+# by the process that starts the worker once the worker has stopped, so that
+# they are removed even if the worker is killed. It is used only by Python, as
+# Vehicle keeps its file locks in the system's temporary folder, where they are
+# shared with other processes.
+_TEMPORARY = "VEHICLE_WORKER_TEMPORARY"
+
 # The program run by the worker process.
 _BOOTSTRAP = f"""\
-import os, sys
+import os, sys, tempfile
 sys.path[:] = os.environ.pop({_SYS_PATH!r}).split(os.pathsep)
+tempfile.tempdir = os.environ.pop({_TEMPORARY!r})
 from vehicle_lang.verify._worker import main
 main()
 """
 
 
+class _WorkerStopped(Exception):
+    """The worker process stopped unexpectedly."""
+
+    def __init__(self, exit_code: Optional[int]) -> None:
+        self.exit_code = exit_code
+
+
 class SolverProcess:
     """
-    Decides queries by running the solver in a worker process, which is
-    started when first needed.
+    Compiles specifications, and decides queries by running the solver, in a
+    worker process, which is started when first needed.
 
     Use it as a context manager. On leaving the context the worker is stopped,
     or killed together with the solver if the context is left by an exception.
-    `kill` may be called from another thread to cancel a running query.
+    `kill` may be called from another thread to cancel a running compilation
+    or query.
     """
 
     def __init__(self, solver: Solver) -> None:
         self.solver = solver
         self._process: Optional[subprocess.Popen[bytes]] = None
+        self._temporary: Optional[tempfile.TemporaryDirectory[str]] = None
         self._killed = False
         self._lock = threading.Lock()
 
@@ -174,9 +208,13 @@ class SolverProcess:
         # meaning the current folder, is kept, as `os.pathsep.join` and
         # `split` preserve it.
         path = os.pathsep.join(sys.path)
+        if self._temporary is None:
+            self._temporary = tempfile.TemporaryDirectory(
+                prefix="vehicle-worker-", ignore_cleanup_errors=True
+            )
         return subprocess.Popen(
             [sys.executable, "-c", _BOOTSTRAP],
-            env={**os.environ, _SYS_PATH: path},
+            env={**os.environ, _SYS_PATH: path, _TEMPORARY: self._temporary.name},
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             **kwargs,
@@ -194,6 +232,46 @@ class SolverProcess:
         :raises QueryFailure: if the solver does not decide the query.
         :raises VerificationCancelled: if `kill` is called.
         """
+        request = _Request(self.solver, query_file, meta_network, tuple(variables))
+        try:
+            response = self._send(request)
+        except _WorkerStopped as stopped:
+            raise WorkerCrashed(
+                self.solver.command(query_file, meta_network), stopped.exit_code
+            ) from None
+
+        if response[0] == "result":
+            result: QueryResult = response[1]
+            return result
+        _, name, values = response
+        raise _FAILURES[name](**values)
+
+    def compile(self, args: Sequence[str]) -> CommandOutput:
+        """
+        Runs Vehicle with the arguments, e.g. to compile a specification, and
+        returns its output, as `vehicle_lang.session.check_output` does.
+
+        :raises VehicleInternalError: if the worker stops unexpectedly.
+        :raises VerificationCancelled: if `kill` is called.
+        """
+        try:
+            response = self._send(_CompileRequest(tuple(args)))
+        except _WorkerStopped as stopped:
+            raise VehicleInternalError(
+                "The process compiling the specification stopped unexpectedly "
+                f"(exit code {stopped.exit_code})."
+            ) from None
+        output: CommandOutput = response[1]
+        return output
+
+    def _send(self, request: Any) -> _Response:
+        """
+        Sends a request to the worker, starting it if needed, and returns its
+        response.
+
+        :raises _WorkerStopped: if the worker stops unexpectedly.
+        :raises VerificationCancelled: if `kill` is called.
+        """
         with self._lock:
             if self._killed:
                 raise VerificationCancelled()
@@ -202,7 +280,6 @@ class SolverProcess:
             process = self._process
         assert process.stdin is not None and process.stdout is not None
 
-        request = _Request(self.solver, query_file, meta_network, tuple(variables))
         try:
             pickle.dump(request, process.stdin)
             process.stdin.flush()
@@ -212,19 +289,11 @@ class SolverProcess:
                 raise VerificationCancelled() from None
             # The solver may have outlived the worker.
             _kill_process_group(process)
-            exit_code = process.wait()
-            raise WorkerCrashed(
-                self.solver.command(query_file, meta_network), exit_code
-            ) from None
-
-        if response[0] == "result":
-            result: QueryResult = response[1]
-            return result
-        _, name, values = response
-        raise _FAILURES[name](**values)
+            raise _WorkerStopped(process.wait()) from None
+        return response
 
     def close(self) -> None:
-        """Stops the worker, which must not be running a query."""
+        """Stops the worker, which must not be running a request."""
         process = self._process
         if process is None:
             return
@@ -235,18 +304,34 @@ class SolverProcess:
         except (OSError, subprocess.TimeoutExpired):
             self.kill()
         process.stdout.close()
+        self._remove_temporary()
+
+    @property
+    def killed(self) -> bool:
+        """Whether `kill` has been called."""
+        return self._killed
 
     def kill(self) -> None:
-        """Kills the worker and the solver, cancelling any running query."""
+        """
+        Kills the worker and the solver, cancelling any running compilation or
+        query. It returns once the worker has stopped.
+        """
         with self._lock:
             self._killed = True
             process = self._process
         # Once the worker has been waited for, its process group ID may be
         # reused, but then its solver has already been killed.
-        if process is None or process.returncode is not None:
-            return
-        _kill_process_group(process)
-        process.wait()
+        if process is not None and process.returncode is None:
+            _kill_process_group(process)
+            process.wait()
+        self._remove_temporary()
+
+    def _remove_temporary(self) -> None:
+        """Removes the worker's temporary files, once it has stopped."""
+        with self._lock:
+            temporary, self._temporary = self._temporary, None
+        if temporary is not None:
+            temporary.cleanup()
 
 
 def _kill_process_group(process: "subprocess.Popen[bytes]") -> None:

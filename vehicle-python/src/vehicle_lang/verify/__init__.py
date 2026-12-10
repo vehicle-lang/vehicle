@@ -95,7 +95,8 @@ def verify_iter(
     when iteration starts, before any event is produced.
 
     Closing the iterator before it is exhausted cancels verification, killing
-    the solver if it is running.
+    the solver if it is running, and an interrupt (e.g. Ctrl+C) during
+    compilation stops compiling. Either way, the temporary files are removed.
 
     :param specification: The path to the Vehicle specification file to verify, or to a folder of queries compiled by `vehicle compile queries` in the format that the solver accepts, in which case `properties`, `networks`, `datasets`, `parameters` and `cache` are not used.
     :param solver: The path to the solver executable, or the name of the executable on the system path.
@@ -129,6 +130,7 @@ def verify_iter(
     )
     finished = False
     try:
+        verification.prepare()
         yield from verification.events
         finished = True
     finally:
@@ -156,7 +158,9 @@ async def verify_async(
     The parameters, guarantees and errors are as for `verify_iter`.
 
     Cancelling the task that is iterating, or closing the iterator before it is
-    exhausted, cancels verification, killing the solver if it is running.
+    exhausted, cancels verification, killing the compiler or the solver if it
+    is running, and removing the temporary files, even while the specification
+    is being compiled.
     """
     verification = await asyncio.to_thread(
         Verification,
@@ -172,6 +176,9 @@ async def verify_async(
     )
     finished = False
     try:
+        # The specification is compiled in another thread, as compiling waits
+        # for the compiler.
+        await asyncio.to_thread(verification.prepare)
         while True:
             # The events are produced in another thread, as producing one
             # waits for the solver.

@@ -2,6 +2,8 @@ import json
 import sys
 from typing import List, Optional, Sequence
 
+from typing_extensions import TypeAlias
+
 from .._ast._decode import DecodeError, decode
 from ..error import VehicleInternalError, VehicleUserError
 from ._session import Session
@@ -17,9 +19,13 @@ def check_call(args: Sequence[str]) -> int:
     return Session().__enter__().check_call(args)
 
 
+# The exit code, standard output, standard error and logs of a Vehicle command.
+CommandOutput: TypeAlias = tuple[int, Optional[str], Optional[str], Optional[str]]
+
+
 def check_output(
     args: Sequence[str],
-) -> tuple[int, Optional[str], Optional[str], Optional[str]]:
+) -> CommandOutput:
     """
     Execute a Vehicle command and capture its output.
 
@@ -42,7 +48,19 @@ def execute_command(
     :raises VehicleInternalError: If the Vehicle command fails to execute.
     :raises VehicleUserError: If the Vehicle command executes but returns a non-zero exit code, indicating a user error in the specification.
     """
-    exit_code, out, err, log = check_output(args)
+    return output_or_raise(check_output(args))
+
+
+def output_or_raise(output: CommandOutput) -> Optional[str]:
+    """
+    The output of a Vehicle command run by `check_output`, as returned by
+    `execute_command`, printing its warnings and raising its errors.
+
+    :param output: The result of `check_output`.
+    :raises VehicleInternalError: If the Vehicle command fails to execute.
+    :raises VehicleUserError: If the Vehicle command returned a non-zero exit code.
+    """
+    exit_code, out, err, log = output
 
     if log is not None:
         print(log, file=sys.stderr)

@@ -7,6 +7,7 @@ import asyncio
 import os
 import shutil
 import sys
+import tempfile
 import time
 from fractions import Fraction
 from pathlib import Path
@@ -89,6 +90,46 @@ EVENTS: List[ProgressEvent] = [
 SLOW_RULES: List[Dict[str, Any]] = [
     {"match": "*", "result": "unsat", "delay_seconds": 60}
 ]
+
+
+# A specification with enough properties that compiling it takes a while.
+SLOW_SPEC = """\
+@network
+f : Real -> Real
+
+@property
+slow : Tensor Bool [10000]
+slow = foreach i . exists x . 0 <= x <= 1 and f x >= (if i == 0 then 0 else 1)
+"""
+
+
+def _slow_spec(tmp_path: Path) -> Path:
+    spec = tmp_path / "slow.vcl"
+    spec.write_text(SLOW_SPEC, encoding="utf-8")
+    return spec
+
+
+def _running_workers() -> List[int]:
+    """The worker processes that compile and run the solver, on Linux."""
+    found = []
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            cmdline = (Path("/proc") / pid / "cmdline").read_bytes()
+        except OSError:
+            continue
+        if b"vehicle_lang.verify._worker" in cmdline:
+            found.append(int(pid))
+    return found
+
+
+def _wait_until_compiling(folder: Path) -> None:
+    """Waits until compiling has written some queries to the folder."""
+    deadline = time.monotonic() + 60
+    while not any(folder.rglob("slow-*-query1.txt")):
+        assert time.monotonic() < deadline, "compiling did not start"
+        time.sleep(0.05)
 
 
 def _running_solvers() -> List[int]:
@@ -306,3 +347,63 @@ def test_cancel_task(test_solver: TestSolver) -> None:
     # The stream ended while the query was running.
     assert isinstance(events[-1], QueryStart)
     _assert_no_solvers_running()
+
+
+def test_cancel_task_during_compilation(
+    test_solver: TestSolver, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The temporary folder for the queries is made in `temporary`.
+    temporary = tmp_path / "temporary"
+    temporary.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(temporary))
+    spec = _slow_spec(tmp_path)
+    events: List[ProgressEvent] = []
+
+    async def consume() -> None:
+        async for event in verify_async(
+            spec, test_solver.executable, networks=NETWORKS
+        ):
+            events.append(event)
+
+    async def main() -> float:
+        task = asyncio.create_task(consume())
+        await asyncio.to_thread(_wait_until_compiling, temporary)
+        start = time.monotonic()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        return time.monotonic() - start
+
+    assert asyncio.run(main()) < 10
+    assert events == []
+    # The partly compiled queries are removed, and the compiler is stopped.
+    assert list(temporary.iterdir()) == []
+    if sys.platform == "linux":
+        assert _running_workers() == []
+
+
+def test_cancelled_compilation_leaves_no_cache(
+    test_solver: TestSolver, tmp_path: Path
+) -> None:
+    test_solver.configure(RULES)
+    cache = tmp_path / "cache"
+    verify(SPEC, test_solver.executable, networks=NETWORKS, cache=cache)
+    assert (cache / ".vcl-cache-index").is_file()
+
+    # Recompiling into the same cache, and cancelling part way through.
+    async def main() -> None:
+        stream = verify_async(
+            _slow_spec(tmp_path), test_solver.executable, networks=NETWORKS, cache=cache
+        )
+        task = asyncio.create_task(stream.__anext__())
+        await asyncio.to_thread(_wait_until_compiling, cache)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(main())
+    # The cache is kept, but it is not mistaken for a complete one.
+    assert cache.is_dir()
+    assert not (cache / ".vcl-cache-index").exists()
+    with pytest.raises(InvalidSpecificationError):
+        verify(cache, test_solver.executable)

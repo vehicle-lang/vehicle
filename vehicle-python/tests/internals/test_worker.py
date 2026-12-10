@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import ClassVar, Collection, Optional, Tuple
 
 import pytest
+
 from vehicle_lang.verify._plan import MetaNetwork
 from vehicle_lang.verify._solver import QueryResult, Solver, SolverTimedOut
 from vehicle_lang.verify._worker import (
@@ -23,6 +24,7 @@ from vehicle_lang.verify._worker import (
 )
 
 from ..conftest import TestSolver
+from ..interface.test_verify import NETWORK, _slow_spec, _wait_until_compiling
 from .test_vnnlib import QUERY, VARIABLES, _meta_network, vnnlib_solver
 
 
@@ -104,6 +106,43 @@ def test_kill(test_solver: TestSolver, query: Path) -> None:
     # Once killed, no more queries are run.
     with pytest.raises(VerificationCancelled):
         process.verify(query, _meta_network(), VARIABLES)
+
+
+def test_compile(test_solver: TestSolver) -> None:
+    with SolverProcess(vnnlib_solver(test_solver.executable)) as process:
+        exit_code, out, _, _ = process.compile(["--version"])
+    assert exit_code == 0
+    assert out is not None and out.strip() != ""
+
+
+def test_kill_during_compile(test_solver: TestSolver, tmp_path: Path) -> None:
+    process = SolverProcess(vnnlib_solver(test_solver.executable))
+    output = tmp_path / "cache"
+    args = [
+        "compile",
+        "queries",
+        "--format",
+        "VNNLibQueries",
+        "--specification",
+        str(_slow_spec(tmp_path)),
+        "--network",
+        f"f:{NETWORK}",
+        "--output",
+        str(output),
+    ]
+
+    def kill() -> None:
+        _wait_until_compiling(output)
+        process.kill()
+
+    killer = threading.Thread(target=kill)
+    killer.start()
+    with pytest.raises(VerificationCancelled):
+        process.compile(args)
+    killer.join()
+    # The worker has stopped, and its temporary files are removed.
+    assert process._process is not None and process._process.returncode is not None
+    assert process._temporary is None
 
 
 # A solver that records the values of some environment variables, in a file

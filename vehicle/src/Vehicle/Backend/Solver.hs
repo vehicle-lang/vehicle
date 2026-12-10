@@ -11,7 +11,7 @@ import Control.Monad.State (StateT (..))
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (maybeToList)
 import Data.Proxy (Proxy (..))
-import System.Directory (createDirectoryIfMissing)
+import System.Directory (createDirectoryIfMissing, removePathForcibly)
 import Vehicle.Backend.Solver.QueryCompilation (compilePartitionsToQueries)
 import Vehicle.Backend.Solver.UserVariableElimination (eliminateExistless, eliminateExists)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
@@ -60,10 +60,15 @@ compileToQueries ::
   Maybe FilePath ->
   m ()
 compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
-  -- Create the verification folder if required.
+  -- Create the verification folder if required. The index of any previous
+  -- cache in the folder is removed, as its queries and plans are about to be
+  -- overwritten, so that a compilation that does not finish (e.g. because it
+  -- fails or is cancelled) cannot leave a cache that appears to be complete.
   case maybeVerificationFolder of
     Nothing -> return ()
-    Just folder -> liftIO $ createDirectoryIfMissing True folder
+    Just folder -> liftIO $ do
+      createDirectoryIfMissing True folder
+      removePathForcibly (specificationCacheIndexFileName folder)
 
   -- Expand out the external resources in the specification (datasets, networks etc.)
   (resourceFreeProg, networkCtx, integrityInfo, missingResources, uninferableParameters) <-

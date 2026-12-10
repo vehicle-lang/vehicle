@@ -9,7 +9,6 @@ implementation.
 import argparse
 import shlex
 import sys
-import tempfile
 import warnings
 from dataclasses import dataclass
 from fractions import Fraction
@@ -19,6 +18,7 @@ from typing import IO, Dict, List, NoReturn, Optional, Sequence, Tuple
 from .. import session
 from .._ast.common import DenseTensor
 from ..error import VehicleError
+from ..session._functions import CommandOutput
 from ._address import PropertyAddress
 from ._events import (
     MultiPropertyFinish,
@@ -30,17 +30,9 @@ from ._events import (
     QueryFinish,
     VerificationStart,
 )
-from ._plan import is_verification_cache
 from ._reconstruct import WitnessValue
-from ._solver import Solver, SolverTimedOut
-from ._verify import (
-    SPECIFICATION_FILE_EXTENSION,
-    InvalidSpecificationError,
-    Verification,
-    compile_queries_command,
-    keep_interrupt_handler,
-    make_solver,
-)
+from ._solver import SolverTimedOut
+from ._verify import SPECIFICATION_FILE_EXTENSION, Verification, make_solver
 
 ################################################################################
 # Parsing the options
@@ -214,7 +206,11 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _global_args(options: argparse.Namespace) -> List[str]:
-    """The global options to pass on to Vehicle when compiling."""
+    """
+    The global options to pass on to Vehicle when compiling, other than
+    `--redirect-logs`, as the logs are captured and written out by
+    `_CompilationReporter`.
+    """
     args = []
     if options.no_warnings:
         args.append("--no-warnings")
@@ -222,8 +218,6 @@ def _global_args(options: argparse.Namespace) -> List[str]:
         args.append(f"--logging={options.logging}")
     if options.loggingPass is not None:
         args.append(f"--loggingPass={options.loggingPass}")
-    if options.redirect_logs is not None:
-        args.append(f"--redirect-logs={options.redirect_logs}")
     return args
 
 
@@ -254,52 +248,70 @@ def main(args: Sequence[str]) -> int:
         for warning in caught:
             _warn(str(warning.message))
 
-    specification = Path(options.specification)
-    temporary: Optional[tempfile.TemporaryDirectory[str]] = None
+    compilation = _CompilationReporter(options.redirect_logs)
     try:
-        if is_verification_cache(specification):
-            folder = specification
-        elif specification.suffix == SPECIFICATION_FILE_EXTENSION:
-            if options.cache is None:
-                temporary = tempfile.TemporaryDirectory(
-                    prefix="vehicle-", ignore_cleanup_errors=True
-                )
-                folder = Path(temporary.name)
-            else:
-                folder = Path(options.cache)
-            compile_args = compile_queries_command(
-                specification,
-                folder,
-                solver.query_format,
-                options.property,
-                dict(options.network),
-                dict(options.dataset),
-                dict(options.parameter),
-            )
-            # Compiling prints its own warnings and errors.
-            with keep_interrupt_handler():
-                exit_code = session.check_call([*_global_args(options), *compile_args])
-            if exit_code != 0:
-                return exit_code
-        else:
-            return _fatal(str(InvalidSpecificationError(options.specification)))
-        return _verify(folder, solver, options.no_sat_print)
-    finally:
-        if temporary is not None:
-            temporary.cleanup()
-
-
-def _verify(folder: Path, solver: Solver, no_sat_print: bool) -> int:
-    try:
-        verification = Verification(folder, solver)
+        verification = Verification(
+            options.specification,
+            solver,
+            options.property,
+            dict(options.network),
+            dict(options.dataset),
+            dict(options.parameter),
+            options.cache,
+            vehicle_args=_global_args(options),
+            on_compiled=compilation.report,
+        )
     except VehicleError as e:
         return _fatal(str(e))
-    reporter = TextReporter(solver.name, no_sat_print)
+    return _verify(verification, options.no_sat_print)
+
+
+class _CompilationFailed(Exception):
+    """Compiling failed, and Vehicle's errors have been written out."""
+
+    def __init__(self, exit_code: int) -> None:
+        self.exit_code = exit_code
+
+
+class _CompilationReporter:
+    """
+    Writes out the output of compiling the specification, as Vehicle would if
+    it were run directly.
+    """
+
+    def __init__(self, redirect_logs: Optional[str]) -> None:
+        self.redirect_logs = redirect_logs
+
+    def report(self, output: CommandOutput) -> None:
+        """:raises _CompilationFailed: if compiling failed."""
+        exit_code, out, err, log = output
+        if out:
+            sys.stdout.write(out)
+            sys.stdout.flush()
+        if err:
+            sys.stderr.write(err)
+            sys.stderr.flush()
+        if self.redirect_logs is not None:
+            Path(self.redirect_logs).write_text(log or "", encoding="utf-8")
+        elif log:
+            sys.stderr.write(log)
+            sys.stderr.flush()
+        if exit_code != 0:
+            raise _CompilationFailed(exit_code)
+
+
+def _verify(verification: Verification, no_sat_print: bool) -> int:
+    reporter = TextReporter(verification.solver.name, no_sat_print)
     finished = False
     try:
+        verification.prepare()
         for event in verification.events:
             reporter.report(event)
         finished = True
+    except _CompilationFailed as e:
+        return e.exit_code
+    except VehicleError as e:
+        return _fatal(str(e))
     except KeyboardInterrupt:
         # Interrupted by the user, e.g. by Ctrl+C.
         return 130

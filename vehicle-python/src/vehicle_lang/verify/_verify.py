@@ -5,14 +5,13 @@ worker process.
 """
 
 import shutil
-import signal
 import tempfile
 import threading
-from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import (
     Any,
+    Callable,
     Iterable,
     Iterator,
     List,
@@ -21,8 +20,8 @@ from typing import (
     Sequence,
 )
 
-from .. import session
 from ..error import VehicleError
+from ..session._functions import CommandOutput, output_or_raise
 from ..typing import DeclarationName
 from ._address import CACHE_INDEX_FILE_NAME
 from ._events import ProgressEvent
@@ -31,7 +30,7 @@ from ._marabou import MarabouSolver, is_marabou
 from ._plan import is_verification_cache
 from ._solver import Solver
 from ._vnnlib import VNNLibSolver
-from ._worker import SolverProcess
+from ._worker import SolverProcess, VerificationCancelled
 
 SPECIFICATION_FILE_EXTENSION = ".vcl"
 
@@ -102,26 +101,6 @@ def make_solver(
     return VNNLibSolver.create(executable, timeout, solver_args)
 
 
-@contextmanager
-def keep_interrupt_handler() -> Iterator[None]:
-    """
-    Keeps Python's handler for SIGINT while running Vehicle.
-
-    The Haskell runtime replaces the handler when it starts, after which
-    Ctrl+C no longer raises `KeyboardInterrupt`, so verification cannot be
-    interrupted. The handler can only be restored in the main thread.
-    """
-    handler = signal.getsignal(signal.SIGINT)
-    try:
-        yield
-    finally:
-        if (
-            handler is not None
-            and threading.current_thread() is threading.main_thread()
-        ):
-            signal.signal(signal.SIGINT, handler)
-
-
 def compile_queries_command(
     specification: Path,
     output: Path,
@@ -135,8 +114,7 @@ def compile_queries_command(
     The arguments to Vehicle that compile a specification to queries in the
     given format, e.g. `VNNLibQueries`, in a verification cache.
 
-    Used both by `compile_queries_raising_errors`, and by `vehicle verify`,
-    which runs Vehicle so that it prints its own warnings and errors.
+    Run by `Verification.prepare`.
     """
     args: List[str] = [
         "compile",
@@ -159,43 +137,23 @@ def compile_queries_command(
     return args
 
 
-def compile_queries_raising_errors(
-    specification: Path,
-    output: Path,
-    query_format: str,
-    properties: Optional[Iterable[DeclarationName]],
-    networks: Mapping[DeclarationName, str | Path],
-    datasets: Mapping[DeclarationName, str | Path],
-    parameters: Mapping[DeclarationName, Any],
-) -> None:
-    """
-    Compiles a specification to queries in the given format, e.g.
-    `VNNLibQueries`, in a verification cache. Vehicle's output is captured,
-    with its warnings printed to stderr and its errors raised.
-
-    :raises VehicleUserError: if the specification cannot be compiled.
-    """
-    args = compile_queries_command(
-        specification,
-        output,
-        query_format,
-        properties,
-        networks,
-        datasets,
-        parameters,
-    )
-    with keep_interrupt_handler():
-        session.execute_command(["--json", *args])
+def _print_warnings_and_raise_errors(output: CommandOutput) -> None:
+    output_or_raise(output)
 
 
 class Verification:
     """
-    A verification run, which is prepared, i.e. the solver found, the
-    specification compiled and the cache checked, when it is created.
+    A verification run.
 
-    Iterate over `events` to verify the specification, and then call `finish`,
-    or `cancel` to stop verifying, which kills the solver if it is running.
-    `cancel` may be called from another thread.
+    Creating it finds the solver, and `prepare` then compiles the
+    specification, if needed, and checks the cache. Iterate over `events` to
+    verify the specification, and then call `finish`. Call `cancel` instead to
+    stop at any point, including while compiling, which kills the compiler or
+    the solver if it is running. `cancel` may be called from another thread,
+    and returns once they have stopped and the temporary files are removed.
+
+    The specification is compiled in the same worker process that runs the
+    solver, as compiling cannot be interrupted in this process.
     """
 
     def __init__(
@@ -209,49 +167,88 @@ class Verification:
         cache: Optional[str | Path] = None,
         timeout: Optional[int] = None,
         solver_args: Sequence[str] = (),
+        *,
+        vehicle_args: Sequence[str] = ("--json",),
+        on_compiled: Callable[[CommandOutput], None] = _print_warnings_and_raise_errors,
     ) -> None:
+        """
+        :param vehicle_args: The global options to give Vehicle when compiling.
+        :param on_compiled: Called with the output of compiling, which it
+            should report, raising an exception if compiling failed.
+        :raises SolverNotFoundError: if the solver cannot be found.
+        :raises SolverNotSupportedError: if the solver is not supported.
+        :raises InvalidSpecificationError: if the specification is neither a
+            specification file nor a verification cache.
+        """
         # A solver that has already been made has its own timeout and
         # arguments.
         if isinstance(solver, Solver):
             self.solver = solver
         else:
             self.solver = make_solver(solver, timeout, solver_args)
+        self._lock = threading.Lock()
         self._temporary: Optional[tempfile.TemporaryDirectory[str]] = None
+        self._compile_args: Optional[List[str]] = None
+        self._on_compiled = on_compiled
         path = Path(specification)
         if is_verification_cache(path):
-            folder = path
+            self._folder = path
         elif path.suffix == SPECIFICATION_FILE_EXTENSION:
             if cache is None:
                 self._temporary = tempfile.TemporaryDirectory(
                     prefix="vehicle-", ignore_cleanup_errors=True
                 )
-                folder = Path(self._temporary.name)
+                self._folder = Path(self._temporary.name)
             else:
-                folder = Path(cache)
-            try:
-                compile_queries_raising_errors(
+                self._folder = Path(cache)
+            self._compile_args = [
+                *vehicle_args,
+                *compile_queries_command(
                     path,
-                    folder,
+                    self._folder,
                     self.solver.query_format,
                     properties,
                     networks,
                     datasets,
                     parameters,
-                )
-            except BaseException:
-                self._cleanup()
-                raise
+                ),
+            ]
         else:
             raise InvalidSpecificationError(str(specification))
-
         self._process = SolverProcess(self.solver)
+        self._events: Optional[Iterator[ProgressEvent]] = None
+
+    def prepare(self) -> None:
+        """
+        Compiles the specification, if needed, and checks the cache.
+
+        :raises VehicleUserError: if the specification cannot be compiled.
+        :raises VerificationCacheError: if the cache cannot be read.
+        :raises ResourceIntegrityError: if the resources used to compile the
+            cache have been moved or altered.
+        :raises VerificationCancelled: if `cancel` is called.
+        """
         try:
-            self.events: Iterator[ProgressEvent] = execute_verification(
-                folder, self._process
-            )
+            if self._compile_args is not None:
+                self._on_compiled(self._process.compile(self._compile_args))
+            self._events = execute_verification(self._folder, self._process)
         except BaseException:
-            self._cleanup()
+            cancelled = self._process.killed
+            self.cancel()
+            # Cancelling from another thread may remove the cache while it is
+            # being read, which is reported as being cancelled rather than as
+            # a problem with the cache.
+            if cancelled:
+                raise VerificationCancelled() from None
             raise
+        if self._process.killed:
+            raise VerificationCancelled()
+
+    @property
+    def events(self) -> Iterator[ProgressEvent]:
+        """The progress events, once `prepare` has been called."""
+        assert self._events is not None, "the verification is not prepared"
+        return self._events
 
     def finish(self) -> None:
         """Stops the worker process, once verification has finished."""
@@ -259,10 +256,14 @@ class Verification:
         self._cleanup()
 
     def cancel(self) -> None:
-        """Stops verifying, killing the solver if it is running."""
+        """Stops verifying, killing the compiler or solver if it is running."""
         self._process.kill()
         self._cleanup()
 
     def _cleanup(self) -> None:
-        if self._temporary is not None:
-            self._temporary.cleanup()
+        # Only called once the worker has stopped, so nothing is still writing
+        # to the folder.
+        with self._lock:
+            if self._temporary is not None:
+                self._temporary.cleanup()
+                self._temporary = None
