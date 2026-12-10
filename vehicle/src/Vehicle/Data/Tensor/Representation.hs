@@ -39,7 +39,7 @@ import Vehicle.Prelude.Prettyprinter
 data TensorRepresentation elemType dims
   = PlainTensor elemType dims
   | RecordTensor Identifier (NonEmpty (Name, TensorRepresentation elemType dims))
-  deriving stock (Eq, Ord, Show, Generic)
+  deriving stock (Eq, Ord, Show, Generic, Functor)
   deriving anyclass (NFData, Hashable, Serialize, ToJSON, FromJSON)
 
 instance Bifunctor TensorRepresentation where

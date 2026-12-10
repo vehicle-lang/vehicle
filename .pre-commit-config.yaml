@@ -55,8 +55,14 @@ repos:
     hooks:
       - id: mypy
         name: mypy (vehicle-python)
+        # Always check the whole package, rather than just the changed files,
+        # as changing a type can break files that use it but were not changed.
+        pass_filenames: false
         args:
           - "--config-file=vehicle-python/pyproject.toml"
+          - "vehicle-python/src"
+          - "vehicle-python/tests"
+          - "vehicle-python/setup.py"
         additional_dependencies:
           - "types_setuptools >=45"
           - "types_pygments >=2.14"

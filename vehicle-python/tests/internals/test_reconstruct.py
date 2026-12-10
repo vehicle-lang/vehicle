@@ -8,11 +8,13 @@ from pathlib import Path
 from typing import Collection, Dict, List, Union
 
 import pytest
+
 from vehicle_lang._ast.common import (
     DenseTensor,
     Identifier,
     PlainTensor,
     RecordTensor,
+    TensorShape,
 )
 from vehicle_lang.verify._address import PropertyAddress, QueryAddress
 from vehicle_lang.verify._events import ProgressEvent, PropertyFinish, QueryFinish
@@ -218,7 +220,7 @@ def test_slice_variables() -> None:
     assert [e.nestedStartingVariable for e in elements] == [16, 17, 18]
     assert _child_variables(elements[0]) is None
 
-    pair = RecordTensor(
+    pair: RecordTensor[TensorShape] = RecordTensor(
         Identifier("M", "Pair"),
         (("a", PlainTensor((), (2,))), ("b", PlainTensor((), (2,)))),
     )
