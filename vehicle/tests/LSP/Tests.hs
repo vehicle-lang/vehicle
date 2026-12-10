@@ -4,6 +4,7 @@ module Tests
   )
 where
 
+import Crashes (test_crashes)
 import Diagnostics.Editing (test_diagnosticsEditing)
 import SemanticTokens.Binders (test_tokensBinders)
 import SemanticTokens.Comments (test_tokensComments)
@@ -27,7 +28,8 @@ tests =
         test_tokensComments,
         test_tokensDeclarations,
         test_tokenTypes,
-        test_tokenEdgeCases
+        test_tokenEdgeCases,
+        test_crashes
       ]
 
 ingredients :: [Ingredient]
