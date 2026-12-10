@@ -203,7 +203,7 @@ instance SliceVariableLike NetworkIOElementVariable where
 --
 -- We store it like this in order to maximise space efficiency.
 data NestedSliceVariable = NestedSliceVariable
-  { nestedTensorRep :: TensorRepresentation (),
+  { nestedTensorRep :: TensorRepresentation () TensorShape,
     nestedStartingVariable :: SliceVariable
   }
   deriving stock (Show, Eq, Ord, Generic)
@@ -284,7 +284,7 @@ findSlice parentVar var = go [] (nestedTensorRep parentVar) (toLv parentVar)
           PlainTensor _ [] -> developerError "Malformed slice variable"
 
 -- | Returns the representation of the provided slice variable
-findSliceRepresentation :: NestedSliceVariable -> SliceVariable -> TensorRepresentation ()
+findSliceRepresentation :: NestedSliceVariable -> SliceVariable -> TensorRepresentation () TensorShape
 findSliceRepresentation parentVar var = nestedTensorRep $ fst $ findSlice parentVar var
 
 -- | Returns the path from the provided parent variable to the provided slice variable

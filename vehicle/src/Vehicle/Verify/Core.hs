@@ -4,7 +4,7 @@ module Vehicle.Verify.Core where
 
 import Control.DeepSeq (NFData)
 import Data.Aeson (FromJSON, ToJSON (..), genericToJSON)
-import Data.Functor (void)
+import Data.Bifunctor (first)
 import Data.List (intercalate)
 import Data.Text (Text, unpack)
 import GHC.Generics (Generic)
@@ -21,7 +21,7 @@ import Vehicle.Prelude
 
 data NetworkContextInfo = NetworkContextInfo
   { networkFilepath :: FilePath,
-    networkType :: NetworkType
+    networkType :: NetworkType TensorShape
   }
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (NFData, FromJSON)
@@ -37,12 +37,12 @@ inputShape :: NetworkContextInfo -> IOModality TensorShape
 inputShape = fmap shapeOf . networkInputType . networkType
 
 -- | The representation of the network's input, without its element type.
-inputRepresentation :: NetworkContextInfo -> IOModality (TensorRepresentation ())
-inputRepresentation = fmap void . networkInputType . networkType
+inputRepresentation :: NetworkContextInfo -> IOModality (TensorRepresentation () TensorShape)
+inputRepresentation = fmap (first (const ())) . networkInputType . networkType
 
 -- | The representation of the network's output, without its element type.
-outputRepresentation :: NetworkContextInfo -> IOModality (TensorRepresentation ())
-outputRepresentation = fmap void . networkOutputType . networkType
+outputRepresentation :: NetworkContextInfo -> IOModality (TensorRepresentation () TensorShape)
+outputRepresentation = fmap (first (const ())) . networkOutputType . networkType
 
 --------------------------------------------------------------------------------
 -- Queries misc

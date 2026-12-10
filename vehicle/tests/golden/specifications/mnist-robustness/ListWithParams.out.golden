@@ -49,7 +49,44 @@
       ]
     }
   ],
-  "parameters": [],
+  "parameters": [
+    {
+      "typeText": "Real",
+      "tag": "ParameterSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          37,
+          1,
+          37,
+          8
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterRealType"
+      },
+      "name": "epsilon",
+      "inferable": false
+    },
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          72,
+          1,
+          72,
+          2
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "n",
+      "inferable": true
+    }
+  ],
   "networks": [
     {
       "typeText": "Image -> Tensor Real [10]",
@@ -63,8 +100,129 @@
           11
         ]
       },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 10
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 28
+                  },
+                  {
+                    "tag": "KnownSize",
+                    "contents": 28
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
       "name": "classifier"
     }
   ],
-  "datasets": []
+  "datasets": [
+    {
+      "typeText": "Vector Image n",
+      "tag": "DatasetSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          78,
+          1,
+          78,
+          15
+        ]
+      },
+      "name": "trainingImages",
+      "datasetType": {
+        "tag": "DatasetVectorType",
+        "contents": [
+          {
+            "tag": "DatasetTensorType",
+            "contents": [
+              {
+                "tag": "DatasetRealType"
+              },
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 28
+                  },
+                  {
+                    "tag": "KnownSize",
+                    "contents": 28
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "KnownSize",
+            "contents": 2
+          }
+        ]
+      }
+    },
+    {
+      "typeText": "Vector Label n",
+      "tag": "DatasetSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          81,
+          1,
+          81,
+          15
+        ]
+      },
+      "name": "trainingLabels",
+      "datasetType": {
+        "tag": "DatasetVectorType",
+        "contents": [
+          {
+            "tag": "DatasetElementType",
+            "contents": {
+              "tag": "DatasetIndexType",
+              "contents": {
+                "tag": "KnownSize",
+                "contents": 10
+              }
+            }
+          },
+          {
+            "tag": "KnownSize",
+            "contents": 2
+          }
+        ]
+      }
+    }
+  ]
 }

@@ -1,0 +1,12 @@
+[
+  {
+    "name": "List",
+    "run": "vehicle list -s spec.vcl -j",
+    "needs": ["spec.vcl"]
+  },
+  {
+    "name": "ListWithParams",
+    "run": "vehicle list -s spec.vcl --parameter inputSize:3 --parameter numClasses:2 --parameter flag:True --parameter epsilon:0.5 --parameter label:1 -j",
+    "needs": ["spec.vcl"]
+  }
+]

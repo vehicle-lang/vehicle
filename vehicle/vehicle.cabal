@@ -134,6 +134,7 @@ library
     Vehicle.Compile.Print.Error.Property
     Vehicle.Compile.Print.Error.Typing
     Vehicle.Compile.Resource
+    Vehicle.Compile.Resource.Extract
     Vehicle.Compile.Scope
     Vehicle.Compile.Simplify
     Vehicle.Compile.Type

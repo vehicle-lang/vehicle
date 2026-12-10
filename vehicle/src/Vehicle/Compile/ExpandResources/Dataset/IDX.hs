@@ -52,7 +52,7 @@ readIDX ::
   FilePath ->
   DeclProvenance ->
   Type Builtin ->
-  DatasetType (Thunk Builtin) ->
+  DatasetType (Thunk Builtin) (Thunk Builtin) ->
   m (Thunk Builtin)
 readIDX file decl rawDatasetType expectedType = do
   contents <- readIDXFile decl file
@@ -85,7 +85,7 @@ readIDXFile decl file = do
 parseIDX ::
   (MonadExpandResources m, Vector.Unbox a) =>
   ParseContext m a ->
-  DatasetType (Thunk Builtin) ->
+  DatasetType (Thunk Builtin) (Thunk Builtin) ->
   Vector a ->
   m (Thunk Builtin)
 parseIDX ctx datasetType elems =
@@ -97,7 +97,7 @@ parseContainer ::
   CurrentDimension ->
   TensorShape ->
   Vector a ->
-  DatasetType (Thunk Builtin) ->
+  DatasetType (Thunk Builtin) (Thunk Builtin) ->
   m (Thunk Builtin)
 parseContainer ctx currentDim actualDims elems expectedType = case expectedType of
   DatasetListType expectedElemType ->
@@ -119,7 +119,7 @@ parseRecord ::
   TensorShape ->
   Vector a ->
   Identifier ->
-  GenericRecordFields (DatasetType (Thunk Builtin)) ->
+  [(Name, DatasetType (Thunk Builtin) (Thunk Builtin))] ->
   m (Thunk Builtin)
 parseRecord ctx currentDim actualDims actualElems ident fields = do
   case actualDims of
@@ -133,11 +133,11 @@ parseRecord ctx currentDim actualDims actualElems ident fields = do
     parseField ::
       TensorShape ->
       Vector a ->
-      GenericRecordField (DatasetType (Thunk Builtin)) ->
+      (Name, DatasetType (Thunk Builtin) (Thunk Builtin)) ->
       m (FieldName, Thunk Builtin)
     parseField elemShape elems (fieldName, fieldType) = do
       fieldValue <- parseContainer ctx (currentDim + 1) elemShape elems fieldType
-      return (fieldName, fieldValue)
+      return (FieldName (snd $ declProv ctx) fieldName, fieldValue)
 
 parseTensor ::
   (MonadExpandResources m, Vector.Unbox a) =>
@@ -198,7 +198,7 @@ parseList ::
   (MonadExpandResources m, Vector.Unbox a) =>
   ParseContext m a ->
   CurrentDimension ->
-  DatasetType (Thunk Builtin) ->
+  DatasetType (Thunk Builtin) (Thunk Builtin) ->
   TensorShape ->
   Vector a ->
   m (Thunk Builtin)
@@ -214,7 +214,7 @@ parseVector ::
   (MonadExpandResources m, Vector.Unbox a) =>
   ParseContext m a ->
   CurrentDimension ->
-  DatasetType (Thunk Builtin) ->
+  DatasetType (Thunk Builtin) (Thunk Builtin) ->
   Thunk Builtin ->
   TensorShape ->
   Vector a ->

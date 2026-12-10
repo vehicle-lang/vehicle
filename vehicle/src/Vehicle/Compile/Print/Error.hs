@@ -40,6 +40,7 @@ import Vehicle.Data.Builtin.Standard.Normalise ()
 import Vehicle.Data.Code.ForcedValue (Thunk, UnforcedType)
 import Vehicle.Data.Code.ForcedValue qualified as Forced
 import Vehicle.Data.DifferentiableLogic (TensorDifferentiableLogicField (..))
+import Vehicle.Data.Tensor (TensorShape)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Bound.Level.Core (dbIndexToLevel)
 import Vehicle.Data.Variable.Free.Context (FreeContextT, runFreshFreeContextT)
@@ -1227,7 +1228,7 @@ multipleNetworkErrorMessages solver ctx networkNames = do
 -- | The part of the input to a network application that is unbounded, along
 -- with its representation. This is the whole input unless the network is
 -- multi-modal, in which case it is the unbounded field of the input.
-unboundedInputComponent :: UnboundedNetworkInput -> (TensorRepresentation NetworkBaseType, Thunk Builtin)
+unboundedInputComponent :: UnboundedNetworkInput -> (TensorRepresentation NetworkBaseType TensorShape, Thunk Builtin)
 unboundedInputComponent UnboundedNetworkInput {..} = case (unboundedInput, unboundedInputField) of
   (UniModal component, Nothing) -> component
   (MultiModal _ fields, Just field)

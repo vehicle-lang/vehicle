@@ -28,6 +28,7 @@ import Vehicle.Compile.Prelude (Name, Pretty (..), jsonOptions)
 import Vehicle.Compile.Resource (TensorRepresentation)
 import Vehicle.Data.Code.BooleanExpr
 import Vehicle.Data.MaybeTrivial
+import Vehicle.Data.Tensor (TensorShape)
 import Vehicle.Data.Variable.Bound.Context.Name.Core
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Resource (ResourcesIntegrityInfo)
@@ -165,7 +166,7 @@ data QuerySetVariables = QuerySetVariables
   { vehicleVariableCtx :: !CompleteNamedBoundCtx,
     -- | The user variables, along with their representation (e.g. whether
     -- they were originally a record).
-    userVariables :: !(Map UserSliceVariable (TensorRepresentation ()))
+    userVariables :: !(Map UserSliceVariable (TensorRepresentation () TensorShape))
   }
   deriving stock (Generic)
   deriving anyclass (NFData, FromJSON)

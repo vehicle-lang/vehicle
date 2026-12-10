@@ -8,10 +8,8 @@ import Data.ByteString qualified as ByteString
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Proxy (Proxy (..))
-import Data.Void (Void)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Print (prettyVerbose)
 import Vehicle.Compile.Resource (DatasetElementType (..), DatasetType (..), NetworkName, ParameterType (..))
 import Vehicle.Data.Builtin.Standard (Builtin)
 import Vehicle.Data.Code.ForcedValue
@@ -246,15 +244,6 @@ readResourceFile decl@(ident, _) resourceType file = do
         Parameter -> ExpandResourcesState {..}
       return contents
 
-resourceTypingError :: Doc Void -> ForcedType Builtin -> m b
-resourceTypingError doc invalidType =
-  developerError $
-    "Invalid"
-      <+> doc
-      <+> "type"
-      <+> squotes (prettyVerbose invalidType)
-      <+> "should have been caught during type-checking"
-
 fromParameterType :: ParameterType (Thunk Builtin) -> Thunk Builtin
 fromParameterType typ = Forced $ case typ of
   ParameterBoolType -> IBoolType
@@ -262,7 +251,7 @@ fromParameterType typ = Forced $ case typ of
   ParameterRealType -> IRatType
   ParameterNatType -> INatType
 
-fromDatasetType :: DatasetType (Thunk Builtin) -> Thunk Builtin
+fromDatasetType :: DatasetType (Thunk Builtin) (Thunk Builtin) -> Thunk Builtin
 fromDatasetType typ = case typ of
   DatasetVectorType tElem n -> Forced $ IVectorType (fromDatasetType tElem) n
   DatasetListType tElem -> Forced $ IListType (fromDatasetType tElem)

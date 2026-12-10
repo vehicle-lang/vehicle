@@ -40,6 +40,7 @@ from .._ast.common import (
     Query,
     RatTensor,
     TensorRepresentation,
+    TensorShape,
     boolean_expr_children,
 )
 from ..error import VehicleError
@@ -90,7 +91,7 @@ class NestedSliceVariable:
     `v + 4` (the elements of the first row), `v + 5` (its second row) etc.
     """
 
-    nestedTensorRep: TensorRepresentation
+    nestedTensorRep: TensorRepresentation[TensorShape]
     nestedStartingVariable: SliceVariable
 
 
@@ -179,7 +180,7 @@ class ReconstructTensorVariable(CompilationStep):
 @dataclass(frozen=True)
 class NetworkContextInfo:
     networkFilepath: str
-    networkType: NetworkType
+    networkType: NetworkType[TensorShape]
 
 
 # The networks used in a query, each with the number of times it is applied.
@@ -218,7 +219,7 @@ class QuerySetVariables:
     vehicleVariableCtx: Tuple[str, ...]
     # The user variables, each with its representation, which records whether
     # the variable was originally a record.
-    userVariables: Tuple[Tuple[SliceVariable, TensorRepresentation], ...]
+    userVariables: Tuple[Tuple[SliceVariable, TensorRepresentation[TensorShape]], ...]
 
     def variable_name(self, variable: SliceVariable) -> str:
         """The name of the variable at the given level."""

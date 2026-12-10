@@ -28,6 +28,7 @@ import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.LinearExpr
 import Vehicle.Data.Hashing ()
 import Vehicle.Data.MaybeTrivial
+import Vehicle.Data.Tensor (TensorShape)
 import Vehicle.Data.Variable.Bound.Context.Tensor
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Data.Variable.Free.Context.Class (MonadFreeContext)
@@ -60,7 +61,7 @@ data PropertyMetaData = PropertyMetaData
 data NetworkApplicationInfo = NetworkApplicationInfo
   { inputVariables :: IOModality NetworkInputTensorVariable,
     outputVariables :: IOModality NetworkOutputTensorVariable,
-    inputType :: NetworkIOType,
+    inputType :: NetworkIOType TensorShape,
     -- | The value of each of the inputs of the network, i.e. the value the
     -- network is applied to if it is uni-modal, and otherwise the value of
     -- each field of the record it is applied to.
@@ -147,7 +148,7 @@ type NetworkInputEqualities = Map NetworkInputTensorVariable (Thunk Builtin)
 
 data GlobalCtx = GlobalCtx
   { -- | The user variables, along with their representation.
-    userTensorVariables :: !(Map UserSliceVariable (TensorRepresentation ())),
+    userTensorVariables :: !(Map UserSliceVariable (TensorRepresentation () TensorShape)),
     networkApplications :: !NetworkApplications,
     networkApplicationCache :: !(Map (NetworkName, NetworkArgKey) CachedNetworkApplication)
   }
@@ -163,7 +164,7 @@ emptyGlobalCtx =
 addUserVarToGlobalContext ::
   (MonadLogger m, MonadTensorBoundContext m) =>
   UnforcedBinder Builtin ->
-  TensorRepresentation () ->
+  TensorRepresentation () TensorShape ->
   GlobalCtx ->
   m (UserTensorVariable, GlobalCtx)
 addUserVarToGlobalContext binder rep GlobalCtx {..} = do

@@ -31,18 +31,28 @@ import Vehicle.Prelude.Prettyprinter
 --------------------------------------------------------------------------------
 -- Tensor representation
 
-data TensorRepresentation elementType
-  = PlainTensor elementType TensorShape
-  | RecordTensor Identifier (NonEmpty (Name, TensorRepresentation elementType))
-  deriving stock (Eq, Ord, Show, Generic, Functor)
+-- | The representation of a tensor, or of a `@tensor` record, as a tensor whose
+-- elements have type `elemType` and whose shape is described by `dims`.
+-- The dimensions and elemType are type parameters to allow us to generalise
+-- to scenarious where we may or may not know their value (e.g. from inferable
+-- parameters). Once the shape is known then `dims` is `TensorShape`.
+data TensorRepresentation elemType dims
+  = PlainTensor elemType dims
+  | RecordTensor Identifier (NonEmpty (Name, TensorRepresentation elemType dims))
+  deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (NFData, Hashable, Serialize, ToJSON, FromJSON)
 
-instance HasShape (TensorRepresentation elementType) where
+instance Bifunctor TensorRepresentation where
+  bimap f g = \case
+    PlainTensor t shape -> PlainTensor (f t) (g shape)
+    RecordTensor ident fields -> RecordTensor ident (fmap (fmap (bimap f g)) fields)
+
+instance HasShape (TensorRepresentation elemType TensorShape) where
   shapeOf = \case
     PlainTensor _ shape -> shape
     RecordTensor _ fields -> length fields : shapeOf (snd $ NonEmpty.head fields)
 
-instance (Pretty elementType) => Pretty (TensorRepresentation elementType) where
+instance (Pretty elemType, Pretty dims) => Pretty (TensorRepresentation elemType dims) where
   pretty = \case
     PlainTensor t shape -> "Tensor" <+> pretty t <+> pretty shape
     RecordTensor ident fields ->
@@ -76,7 +86,7 @@ extendSlicePath (TensorSlicePath ops) op = TensorSlicePath (ops <> [op])
 -- | The immediate sub-slices of a value with the given representation, each
 -- paired with the slice operation that selects it, in the order in which they
 -- are stacked in the underlying tensor. Returns `Nothing` for a scalar.
-sliceChildren :: TensorRepresentation a -> Maybe [(TensorSliceOp, TensorRepresentation a)]
+sliceChildren :: TensorRepresentation a TensorShape -> Maybe [(TensorSliceOp, TensorRepresentation a TensorShape)]
 sliceChildren = \case
   PlainTensor _ [] -> Nothing
   PlainTensor t (d : ds) -> Just [(TensorLookup i, PlainTensor t ds) | i <- [0 .. d - 1]]
@@ -85,7 +95,7 @@ sliceChildren = \case
 -- | Applies a single slice operation to a value with the given representation,
 -- returning the index of the slice in the underlying tensor and the
 -- representation of the slice.
-lookupSliceOp :: TensorRepresentation a -> TensorSliceOp -> (TensorIndex, TensorRepresentation a)
+lookupSliceOp :: TensorRepresentation a TensorShape -> TensorSliceOp -> (TensorIndex, TensorRepresentation a TensorShape)
 lookupSliceOp rep op = case (rep, op) of
   (PlainTensor t (d : ds), TensorLookup i)
     | 0 <= i && i < d -> (i, PlainTensor t ds)
@@ -94,7 +104,7 @@ lookupSliceOp rep op = case (rep, op) of
   _ -> developerError $ "Slice operation" <+> quotePretty op <+> "is not valid for a value of shape" <+> pretty (shapeOf rep)
 
 -- | Converts a slice path into the indices into the underlying tensor.
-slicePathToIndices :: TensorRepresentation a -> TensorSlicePath -> TensorIndices
+slicePathToIndices :: TensorRepresentation a TensorShape -> TensorSlicePath -> TensorIndices
 slicePathToIndices rep0 (TensorSlicePath ops0) = go rep0 ops0
   where
     go _ [] = []
@@ -103,5 +113,5 @@ slicePathToIndices rep0 (TensorSlicePath ops0) = go rep0 ops0
       i : go childRep ops
 
 -- | The representation of the slice of a value at the given path.
-sliceRepresentation :: TensorRepresentation a -> TensorSlicePath -> TensorRepresentation a
+sliceRepresentation :: TensorRepresentation a TensorShape -> TensorSlicePath -> TensorRepresentation a TensorShape
 sliceRepresentation rep (TensorSlicePath ops) = foldl (\r op -> snd (lookupSliceOp r op)) rep ops

@@ -51,7 +51,7 @@ import Vehicle.Data.Variable.Free.Context (MonadFreeContext)
 fourierMotzkinTensorBoundsEliminationWithErrors ::
   forall m constant a.
   (MonadLogger m, MonadReadableNameContext m, ConstantLike constant m) =>
-  TensorRepresentation a ->
+  TensorRepresentation a TensorShape ->
   TensorBounds constant ->
   m (Either UnboundedIndices (Domain constant))
 fourierMotzkinTensorBoundsEliminationWithErrors rep bounds = do
@@ -67,7 +67,7 @@ fourierMotzkinTensorBoundsEliminationWithErrors rep bounds = do
       (IsBound bound constant m) =>
       (SliceBounds constant -> [bound constant]) ->
       TensorSlicePath ->
-      TensorRepresentation a ->
+      TensorRepresentation a TensorShape ->
       TensorBounds constant ->
       m (Either (NonEmpty TensorSlicePath) (bound constant))
     go getBound path sliceRep sliceTensorBounds = do
@@ -120,7 +120,7 @@ fourierMotzkinTensorBoundsElimination (fullKnownPrefix, remainingShape) bounds =
       (IsBound bound TensorConstantValue m) =>
       ExtendedRational ->
       (SliceBounds TensorConstantValue -> [bound TensorConstantValue]) ->
-      TensorRepresentation () ->
+      TensorRepresentation () TensorShape ->
       TensorBounds TensorConstantValue ->
       m (bound TensorConstantValue)
     go defaultBound getBound sliceRep sliceTensorBounds = do

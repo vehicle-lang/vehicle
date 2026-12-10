@@ -12,6 +12,7 @@ import Data.Set qualified as Set
 import Vehicle.Compile.Resource (TensorRepresentation)
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.ForcedValue (UnforcedBinder)
+import Vehicle.Data.Tensor (TensorShape)
 import Vehicle.Data.Variable.Bound.Context.Core
 import Vehicle.Data.Variable.Bound.Context.Generic.Core
 import Vehicle.Data.Variable.Bound.Context.Name.Class
@@ -130,7 +131,7 @@ lookupSliceVariableInNestedCtx lv = do
 class (MonadReadableTensorBoundContext m, MonadNameContext m) => MonadTensorBoundContext m where
   addNonTensorBinderToContext :: GenericBinder expr -> m a -> m a
   addTensorBinderToContextLocally :: KnownPrefixOfTensorShape -> UnforcedBinder Builtin -> m a -> m a
-  addTensorBinderToContextPermenantly :: Provenance -> Name -> TensorRepresentation () -> m NestedSliceVariable
+  addTensorBinderToContextPermenantly :: Provenance -> Name -> TensorRepresentation () TensorShape -> m NestedSliceVariable
 
 instance (Monoid w, MonadTensorBoundContext m) => MonadTensorBoundContext (WriterT w m) where
   addNonTensorBinderToContext = mapWriterT . addNonTensorBinderToContext

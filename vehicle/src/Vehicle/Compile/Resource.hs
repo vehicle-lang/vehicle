@@ -8,6 +8,7 @@ import Control.DeepSeq (NFData)
 import Data.Aeson (ToJSON (..), genericToJSON)
 import Data.Aeson.Types (FromJSON)
 import Data.Bifunctor (Bifunctor (..))
+import Data.Text (Text)
 import GHC.Generics
 import Prettyprinter
 import Vehicle.Data.Builtin.Core (BuiltinType (..))
@@ -16,50 +17,119 @@ import Vehicle.Data.Tensor.Representation
 import Vehicle.Prelude
 
 --------------------------------------------------------------------------------
+-- Sizes
+
+-- | A summary of the size of a dimension of a resource's type, for when the
+-- size may not be known, e.g. because it depends on a parameter whose value
+-- has not been provided.
+data SizeSummary
+  = -- | The size is a known natural number.
+    KnownSize Int
+  | -- | The size is some other expression, given in its printed form, along
+    -- with the names of the parameters whose values it depends on.
+    OpaqueSize Text [Name]
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData, FromJSON)
+
+instance ToJSON SizeSummary where
+  toJSON = genericToJSON jsonOptions
+
+instance Pretty SizeSummary where
+  pretty = \case
+    KnownSize n -> pretty n
+    OpaqueSize text _ -> pretty text
+
+-- | A summary of the dimensions of a tensor in a resource's type.
+data DimsSummary
+  = -- | The number of dimensions is known.
+    KnownDims [SizeSummary]
+  | -- | The dimensions are some other expression, given in its printed form,
+    -- along with the names of the parameters whose values it depends on.
+    OpaqueDims Text [Name]
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData, FromJSON)
+
+instance ToJSON DimsSummary where
+  toJSON = genericToJSON jsonOptions
+
+--------------------------------------------------------------------------------
 -- Parameters
 
-data ParameterType sizeType
+-- | The types that a parameter may have, where `nat` is the representation of
+-- the size of an index type.
+data ParameterType nat
   = ParameterBoolType
   | ParameterRealType
   | ParameterNatType
-  | ParameterIndexType sizeType
+  | ParameterIndexType nat
+  deriving stock (Show, Generic, Functor, Foldable, Traversable)
+
+instance (ToJSON nat) => ToJSON (ParameterType nat) where
+  toJSON = genericToJSON jsonOptions
 
 --------------------------------------------------------------------------------
 -- Dataset
 
-data DatasetType sizeType
-  = DatasetVectorType (DatasetType sizeType) sizeType
-  | DatasetListType (DatasetType sizeType)
-  | DatasetTensorType (DatasetElementType sizeType) sizeType
-  | DatasetRecordType Identifier (GenericRecordFields (DatasetType sizeType))
-  | DatasetElementType (DatasetElementType sizeType)
+-- | The types that a dataset may have, where `nat` is the representation of
+-- the size of a single dimension and `dims` the representation of the
+-- dimensions of a tensor.
+data DatasetType nat dims
+  = DatasetVectorType (DatasetType nat dims) nat
+  | DatasetListType (DatasetType nat dims)
+  | DatasetTensorType (DatasetElementType nat) dims
+  | DatasetRecordType Identifier [(Name, DatasetType nat dims)]
+  | DatasetElementType (DatasetElementType nat)
+  deriving stock (Show, Generic)
 
-data DatasetElementType sizeType
+instance (ToJSON nat, ToJSON dims) => ToJSON (DatasetType nat dims) where
+  toJSON = genericToJSON jsonOptions
+
+traverseDatasetType ::
+  (Applicative f) =>
+  (nat1 -> f nat2) ->
+  (dims1 -> f dims2) ->
+  DatasetType nat1 dims1 ->
+  f (DatasetType nat2 dims2)
+traverseDatasetType f g = \case
+  DatasetVectorType tElem n -> DatasetVectorType <$> traverseDatasetType f g tElem <*> f n
+  DatasetListType tElem -> DatasetListType <$> traverseDatasetType f g tElem
+  DatasetTensorType tElem dims -> DatasetTensorType <$> traverse f tElem <*> g dims
+  DatasetRecordType ident fields -> DatasetRecordType ident <$> traverse (traverse (traverseDatasetType f g)) fields
+  DatasetElementType tElem -> DatasetElementType <$> traverse f tElem
+
+data DatasetElementType nat
   = DatasetRealType
   | DatasetNatType
-  | DatasetIndexType sizeType
-  deriving stock (Show)
+  | DatasetIndexType nat
+  deriving stock (Show, Generic, Functor, Foldable, Traversable)
+
+instance (ToJSON nat) => ToJSON (DatasetElementType nat) where
+  toJSON = genericToJSON jsonOptions
 
 --------------------------------------------------------------------------------
 -- Networks
 
 type NetworkName = Name
 
-data NetworkType = NetworkType
-  { networkInputType :: NetworkIOType,
-    networkOutputType :: NetworkIOType
+-- | The type of a network, where `dims` is the representation of the shapes
+-- of its input and output tensors.
+data NetworkType dims = NetworkType
+  { networkInputType :: NetworkIOType dims,
+    networkOutputType :: NetworkIOType dims
   }
   deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData, FromJSON)
+  deriving anyclass (NFData)
 
-instance ToJSON NetworkType where
+instance (FromJSON dims) => FromJSON (NetworkType dims)
+
+instance (ToJSON dims) => ToJSON (NetworkType dims) where
   toJSON = genericToJSON jsonOptions
 
-instance Pretty NetworkType where
+instance (Pretty dims) => Pretty (NetworkType dims) where
   pretty (NetworkType input output) =
     pretty input <+> "->" <+> pretty output
 
-type NetworkIOType = IOModality (TensorRepresentation NetworkBaseType)
+type NetworkIOType dims = IOModality (TensorRepresentation NetworkBaseType dims)
 
 -- | The inputs or outputs of a network. A uni-modal network has a single
 -- input or output tensor, whereas a multi-modal network has several named

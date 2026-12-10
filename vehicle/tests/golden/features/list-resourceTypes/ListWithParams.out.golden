@@ -1,0 +1,570 @@
+{
+  "types": [],
+  "tag": "SpecificationSummary",
+  "properties": [
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          58,
+          1,
+          58,
+          2
+        ]
+      },
+      "name": "p",
+      "dimensions": []
+    }
+  ],
+  "parameters": [
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          5,
+          1,
+          5,
+          10
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "inputSize",
+      "inferable": false
+    },
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          8,
+          1,
+          8,
+          11
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "numClasses",
+      "inferable": false
+    },
+    {
+      "typeText": "Bool",
+      "tag": "ParameterSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          11,
+          1,
+          11,
+          5
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterBoolType"
+      },
+      "name": "flag",
+      "inferable": false
+    },
+    {
+      "typeText": "Real",
+      "tag": "ParameterSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          14,
+          1,
+          14,
+          8
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterRealType"
+      },
+      "name": "epsilon",
+      "inferable": false
+    },
+    {
+      "typeText": "Index numClasses",
+      "tag": "ParameterSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          17,
+          1,
+          17,
+          6
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterIndexType",
+        "contents": {
+          "tag": "KnownSize",
+          "contents": 2
+        }
+      },
+      "name": "label",
+      "inferable": false
+    },
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          20,
+          1,
+          20,
+          2
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "n",
+      "inferable": true
+    }
+  ],
+  "networks": [
+    {
+      "typeText": "Input -> Tensor Real [numClasses]",
+      "tag": "NetworkSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          35,
+          1,
+          35,
+          2
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 2
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "MultiModal",
+          "contents": [
+            {
+              "tag": "Identifier",
+              "modulePath": "User",
+              "identifierName": "Input"
+            },
+            [
+              [
+                "image",
+                {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    {
+                      "tag": "KnownDims",
+                      "contents": [
+                        {
+                          "tag": "KnownSize",
+                          "contents": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              [
+                "meta",
+                {
+                  "tag": "RecordTensor",
+                  "contents": [
+                    {
+                      "tag": "Identifier",
+                      "modulePath": "User",
+                      "identifierName": "Pair"
+                    },
+                    [
+                      [
+                        "a",
+                        {
+                          "tag": "PlainTensor",
+                          "contents": [
+                            [],
+                            {
+                              "tag": "KnownDims",
+                              "contents": []
+                            }
+                          ]
+                        }
+                      ],
+                      [
+                        "b",
+                        {
+                          "tag": "PlainTensor",
+                          "contents": [
+                            [],
+                            {
+                              "tag": "KnownDims",
+                              "contents": []
+                            }
+                          ]
+                        }
+                      ]
+                    ]
+                  ]
+                }
+              ]
+            ]
+          ]
+        }
+      },
+      "name": "f"
+    },
+    {
+      "typeText": "Pair -> Pair",
+      "tag": "NetworkSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          39,
+          1,
+          39,
+          2
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "RecordTensor",
+            "contents": [
+              {
+                "tag": "Identifier",
+                "modulePath": "User",
+                "identifierName": "Pair"
+              },
+              [
+                [
+                  "a",
+                  {
+                    "tag": "PlainTensor",
+                    "contents": [
+                      [],
+                      {
+                        "tag": "KnownDims",
+                        "contents": []
+                      }
+                    ]
+                  }
+                ],
+                [
+                  "b",
+                  {
+                    "tag": "PlainTensor",
+                    "contents": [
+                      [],
+                      {
+                        "tag": "KnownDims",
+                        "contents": []
+                      }
+                    ]
+                  }
+                ]
+              ]
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "RecordTensor",
+            "contents": [
+              {
+                "tag": "Identifier",
+                "modulePath": "User",
+                "identifierName": "Pair"
+              },
+              [
+                [
+                  "a",
+                  {
+                    "tag": "PlainTensor",
+                    "contents": [
+                      [],
+                      {
+                        "tag": "KnownDims",
+                        "contents": []
+                      }
+                    ]
+                  }
+                ],
+                [
+                  "b",
+                  {
+                    "tag": "PlainTensor",
+                    "contents": [
+                      [],
+                      {
+                        "tag": "KnownDims",
+                        "contents": []
+                      }
+                    ]
+                  }
+                ]
+              ]
+            ]
+          }
+        }
+      },
+      "name": "g"
+    },
+    {
+      "typeText": "Tensor Real (if flag then [1] else [2, 2]) -> Tensor Real [1]",
+      "tag": "NetworkSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          43,
+          1,
+          43,
+          2
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 1
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "OpaqueDims",
+                "contents": [
+                  "if True then [1] else [2, 2]",
+                  []
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "name": "h"
+    }
+  ],
+  "datasets": [
+    {
+      "typeText": "Vector Pair n",
+      "tag": "DatasetSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          46,
+          1,
+          46,
+          6
+        ]
+      },
+      "name": "pairs",
+      "datasetType": {
+        "tag": "DatasetVectorType",
+        "contents": [
+          {
+            "tag": "DatasetRecordType",
+            "contents": [
+              {
+                "tag": "Identifier",
+                "modulePath": "User",
+                "identifierName": "Pair"
+              },
+              [
+                [
+                  "a",
+                  {
+                    "tag": "DatasetTensorType",
+                    "contents": [
+                      {
+                        "tag": "DatasetRealType"
+                      },
+                      {
+                        "tag": "KnownDims",
+                        "contents": []
+                      }
+                    ]
+                  }
+                ],
+                [
+                  "b",
+                  {
+                    "tag": "DatasetTensorType",
+                    "contents": [
+                      {
+                        "tag": "DatasetRealType"
+                      },
+                      {
+                        "tag": "KnownDims",
+                        "contents": []
+                      }
+                    ]
+                  }
+                ]
+              ]
+            ]
+          },
+          {
+            "tag": "OpaqueSize",
+            "contents": [
+              "n",
+              [
+                "n"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "typeText": "Tensor Real [n, inputSize]",
+      "tag": "DatasetSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          49,
+          1,
+          49,
+          7
+        ]
+      },
+      "name": "images",
+      "datasetType": {
+        "tag": "DatasetTensorType",
+        "contents": [
+          {
+            "tag": "DatasetRealType"
+          },
+          {
+            "tag": "KnownDims",
+            "contents": [
+              {
+                "tag": "OpaqueSize",
+                "contents": [
+                  "n",
+                  [
+                    "n"
+                  ]
+                ]
+              },
+              {
+                "tag": "KnownSize",
+                "contents": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "typeText": "List (Index numClasses)",
+      "tag": "DatasetSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          52,
+          1,
+          52,
+          7
+        ]
+      },
+      "name": "labels",
+      "datasetType": {
+        "tag": "DatasetListType",
+        "contents": {
+          "tag": "DatasetElementType",
+          "contents": {
+            "tag": "DatasetIndexType",
+            "contents": {
+              "tag": "KnownSize",
+              "contents": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "typeText": "Vector Real (inputSize + 1)",
+      "tag": "DatasetSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          55,
+          1,
+          55,
+          8
+        ]
+      },
+      "name": "shifted",
+      "datasetType": {
+        "tag": "DatasetVectorType",
+        "contents": [
+          {
+            "tag": "DatasetTensorType",
+            "contents": [
+              {
+                "tag": "DatasetRealType"
+              },
+              {
+                "tag": "KnownDims",
+                "contents": []
+              }
+            ]
+          },
+          {
+            "tag": "OpaqueSize",
+            "contents": [
+              "3 + 1",
+              []
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import Data.Serialize.Text ()
 import Data.Text (Text)
 import GHC.Generics (Generic)
 import Prettyprinter (Doc, Pretty (..))
+import Vehicle.Data.Tensor (TensorShape)
 import Vehicle.Data.Tensor.Representation (TensorRepresentation)
 
 --------------------------------------------------------------------------------
@@ -124,7 +125,7 @@ data QuantifierDomain
   | -- | The quantifier was originally over a `@tensor` record with the
     -- provided representation. The first dimension of the tensor indexes the
     -- fields of the record.
-    RecordDomain (TensorRepresentation ())
+    RecordDomain (TensorRepresentation () TensorShape)
   deriving stock (Show, Eq, Ord, Generic)
   deriving anyclass (NFData, Hashable, Serialize)
 

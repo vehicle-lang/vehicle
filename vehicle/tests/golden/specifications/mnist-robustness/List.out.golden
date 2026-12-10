@@ -60,6 +60,9 @@
           8
         ]
       },
+      "parameterType": {
+        "tag": "ParameterRealType"
+      },
       "name": "epsilon",
       "inferable": false
     },
@@ -74,6 +77,9 @@
           72,
           2
         ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
       },
       "name": "n",
       "inferable": true
@@ -92,6 +98,49 @@
           11
         ]
       },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 10
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 28
+                  },
+                  {
+                    "tag": "KnownSize",
+                    "contents": 28
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
       "name": "classifier"
     }
   ],
@@ -108,7 +157,42 @@
           15
         ]
       },
-      "name": "trainingImages"
+      "name": "trainingImages",
+      "datasetType": {
+        "tag": "DatasetVectorType",
+        "contents": [
+          {
+            "tag": "DatasetTensorType",
+            "contents": [
+              {
+                "tag": "DatasetRealType"
+              },
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 28
+                  },
+                  {
+                    "tag": "KnownSize",
+                    "contents": 28
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "tag": "OpaqueSize",
+            "contents": [
+              "n",
+              [
+                "n"
+              ]
+            ]
+          }
+        ]
+      }
     },
     {
       "typeText": "Vector Label n",
@@ -122,7 +206,31 @@
           15
         ]
       },
-      "name": "trainingLabels"
+      "name": "trainingLabels",
+      "datasetType": {
+        "tag": "DatasetVectorType",
+        "contents": [
+          {
+            "tag": "DatasetElementType",
+            "contents": {
+              "tag": "DatasetIndexType",
+              "contents": {
+                "tag": "KnownSize",
+                "contents": 10
+              }
+            }
+          },
+          {
+            "tag": "OpaqueSize",
+            "contents": [
+              "n",
+              [
+                "n"
+              ]
+            ]
+          }
+        ]
+      }
     }
   ]
 }

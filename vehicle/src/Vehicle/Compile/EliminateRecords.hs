@@ -46,7 +46,7 @@ import Vehicle.Data.Variable.Free.Context (MonadFreeContext, addDeclToContext, g
 -- variables introduced by `eliminateRecordQuantifier` for those fields to
 -- still be described in terms of the original record, even though the types
 -- of the fields are now tensors.
-type RecordCtx = Map Identifier (Map Name (TensorRepresentation ()))
+type RecordCtx = Map Identifier (Map Name (TensorRepresentation () TensorShape))
 
 -- | Replaces every `@tensor` record in the program with the tensor that
 -- underlies it. For example given:
@@ -95,7 +95,7 @@ data TensorRecordInfo = TensorRecordInfo
     recordFieldNames :: [Name],
     -- | The representation of the record, if the dimensions of its fields
     -- are known.
-    recordRepresentation :: Maybe (TensorRepresentation ())
+    recordRepresentation :: Maybe (TensorRepresentation () TensorShape)
   }
 
 recordNumberOfFields :: TensorRecordInfo -> Expr Builtin
@@ -418,7 +418,7 @@ eliminatePlainRecordQuantifier recordCtx q recordIdent typeArgs QuantifyRecordAr
 getQuantifiedVariableRepresentation ::
   QuantifierDomain ->
   TensorShape ->
-  TensorRepresentation ()
+  TensorRepresentation () TensorShape
 getQuantifiedVariableRepresentation domain shape = case domain of
   TensorDomain -> PlainTensor () shape
   RecordDomain rep
