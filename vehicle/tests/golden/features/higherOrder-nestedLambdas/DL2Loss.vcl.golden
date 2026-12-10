@@ -1,0 +1,12 @@
+DL2Loss : DifferentiableTensorLogic;
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \dims -> \x -> const 1.0 dims / x, pointwiseConjunction = \dims -> \x -> \y -> x + y, pointwiseDisjunction = \dims -> \x -> \y -> x * y, pointwiseLessThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseLessEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseGreaterThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseGreaterEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseEqual = \dims -> \x -> \y -> max (x - y) (y - x), pointwiseNotEqual = \dims -> \x -> \y -> const 1.0 dims / max (x - y) (y - x), reduceConjunction = \dims -> \xs -> reduceAdd xs, reduceDisjunction = \dims -> \xs -> reduceMul xs} 
+
+app : (Tensor Real -> Tensor Real) -> Tensor Real -> Tensor Real;
+app f x = f x
+
+g : (Tensor Bool -> Tensor Real) -> Tensor Real;
+g f = DL2Loss.reduceConjunction [2] (foreach i. f (i == 0))
+
+@property;
+p : (Tensor Real -> Tensor Real) -> Tensor Real;
+p net = DL2Loss.pointwiseNegation [] (search [] -infinity infinity (\x -> DL2Loss.pointwiseNegation [] (g (\c -> app (\y -> where (DL2Loss.pointwiseGreaterEqualThan [] (net [y] ! 0) x) c DL2Loss.falseElement) x))))
