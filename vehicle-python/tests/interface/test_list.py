@@ -2,7 +2,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 import vehicle_lang as vcl
 from vehicle_lang import session
 from vehicle_lang._ast._decode import decode
