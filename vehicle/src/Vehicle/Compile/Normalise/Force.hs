@@ -299,14 +299,25 @@ forceBuiltin b spine = do
     Derived ident -> forceFreeVar ident spine
     TypeClassOperation -> do
       logDebug MaxDetail $ pretty $ length spine
-      (inst, remainingArgs) <- findInstanceArg b spine
-      forceApplication inst remainingArgs
+      case lookupInstanceArg spine of
+        Just (inst, remainingArgs) -> forceApplication inst remainingArgs
+        -- The operation has not yet been applied to its instance argument.
+        -- This is impossible in fully elaborated code, but can occur during
+        -- type-checking when the operation is under-applied in an ill-typed
+        -- program (e.g. `Tensor Bool` used as a type), so the application is
+        -- left stuck and the type error is reported by unification instead.
+        Nothing -> return $ VBuiltin b spine
+
+lookupInstanceArg :: [GenericArg a] -> Maybe (a, [GenericArg a])
+lookupInstanceArg = \case
+  (InstanceArg _ inst : xs) -> Just (inst, xs)
+  (_ : xs) -> lookupInstanceArg xs
+  [] -> Nothing
 
 findInstanceArg :: (MonadLogger m, Show op) => op -> [GenericArg a] -> m (a, [GenericArg a])
-findInstanceArg op = \case
-  (InstanceArg _ inst : xs) -> return (inst, xs)
-  (_ : xs) -> findInstanceArg op xs
-  [] -> developerError $ "Malformed type class operation:" <+> pretty (show op)
+findInstanceArg op args = case lookupInstanceArg args of
+  Just result -> return result
+  Nothing -> developerError $ "Malformed type class operation:" <+> pretty (show op)
 
 -----------------------------------------------------------------------------
 -- Specialised methods for when the normalised builtins is the same as the

@@ -93,7 +93,7 @@ solveInstanceGoal constraint (candidates, failedCandidates) goal = do
                   failedConstraint = finalConstraint,
                   exploredCandidates = failedCandidates <> unsuccessfulCandidates
                 }
-      recordFailedConstraint err (mapObject InstanceConstraint constraint)
+      recordTypingError err
 
     -- Otherwise there are still multiple valid candidates so we're forced to block.
     _ -> do
