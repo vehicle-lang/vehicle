@@ -95,6 +95,13 @@ typingErrorDetails = \case
         -- AuxiliaryConstraint (Auxiliary auxiliaryOrigin _ _) -> auxiliaryOriginConstraintMessage auxiliaryOrigin
         ApplicationConstraint {} ->
           "unsolved application constraint: " <+> prettyFriendly (WithContext constraint ctx)
+        CoercionConstraint Coerce {..} -> do
+          let nameCtx = namedBoundCtxOf ctx
+          "expected"
+            <+> squotes (prettyFriendly $ WithContext coercionOriginalExpr nameCtx)
+            <+> "to be of type"
+            <+> squotes (prettyFriendly $ WithContext coercionExpectedType nameCtx)
+            <+> "but was unable to prove it."
 
       instanceOriginConstraintMessage = \case
         InstanceArgOrigin ArgOrigin {..} ->

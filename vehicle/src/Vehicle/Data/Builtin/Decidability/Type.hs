@@ -5,9 +5,13 @@ module Vehicle.Data.Builtin.Decidability.Type
   )
 where
 
+import Data.Foldable (toList)
+import Data.List.NonEmpty (NonEmpty)
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Core
+import Vehicle.Compile.Type.Meta.Set (MetaSet)
+import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.Monad.Class (prependMissingFreeVarImplicitArgs)
 import Vehicle.Compile.Type.System
@@ -21,7 +25,9 @@ import Vehicle.Data.Builtin.Standard
     DerivedFunction (..),
   )
 import Vehicle.Data.Code.DSL
+import Vehicle.Data.Code.Interface.Patterns (pattern IBoolType, pattern ITensorType)
 import Vehicle.Data.DSL
+import Vehicle.Data.Variable.Bound.Context.Generic (BoundCtx)
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..))
 import Prelude hiding (pi)
 
@@ -34,9 +40,7 @@ instance TypableBuiltin DecidabilityBuiltin where
   useDependentMetas _ = True
   isConstructor = isDecidabilityConstructor
 
-  isCastConstraint e = case e of
-    Right (DecidabilityBuiltinTypeClass (HasTensorTypeClassField FieldFromBoolTensorLiteral)) -> True
-    _ -> False
+  isCastConstraint _ = False
 
 isDecidabilityConstructor :: DecidabilityBuiltin -> Bool
 isDecidabilityConstructor = \case
@@ -103,7 +107,6 @@ typeDecidableTypeClassOp = \case
        in builtinDecidableTypeClass (HasTensorTypeClassField field)
             @@ [tensorSol]
             ~~~> case field of
-              FieldFromBoolTensorLiteral -> forAllDims $ \ds -> tBoolTensor ds ~> tensor tBool ds
               FieldNot -> forAllDims $ \ds -> typeOp1 (tensor tBool ds)
               FieldAnd -> forAllDims $ \ds -> typeOp2 (tensor tBool ds)
               FieldOr -> forAllDims $ \ds -> typeOp2 (tensor tBool ds)
@@ -189,12 +192,49 @@ instance HasTypeSystem DecidabilityBuiltin where
   convertFromStandardBuiltins decl = prependMissingFreeVarImplicitArgs =<< traverse (traverseBuiltinsM convertToDecidabilityBuiltins) decl
   restrictDeclType = restrictDecidabilityDeclType
   restrictRecordAnnotatedAsTensor = restrictDecidabilityRecordAnnotatedAsTensor
-  isAuxiliaryConstraint _ = False
-
-  solveAuxiliaryInstanceConstraint _ = return ()
-  addAuxiliaryInputOutputConstraints = return
-  generateDefaultAuxiliaryConstraint _ = return False
   generaliseRecordDefinitions _ = False
+  subtyping = Just decidabilitySubtyping
+  auxiliaryConstraints = Nothing
+
+-- | In the decidability type system a decidable Boolean can be used wherever a
+-- proposition is required, by coercing it with `BoolTensorToProp`, i.e. data
+-- `Tensor Bool ds` is a subtype of `Prop`. Note that `Prop` is the top of the
+-- relation, and so whenever the actual type is `Prop` no coercion is needed
+-- and the two types are unified.
+decidabilitySubtyping :: Subtyping DecidabilityBuiltin
+decidabilitySubtyping =
+  Subtyping
+    { decideCoercion = decideDecidabilityCoercion,
+      joinTypes = joinDecidabilityTypes
+    }
+
+-- | The only non-trivial coercion is from data `Tensor Bool ds` to `Prop`.
+-- If the expected type is not yet known then the decision is blocked on it.
+decideDecidabilityCoercion ::
+  (Monad m) =>
+  BoundCtx (Type DecidabilityBuiltin) ->
+  (Type DecidabilityBuiltin, MetaSet) ->
+  (Type DecidabilityBuiltin, MetaSet) ->
+  m (CoercionDecision DecidabilityBuiltin)
+decideDecidabilityCoercion _ctx (actualType, _) (expectedType, expectedBlockingMetas) =
+  return $ case actualType of
+    ITensorType IBoolType dims -> case expectedType of
+      IPropType p -> CoerceWith $ \e ->
+        App (Builtin p (DecidabilityBuiltinFunction BoolTensorToProp)) [implicitIrrelevant dims, explicit e]
+      _
+        | MetaSet.null expectedBlockingMetas -> NoCoercion
+        | otherwise -> CoercionBlocked expectedBlockingMetas
+    _ -> NoCoercion
+
+-- | The join of any set of types containing `Prop` is `Prop`, and otherwise
+-- the types must all be equal, in which case no coercion is needed.
+joinDecidabilityTypes :: NonEmpty (Type DecidabilityBuiltin) -> Maybe (Type DecidabilityBuiltin)
+joinDecidabilityTypes types = case [p | IPropType p <- toList types] of
+  p : _ -> Just (IPropType p)
+  [] -> Nothing
+
+pattern IPropType :: Provenance -> Expr DecidabilityBuiltin
+pattern IPropType p = Builtin p (DecidabilityBuiltinFunction PropType)
 
 convertToDecidabilityBuiltins ::
   forall m.
@@ -249,7 +289,6 @@ convertToDecidabilityBuiltins p b args = return $
     BuiltinConstructor c -> do
       let original = normAppList (Builtin p (StandardBuiltinConstructor c)) args
       case c of
-        BoolTensorLiteral {} -> castWith (TensorTypeClassFieldTC FieldFromBoolTensorLiteral) original
         VectorLiteral {} -> castWith (VectorTypeClassFieldTC FieldFromVectorLiteral) original
         _ -> original
     BuiltinType s -> do

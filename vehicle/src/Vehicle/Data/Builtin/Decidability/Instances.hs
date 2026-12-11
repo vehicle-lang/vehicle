@@ -56,7 +56,6 @@ allInstances =
       <> tensorTypeClassCandidate FieldImplies (builtinFunction Implies) PropImplies
       <> tensorTypeClassCandidate FieldReduceAnd (builtinFunction ReduceAndTensor) PropAnd
       <> tensorTypeClassCandidate FieldReduceOr (builtinFunction ReduceOrTensor) PropOr
-      <> tensorTypeClassCandidate FieldFromBoolTensorLiteral boolTensorToBoolTensor BoolTensorToProp
       <> tensorTypeClassCandidate FieldAtTensor (builtinFunction AtTensor) PropNaryProductAt
       <> tensorTypeClassCandidate FieldForeachTensor (builtinFunction ForeachTensor) PropNaryProductForeach
       <> comparisonCandidates Le
@@ -91,11 +90,6 @@ type TempCandidate =
 
 decTypeClass :: DecidabilityBuiltinTypeClass -> NonEmpty (DSLExpr DecidabilityBuiltin) -> DSLExpr DecidabilityBuiltin
 decTypeClass tc args = builtin (DecidabilityBuiltinTypeClass tc) @@ args
-
-boolTensorToBoolTensor :: DSLExpr DecidabilityBuiltin
-boolTensorToBoolTensor =
-  lamDims $ \ds ->
-    explLam "bs" (tBoolTensor ds) $ \bs -> bs
 
 vectorToVector :: DSLExpr DecidabilityBuiltin
 vectorToVector =

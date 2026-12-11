@@ -125,6 +125,12 @@ The fields are matched with the inputs (or outputs) of the network in the order 
 
 * Using a feature that is not yet supported by a particular ITP backend (e.g. `transpose` in Agda, `exp` in Rocq) now reports a user-facing error pointing to the offending expression, rather than crashing with an internal developer error.
 
+* Fixed an internal error when compiling specifications that use a `Bool` value as a proposition, e.g. `o.flag and (forall x . f x ! 0 > 0)` where `flag` is a record field of type `Bool`. The value is now converted where the backend requires it (e.g. `is_true` in Rocq, `T` in Agda).
+
+### Isabelle backend
+
+* Fixed a bug where `not`, `and` and `or` were missing necessary brackets in the generated code, which could change the meaning of a property, e.g. `not (a and b)` was previously output as `\<not> a \<and> b`.
+
 ## v0.30.0
 
 ### General

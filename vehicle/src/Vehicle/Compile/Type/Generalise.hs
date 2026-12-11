@@ -46,9 +46,10 @@ generaliseOverUnsolvedMetasAndConstraints ::
 generaliseOverUnsolvedMetasAndConstraints decl =
   logCompilerSection2 MaxDetail "generalisation over unsolved metas and constraints" $ do
     let proxy = Proxy @builtin
-    -- Check unification and application constraints solved
+    -- Check unification, application and coercion constraints solved
     checkAllConstraintsSolved getActiveUnificationConstraints UnificationConstraint
     checkAllConstraintsSolved getActiveApplicationConstraints ApplicationConstraint
+    checkAllConstraintsSolved getActiveCoercionConstraints CoercionConstraint
 
     -- Remaining constraints and metas to be generalised can have no dependencies on
     -- the variables inside the term to remove them.

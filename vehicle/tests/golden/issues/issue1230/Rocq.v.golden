@@ -6,10 +6,9 @@
 
 From mathcomp Require Import all_boot.
 From mathcomp Require Import all_algebra.
-From mathcomp Require Import interval_inference.
 From mathcomp Require Import all_reals.
 Local Open Scope ring_scope.
 
 Parameter R : realType.
 
-Definition test : 'sT[Type] := const_t (11 / 10 : R) == const_t (11 / 10 : R).
+Definition test : bool := const_t (11 / 10 : R) == const_t (11 / 10 : R).

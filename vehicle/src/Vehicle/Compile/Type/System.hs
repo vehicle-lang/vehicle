@@ -1,20 +1,16 @@
 module Vehicle.Compile.Type.System where
 
+import Data.List.NonEmpty (NonEmpty)
 import Data.Proxy (Proxy)
-import Vehicle.Compile.Normalise.Quote (unnormalise)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyVerbose)
-import Vehicle.Compile.Type.Constraint.Core (instantiateInstanceConstraintSolution)
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Meta (MetaSet)
-import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Monad
-import Vehicle.Compile.Type.Monad.Class
 import Vehicle.Data.Builtin.Interface.Print
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin)
 import Vehicle.Data.Builtin.Standard.Core (Builtin (..))
-import Vehicle.Data.Code.ForcedValue (ThunkWithMetas)
-import Vehicle.Data.Variable.Bound.Context.Generic (HasBoundCtx (..))
+import Vehicle.Data.Variable.Bound.Context.Generic (BoundCtx)
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext)
 
 -- | The type-checking monad.
@@ -43,23 +39,8 @@ class (TypableBuiltin builtin) => HasTypeSystem builtin where
     [GenericRecordField (Type builtin)] ->
     m ()
 
-  isAuxiliaryConstraint ::
-    Expr builtin -> Bool
-
-  addAuxiliaryInputOutputConstraints ::
-    (MonadTypeChecker builtin m) => Decl builtin -> m (Decl builtin)
-
-  generateDefaultAuxiliaryConstraint ::
-    (MonadTypeChecker builtin m) =>
-    Proxy builtin ->
-    m Bool
-
-  -- | Solves an auxiliary instance constraint (i.e. a constraint that is
-  -- not solvable by the default instance mechanism)
-  solveAuxiliaryInstanceConstraint ::
-    (MonadTypeChecker builtin m, MonadFreeContext builtin m) =>
-    WithContext (InstanceConstraint builtin) ->
-    m ()
+  -- | The auxiliary instance constraints of the type system, if it has any.
+  auxiliaryConstraints :: Maybe (AuxiliaryConstraints builtin)
 
   -- | Whether unsolved meta-variables in the fields of a record declaration
   -- should be generalised over by adding them as implicit parameters to the
@@ -69,16 +50,76 @@ class (TypableBuiltin builtin) => HasTypeSystem builtin where
   -- such metas are left unsolved and reported as errors.
   generaliseRecordDefinitions :: Proxy builtin -> Bool
 
--- | Attempts to solve as many type-class constraints as possible.
-runAuxiliarySolver :: forall builtin m. (TCM builtin m) => Proxy builtin -> m ()
-runAuxiliarySolver proxy = do
-  logCompilerSection2 MaxDetail "auxiliary solver run" $
-    runConstraintSolver @builtin
-      getActiveAuxiliaryInstanceConstraints
-      setAuxiliaryInstanceConstraints
-      solveAuxiliaryInstanceConstraint
-      False
-      proxy
+  -- | The subtyping relation of the type system, if it uses coercive
+  -- subtyping. If it does, then when an expression is checked against an
+  -- expected type that is not equal to its actual type, a coercion may be
+  -- inserted around it. If not, then the two types are always unified.
+  subtyping :: Maybe (Subtyping builtin)
+
+-- | A subtyping relation, along with the coercions between the types that are
+-- related by it. The relation should form a join-semilattice, and the
+-- coercions should compose along it.
+data Subtyping builtin = Subtyping
+  { -- | Given the actual type of an expression and the type it is expected to
+    -- have, both forced as far as possible and each paired with the
+    -- meta-variables that block them from being forced any further, decides
+    -- whether a coercion is needed.
+    --
+    -- This is only called when the actual type is not blocked on any
+    -- meta-variables, as otherwise the two types are always unified. Therefore
+    -- subtyping is only ever between a known type and a (possibly unknown)
+    -- expected type, and never between two unknown types.
+    decideCoercion ::
+      forall m.
+      (MonadTypeChecker builtin m) =>
+      BoundCtx (Type builtin) ->
+      (Type builtin, MetaSet) ->
+      (Type builtin, MetaSet) ->
+      m (CoercionDecision builtin),
+    -- | The join (i.e. the least upper bound) of the provided types, if it
+    -- exists. This is used to decide what a type should be when the only
+    -- remaining information about it is that several known types must be
+    -- coerced to it.
+    joinTypes :: NonEmpty (Type builtin) -> Maybe (Type builtin)
+  }
+
+-- | The outcome of deciding whether an expression of one type needs to be
+-- coerced in order to be used where a value of another type is required.
+data CoercionDecision builtin
+  = -- | No coercion is needed, and the two types should be unified.
+    NoCoercion
+  | -- | The actual type is a strict subtype of the expected type, and the
+    -- expression should be wrapped by the provided coercion.
+    CoerceWith (Expr builtin -> Expr builtin)
+  | -- | The decision cannot be made until the meta-variables are solved.
+    CoercionBlocked MetaSet
+
+-- | A structure that bundles all auxiliary instance constraint methods together,
+-- i.e. instance constraints that are not solved by the standard generic
+-- constraint resolution mechanisms but by a solver specific to the type system.
+data AuxiliaryConstraints builtin = AuxiliaryConstraints
+  { -- | Whether an instance constraint with the provided goal is auxiliary.
+    isAuxiliaryConstraint :: Expr builtin -> Bool,
+    -- | Solves an auxiliary instance constraint.
+    solveAuxiliaryInstanceConstraint ::
+      forall m.
+      (MonadTypeChecker builtin m, MonadFreeContext builtin m) =>
+      WithContext (InstanceConstraint builtin) ->
+      m (),
+    -- | Tries to generate a new auxiliary constraint using defaults when
+    -- solving is otherwise stuck, returning whether it succeeded.
+    generateDefaultAuxiliaryConstraint ::
+      forall m.
+      (MonadTypeChecker builtin m) =>
+      m Bool,
+    -- | Adds auxiliary constraints relating the inputs and outputs of the
+    -- declaration's type.
+    addAuxiliaryInputOutputConstraints ::
+      forall m.
+      (MonadTypeChecker builtin m) =>
+      Decl builtin ->
+      m (Decl builtin)
+  }
 
 extractElementType :: (PrintableBuiltin builtin1, PrintableBuiltin builtin2) => builtin1 -> [Arg builtin2] -> Expr builtin2
 extractElementType b args = case args of
@@ -90,48 +131,3 @@ monomorphisationError b args = do
   let exprDoc = prettyVerbose args
   developerError $
     "Monomorphisation should have got rid of" <+> quotePretty (show b) <> "s but found applied to args" <+> squotes exprDoc
-
------------------------------------------------------------------------------
--- Auxiliary constraint progress
-
-data AuxiliaryConstraintProgress builtin
-  = Stuck MetaSet
-  | Progress [WithContext (UnificationConstraint builtin)] [WithContext (InstanceConstraint builtin)]
-  | Failed (TypingError builtin)
-  deriving stock (Show)
-
-handleAuxiliaryConstraintProgress ::
-  (MonadTypeChecker builtin m, TypableBuiltin builtin) =>
-  ThunkWithMetas builtin ->
-  WithContext (InstanceConstraint builtin) ->
-  AuxiliaryConstraintProgress builtin ->
-  m ()
-handleAuxiliaryConstraintProgress solution originalConstraint@(WithContext _ ctx) = \case
-  Stuck metas -> addAuxiliaryInstanceConstraints [blockConstraintOn originalConstraint metas]
-  Progress newUnificationConstraints newAuxiliaryConstraints -> do
-    let unnormSolution = unnormalise (boundCtxLv $ boundContextOf ctx) solution
-    instantiateInstanceConstraintSolution originalConstraint unnormSolution
-    addUnificationConstraints newUnificationConstraints
-    addAuxiliaryInstanceConstraints newAuxiliaryConstraints
-  Failed err ->
-    -- Record the failure and discard the constraint, rather than halting,
-    -- so that other independent errors in the declaration can be found.
-    recordTypingError err
-
-instance Semigroup (AuxiliaryConstraintProgress builtin) where
-  x@Failed {} <> _ = x
-  _ <> x@Failed {} = x
-  Stuck m1 <> Stuck m2 = Stuck (m1 <> m2)
-  Stuck {} <> x@Progress {} = x
-  x@Progress {} <> Stuck {} = x
-  Progress u1 r1 <> Progress u2 r2 = Progress (u1 <> u2) (r1 <> r2)
-
-blockOn ::
-  (MonadLogger m) =>
-  MetaSet ->
-  m (Maybe (AuxiliaryConstraintProgress builtin))
-blockOn metas
-  | MetaSet.null metas = return Nothing
-  | otherwise = do
-      logDebug MaxDetail $ "stuck-on metas" <+> pretty metas
-      return $ Just $ Stuck metas

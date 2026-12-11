@@ -51,6 +51,7 @@ data TypeCheckerDeclState builtin = TypeCheckerDeclState
     -- NB: these are stored in *reverse* order from which they were created.
     metaVariableCtx :: !(MetaVariableContext builtin),
     applicationConstraints :: !(Seq (WithContext (ApplicationConstraint builtin))),
+    coercionConstraints :: !(Seq (WithContext (CoercionConstraint builtin))),
     unificationConstraints :: !(Seq (WithContext (UnificationConstraint builtin))),
     instanceConstraints :: !(Seq (WithContext (InstanceConstraint builtin))),
     -- | Instance constraints not solvable by instance class resolution
@@ -70,6 +71,7 @@ emptyTypeCheckerDeclState =
     { currentDecl = Nothing,
       metaVariableCtx = emptyMetaVariableContext,
       applicationConstraints = mempty,
+      coercionConstraints = mempty,
       unificationConstraints = mempty,
       instanceConstraints = mempty,
       auxiliaryInstanceConstraints = mempty,
@@ -519,7 +521,8 @@ getActiveConstraints = do
   as <- fmap (mapObject ApplicationConstraint) <$> getActiveApplicationConstraints
   ts <- fmap (mapObject InstanceConstraint) <$> getActiveInstanceConstraints
   xs <- fmap (mapObject InstanceConstraint) <$> getActiveAuxiliaryInstanceConstraints
-  return $ us <> ts <> as <> xs
+  cs <- fmap (mapObject CoercionConstraint) <$> getActiveCoercionConstraints
+  return $ us <> ts <> as <> xs <> cs
 
 getActiveConstraintIDs :: forall builtin m. (MonadTypeChecker builtin m) => Proxy builtin -> m IntSet
 getActiveConstraintIDs _ = do
@@ -531,6 +534,9 @@ getActiveUnificationConstraints = getsTypeCheckerDeclState unificationConstraint
 
 getActiveApplicationConstraints :: (MonadTypeChecker builtin m) => m (Seq (WithContext (ApplicationConstraint builtin)))
 getActiveApplicationConstraints = getsTypeCheckerDeclState applicationConstraints
+
+getActiveCoercionConstraints :: (MonadTypeChecker builtin m) => m (Seq (WithContext (CoercionConstraint builtin)))
+getActiveCoercionConstraints = getsTypeCheckerDeclState coercionConstraints
 
 getActiveInstanceConstraints :: (MonadTypeChecker builtin m) => m (Seq (WithContext (InstanceConstraint builtin)))
 getActiveInstanceConstraints = getsTypeCheckerDeclState instanceConstraints
@@ -545,6 +551,10 @@ setInstanceConstraints newConstraints = modifyTypeCheckerDeclState $ \state ->
 setApplicationConstraints :: (MonadTypeChecker builtin m) => Seq (WithContext (ApplicationConstraint builtin)) -> m ()
 setApplicationConstraints newConstraints = modifyTypeCheckerDeclState $ \state ->
   state {applicationConstraints = newConstraints}
+
+setCoercionConstraints :: (MonadTypeChecker builtin m) => Seq (WithContext (CoercionConstraint builtin)) -> m ()
+setCoercionConstraints newConstraints = modifyTypeCheckerDeclState $ \state ->
+  state {coercionConstraints = newConstraints}
 
 setUnificationConstraints :: (MonadTypeChecker builtin m) => Seq (WithContext (UnificationConstraint builtin)) -> m ()
 setUnificationConstraints newConstraints = modifyTypeCheckerDeclState $ \state ->
@@ -576,6 +586,13 @@ addApplicationConstraint constraint = do
 
   modifyTypeCheckerDeclState $ \state ->
     state {applicationConstraints = applicationConstraints state |> constraint}
+
+addCoercionConstraint :: (MonadTypeChecker builtin m) => WithContext (CoercionConstraint builtin) -> m ()
+addCoercionConstraint constraint = do
+  logDebug MaxDetail ("add-constraints:" <> lineIndent (prettyExternal constraint))
+
+  modifyTypeCheckerDeclState $ \state ->
+    state {coercionConstraints = coercionConstraints state |> constraint}
 
 addAuxiliaryInstanceConstraints :: (MonadTypeChecker builtin m) => [WithContext (InstanceConstraint builtin)] -> m ()
 addAuxiliaryInstanceConstraints constraints = do

@@ -22,7 +22,7 @@ import Data.Text qualified as Text
 import GHC.Real (denominator, numerator)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
 import System.FilePath (takeBaseName)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -626,14 +626,16 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
     UnitType -> return "unit"
     NatType -> return "int"
     ListType -> annotateNotation moduleDefs [] 2 "$0 list" Nothing args
-    TensorType ->
-      annotateNotation
-        moduleDefs
-        [RequireImport ImlVehicle]
-        0
-        "$0 Tensor.tensor"
-        Nothing
-        args
+    TensorType
+      | isScalarBoolTensorType args -> return "bool"
+      | otherwise ->
+          annotateNotation
+            moduleDefs
+            [RequireImport ImlVehicle]
+            0
+            "$0 Tensor.tensor"
+            Nothing
+            args
     IndexType -> annotateNotation moduleDefs [] 0 "int" Nothing args
     VectorType -> annotateNotation moduleDefs [] 2 "$0 list" Nothing args
   StandardBuiltinConstructor c -> case c of
@@ -716,7 +718,8 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
     PropCompareIndex op -> compileComparison moduleDefs CIndex op args
     PropCompareNat op -> compileComparison moduleDefs CNat op args
     PropCompareRatTensor op -> compileTensorComparison moduleDefs CRatTensor op args
-    BoolTensorToProp -> monoError
+    -- Booleans are already propositions.
+    BoolTensorToProp -> annotateNotation moduleDefs [] maxPrecedence "$0" Nothing args
     BoolVectorToProp -> monoError
     PropQuantifyIndex q -> case q of
       Forall -> idxBasedOp moduleDefs p "forall_index" args

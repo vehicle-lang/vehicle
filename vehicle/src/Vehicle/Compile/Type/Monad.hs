@@ -38,6 +38,7 @@ module Vehicle.Compile.Type.Monad
     findFirstConstraint,
     checkAllConstraintsSolved,
     forceThunkWithMetas,
+    forceApplicationHeadType,
     forceApplicationWithMetas,
   )
 where
@@ -476,3 +477,16 @@ instantiateTelescope telescopeType createFreshInstance boundCtx = \case
     (typ', body', args) <- instantiateTelescope telescopeType createFreshInstance boundCtx (exprBodyResult, solutionBodyResult)
     return (typ', body', argFromBinder piBinder newArg : args)
   (typ, body) -> return (typ, body, [])
+
+-- | Forces the type as far as possible using the current solutions to the
+-- meta-variables, returning it along with the meta-variables that block it
+-- from being forced any further.
+forceApplicationHeadType ::
+  (MonadTypeChecker builtin m) =>
+  BoundCtx (Type builtin) ->
+  Type builtin ->
+  m (Type builtin, MetaSet)
+forceApplicationHeadType ctx typ = do
+  let normType = Unforced (boundContextToEnv ctx) typ
+  (forcedType, blockingMetas) <- forceThunkWithMetas (toNamedBoundCtx ctx) normType
+  return (unnormalise (boundCtxLv ctx) forcedType, blockingMetas)

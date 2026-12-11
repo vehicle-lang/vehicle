@@ -22,8 +22,8 @@ Definition p1 : TwoReal := {| a := const_t (3 : R); b := const_t (4 : R) |}.
 
 Definition p2 : TwoReal := {| a := const_t (5 : R); b := const_t (12 : R) |}.
 
-Definition test : 'sT[Type] := (p1.(a) < p2.(a)) && (p1.(b) < p2.(b)).
+Definition test : bool := (p1.(a) < p2.(a)) && (p1.(b) < p2.(b)).
 
-Definition testEq : 'sT[Type] := (p1.(a) == p2.(a)) && (p1.(b) == p2.(b)).
+Definition testEq : bool := (p1.(a) == p2.(a)) && (p1.(b) == p2.(b)).
 
-Definition testNe : 'sT[Type] := (p1.(a) != p2.(a)) || (p1.(b) != p2.(b)).
+Definition testNe : bool := (p1.(a) != p2.(a)) || (p1.(b) != p2.(b)).

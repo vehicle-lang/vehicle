@@ -21,7 +21,7 @@ import GHC.Real (denominator, numerator)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
 import Prettyprinter.Render.Text (renderStrict)
 import System.FilePath (takeBaseName)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -794,14 +794,16 @@ compileBuiltin isOutType localeAssms p b args = case b of
     UnitType -> return "unit"
     NatType -> return "nat"
     ListType -> annotateNotation localeAssms [] 2 "$0 list" Nothing args
-    TensorType ->
-      annotateNotation
-        localeAssms
-        [RequireImport VehicleTensor, RequireImport VehicleUtils]
-        0
-        ("$0 " <> (if isOutType then "FlexTensor" else "tensor"))
-        Nothing
-        args
+    TensorType
+      | isScalarBoolTensorType args -> return "bool"
+      | otherwise ->
+          annotateNotation
+            localeAssms
+            [RequireImport VehicleTensor, RequireImport VehicleUtils]
+            0
+            ("$0 " <> (if isOutType then "FlexTensor" else "tensor"))
+            Nothing
+            args
     IndexType -> annotateNotation localeAssms [] 0 (if isOutType then "FlexIndex" else "nat") (Just "ordinal") args
     VectorType -> annotateNotation localeAssms [] 2 "$0 list" Nothing args
   StandardBuiltinConstructor c -> case c of
@@ -877,14 +879,15 @@ compileBuiltin isOutType localeAssms p b args = case b of
     PropType -> return "bool"
     PropTrue -> return "True"
     PropFalse -> return "False"
-    PropNot -> annotateNotation localeAssms [] 75 "\\<not> $0" (Just "not") args
+    PropNot -> annotateNotation localeAssms [] 85 "\\<not> $0" (Just "not") args
     PropAnd -> annotateNotation localeAssms [] 80 "$0 \\<and> $1" (Just "and") args
-    PropOr -> annotateNotation localeAssms [] 85 "$0 \\<or> $1" (Just "or") args
+    PropOr -> annotateNotation localeAssms [] 75 "$0 \\<or> $1" (Just "or") args
     PropImplies -> annotateNotation localeAssms [] minPrecedence "$0 \\<longrightarrow> $1" (Just "implies") args
     PropCompareIndex op -> compileComparison localeAssms CIndex op args
     PropCompareNat op -> compileComparison localeAssms CNat op args
     PropCompareRatTensor op -> compileTensorComparison localeAssms CRatTensor op args
-    BoolTensorToProp -> monoError
+    -- Booleans are already propositions.
+    BoolTensorToProp -> annotateNotation localeAssms [] maxPrecedence "$0" Nothing args
     BoolVectorToProp -> monoError
     PropQuantifyIndex q -> case q of
       Forall -> idxBasedOp localeAssms p "forallIndex" args

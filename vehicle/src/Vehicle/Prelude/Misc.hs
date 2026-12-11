@@ -255,6 +255,15 @@ whenM cond action = do
   c <- cond
   when c action
 
+-- | Runs the actions in order until one of them succeeds, returning whether
+-- any of them did. The actions after the first one to succeed are not run.
+firstSuccess :: (Monad m) => [m Bool] -> m Bool
+firstSuccess = \case
+  [] -> return False
+  attempt : attempts -> do
+    success <- attempt
+    if success then return True else firstSuccess attempts
+
 prettyJSONConfig :: Config
 prettyJSONConfig =
   Config

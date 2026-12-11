@@ -112,7 +112,7 @@ type TensorReductionAccessor expr thunk builtin = Accessor (expr builtin) (Tenso
 -- Booleans
 
 type HasBoolType expr thunk builtin =
-  ( HasTensorExpr expr thunk builtin,
+  ( HasBuiltinConstructor expr thunk,
     BuiltinHasBoolType builtin
   )
 
