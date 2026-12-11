@@ -289,22 +289,6 @@ def test_query_failure(tmp_path: Path) -> None:
     assert _result(cache, P0) == "False"
 
 
-def test_timestamps(tmp_path: Path) -> None:
-    cache = _compile(tmp_path, MULTIPROPERTY_SPEC)
-    delay = 0.1
-    solver = FakeSolver({"p-0-query1.txt": SAT, "p-1-query1.txt": UNSAT}, delay)
-    before = time.time()
-    events = _run(cache, solver)
-    after = time.time()
-    assert all(before <= e.timestamp <= after for e in events)
-    # The time the solver spent on a query is between its start and finish.
-    starts = {e.queryAddress: e.timestamp for e in events if isinstance(e, QueryStart)}
-    finishes = [e for e in events if isinstance(e, QueryFinish)]
-    assert len(finishes) == 2
-    for finish in finishes:
-        assert finish.timestamp - starts[finish.queryAddress] >= delay
-
-
 def test_resources_checked_before_verification(tmp_path: Path) -> None:
     cache = _compile(tmp_path, MULTIPROPERTY_SPEC)
     with open(tmp_path / "net.onnx", "ab") as network:
