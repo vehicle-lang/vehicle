@@ -70,7 +70,7 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
 
   -- Queries can only be compiled if all the resources were provided, and
   -- their values are valid.
-  case resourceErrors of
+  case resourceErrors expandedResources of
     err : errs -> throwError $ fmap ResourceError (err :| errs)
     [] -> return ()
   case missingResources of
