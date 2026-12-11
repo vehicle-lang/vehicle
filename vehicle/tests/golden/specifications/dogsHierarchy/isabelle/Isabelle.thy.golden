@@ -119,7 +119,7 @@ begin
     defines  validImage_def: " validImage \<equiv> \<lambda> x . (forallIndex (4 :: nat)  (\<lambda>  i . ((forallIndex (4 :: nat)  (\<lambda>  j . ((validPixel (flex_subtensor ((flex_subtensor x i)) j)))))))) "
     defines  isFirstChoice_def: " isFirstChoice \<equiv> \<lambda> x dog1 . let scores = (score x) in (forallIndex (6 :: nat)  (\<lambda>  d . (d \<noteq> dog1 \<longrightarrow> (gtTensorReduced (flex_subtensor scores dog1) (flex_subtensor scores d))))) "
     defines  isSecondChoice_def: " isSecondChoice \<equiv> \<lambda> x dog2 . let scores = (score x) in (existsIndex (6 :: nat)  (\<lambda>  dog1 . ((isFirstChoice x dog1) \<and> (forallIndex (6 :: nat)  (\<lambda>  d . ((d \<noteq> dog1) \<and> (d \<noteq> dog2) \<longrightarrow> (gtTensorReduced (flex_subtensor scores dog2) (flex_subtensor scores d)))))))) "
-    defines  noConfusionWith_def: " noConfusionWith \<equiv> \<lambda> x dogs1 dogs2 . (forallInList (\<lambda>  dog1 . ((forallInList (\<lambda>  dog2 . (\<not> (isFirstChoice x dog1) \<and> (isSecondChoice x dog2))) dogs2))) dogs1) "
+    defines  noConfusionWith_def: " noConfusionWith \<equiv> \<lambda> x dogs1 dogs2 . (forallInList (\<lambda>  dog1 . ((forallInList (\<lambda>  dog2 . (\<not> ((isFirstChoice x dog1) \<and> (isSecondChoice x dog2)))) dogs2))) dogs1) "
 
     assumes  doesNotConfuseBigAndSmall :  " (\<forall> x. (validImage x) \<longrightarrow> (noConfusionWith x bigDogs smallDogs)) "
 

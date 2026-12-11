@@ -34,11 +34,11 @@ p2 = record
   ; b = natScalar 12
   }
 
-test : Tensor Set []
+test : 𝔹.Bool
 test = (a p1 <ᵇ∙ a p2) ∧ (b p1 <ᵇ∙ b p2)
 
-testEq : Tensor Set []
+testEq : 𝔹.Bool
 testEq = (a p1 ≡ᵇ∙ a p2) ∧ (b p1 ≡ᵇ∙ b p2)
 
-testNe : Tensor Set []
+testNe : 𝔹.Bool
 testNe = (a p1 ≢ᵇ∙ a p2) ∨ (b p1 ≢ᵇ∙ b p2)

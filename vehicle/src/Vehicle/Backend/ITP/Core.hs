@@ -33,6 +33,14 @@ decideIfPointwiseOrReductionComparison = \case
   (argExpr -> IDimNil) : _ds : as -> Reduced as
   args -> developerError $ "Unexpected comparison arguments:" <+> prettyVerbose args
 
+-- | Whether the arguments of the tensor type are those of a scalar of
+-- Booleans, i.e. `Tensor Bool []`, which the backends represent by their
+-- native Boolean type.
+isScalarBoolTensorType :: [GenericArg (Expr DecidabilityBuiltin)] -> Bool
+isScalarBoolTensorType args = case argExpr <$> args of
+  [IBoolType, IDimNil] -> True
+  _ -> False
+
 -- | This is a hack to avoid the arguments that the `decideIfPointwiseOrReductionComparison`
 -- being prematurely removed. Will hopefully be removed once we have a unified
 -- preprocessed datatype for all ITP targets.

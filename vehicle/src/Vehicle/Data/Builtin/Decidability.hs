@@ -24,8 +24,7 @@ import Vehicle.Prelude (Pretty (..), Relevance (..), Visibility (..), developerE
 -- Data
 
 data TensorTypeClassField
-  = FieldFromBoolTensorLiteral
-  | FieldNot
+  = FieldNot
   | FieldAnd
   | FieldOr
   | FieldImplies
@@ -174,6 +173,12 @@ instance BuiltinHasStandardData DecidabilityBuiltin where
           _ -> Nothing
       }
 
+instance BuiltinHasBoolType DecidabilityBuiltin where
+  accessBoolTypeBuiltin = typeAccessor BoolType
+
+instance BuiltinHasTensorType DecidabilityBuiltin where
+  accessTensorTypeBuiltin = typeAccessor TensorType
+
 instance BuiltinHasNatType DecidabilityBuiltin where
   accessNatTypeBuiltin = typeAccessor NatType
 
@@ -290,7 +295,10 @@ evalBoolTensorToProp (TensorOp1Args _ value) = do
     Just (StandardBuiltinConstructor (BoolTensorLiteral t), []) -> do
       let op = if anyTensor not t then PropFalse else PropTrue
       Evaluated $ mkExpr accessBuiltinC (DecidabilityBuiltinFunction op, [])
-    _ -> developerError $ "Should not be possible to have non-literal" <+> pretty BoolTensorToProp <+> "args"
+    -- Otherwise it is a coercion of a non-literal Boolean (e.g. a variable or
+    -- a record field) to a proposition, which is kept and compiled by the
+    -- backends.
+    _ -> Unevaluable [value]
 
 evalBoolVectorToProp ::
   (MonadNormBuiltin m) =>
@@ -310,14 +318,6 @@ instance NormalisableBuiltin DecidabilityBuiltin where
     StandardBuiltinFunction AppendList -> Eval evalAppendList
     DecidabilityBuiltinTypeClassOp {} -> TypeClassOperation
     _ -> None
-
-  {-
-    blockingStatus b spine = case b of
-      StandardBuiltinFunction Iterate -> functionBlockingStatus Iterate spine
-      StandardBuiltinFunction FoldList -> functionBlockingStatus FoldList spine
-      StandardBuiltinFunction AppendList -> functionBlockingStatus AppendList spine
-      _ -> DoesNotReduce
-  -}
 
   isTypeClassOp = \case
     DecidabilityBuiltinTypeClassOp {} -> True

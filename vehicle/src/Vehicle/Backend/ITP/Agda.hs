@@ -21,7 +21,7 @@ import GHC.Real (denominator, numerator)
 import GHC.Stack (HasCallStack)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
 import System.FilePath (takeBaseName)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.CapitaliseTypeNames (capitaliseTypeNames)
 import Vehicle.Compile.Error
@@ -572,13 +572,15 @@ compileBuiltinType ::
   m Code
 compileBuiltinType t args = case t of
   UnitType -> return $ annotateConstant [DataUnit] "⊤"
-  BoolType -> return $ compileType (UniverseLevel 0)
+  BoolType -> return $ annotateConstant [DataBool] (boolQualifier <> ".Bool")
   IndexType -> annotateApp [DataFin] Nothing "Fin" args
   NatType -> return $ annotateConstant [DataNat] natQualifier
   RatType -> return $ annotateConstant [DataRat] ratQualifier
   ListType -> annotateApp [DataList] Nothing "List" args
   VectorType -> annotateApp [DataVector] Nothing "Vector" args
-  TensorType -> annotateApp [DataTensor] Nothing "Tensor" args
+  TensorType
+    | isScalarBoolTensorType args -> return $ annotateConstant [DataBool] (boolQualifier <> ".Bool")
+    | otherwise -> annotateApp [DataTensor] Nothing "Tensor" args
 
 compileBuiltinConstructor ::
   (MonadAgdaCompile m) =>
@@ -661,7 +663,8 @@ compileDecidabilityBuiltinFunction ::
   m Code
 compileDecidabilityBuiltinFunction p f args = case f of
   PropType -> return $ compileType 0
-  BoolTensorToProp -> monoError f
+  -- Booleans are coerced to propositions via `T`.
+  BoolTensorToProp -> annotateApp [DataBool] (Just boolQualifier) "T" args
   BoolVectorToProp -> monoError f
   PropTrue -> return $ annotateConstant [DataUnit] "⊤"
   PropFalse -> return $ annotateConstant [DataEmpty] "⊥"

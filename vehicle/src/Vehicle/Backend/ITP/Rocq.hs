@@ -20,7 +20,7 @@ import Data.Text.Internal.Read qualified as Text.Read
 import Data.Version (makeVersion)
 import GHC.Real (denominator, numerator)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -509,13 +509,15 @@ compileFunDef name t bindings e =
 compileBuiltin :: (MonadRocqCompile m) => Provenance -> DecidabilityBuiltin -> [Arg DecidabilityBuiltin] -> m Code
 compileBuiltin p b args = case b of
   StandardBuiltinType t -> case t of
-    BoolType -> return $ compileType (UniverseLevel 0)
+    BoolType -> return $ annotateConstant [] "bool"
     -- For the Rocq backend, rationals are promoted to reals
     RatType -> return $ annotateConstant [MathcompImport Reals] "R"
     UnitType -> return $ annotateConstant [] "unit"
     NatType -> return $ annotateConstant [] "nat"
     ListType -> compileApplication [MathcompImport Boot] "seq" args
-    TensorType -> compileTensorType args
+    TensorType
+      | isScalarBoolTensorType args -> return $ annotateConstant [] "bool"
+      | otherwise -> compileTensorType args
     IndexType -> compileNotationAndArgs [MathcompImport Boot] NotAssociative Nothing "'I_$0" (Just "ordinal") args
     VectorType -> compileNotationAndArgs [MathcompImport Boot] NotAssociative (Just 2) "$0.-tuple $1" Nothing args
   StandardBuiltinConstructor c -> case c of
@@ -595,7 +597,8 @@ compileBuiltin p b args = case b of
     PropCompareIndex op -> compileComparison CIndex op args
     PropCompareNat op -> compileComparison CNat op args
     PropCompareRatTensor op -> compileComparison CRatTensor op args
-    BoolTensorToProp -> monoError
+    -- Booleans are coerced to propositions via `is_true`.
+    BoolTensorToProp -> compileApplication [MathcompImport Boot] "is_true" args
     BoolVectorToProp -> monoError
     PropQuantifyIndex q -> case q of
       Forall -> compileApplication [VehicleImport VehicleUtils] "forallIndex" args
