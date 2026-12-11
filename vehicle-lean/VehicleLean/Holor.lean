@@ -5,6 +5,8 @@ public import Mathlib.Data.Holor
 public import Mathlib.Order.CompleteLattice.Defs
 public import Mathlib.Order.MinMax
 
+/-! This file extends the Holor library from Mathlib. -/
+
 public section
 
 namespace HolorIndex
