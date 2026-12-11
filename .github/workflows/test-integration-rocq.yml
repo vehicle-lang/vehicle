@@ -1,5 +1,9 @@
 name: Test Rocq
 
+# Uses the vehicle-python wheel and the golden test runner built earlier in the
+# same workflow run, so must be called after `build-vehicle.yml` and
+# `build-vehicle-python.yml` have built their `primary` and `macos` groups,
+# unless `deps-only` is set.
 on:
   workflow_call:
     inputs:
@@ -23,14 +27,6 @@ jobs:
           - name: "macOS"
             # macos-15 rather than macos-latest until actions/runner-images#14940 is fixed; see https://github.com/haskell/cabal/pull/12468.
             type: macos-15
-        haskell:
-          - ghc:
-              version: "9.6.5"
-            cabal:
-              version: "3.14.2.0"
-              project-file: "cabal.project"
-              extra-args: ""
-              extra-args-test-golden: ""
         ocaml:
           - version: "5.4.1"
         rocq:
@@ -42,40 +38,6 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
-
-      - name: 🛠️ Install Haskell
-        uses: haskell-actions/setup@v2
-        id: setup-haskell
-        with:
-          ghc-version: ${{ matrix.haskell.ghc.version }}
-          cabal-version: ${{ matrix.haskell.cabal.version }}
-
-      - name: 🛠️ Configure
-        run: |
-          cabal configure --project-file=${{ matrix.haskell.cabal.project-file }}
-          cabal build all --project-file=${{ matrix.haskell.cabal.project-file }} --dry-run
-
-      - name: 💾 Restore Cabal dependencies
-        uses: actions/cache/restore@v6
-        if: ${{ !env.ACT }}
-        id: cache-haskell
-        env:
-          key: ${{ matrix.os.name }}-ghc-${{ steps.setup-haskell.outputs.ghc-version }}-cabal-${{ steps.setup-haskell.outputs.cabal-version }}
-        with:
-          path: ${{ steps.setup-haskell.outputs.cabal-store }}
-          key: ${{ env.key }}-plan-${{ hashFiles('dist-newstyle/cache/plan.json') }}
-          restore-keys: ${{ env.key }}-
-
-      - name: 🛠️ Install Cabal dependencies
-        if: ${{ env.ACT || steps.cache-haskell.outputs.cache-hit != 'true' }}
-        run: cabal build all --only-dependencies
-
-      - name: 💾 Save Cabal dependencies
-        uses: actions/cache/save@v6
-        if: ${{ !env.ACT && steps.cache-haskell.outputs.cache-hit != 'true' }}
-        with:
-          path: ${{ steps.setup-haskell.outputs.cabal-store }}
-          key: ${{ steps.cache-haskell.outputs.cache-primary-key }}
 
       - name: 🛠️ Install OCaml
         uses: ocaml/setup-ocaml@v3.9.1
@@ -113,15 +75,24 @@ jobs:
         if: ${{ !inputs.deps-only }}
         run: opam install -y ./vehicle-rocq
 
+      - name: 🛠️ Install Vehicle
+        if: ${{ !inputs.deps-only }}
+        uses: ./.github/actions/install-vehicle-from-artifacts
+        id: vehicle
+
       - name: 🧪 Test Vehicle-Rocq interaction
         if: ${{ !inputs.deps-only }}
+        env:
+          GOLDEN_TESTS: ${{ steps.vehicle.outputs.golden-tests }}
+        working-directory: vehicle
+        # Only the tests that need Rocq are run, as the rest are run by
+        # `build-vehicle.yml`. Those that compare the generated files against
+        # golden files would fail here, as the wheel is a release build, so its
+        # version, which is written into the generated files, has no `+dev`.
         run: |
           eval $(opam env)
-          cabal test                                 \
-            vehicle:test:golden-tests                \
-            --test-show-details=always               \
-            --test-option=--color=always             \
-            --test-option=--num-threads=1            \
-            --test-option=-p                         \
-            --test-option='/Rocq/'                   \
-            --test-option=--allowlist-externals=rocq
+          "$GOLDEN_TESTS"                    \
+            --color=always                   \
+            --num-threads=1                  \
+            -p '/RocqVerify/'                \
+            --allowlist-externals=rocq

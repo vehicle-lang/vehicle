@@ -30,28 +30,65 @@ jobs:
   #
   # On pull requests, only build and test on Linux with the primary GHC version.
   # The full matrix and the integration tests run in the merge queue.
+  #
+  # Each build workflow is called once per group of configurations (see the
+  # `configurations` job in each workflow), so that the integration tests only
+  # wait for the builds whose artifacts they use: the golden test runner from
+  # `build-vehicle.yml` and the wheel from `build-vehicle-python.yml`, for
+  # Linux x86_64 and macOS arm64.
   ################################################################################
 
   build-vehicle:
     uses: ./.github/workflows/build-vehicle.yml
     with:
-      quick: ${{ github.event_name == 'pull_request' }}
+      groups: '["primary"]'
+
+  build-vehicle-macos:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/build-vehicle.yml
+    with:
+      groups: '["macos"]'
+
+  build-vehicle-extra:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/build-vehicle.yml
+    with:
+      groups: '["extra"]'
 
   build-vehicle-python:
     uses: ./.github/workflows/build-vehicle-python.yml
     with:
-      quick: ${{ github.event_name == 'pull_request' }}
+      groups: '["primary"]'
+
+  build-vehicle-python-macos:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/build-vehicle-python.yml
+    with:
+      groups: '["macos"]'
+
+  build-vehicle-python-extra:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/build-vehicle-python.yml
+    with:
+      groups: '["extra"]'
 
   test-integration-isabelle:
     if: github.event_name != 'pull_request'
+    needs: &integration-needs
+      - build-vehicle
+      - build-vehicle-macos
+      - build-vehicle-python
+      - build-vehicle-python-macos
     uses: ./.github/workflows/test-integration-isabelle.yml
 
   test-integration-rocq:
     if: github.event_name != 'pull_request'
+    needs: *integration-needs
     uses: ./.github/workflows/test-integration-rocq.yml
 
   test-integration-agda:
     if: github.event_name != 'pull_request'
+    needs: *integration-needs
     uses: ./.github/workflows/test-integration-agda.yml
 
   test-integration-bumpver:
@@ -87,7 +124,11 @@ jobs:
     if: always()
     needs:
       - build-vehicle
+      - build-vehicle-macos
+      - build-vehicle-extra
       - build-vehicle-python
+      - build-vehicle-python-macos
+      - build-vehicle-python-extra
       - test-integration-isabelle
       - test-integration-rocq
       - test-integration-agda
@@ -105,7 +146,7 @@ jobs:
           allowed-skips: >-
             ${{
               github.event_name == 'pull_request'
-              && 'test-integration-isabelle, test-integration-rocq, test-integration-agda'
+              && 'build-vehicle-macos, build-vehicle-extra, build-vehicle-python-macos, build-vehicle-python-extra, test-integration-isabelle, test-integration-rocq, test-integration-agda'
               || '[]'
             }}
 
@@ -119,7 +160,11 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs:
       - build-vehicle
+      - build-vehicle-macos
+      - build-vehicle-extra
       - build-vehicle-python
+      - build-vehicle-python-macos
+      - build-vehicle-python-extra
       - test-integration-bumpver
       - test-integration-ormolu
 
@@ -150,7 +195,11 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs:
       - build-vehicle
+      - build-vehicle-macos
+      - build-vehicle-extra
       - build-vehicle-python
+      - build-vehicle-python-macos
+      - build-vehicle-python-extra
       - test-integration-isabelle
       - test-integration-rocq
       - test-integration-bumpver

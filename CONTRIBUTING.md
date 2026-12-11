@@ -460,6 +460,7 @@ CI runs on GitHub Actions and is configured in `.github/workflows/ci.yml`:
 
 - On pull requests, CI builds and tests the compiler and the Python bindings on Linux, using the primary GHC version only.
 - In the merge queue and on release tags, CI runs the full matrix (Linux, macOS and Windows, and every supported GHC version), plus the Agda, Rocq and Isabelle integration tests.
+- The integration tests do not build Vehicle themselves. They install the vehicle-python wheel and run the golden tests with the golden test runner, both built earlier in the same run for Linux x86_64 and macOS arm64. So they test the `vehicle` that is published. To let them start before the slower builds finish, `ci.yml` calls `build-vehicle.yml` and `build-vehicle-python.yml` once per group of platforms (see the `configurations` job in each).
 
 So a pull request that passes CI can still fail in the merge queue, _e.g._, on Windows or on an older GHC version.
 

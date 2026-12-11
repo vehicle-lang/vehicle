@@ -1,0 +1,68 @@
+name: Install Vehicle from artifacts
+description: >-
+  Installs Vehicle from the vehicle-python wheel built earlier in the same
+  workflow run by `build-vehicle-python.yml`, and downloads the golden test
+  runner built by `build-vehicle.yml`. The wheel's `vehicle` is put on the
+  PATH. Only Linux x86_64 and macOS arm64 runners are supported, as these are
+  the platforms of the `primary` and `macos` groups of those workflows.
+
+inputs:
+  python-version:
+    description: "The version of Python to install the wheel for."
+    required: false
+    default: "3.12"
+
+outputs:
+  vehicle:
+    description: "The path to the `vehicle` executable."
+    value: ${{ steps.install.outputs.vehicle }}
+  golden-tests:
+    description: "The path to the golden test runner, to be run from the `vehicle` folder."
+    value: ${{ steps.golden-tests.outputs.path }}
+
+runs:
+  using: composite
+  steps:
+    - name: 🛠️ Install Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: 📥 Download the vehicle-python wheels
+      uses: actions/download-artifact@v8
+      with:
+        name: wheelhouse-${{ runner.os == 'Linux' && 'manylinux-x86_64' || 'macosx-arm64' }}
+        path: ${{ runner.temp }}/wheelhouse
+
+    - name: 📥 Download the golden test runner
+      uses: actions/download-artifact@v8
+      with:
+        name: golden-tests-${{ runner.os }}-${{ runner.arch }}
+        path: ${{ runner.temp }}/golden-tests
+
+    - name: 🛠️ Install the vehicle-python wheel
+      id: install
+      shell: sh
+      run: |
+        venv="$RUNNER_TEMP/vehicle-venv"
+        python -m venv "$venv"
+        # The wheelhouse has a wheel for each supported version of Python.
+        tag="$("$venv/bin/python" -c 'import sys; print(f"cp{sys.version_info.major}{sys.version_info.minor}")')"
+        set -- "$RUNNER_TEMP"/wheelhouse/vehicle_lang-*-"$tag"-*.whl
+        if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+          echo "::error::Expected exactly one $tag wheel in the wheelhouse, found: $*"
+          exit 1
+        fi
+        "$venv/bin/python" -m pip install "$1"
+        "$venv/bin/vehicle" --version
+        echo "$venv/bin" >> "$GITHUB_PATH"
+        echo "vehicle=$venv/bin/vehicle" >> "$GITHUB_OUTPUT"
+
+    # Artifacts do not keep file permissions.
+    - name: 🛠️ Install the golden test runner
+      id: golden-tests
+      shell: sh
+      run: |
+        path="$RUNNER_TEMP/golden-tests/golden-tests"
+        chmod +x "$path"
+        echo "path=$path" >> "$GITHUB_OUTPUT"

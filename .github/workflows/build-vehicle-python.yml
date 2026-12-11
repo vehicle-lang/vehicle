@@ -11,11 +11,13 @@ on:
         required: false
         default: false
         type: boolean
-      quick:
-        description: "Only build and test the Linux manylinux x86_64 wheel."
+      groups:
+        description: >-
+          The groups of configurations to build, as a JSON list. See the
+          `configurations` job for the configurations in each group.
         required: false
-        default: false
-        type: boolean
+        default: '["primary", "macos", "extra"]'
+        type: string
 
 defaults:
   run:
@@ -28,24 +30,54 @@ env:
   DEFAULT_CABAL_VERSION: "3.10.2.1"
 
 jobs:
-  # The primary configuration, which always runs. Its steps are shared with
-  # `build-vehicle-python-extra` below through the `build-steps` YAML anchor.
+  # Selects the configurations to build. They are split into groups so that
+  # `ci.yml` can call this workflow once per group, and so make other jobs wait
+  # for only the groups they need, as a job can only wait for the whole of a
+  # called workflow:
+  #
+  # - `primary`: the Linux manylinux x86_64 wheel, which always runs.
+  # - `macos`: the macOS arm64 wheel.
+  # - `extra`: the remaining wheels.
+  #
+  # The integration tests in `test-integration-*.yml` install the `primary`
+  # and `macos` wheels.
+  configurations:
+    name: Select configurations
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      # macos-15 rather than macos-latest until actions/runner-images#14940 is
+      # fixed; see https://github.com/haskell/cabal/pull/12468.
+      - name: Select configurations
+        id: select
+        env:
+          GROUPS: ${{ inputs.groups }}
+          CONFIGURATIONS: |
+            [
+              {"group": "primary", "os": "Linux", "runner": "ubuntu-latest", "arch": "x86_64", "plat": "manylinux", "test": "test,tensorflow"},
+              {"group": "macos", "os": "macOS", "runner": "macos-15", "arch": "arm64", "plat": "macosx", "test": "test,tensorflow"},
+              {"group": "extra", "os": "Linux", "runner": "ubuntu-latest", "arch": "x86_64", "plat": "musllinux", "test": "test"},
+              {"group": "extra", "os": "macOS", "runner": "macos-15-intel", "arch": "x86_64", "plat": "macosx", "test": "test,tensorflow"},
+              {"group": "extra", "os": "Windows", "runner": "windows-latest", "arch": "AMD64", "plat": "win", "test": "test,tensorflow"}
+            ]
+        run: |
+          matrix="$(printf '%s' "$CONFIGURATIONS" | jq -c --argjson groups "$GROUPS" \
+            '{include: [.[] | select(.group as $group | $groups | index($group))]}')"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   build-vehicle-python:
+    needs: configurations
     strategy:
-      matrix:
-        os:
-          - name: "Linux"
-            type: "ubuntu-latest"
-            arch: "x86_64"
-            plat: "manylinux"
-            test: "test,tensorflow"
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.configurations.outputs.matrix) }}
 
-    name: vehicle-python / ${{ matrix.os.name }} - ${{ matrix.os.arch }}
-    runs-on: ${{ matrix.os.type }}
+    name: vehicle-python / ${{ matrix.os }} - ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
 
-    steps: &build-steps
+    steps:
       - name: Enable symlinks
-        if: matrix.os.name == 'Windows'
+        if: matrix.os == 'Windows'
         run: git config --global core.symlinks true
 
       - name: Get source
@@ -53,7 +85,7 @@ jobs:
 
       - name: 🛠️ Install Haskell
         # Linux distributions already come with a builtin Haskell installation
-        if: matrix.os.name == 'macOS' || matrix.os.name == 'Windows'
+        if: matrix.os == 'macOS' || matrix.os == 'Windows'
         uses: haskell-actions/setup@v2
         id: setup-haskell
         with:
@@ -61,7 +93,7 @@ jobs:
           cabal-version: ${{ env.DEFAULT_CABAL_VERSION }}
 
       - name: 🛠️ Configure
-        if: matrix.os.name == 'macOS' || matrix.os.name == 'Windows'
+        if: matrix.os == 'macOS' || matrix.os == 'Windows'
         working-directory: vehicle-python
         run: |
           cabal update
@@ -70,10 +102,10 @@ jobs:
 
       - name: 💾 Restore Cabal dependencies
         uses: actions/cache/restore@v6
-        if: matrix.os.name == 'macOS' || matrix.os.name == 'Windows'
+        if: matrix.os == 'macOS' || matrix.os == 'Windows'
         id: cache-haskell
         env:
-          key: ${{ matrix.os.name }}-${{ runner.arch }}-ghc-${{ steps.setup-haskell.outputs.ghc-version }}-cabal-${{ steps.setup-haskell.outputs.cabal-version }}
+          key: ${{ matrix.os }}-${{ runner.arch }}-ghc-${{ steps.setup-haskell.outputs.ghc-version }}-cabal-${{ steps.setup-haskell.outputs.cabal-version }}
         with:
           path: ${{ steps.setup-haskell.outputs.cabal-store }}
           key: ${{ env.key }}-plan-${{ hashFiles('vehicle-python/dist-newstyle/cache/plan.json') }}
@@ -87,21 +119,21 @@ jobs:
           output-dir: "./vehicle-python/wheelhouse"
           config-file: "{package}/pyproject.toml"
         env:
-          CIBW_BUILD: "*${{ matrix.os.plat }}*"
-          CIBW_ARCHS: "${{ matrix.os.arch }}"
-          CIBW_TEST_EXTRAS: "${{ matrix.os.test }}"
+          CIBW_BUILD: "*${{ matrix.plat }}*"
+          CIBW_ARCHS: "${{ matrix.arch }}"
+          CIBW_TEST_EXTRAS: "${{ matrix.test }}"
           CIBW_TEST_COMMAND: "python -m pytest {package}/tests -v -o faulthandler_timeout=300"
           CIBW_BEFORE_ALL_LINUX: "cabal update"
-          MACOSX_DEPLOYMENT_TARGET: "${{ matrix.os.arch == 'x86_64' && '10.10' || '11.0' }}"
+          MACOSX_DEPLOYMENT_TARGET: "${{ matrix.arch == 'x86_64' && '10.10' || '11.0' }}"
 
       - name: 🛠️ Install Cabal dependencies
-        if: inputs.deps-only && (matrix.os.name == 'macOS' || matrix.os.name == 'Windows') && steps.cache-haskell.outputs.cache-hit != 'true'
+        if: inputs.deps-only && (matrix.os == 'macOS' || matrix.os == 'Windows') && steps.cache-haskell.outputs.cache-hit != 'true'
         working-directory: vehicle-python
         run: cabal build all --only-dependencies
 
       - name: 💾 Save Cabal dependencies
         uses: actions/cache/save@v6
-        if: (matrix.os.name == 'macOS' || matrix.os.name == 'Windows') && steps.cache-haskell.outputs.cache-hit != 'true'
+        if: (matrix.os == 'macOS' || matrix.os == 'Windows') && steps.cache-haskell.outputs.cache-hit != 'true'
         with:
           path: ${{ steps.setup-haskell.outputs.cabal-store }}
           key: ${{ steps.cache-haskell.outputs.cache-primary-key }}
@@ -110,38 +142,5 @@ jobs:
         if: ${{ !inputs.deps-only }}
         uses: actions/upload-artifact@v7
         with:
-          name: "wheelhouse-${{ matrix.os.plat }}-${{ matrix.os.arch }}"
+          name: "wheelhouse-${{ matrix.plat }}-${{ matrix.arch }}"
           path: ./vehicle-python/wheelhouse/*.whl
-
-  # The remaining configurations, which are skipped in quick mode.
-  build-vehicle-python-extra:
-    if: ${{ !inputs.quick }}
-    strategy:
-      matrix:
-        os:
-          - name: "Linux"
-            type: "ubuntu-latest"
-            arch: "x86_64"
-            plat: "musllinux"
-            test: "test"
-          - name: "macOS"
-            type: "macos-15-intel"
-            arch: "x86_64"
-            plat: "macosx"
-            test: "test,tensorflow"
-          - name: "macOS"
-            # macos-15 rather than macos-latest until actions/runner-images#14940 is fixed; see https://github.com/haskell/cabal/pull/12468.
-            type: "macOS-15"
-            arch: "arm64"
-            plat: "macosx"
-            test: "test,tensorflow"
-          - name: "Windows"
-            type: "windows-latest"
-            arch: "AMD64"
-            plat: "win"
-            test: "test,tensorflow"
-
-    name: vehicle-python / ${{ matrix.os.name }} - ${{ matrix.os.arch }}
-    runs-on: ${{ matrix.os.type }}
-
-    steps: *build-steps

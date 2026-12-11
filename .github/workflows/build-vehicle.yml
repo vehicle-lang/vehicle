@@ -8,38 +8,67 @@ on:
         required: false
         default: false
         type: boolean
-      quick:
-        description: "Only build and test on Linux with the primary GHC version."
+      groups:
+        description: >-
+          The groups of configurations to build, as a JSON list. See the
+          `configurations` job for the configurations in each group.
         required: false
-        default: false
-        type: boolean
+        default: '["primary", "macos", "extra"]'
+        type: string
 
 defaults:
   run:
     shell: sh
 
 jobs:
-  # The primary configuration, which always runs. Its steps are shared with
-  # `build-vehicle-extra` below through the `build-steps` YAML anchor.
+  # Selects the configurations to build. They are split into groups so that
+  # `ci.yml` can call this workflow once per group, and so make other jobs wait
+  # for only the groups they need, as a job can only wait for the whole of a
+  # called workflow:
+  #
+  # - `primary`: Linux with the primary GHC version, which always runs.
+  # - `macos`: macOS (arm64) with the primary GHC version.
+  # - `extra`: the remaining platforms and GHC versions.
+  #
+  # The configurations with `golden-runner` set upload the golden test runner,
+  # which the integration tests in `test-integration-*.yml` use to run the
+  # golden tests against the `vehicle` installed from the vehicle-python wheel.
+  configurations:
+    name: Select configurations
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      # macos-15 rather than macos-latest until actions/runner-images#14940 is
+      # fixed; see https://github.com/haskell/cabal/pull/12468.
+      - name: Select configurations
+        id: select
+        env:
+          GROUPS: ${{ inputs.groups }}
+          CONFIGURATIONS: |
+            [
+              {"group": "primary", "os": "Linux", "runner": "ubuntu-latest", "ghc": "9.6.5", "cabal": "3.14.2.0", "golden-runner": true},
+              {"group": "macos", "os": "macOS", "runner": "macos-15", "ghc": "9.6.5", "cabal": "3.14.2.0", "golden-runner": true},
+              {"group": "extra", "os": "Windows", "runner": "windows-latest", "ghc": "9.6.5", "cabal": "3.14.2.0", "golden-runner": false},
+              {"group": "extra", "os": "Linux", "runner": "ubuntu-latest", "ghc": "9.14.1", "cabal": "3.16.1.0", "golden-runner": false},
+              {"group": "extra", "os": "Linux", "runner": "ubuntu-latest", "ghc": "9.12.2", "cabal": "3.14.2.0", "golden-runner": false},
+              {"group": "extra", "os": "Linux", "runner": "ubuntu-latest", "ghc": "9.4.8", "cabal": "3.14.2.0", "golden-runner": false}
+            ]
+        run: |
+          matrix="$(printf '%s' "$CONFIGURATIONS" | jq -c --argjson groups "$GROUPS" \
+            '{include: [.[] | select(.group as $group | $groups | index($group))]}')"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   build-vehicle:
+    needs: configurations
     strategy:
-      matrix:
-        os:
-          - name: "Linux"
-            type: ubuntu-latest
-        haskell: &primary-haskell
-          - ghc:
-              version: "9.6.5"
-            cabal:
-              version: "3.14.2.0"
-              project-file: "cabal.project"
-              extra-args: ""
-              extra-args-test-golden: ""
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.configurations.outputs.matrix) }}
 
-    name: vehicle / ${{ matrix.os.name }} - GHC ${{ matrix.haskell.ghc.version }} ${{ matrix.haskell.cabal.extra-args }}
-    runs-on: ${{ matrix.os.type }}
+    name: vehicle / ${{ matrix.os }} - GHC ${{ matrix.ghc }}
+    runs-on: ${{ matrix.runner }}
 
-    steps: &build-steps
+    steps:
       - name: 📥 Checkout
         uses: actions/checkout@v7
 
@@ -55,21 +84,21 @@ jobs:
         uses: haskell-actions/setup@v2
         id: setup-haskell
         with:
-          ghc-version: ${{ matrix.haskell.ghc.version }}
-          cabal-version: ${{ matrix.haskell.cabal.version }}
+          ghc-version: ${{ matrix.ghc }}
+          cabal-version: ${{ matrix.cabal }}
 
       - name: 🛠️ Configure
         run: |
           cabal update
-          cabal configure --project-file=${{ matrix.haskell.cabal.project-file }}
-          cabal build all --project-file=${{ matrix.haskell.cabal.project-file }} --dry-run
+          cabal configure --project-file=cabal.project
+          cabal build all --project-file=cabal.project --dry-run
 
       - name: 💾 Restore Cabal dependencies
         uses: actions/cache/restore@v6
         if: ${{ !env.ACT }}
         id: cache-haskell
         env:
-          key: ${{ matrix.os.name }}-${{ runner.arch }}-ghc-${{ steps.setup-haskell.outputs.ghc-version }}-cabal-${{ steps.setup-haskell.outputs.cabal-version }}
+          key: ${{ matrix.os }}-${{ runner.arch }}-ghc-${{ steps.setup-haskell.outputs.ghc-version }}-cabal-${{ steps.setup-haskell.outputs.cabal-version }}
         with:
           path: ${{ steps.setup-haskell.outputs.cabal-store }}
           key: ${{ env.key }}-plan-${{ hashFiles('dist-newstyle/cache/plan.json') }}
@@ -93,8 +122,7 @@ jobs:
             vehicle:test:unit-tests                                 \
             --test-show-details=always                              \
             --test-option=--color=always                            \
-            --project-file=${{ matrix.haskell.cabal.project-file }} \
-            ${{ matrix.haskell.cabal.extra-args }}
+            --project-file=cabal.project
 
           # LSP tests are disabled until the language server is more stable.
           #
@@ -102,16 +130,13 @@ jobs:
           #   vehicle:test:lsp-tests                                  \
           #   --test-show-details=always                              \
           #   --test-option=--color=always                            \
-          #   --project-file=${{ matrix.haskell.cabal.project-file }} \
-          #   ${{ matrix.haskell.cabal.extra-args }}
+          #   --project-file=cabal.project
 
           cabal test                                                \
             vehicle:test:golden-tests                               \
             --test-show-details=always                              \
             --test-option=--color=always                            \
-            --project-file=${{ matrix.haskell.cabal.project-file }} \
-            ${{ matrix.haskell.cabal.extra-args }}                  \
-            ${{ matrix.haskell.cabal.extra-args-test-golden }}
+            --project-file=cabal.project
         shell: sh
 
       - name: 🏗️ Build the Vehicle .exe
@@ -119,61 +144,21 @@ jobs:
         run: |
           cabal build                                                \
             vehicle:exe:vehicle                                      \
-            --project-file=${{ matrix.haskell.cabal.project-file }}  \
-            ${{ matrix.haskell.cabal.extra-args }}
+            --project-file=cabal.project
 
-  # The remaining configurations, which are skipped in quick mode.
-  build-vehicle-extra:
-    if: ${{ !inputs.quick }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - name: "macOS"
-            # macos-15 rather than macos-latest until actions/runner-images#14940 is fixed; see https://github.com/haskell/cabal/pull/12468.
-            type: macos-15
-          - name: "Windows"
-            type: "windows-latest"
-        haskell: *primary-haskell
-        include:
-          # GHC 9.14 (newest)
-          - os:
-              name: Linux
-              type: ubuntu-latest
-            haskell:
-              ghc:
-                version: "9.14.1"
-              cabal:
-                version: "3.16.1.0"
-                project-file: "cabal.project"
-                extra-args: ""
-                extra-args-test-golden: ""
-          # GHC 9.12
-          - os:
-              name: Linux
-              type: ubuntu-latest
-            haskell:
-              ghc:
-                version: "9.12.2"
-              cabal:
-                version: "3.14.2.0"
-                project-file: "cabal.project"
-                extra-args: ""
-                extra-args-test-golden: ""
-          # GHC 9.4 (oldest)
-          - os:
-              name: Linux
-              type: ubuntu-latest
-            haskell:
-              ghc:
-                version: "9.4.8"
-              cabal:
-                version: "3.14.2.0"
-                project-file: "cabal.project"
-                extra-args: ""
-                extra-args-test-golden: ""
+      # The golden test runner runs the commands in the golden tests using
+      # whichever `vehicle` is first on the PATH, unlike `cabal test`, which
+      # puts the `vehicle` built by Cabal first.
+      - name: 📦 Collect the golden test runner
+        if: ${{ !inputs.deps-only && matrix.golden-runner }}
+        run: |
+          mkdir -p golden-runner
+          cp "$(cabal list-bin vehicle:test:golden-tests --project-file=cabal.project)" golden-runner/golden-tests
 
-    name: vehicle / ${{ matrix.os.name }} - GHC ${{ matrix.haskell.ghc.version }} ${{ matrix.haskell.cabal.extra-args }}
-    runs-on: ${{ matrix.os.type }}
-
-    steps: *build-steps
+      - name: 📤 Upload the golden test runner
+        if: ${{ !inputs.deps-only && matrix.golden-runner }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-tests-${{ runner.os }}-${{ runner.arch }}
+          path: golden-runner/golden-tests
+          if-no-files-found: error

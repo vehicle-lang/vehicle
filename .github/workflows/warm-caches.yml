@@ -29,8 +29,6 @@ jobs:
     with:
       deps-only: true
 
-  # Also covers the Cabal cache used by the Agda tests, which has the same key
-  # as the Rocq Linux job.
   test-integration-rocq:
     uses: ./.github/workflows/test-integration-rocq.yml
     with:
