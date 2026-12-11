@@ -246,7 +246,7 @@ convertToPolarityTypes p b args = case b of
     ListType -> return $ extractElementType b args
     VectorType -> return $ extractElementType b args
     TensorType -> return $ extractElementType b args
-  DerivedFunction f -> return $ normAppList (FreeVar p (identifierOf f)) args
+  DerivedFunction {} -> developerError $ "Derived builtin" <+> quotePretty b <+> "should have been unfolded"
   TypeClass {} -> monomorphisationError b args
   BuiltinCast {} -> monomorphisationError b args
   TypeClassOp {} -> monomorphisationError b args

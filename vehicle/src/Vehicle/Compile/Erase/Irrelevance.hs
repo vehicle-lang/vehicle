@@ -1,6 +1,5 @@
-module Vehicle.Compile.Type.Irrelevance
-  ( RemoveIrrelevantCode,
-    removeIrrelevantCodeFromProg,
+module Vehicle.Compile.Erase.Irrelevance
+  ( eraseIrrelevantCode,
   )
 where
 
@@ -11,12 +10,12 @@ import Vehicle.Compile.Print (prettyExternal, prettyVerbose)
 import Vehicle.Data.Builtin.Interface.Print
 
 -- | Removes all irrelevant code from the program/expression.
-removeIrrelevantCodeFromProg ::
+eraseIrrelevantCode ::
   (MonadLogger m, PrintableBuiltin builtin) =>
   (Type builtin -> Bool, Expr builtin -> Bool) ->
   Prog builtin ->
   m (Prog builtin)
-removeIrrelevantCodeFromProg filters prog = do
+eraseIrrelevantCode filters prog = do
   logCompilerSection2 MinDetail "removal of irrelevant code" $ do
     result <- runReaderT (remove prog) filters
     logDebug MidDetail $ "Result:" <> lineIndent (prettyExternal result)
@@ -31,13 +30,13 @@ type MonadRemove builtin m =
     PrintableBuiltin builtin
   )
 
-class RemoveIrrelevantCode builtin m a where
+class EraseIrrelevantCode builtin m a where
   remove :: (MonadRemove builtin m) => a -> m a
 
-instance RemoveIrrelevantCode builtin m (Prog builtin) where
+instance EraseIrrelevantCode builtin m (Prog builtin) where
   remove = traverseDecls remove
 
-instance RemoveIrrelevantCode builtin m (Decl builtin) where
+instance EraseIrrelevantCode builtin m (Decl builtin) where
   remove = \case
     DefRecord p ident sort telescope fields ops -> do
       (telescope', fields') <- removeFromRecordDef p telescope fields
@@ -65,7 +64,7 @@ removeFromRecordDef p telescope fields = do
       Record _ _ fs -> ([], fs)
       e -> developerError $ "Malformed encoded record definition" <+> prettyVerbose e
 
-instance RemoveIrrelevantCode builtin m (Expr builtin) where
+instance EraseIrrelevantCode builtin m (Expr builtin) where
   remove expr = do
     -- showRemoveEntry expr
     result <- case expr of
@@ -94,14 +93,14 @@ instance RemoveIrrelevantCode builtin m (Expr builtin) where
     -- showRemoveExit result
     return result
 
-instance (RemoveIrrelevantCode builtin m (Expr builtin)) => RemoveIrrelevantCode builtin m (Arg builtin) where
+instance (EraseIrrelevantCode builtin m (Expr builtin)) => EraseIrrelevantCode builtin m (Arg builtin) where
   remove = traverse remove
 
-instance (RemoveIrrelevantCode builtin m (Expr builtin)) => RemoveIrrelevantCode builtin m (Binder builtin) where
+instance (EraseIrrelevantCode builtin m (Expr builtin)) => EraseIrrelevantCode builtin m (Binder builtin) where
   remove = traverse remove
 
 removeArgs ::
-  (MonadRemove builtin m, RemoveIrrelevantCode builtin m (Expr builtin)) =>
+  (MonadRemove builtin m, EraseIrrelevantCode builtin m (Expr builtin)) =>
   [Arg builtin] ->
   m [Arg builtin]
 removeArgs args = do

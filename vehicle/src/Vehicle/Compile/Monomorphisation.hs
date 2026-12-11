@@ -3,6 +3,7 @@
 module Vehicle.Compile.Monomorphisation
   ( DeclarationFilter,
     monomorphise,
+    monomorphiseKeepingOpaque,
   )
 where
 
@@ -21,7 +22,7 @@ import Data.Foldable (Foldable (..), traverse_)
 import Data.HashMap.Strict (HashMap)
 import Data.HashMap.Strict qualified as HashMap
 import Data.Hashable (Hashable)
-import Data.List (nub)
+import Data.List (nub, partition)
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
@@ -58,9 +59,20 @@ monomorphise ::
   Prog builtin ->
   DeclarationFilter builtin ->
   m (Prog builtin)
-monomorphise prog rootDecls =
+monomorphise prog = monomorphiseKeepingOpaque prog (const False)
+
+-- | Monomorphises the program, except for the opaque declarations which are
+-- never specialised, and are kept unchanged if they are used or are roots.
+monomorphiseKeepingOpaque ::
+  forall m builtin.
+  (MonadLogger m, Hashable builtin, PrintableBuiltin builtin) =>
+  Prog builtin ->
+  DeclarationFilter builtin ->
+  DeclarationFilter builtin ->
+  m (Prog builtin)
+monomorphiseKeepingOpaque prog opaqueDecls rootDecls =
   logCompilerSection2 MinDetail "monomorphisation" $ do
-    (prog2, substitutions) <- evalStateT (runWriterT (monomorphiseProg rootDecls prog)) mempty
+    (prog2, substitutions) <- evalStateT (runWriterT (monomorphiseProg opaqueDecls rootDecls prog)) mempty
     result <- runReaderT (replacePreviousApplications prog2) substitutions
     logCompilerPassOutput $ prettyExternal result
     return result
@@ -88,25 +100,37 @@ type MonadCollect builtin m =
 monomorphiseProg ::
   (MonadCollect builtin m) =>
   DeclarationFilter builtin ->
+  DeclarationFilter builtin ->
   Prog builtin ->
   m (Prog builtin)
-monomorphiseProg rootDecls (Main decls) = do
+monomorphiseProg opaqueDecls rootDecls (Main decls) = do
   logCompilerSection2 MaxDetail "collecting monomorphisation sites" $ do
-    monoedDecls <- traverse (monomorphiseDecls rootDecls) (reverse decls)
+    monoedDecls <- traverse (monomorphiseDecls opaqueDecls rootDecls) (reverse decls)
     return $ Main $ reverse $ concat monoedDecls
 
 monomorphiseDecls ::
   (MonadCollect builtin m) =>
   DeclarationFilter builtin ->
+  DeclarationFilter builtin ->
   Decl builtin ->
   m [Decl builtin]
-monomorphiseDecls rootDecls decl = do
-  let ident = identifierOf decl
-  logCompilerSection2 MaxDetail (quotePretty ident) $ do
-    logDebug MaxDetail $ prettyExternal decl <> line
-    newDecls <- monomorphiseDecl rootDecls decl
-    forM_ newDecls collectReferences
-    return newDecls
+monomorphiseDecls opaqueDecls rootDecls decl
+  | opaqueDecls decl = do
+      let ident = identifierOf decl
+      isUsed <- gets (Map.member ident)
+      modify (Map.delete ident)
+      if isUsed || rootDecls decl
+        then do
+          collectReferences decl
+          return [decl]
+        else return []
+  | otherwise = do
+      let ident = identifierOf decl
+      logCompilerSection2 MaxDetail (quotePretty ident) $ do
+        logDebug MaxDetail $ prettyExternal decl <> line
+        newDecls <- monomorphiseDecl rootDecls decl
+        forM_ newDecls collectReferences
+        return newDecls
 
 monomorphiseDecl ::
   (MonadCollect builtin m) =>
@@ -136,7 +160,12 @@ handleUsedDecl applications decl = do
 
   case decl of
     DefFunction p ident anns typ body -> do
-      let monomorphisations = calculateMonomorphisations typ applications
+      -- Applications whose arguments refer to variables bound locally (e.g. the
+      -- implicit arguments of the fields of the differentiable logic records)
+      -- can't be specialised, so the original declaration is kept for them.
+      let (monomorphisations, openApplications) =
+            partition (all (isClosed . argExpr)) (calculateMonomorphisations typ applications)
+      let keepOriginal = not (null openApplications)
 
       logDebug MaxDetail $
         "Unique monomorphisable applications:"
@@ -145,11 +174,11 @@ handleUsedDecl applications decl = do
 
       let numberOfApplications = length monomorphisations
       let allFreeVarsInArgs = Set.unions (freeVarsIn . argExpr <$> concat monomorphisations)
-      let createNewName = numberOfApplications > 1 || ident `Set.member` allFreeVarsInArgs
+      let createNewName = keepOriginal || numberOfApplications > 1 || ident `Set.member` allFreeVarsInArgs
       monomorphisationResults <- traverse (performMonomorphisation (p, ident, anns, typ, body) createNewName) monomorphisations
       let (newDecls, substitutions) = unzip monomorphisationResults
       tell (Map.singleton ident (typ, HashMap.fromList substitutions))
-      return newDecls
+      return $ if keepOriginal then decl : newDecls else newDecls
     _ -> do
       logDebug MaxDetail "Not monomorphising as an abstract declaration"
       return [decl]
@@ -162,7 +191,7 @@ handleUnusedDecl ::
 handleUnusedDecl keepDecl decl = do
   logDebug MaxDetail $ "No applications of declaration" <+> quotePretty (identifierOf decl) <+> "found."
 
-  if keepDecl decl && not (isInstanceDecl decl || isProjectionDecl decl)
+  if keepDecl decl
     then do
       -- Work out if the unused declaration needs to be monomorphised
       let fakeArgs = explicit (Hole mempty "fakeArg") : fakeArgs
@@ -236,22 +265,13 @@ substituteArgsThrough = \case
 collectReferences :: forall builtin m. (MonadCollect builtin m) => Decl builtin -> m ()
 collectReferences decl =
   logCompilerSection2 MaxDetail ("collecting internal applications for" <+> quotePretty (identifierOf decl)) $ do
-    -- TODO do this in a single traversal
     traverse_ (traverseFreeVarsM (const id) collectReference) decl
-    traverse_ (traverseBuiltinsM collectDerivedReference) decl
   where
     collectReference :: FreeVarUpdate m builtin
     collectReference recGo p ident args = do
       args' <- traverse (traverse recGo) args
       foundApplication ident args'
       return $ normAppList (FreeVar p ident) args
-
-    collectDerivedReference :: BuiltinUpdate m builtin builtin
-    collectDerivedReference p b args = do
-      case isDerivedBuiltin b of
-        Just ident -> foundApplication ident args
-        Nothing -> return ()
-      return $ normAppList (Builtin p b) args
 
     foundApplication :: Identifier -> [Arg builtin] -> m ()
     foundApplication ident args = do
@@ -283,9 +303,7 @@ replacePreviousApplications ::
   m (Prog builtin)
 replacePreviousApplications prog =
   logCompilerSection2 MaxDetail "applying monomorphisation sites" $ do
-    -- TODO do this in a single traversal
-    prog' <- traverse (traverseFreeVarsM (const id) replaceCandidateApplication) prog
-    traverse (traverseBuiltinsM replaceDerivedApplication) prog'
+    traverse (traverseFreeVarsM (const id) replaceCandidateApplication) prog
   where
     replaceCandidateApplication ::
       (MonadInsert builtin m) =>
@@ -304,32 +322,14 @@ replacePreviousApplications prog =
             logDebug MaxDetail $ "arguments-to-mono:" <+> prettyVerbose argsToMono
             logDebug MaxDetail $ "remaining-mono:" <+> prettyVerbose remainingArgs
             case HashMap.lookup argsToMono applications of
-              Nothing -> developerError $ "Missing application of" <+> pretty ident
+              Nothing
+                | all (isClosed . argExpr) argsToMono -> developerError $ "Missing application of" <+> pretty ident
+                | otherwise -> do
+                    args' <- traverseArgs recGo args
+                    return $ normAppList (FreeVar p ident) args'
               Just newIdent -> do
                 remainingArgs' <- traverse (traverse recGo) remainingArgs
                 return $ normAppList (FreeVar p newIdent) remainingArgs'
-
-    replaceDerivedApplication ::
-      (MonadInsert builtin m) =>
-      BuiltinUpdate m builtin builtin
-    replaceDerivedApplication p b args = do
-      case isDerivedBuiltin b of
-        Nothing -> return $ normAppList (Builtin p b) args
-        Just ident -> do
-          maybeSolution <- asks (Map.lookup ident)
-          case maybeSolution of
-            Nothing -> return $ normAppList (Builtin p b) args
-            Just (typ, applications) -> do
-              logCompilerSection2 MidDetail "replacing monomorphised derived application" $ do
-                logDebug MidDetail $ "function: " <+> pretty ident
-                logDebug MaxDetail $ "arguments:" <+> prettyVerbose args
-                let (argsToMono, remainingArgs) = obtainArgsToMonomorphise typ args
-                logDebug MaxDetail $ "arguments-to-mono:" <+> prettyVerbose argsToMono
-                logDebug MaxDetail $ "remaining-mono:" <+> prettyVerbose remainingArgs
-                case HashMap.lookup argsToMono applications of
-                  Nothing -> developerError $ "Missing derived application of" <+> pretty ident
-                  Just newIdent -> do
-                    return $ normAppList (FreeVar p newIdent) remainingArgs
 
 getMonomorphisedName ::
   (MonadCollect builtin m) =>
@@ -361,6 +361,10 @@ toIdentifierPart =
 
 --------------------------------------------------------------------------------
 -- Utilities
+
+-- | Whether the expression contains no variables bound outside of it.
+isClosed :: Expr builtin -> Bool
+isClosed = null . boundVariablesIn 0
 
 obtainArgsToMonomorphise ::
   forall builtin.

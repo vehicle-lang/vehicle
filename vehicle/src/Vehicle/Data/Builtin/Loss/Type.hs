@@ -10,7 +10,7 @@ import Vehicle.Backend.ITP.Core (ComparisonType (..), decideIfPointwiseOrReducti
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad
-import Vehicle.Compile.Type.Monad.Class (getDeclType, prependMissingFreeVarImplicitArgs)
+import Vehicle.Compile.Type.Monad.Class (prependMissingFreeVarImplicitArgs)
 import Vehicle.Compile.Type.System
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Interface.Type
@@ -20,7 +20,6 @@ import Vehicle.Data.Builtin.Standard
     BuiltinConstructor (..),
     BuiltinFunction (..),
     BuiltinType (..),
-    DerivedFunction (..),
   )
 import Vehicle.Data.Code.DSL
 import Vehicle.Data.Code.Interface.Args (IfArgs (..), IsArgs (..), StackTensorArgs (..))
@@ -51,7 +50,6 @@ isLossConstructor = \case
   StandardBuiltinType {} -> False
   StandardBuiltinConstructor {} -> True
   StandardBuiltinFunction {} -> False
-  StandardDerivedFunction {} -> False
   LossBuiltinFunction {} -> False
   LossBuiltinType {} -> False
   LossBuiltinConstructor {} -> True
@@ -61,7 +59,6 @@ isLossConstructor = \case
 
 typeLossBuiltin :: (MonadTypeChecker (LossBuiltin mode) m) => Provenance -> LossBuiltin mode -> m (Expr (LossBuiltin mode))
 typeLossBuiltin p = \case
-  StandardDerivedFunction f -> getDeclType (Proxy @(LossBuiltin _)) (identifierOf f)
   b -> return $ fromDSL p $ case b of
     StandardBuiltinType t -> typeStandardBuiltinType t
     StandardBuiltinFunction f -> typeStandardFunction f
@@ -513,10 +510,7 @@ convertToLossBuiltins decl = do
           RatType -> return $ normAppList (Builtin p $ StandardBuiltinType t) [explicitIrrelevant (mkRatTypeArg p)]
           BoolType -> return $ mkBoolTypeExpr p
           _ -> return $ normAppList (Builtin p $ StandardBuiltinType t) args
-        DerivedFunction f -> case f of
-          TypeAnn -> convertTo 0 (StandardDerivedFunction f)
-          QuantifyIndex {} -> convertTo 1 (StandardDerivedFunction f)
-          QuantifyInList {} -> convertTo 1 (StandardDerivedFunction f)
+        DerivedFunction {} -> developerError $ "Derived builtin" <+> quotePretty b <+> "should have been unfolded"
         _ -> monomorphisationError b args
       where
         -- Nothing changes

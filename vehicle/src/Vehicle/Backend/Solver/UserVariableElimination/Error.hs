@@ -6,8 +6,8 @@ where
 
 import Control.Monad.IO.Class (MonadIO)
 import Data.List.NonEmpty (NonEmpty)
-import Data.Set (Set)
 import Data.Set qualified as Set (singleton)
+import Vehicle.Compile.Dependency (ProgramRoots, requestedUserDeclarations)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Subsystem (linearityTypeCheck, polarityTypeCheck)
@@ -54,7 +54,7 @@ diagnoseSpecIncompatiblility ::
   (MonadLogger m) =>
   Prog Builtin ->
   Identifier ->
-  (Prog Builtin -> Set Identifier -> m (Either (NonEmpty FrontendError) (Prog builtin))) ->
+  (ProgramRoots -> Prog Builtin -> m (Either (NonEmpty FrontendError) (Prog builtin))) ->
   m (Either (NonEmpty FrontendError) (Type builtin))
 diagnoseSpecIncompatiblility prog propertyIdentifier typeCheckFn = do
   setCallDepth 0
@@ -64,7 +64,7 @@ diagnoseSpecIncompatiblility prog propertyIdentifier typeCheckFn = do
       <+> quotePretty propertyIdentifier
       <> line
 
-  errorOrLinearityProg <- typeCheckFn prog (Set.singleton propertyIdentifier)
+  errorOrLinearityProg <- typeCheckFn (requestedUserDeclarations (Set.singleton propertyIdentifier)) prog
   case errorOrLinearityProg of
     Left err -> return $ Left err
     Right linearityProg -> Right <$> findDeclType propertyIdentifier linearityProg

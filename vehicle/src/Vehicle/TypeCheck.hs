@@ -21,11 +21,14 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Maybe (mapMaybe)
+import Data.Set (Set)
 import Data.Set qualified as Set
 import Vehicle.Backend.Prelude
-import Vehicle.Compile.Dependency (AdjacencyGraph, emptyAdjacencyGraph, insertEdge, insertNode, topologicalSort)
+import Vehicle.Compile.Dependency (AdjacencyGraph, ProgramRoots, allUserDeclarations, emptyAdjacencyGraph, insertEdge, insertNode, isRoot, pruneUnusedDeclarations, requestedUserDeclarations, topologicalSort, withBackendDeclarations)
+import Vehicle.Compile.Erase.DerivedBuiltins (isDerivedBuiltinDecl)
+import Vehicle.Compile.Erase.Instances (eraseInstancesAndCasts)
 import Vehicle.Compile.Error
-import Vehicle.Compile.Monomorphisation (DeclarationFilter, monomorphise)
+import Vehicle.Compile.Monomorphisation (monomorphiseKeepingOpaque)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error
@@ -45,7 +48,7 @@ import Vehicle.Data.Builtin.Standard.Type ()
 import Vehicle.Data.Code.ModuleInterface (ImportedModuleContext, ModuleInterface (..), mergeImportedFreeCtxs, typedModule)
 import Vehicle.Libraries (ensureLatestVersionOfLibraryInstalled, resolveLibrary)
 import Vehicle.Libraries.Core (ResolvedLibrary (..))
-import Vehicle.Libraries.Stdlib (getStdlib, stdlibContent, stdlibName)
+import Vehicle.Libraries.Stdlib (getStdlib, stdlibContent, stdlibInstanceOps, stdlibName)
 import Vehicle.Prelude.Logging.Instance
 import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification, readSpecification)
 
@@ -59,42 +62,47 @@ data TypeCheckOptions = TypeCheckOptions
 typeCheck :: (MonadStdIO IO) => LoggingSettings -> OutputAsJSON -> TypeCheckOptions -> IO ()
 typeCheck loggingSettings outputAsJSON options@TypeCheckOptions {..} =
   runCompileMonad loggingSettings outputAsJSON $ do
-    prog <- typeCheckUserProg options
+    (roots, prog) <- typeCheckUserProg (const $ return mempty) options
     case secondaryTypeSystem of
       Nothing -> return ()
       Just typeSystem -> case typeSystem of
-        LinearityTypes -> printPropertyTypes =<< linearityTypeCheck prog mempty
-        PolarityTypes -> printPropertyTypes =<< polarityTypeCheck prog mempty
-        DecidabilityTypes -> printPropertyTypes . Right =<< decidabilityTypeCheck prog
-        GradientCarryingTypes -> printPropertyTypes . Right =<< gradientTypeCheck @_ @'Train Train (stdlibIdentifier (nameOf $ BuiltinLogic VehicleLoss)) prog
+        LinearityTypes -> printPropertyTypes =<< linearityTypeCheck roots prog
+        PolarityTypes -> printPropertyTypes =<< polarityTypeCheck roots prog
+        DecidabilityTypes -> printPropertyTypes . Right =<< decidabilityTypeCheck roots prog
+        GradientCarryingTypes -> printPropertyTypes . Right =<< gradientTypeCheck @_ @'Train roots Train (logicIdentifier (BuiltinLogic VehicleLoss)) prog
 
 --------------------------------------------------------------------------------
 -- Useful functions that apply to multiple compiler passes
 
+-- | Type-checks the user's specification, returning the roots of the program
+-- along with the specialised program (see `specialiseProgram`). The provided
+-- function finds the declarations that the backend refers to by name in the
+-- whole program before it is specialised, as these are also roots.
 typeCheckUserProg ::
   (MonadReadSpecification m, MonadStdIO m, MonadFrontend m) =>
+  (Prog Builtin -> m (Set Identifier)) ->
   TypeCheckOptions ->
-  m (Prog Builtin)
-typeCheckUserProg TypeCheckOptions {..} = do
+  m (ProgramRoots, Prog Builtin)
+typeCheckUserProg findBackendDecls TypeCheckOptions {..} = do
   stdlib <- getStdlib
   ensureLatestVersionOfLibraryInstalled stdlib stdlibContent
 
   -- Load builtins and definitions
   (userProg, importedModules, moduleGraph) <- loadUserSpecification specification
 
-  -- Post-process the program to simplify it
-  keepUnusedDeclarationFn <- checkDeclarationNamesPresent userProg declarationsToCompile
-  monomorphisedProg <- monomorphise userProg keepUnusedDeclarationFn
-
-  prog <- flattenProgram monomorphisedProg importedModules moduleGraph
-  castFreeProg <- resolveInstanceArgumentsAndCasts prog
-  return castFreeProg
+  -- Find the roots and specialise the whole program
+  requestedRoots <- checkDeclarationNamesPresent userProg declarationsToCompile
+  prog <- flattenProgram userProg importedModules moduleGraph
+  backendDecls <- findBackendDecls prog
+  let roots = withBackendDeclarations backendDecls requestedRoots
+  specialisedProg <- specialiseProgram roots prog
+  return (roots, specialisedProg)
 
 checkDeclarationNamesPresent ::
   (MonadFrontend m) =>
   Prog Builtin ->
   DeclarationNames ->
-  m (DeclarationFilter Builtin)
+  m ProgramRoots
 checkDeclarationNamesPresent (Main decls) requestedDeclNames = do
   let actualDeclNames = Set.fromList $ fmap nameOf decls
   let missingNames = Set.toList $ Set.fromList requestedDeclNames `Set.difference` actualDeclNames
@@ -103,10 +111,40 @@ checkDeclarationNamesPresent (Main decls) requestedDeclNames = do
     n : ns -> throwError [MissingRequestedDeclarations (n :| ns)]
 
   if null requestedDeclNames
-    then return isUserCode
+    then return allUserDeclarations
     else do
       let declsToCompile = Set.fromList requestedDeclNames
-      return $ \d -> Set.member (nameOf $ identifierOf d) declsToCompile
+      let requestedIdents = [identifierOf d | d <- decls, nameOf d `Set.member` declsToCompile]
+      return $ requestedUserDeclarations (Set.fromList requestedIdents)
+
+-- | Specialises the whole program, i.e. the user's specification along with
+-- the modules it imports, so that it only contains the declarations reachable
+-- from the roots, none of which take type or instance arguments.
+--
+-- This is done by monomorphising the program, and then erasing the instance
+-- arguments by inlining the instances' methods. A single round of each is
+-- enough, as monomorphisation replaces each instance argument by a reference
+-- to a specialised copy of the instance, and so the inlined methods only refer
+-- to declarations that have already been specialised. Erasing the instance
+-- arguments leaves the instances unused, and so the program is pruned again
+-- afterwards.
+--
+-- Some declarations are never specialised:
+--   * the definitions of the derived builtins, as the derived builtins
+--     themselves are kept as builtins (see `Vehicle.Compile.Erase.DerivedBuiltins`).
+--   * the methods of the standard library's type-classes, as instance
+--     resolution replaces their applications by the instance's implementation.
+specialiseProgram :: (MonadLogger m) => ProgramRoots -> Prog Builtin -> m (Prog Builtin)
+specialiseProgram roots prog =
+  logCompilerSection2 MinDetail "specialisation of the program" $ do
+    -- The definitions of the derived builtins are kept, as the derived
+    -- builtins are referred to as builtins rather than by their definitions.
+    let isSpecialisationRoot d = isRoot roots d || isDerivedBuiltinDecl d
+    let isOpaqueDecl d = isDerivedBuiltinDecl d || identifierOf d `Set.member` stdlibInstanceOps
+
+    monoProg <- monomorphiseKeepingOpaque prog isOpaqueDecl isSpecialisationRoot
+    resolvedProg <- eraseInstancesAndCasts monoProg
+    pruneUnusedDeclarations isSpecialisationRoot resolvedProg
 
 printPropertyTypes ::
   (MonadStdIO m, MonadFrontend m, PrintableBuiltin builtin) =>
