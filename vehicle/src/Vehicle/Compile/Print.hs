@@ -268,6 +268,7 @@ type family StrategyFor (tags :: Tags) a :: Strategy where
   StrategyFor tags (InstanceConstraint builtin `In` ConstraintContext builtin) = StrategyFor tags (ThunkWithMetas builtin `In` NamedBoundCtx)
   StrategyFor tags (UnificationConstraint builtin `In` ConstraintContext builtin) = StrategyFor tags (ThunkWithMetas builtin `In` NamedBoundCtx)
   StrategyFor tags (ApplicationConstraint builtin `In` ConstraintContext builtin) = StrategyFor tags (ThunkWithMetas builtin `In` NamedBoundCtx)
+  StrategyFor tags (CoercionConstraint builtin `In` ConstraintContext builtin) = StrategyFor tags (ThunkWithMetas builtin `In` NamedBoundCtx)
   StrategyFor tags (Constraint builtin `In` ConstraintContext builtin) = StrategyFor tags (ThunkWithMetas builtin `In` NamedBoundCtx)
   StrategyFor tags (InstanceCandidate builtin `In` BoundCtx (Type builtin)) = StrategyFor tags (Expr builtin `In` NamedBoundCtx)
   StrategyFor tags (MetaInfo builtin `In` NoCtx) = StrategyFor tags (ThunkWithMetas builtin `In` NamedBoundCtx)
@@ -867,9 +868,22 @@ instance
     prettyConstraint ctx (parens (exprDoc <+> "=" <+> problemDoc) <+> ":" <+> typeDoc)
 
 instance
+  (PrettyUsing rest (Expr builtin `In` NamedBoundCtx)) =>
+  PrettyUsing rest (CoercionConstraint builtin `In` ConstraintContext builtin)
+  where
+  prettyUsing (Coerce {..}, ctx) = do
+    let nameCtx = namedBoundCtxOf ctx
+    let exprDoc = prettyUsing @rest (coercedExpr, nameCtx)
+    let actualDoc = prettyUsing @rest (coercionActualType, nameCtx)
+    let expectedDoc = prettyUsing @rest (coercionExpectedType, nameCtx)
+    let solutionDoc = pretty coercionSolution
+    prettyConstraint ctx (solutionDoc <+> "=" <+> "coerce" <+> parens (exprDoc <+> ":" <+> actualDoc) <+> ":" <+> expectedDoc)
+
+instance
   ( PrettyUsing rest (UnificationConstraint builtin `In` ctx),
     PrettyUsing rest (InstanceConstraint builtin `In` ctx),
-    PrettyUsing rest (ApplicationConstraint builtin `In` ctx)
+    PrettyUsing rest (ApplicationConstraint builtin `In` ctx),
+    PrettyUsing rest (CoercionConstraint builtin `In` ctx)
   ) =>
   PrettyUsing rest (Constraint builtin `In` ctx)
   where
@@ -877,6 +891,7 @@ instance
     UnificationConstraint uc -> prettyUsing @rest (uc, ctx)
     InstanceConstraint tc -> prettyUsing @rest (tc, ctx)
     ApplicationConstraint tc -> prettyUsing @rest (tc, ctx)
+    CoercionConstraint cc -> prettyUsing @rest (cc, ctx)
 
 instance
   (PrettyUsing rest (Expr builtin `In` NamedBoundCtx)) =>

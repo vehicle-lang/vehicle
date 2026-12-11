@@ -56,6 +56,7 @@ generaliseOverUnsolvedMetasAndConstraints decl = do
       -- Check unification and application constraints solved
       checkAllConstraintsSolved proxy getActiveUnificationConstraints UnificationConstraint
       checkAllConstraintsSolved proxy getActiveApplicationConstraints ApplicationConstraint
+      checkAllConstraintsSolved proxy getActiveCoercionConstraints CoercionConstraint
 
       -- Remaining constraints and metas to be generalised can have no dependencies on
       -- the variables inside the term to remove them.

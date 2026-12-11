@@ -189,12 +189,9 @@ instance HasTypeSystem DecidabilityBuiltin where
   convertFromStandardBuiltins decl = prependMissingFreeVarImplicitArgs =<< traverse (traverseBuiltinsM convertToDecidabilityBuiltins) decl
   restrictDeclType = restrictDecidabilityDeclType
   restrictRecordAnnotatedAsTensor = restrictDecidabilityRecordAnnotatedAsTensor
-  isAuxiliaryConstraint _ = False
-
-  solveAuxiliaryInstanceConstraint _ = return ()
-  addAuxiliaryInputOutputConstraints = return
-  generateDefaultAuxiliaryConstraint _ = return False
   generaliseRecordDefinitions _ = False
+  subtyping = Nothing
+  auxiliaryConstraints = Nothing
 
 convertToDecidabilityBuiltins ::
   forall m.

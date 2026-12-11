@@ -9,8 +9,8 @@ import Vehicle.Compile.Prelude
 import Vehicle.Compile.Scope.Core
 import Vehicle.Compile.Scope.Records
 import Vehicle.Compile.Sugar.Core
-import Vehicle.Compile.Type.Bidirectional (createFreshUnificationConstraint)
 import Vehicle.Compile.Type.Constraint.InstanceDefaultSolver
+import Vehicle.Compile.Type.Constraint.UnificationSolver (createFreshUnificationConstraint)
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.Monad.Class
@@ -144,14 +144,18 @@ instance HasTypeSystem Builtin where
   convertFromStandardBuiltins = return
   restrictDeclType = restrictStandardDeclType
   restrictRecordAnnotatedAsTensor = restrictStandardRecordAnnotatedAsTensorType
-  isAuxiliaryConstraint e = case e of
-    App (Builtin _ NatInDomainConstraint) _ -> True
-    _ -> False
-
-  solveAuxiliaryInstanceConstraint = solveIndexConstraint
-  addAuxiliaryInputOutputConstraints = return
-  generateDefaultAuxiliaryConstraint = addNewStandardAuxiliaryConstraintUsingDefaults
   generaliseRecordDefinitions _ = False
+  subtyping = Nothing
+  auxiliaryConstraints =
+    Just
+      AuxiliaryConstraints
+        { isAuxiliaryConstraint = \case
+            App (Builtin _ NatInDomainConstraint) _ -> True
+            _ -> False,
+          solveAuxiliaryInstanceConstraint = solveIndexConstraint,
+          generateDefaultAuxiliaryConstraint = addNewStandardAuxiliaryConstraintUsingDefaults Proxy,
+          addAuxiliaryInputOutputConstraints = return
+        }
 
 restrictStandardDeclType ::
   forall m.
@@ -213,6 +217,6 @@ addNewStandardAuxiliaryConstraintUsingDefaults ::
   m Bool
 addNewStandardAuxiliaryConstraintUsingDefaults proxy = do
   -- Calculate the set of candidate constraints
-  auxiliaryConstraints <- getActiveAuxiliaryInstanceConstraints
-  defaultableConstraints <- getDefaultableConstraints proxy (Foldable.toList auxiliaryConstraints)
+  activeConstraints <- getActiveAuxiliaryInstanceConstraints
+  defaultableConstraints <- getDefaultableConstraints proxy (Foldable.toList activeConstraints)
   solveDefaultIndexConstraints defaultableConstraints

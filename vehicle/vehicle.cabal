@@ -221,6 +221,8 @@ library
     Vehicle.Compile.Sugar.Resugar.Internal
     Vehicle.Compile.Type.Bidirectional
     Vehicle.Compile.Type.Constraint.ApplicationSolver
+    Vehicle.Compile.Type.Constraint.AuxiliarySolver
+    Vehicle.Compile.Type.Constraint.CoercionSolver
     Vehicle.Compile.Type.Constraint.Core
     Vehicle.Compile.Type.Constraint.InstanceDefaultSolver
     Vehicle.Compile.Type.Constraint.InstanceSolver

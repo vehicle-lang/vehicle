@@ -20,6 +20,8 @@ import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
 import Vehicle.Compile.Type.Bidirectional
 import Vehicle.Compile.Type.Constraint.ApplicationSolver (runApplicationSolver)
+import Vehicle.Compile.Type.Constraint.AuxiliarySolver (runAuxiliarySolver)
+import Vehicle.Compile.Type.Constraint.CoercionSolver (addNewConstraintUsingCoercionDefaults, runCoercionSolver)
 import Vehicle.Compile.Type.Constraint.InstanceDefaultSolver (addNewInstanceConstraintUsingDefaults)
 import Vehicle.Compile.Type.Constraint.InstanceSolver (runInstanceSolver)
 import Vehicle.Compile.Type.Constraint.UnificationSolver
@@ -28,7 +30,7 @@ import Vehicle.Compile.Type.Generalise
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.Monad.Class
-import Vehicle.Compile.Type.System (HasTypeSystem (..), TCM, runAuxiliarySolver)
+import Vehicle.Compile.Type.System (AuxiliaryConstraints (..), HasTypeSystem (..), TCM)
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin (..))
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ModuleInterface
@@ -191,7 +193,9 @@ typeCheckFunctionDef p ident anns typ body isUnused = do
     _ -> do
       checkedDecl1 <-
         if isUserCode ident
-          then addAuxiliaryInputOutputConstraints substDecl
+          then case auxiliaryConstraints @builtin of
+            Just aux -> addAuxiliaryInputOutputConstraints aux substDecl
+            Nothing -> return substDecl
           else return substDecl
 
       logUnsolvedUnknowns (Proxy @builtin)
@@ -344,22 +348,27 @@ solveConstraints proxy = logCompilerSection2 MaxDetail "constraint solving" $ do
 
     runSolvers :: (TCM builtin m) => m ()
     runSolvers = do
-      runApplicationSolver proxy
+      runApplicationSolver checkExprType proxy
       runUnificationSolver proxy True
+      runCoercionSolver proxy
       runInstanceSolver proxy
       runAuxiliarySolver proxy
 
     tryToUnstick :: (TCM builtin m) => m Bool
-    tryToUnstick = do
-      -- First try to use default instances
-      success <- logCompilerSection2 MaxDetail "trying to generate a new constraint using instance defaults" $ do
-        addNewInstanceConstraintUsingDefaults proxy
-
-      if success
-        then return True
-        else logCompilerSection2 MaxDetail "trying to generate a new constraint using instance defaults" $ do
+    tryToUnstick =
+      firstSuccess
+        [ -- First try to decide any coercions whose expected types are still unknown
+          logCompilerSection2 MaxDetail "trying to solve a coercion constraint using the join of its lower bounds" $
+            addNewConstraintUsingCoercionDefaults proxy,
+          -- Then try to use default instances
+          logCompilerSection2 MaxDetail "trying to generate a new constraint using instance defaults" $
+            addNewInstanceConstraintUsingDefaults proxy,
           -- Then if that fails try to use default auxiliary instances
-          generateDefaultAuxiliaryConstraint proxy
+          logCompilerSection2 MaxDetail "trying to generate a new constraint using auxiliary instance defaults" $
+            case auxiliaryConstraints @builtin of
+              Just aux -> generateDefaultAuxiliaryConstraint aux
+              Nothing -> return False
+        ]
 
 -------------------------------------------------------------------------------
 -- Unsolved constraint checks

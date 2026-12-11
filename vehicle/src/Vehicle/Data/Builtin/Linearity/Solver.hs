@@ -5,10 +5,10 @@ where
 
 import Data.Maybe (mapMaybe)
 import Vehicle.Compile.Prelude
+import Vehicle.Compile.Type.Constraint.AuxiliarySolver
 import Vehicle.Compile.Type.Constraint.Core
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad (MonadTypeChecker, forceThunkWithMetas)
-import Vehicle.Compile.Type.System
 import Vehicle.Data.Builtin.Core
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin)
 import Vehicle.Data.Builtin.Linearity

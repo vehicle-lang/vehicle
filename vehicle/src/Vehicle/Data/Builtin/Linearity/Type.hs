@@ -8,7 +8,7 @@ where
 
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Type.Bidirectional (createFreshUnificationConstraint)
+import Vehicle.Compile.Type.Constraint.UnificationSolver (createFreshUnificationConstraint)
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.System
@@ -190,11 +190,16 @@ instance HasTypeSystem LinearityBuiltin where
   convertFromStandardBuiltins = traverse $ traverseBuiltinsM convertToLinearityTypes
   restrictDeclType = restrictLinearityDeclType
   restrictRecordAnnotatedAsTensor = restrictLinearityRecordAnnotatedAsTensor
-  isAuxiliaryConstraint _ = True
-  solveAuxiliaryInstanceConstraint = solveLinearityConstraint
-  addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (LinearityRelation . FunctionLinearity)
-  generateDefaultAuxiliaryConstraint _ = return False
   generaliseRecordDefinitions _ = False
+  subtyping = Nothing
+  auxiliaryConstraints =
+    Just
+      AuxiliaryConstraints
+        { isAuxiliaryConstraint = const True,
+          solveAuxiliaryInstanceConstraint = solveLinearityConstraint,
+          generateDefaultAuxiliaryConstraint = return False,
+          addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (LinearityRelation . FunctionLinearity)
+        }
 
 pattern LinearityExpr :: Provenance -> Linearity -> Expr LinearityBuiltin
 pattern LinearityExpr p lin = Builtin p (Linearity lin)

@@ -3,9 +3,6 @@ module Vehicle.Compile.Type.Bidirectional
     checkTelescope,
     checkRecordDefinition,
     inferExprType,
-    solveArgInsertionProblem,
-    ArgInsertionProblemSolution (..),
-    createFreshUnificationConstraint,
   )
 where
 
@@ -15,18 +12,16 @@ import Data.Data (Proxy (..))
 import Data.List.NonEmpty qualified as NonEmpty (toList)
 import Data.Maybe (fromMaybe)
 import Vehicle.Compile.Error
-import Vehicle.Compile.Normalise.Quote (unnormalise)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
-import Vehicle.Compile.Type.Constraint.UnificationSolver (solveUnificationConstraint)
+import Vehicle.Compile.Type.Constraint.ApplicationSolver (ArgInsertionProblemSolution (..), solveArgInsertionProblem)
+import Vehicle.Compile.Type.Constraint.CoercionSolver (checkCoercion)
+import Vehicle.Compile.Type.Constraint.UnificationSolver (createFreshUnificationConstraint)
 import Vehicle.Compile.Type.Core
-import Vehicle.Compile.Type.Meta (MetaSet)
-import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Monad
-import Vehicle.Compile.Type.Monad.Class (createFreshConstraintCtx, getDeclType, getRecordDefinition, recordTypingError)
+import Vehicle.Compile.Type.Monad.Class (getDeclType, getRecordDefinition, recordTypingError)
 import Vehicle.Compile.Type.System (HasTypeSystem (..), TCM)
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin (..))
-import Vehicle.Data.Code.ForcedValue (GenericThunk (..), boundContextToEnv)
 import Vehicle.Data.Universe (UniverseLevel (..))
 import Vehicle.Data.Variable.Bound.Context.Generic
 import Vehicle.Data.Variable.Bound.Context.Name (MonadReadableNameContext (..))
@@ -132,6 +127,7 @@ checkExpr expectedType expr = do
   return res
 
 viaInfer ::
+  forall builtin m.
   (MonadBidirectional builtin m) =>
   Type builtin ->
   Expr builtin ->
@@ -142,9 +138,16 @@ viaInfer expectedType expr = do
   (checkedExpr, actualType) <- inferExpr expr
   -- Insert any needed implicit or instance arguments
   (appliedCheckedExpr, resultType) <- inferApp checkedExpr actualType []
-  -- Check the expected and the actual types are equal
-  checkExprTypesEqual p expr expectedType resultType
-  return appliedCheckedExpr
+  case subtyping @builtin of
+    -- Check the actual type is a subtype of the expected type
+    Just sub -> do
+      ctx <- getBoundCtx (Proxy @(Type builtin))
+      relevance <- getCurrentRelevance (Proxy @builtin)
+      checkCoercion sub ctx relevance p expr appliedCheckedExpr resultType expectedType
+    -- Check the expected and the actual types are equal
+    Nothing -> do
+      checkExprTypesEqual p expr expectedType resultType
+      return appliedCheckedExpr
 
 checkBinder ::
   (MonadBidirectional builtin m) =>
@@ -336,7 +339,7 @@ inferApp fun funType args = do
             uncheckedArgs = args,
             contextRelevance = relevance
           }
-  result <- solveArgInsertionProblem ctx insertionProblem
+  result <- solveArgInsertionProblem checkExprType ctx insertionProblem
   case result of
     ArgInsertionSolved expr typ -> return (expr, typ)
     ArgInsertionBlocked problem blockingMetas -> createFreshApplicationConstraint ctx problem blockingMetas
@@ -395,181 +398,8 @@ checkRecordField declaredFields (field, value) = do
   checkedValue <- checkExpr fieldType value
   return (field, checkedValue)
 
--- | Adds an entirely new unification constraint (as opposed to one
--- derived from another constraint).
-createFreshUnificationConstraint ::
-  forall builtin m.
-  (MonadTypeChecker builtin m, TypableBuiltin builtin) =>
-  Provenance ->
-  BoundCtx (Type builtin) ->
-  UnificationConstraintOrigin builtin ->
-  Type builtin ->
-  Type builtin ->
-  m ()
-createFreshUnificationConstraint p ctx origin expectedType actualType = do
-  let env = boundContextToEnv ctx
-  let normExpectedType = Unforced env expectedType
-  let normActualType = Unforced env actualType
-  context <- createFreshConstraintCtx p ctx
-  let unification = Unify origin normExpectedType normActualType
-  solveUnificationConstraint (WithContext unification context)
-
 getCurrentRelevance :: (MonadBidirectional builtin m) => Proxy builtin -> m Relevance
 getCurrentRelevance _ = ask
-
--------------------------------------------------------------------------------
--- Arg insertion problem
-
--- | The outcome of an attempt to solve an argument insertion problem.
-data ArgInsertionProblemSolution builtin
-  = -- | The fully applied expression and its type.
-    ArgInsertionSolved (Expr builtin) (Type builtin)
-  | -- | The remaining problem, blocked on the provided meta-variables.
-    ArgInsertionBlocked (ArgInsertionProblem builtin) MetaSet
-  | -- | The problem as it stood when it was found to be unsolvable.
-    ArgInsertionFailed (ArgInsertionProblem builtin) (TypingError builtin)
-
--- | Deals with insertion of missing implicits and instance arguments
-solveArgInsertionProblem ::
-  (TCM builtin m) =>
-  BoundCtx (Type builtin) ->
-  ArgInsertionProblem builtin ->
-  m (ArgInsertionProblemSolution builtin)
-solveArgInsertionProblem ctx problem@ArgInsertionProblem {..} = do
-  -- First see if the unnormalised type is correct. Don't pre-emptively normalise as we want to keep as much
-  -- type information as we can.
-  case currentExpectedType of
-    -- If a standard Pi type then proceed to check against it (need to do this first before we check if args
-    -- are null, as it may be a non-explicit binder for which we do need to insert arguments even if the user
-    -- hasn't provided any)
-    Pi _ binder resultType -> checkArgsAgainstPiType ctx problem binder resultType
-    -- Otherwise if there are no unchecked arguments we have nothing to do.
-    _
-      | null uncheckedArgs -> argInsertionProblemSolved problem
-      | otherwise -> do
-          -- Force the current expected type to normalise
-          (forcedExpectedType, blockingMetas) <- forceApplicationHeadType ctx currentExpectedType
-          logDebug MaxDetail ("normalising type to" <+> prettyExternal (WithContext forcedExpectedType (toNamedBoundCtx ctx)))
-          case forcedExpectedType of
-            -- If the forced expression is a `Pi` then well we've lost the user's types but we can proceed
-            Pi _ binder resultType -> checkArgsAgainstPiType ctx problem binder resultType
-            -- Otherwise if we are blocked on metas then we can postpone the problem until these metas are solved
-            _
-              | not (MetaSet.null blockingMetas) -> do
-                  let newProblem = ArgInsertionProblem {currentExpectedType = forcedExpectedType, ..}
-                  return $ ArgInsertionBlocked newProblem blockingMetas
-              -- Otherwise we're truely stuck and we error.
-              | otherwise -> do
-                  let boundCtx = toNamedBoundCtx ctx
-                  let err = FunctionTypeMismatch $ FunctionTypeMismatchError boundCtx originalFun currentExpectedType uncheckedArgs
-                  return $ ArgInsertionFailed problem err
-
-forceApplicationHeadType ::
-  (MonadTypeChecker builtin m) =>
-  BoundCtx (Type builtin) ->
-  Type builtin ->
-  m (Type builtin, MetaSet)
-forceApplicationHeadType ctx typ = do
-  let normType = Unforced (boundContextToEnv ctx) typ
-  (forcedType, blockingMetas) <- forceThunkWithMetas (toNamedBoundCtx ctx) normType
-  return (unnormalise (boundCtxLv ctx) forcedType, blockingMetas)
-
-checkArgsAgainstPiType ::
-  (TCM builtin m) =>
-  BoundCtx (Type builtin) ->
-  ArgInsertionProblem builtin ->
-  Binder builtin ->
-  Type builtin ->
-  m (ArgInsertionProblemSolution builtin)
-checkArgsAgainstPiType ctx problem@ArgInsertionProblem {..} binder resultType
-  | isExplicit binder && null uncheckedArgs = argInsertionProblemSolved problem
-  | arg : _ <- uncheckedArgs,
-    isExplicit binder,
-    visibilityOf arg /= visibilityOf binder = do
-      let err = MissingExplicitArg $ MissingExplicitArgError (toNamedBoundCtx ctx) binder arg
-      return $ ArgInsertionFailed problem err
-  | otherwise = do
-      let nameCtx = toNamedBoundCtx ctx
-
-      let checkedExprDoc = prettyExternal (WithContext (solutionSoFar problem) nameCtx)
-      let uncheckedArgsDoc = prettyExternal (WithContext uncheckedArgs nameCtx)
-      logDebug MaxDetail $ "checking-args-enter" <+> checkedExprDoc <+> "@" <+> uncheckedArgsDoc
-      incrCallDepth
-      logDebug MaxDetail $ "expected-type:" <+> prettyExternal (WithContext currentExpectedType nameCtx)
-
-      -- Determine whether we have an arg that matches the binder
-      let visibility = visibilityOf binder
-      (matchedUncheckedArg, remainingUncheckedArgs) <- case uncheckedArgs of
-        [] -> return (Nothing, uncheckedArgs)
-        (arg : remainingArgs)
-          | visibilityOf arg == visibility -> return (Just arg, remainingArgs)
-          -- An explicit binder with a non-explicit arg is handled above.
-          | otherwise -> return (Nothing, uncheckedArgs)
-
-      -- Calculate what the new checked arg should be, create a fresh meta
-      -- if no arg was matched above
-      let p = provenanceOf originalFun
-      checkedArg <- case matchedUncheckedArg of
-        Just arg -> do
-          logDebug MaxDetail $ "matching-arg-found" <+> prettyVerbose arg
-          let relevance = relevanceOf binder
-          let ctxRelevance = if contextRelevance == Irrelevant then Irrelevant else relevance
-          checkedArgExpr <- checkExprType ctx ctxRelevance (typeOf binder) (argExpr arg)
-          return $ Arg (visibilityOf arg) relevance checkedArgExpr
-        Nothing -> do
-          logDebug MaxDetail "no-matching-arg-found"
-          let original = (originalFun, originalArgs, originalType)
-          instantiateArgForNonExplicitBinder ctx p original binder
-
-      let newCheckedArgs = checkedArg : checkedArgs
-      let newExpectedType = argExpr checkedArg `substDBInto` resultType
-      let newProblem =
-            problem
-              { checkedArgs = newCheckedArgs,
-                currentExpectedType = newExpectedType,
-                uncheckedArgs = remainingUncheckedArgs
-              }
-
-      logDebug MaxDetail $ "new-expected-type:" <+> prettyExternal (WithContext newExpectedType nameCtx)
-      decrCallDepth
-      -- let newCheckedExprDoc = prettyExternal (WithContext (solutionSoFar newProblem) nameCtx)
-      -- let newUncheckedArgsDoc = prettyExternal (WithContext remainingUncheckedArgs nameCtx)
-      logDebug MaxDetail "checking-args-exit" -- <+> newCheckedExprDoc <+> "@" <+> newUncheckedArgsDoc
-
-      -- Recurse to check the remaining unchecked args
-      solveArgInsertionProblem ctx newProblem
-
-argInsertionProblemSolved ::
-  (MonadTypeChecker builtin m) =>
-  ArgInsertionProblem builtin ->
-  m (ArgInsertionProblemSolution builtin)
-argInsertionProblemSolved problem@ArgInsertionProblem {..} =
-  return $ ArgInsertionSolved (solutionSoFar problem) currentExpectedType
-
-instantiateArgForNonExplicitBinder ::
-  (TCM builtin m) =>
-  BoundCtx (Type builtin) ->
-  Provenance ->
-  (Expr builtin, [Arg builtin], Type builtin) ->
-  Binder builtin ->
-  m (Arg builtin)
-instantiateArgForNonExplicitBinder boundCtx p (fun, funArgs, funType) binder = do
-  let binderType = typeOf binder
-  checkedExpr <- case visibilityOf binder of
-    Explicit {} -> developerError "Should not be instantiating Arg for explicit Binder"
-    Implicit {} -> freshMetaExpr p binderType (relevanceOf binder) boundCtx
-    Instance {} -> do
-      let origin =
-            InstanceArgOrigin $
-              ArgOrigin
-                { checkedInstanceOp = fun,
-                  checkedInstanceOpArgs = funArgs,
-                  checkedInstanceOpType = funType,
-                  checkedInstanceType = binderType,
-                  checkedInstanceDerivation = []
-                }
-      createFreshInstanceConstraint (isAuxiliaryConstraint binderType) boundCtx (provenanceOf fun) origin (relevanceOf binder) binderType
-  return $ Arg (markInserted $ visibilityOf binder) (relevanceOf binder) checkedExpr
 
 --------------------------------------------------------------------------------
 -- Debug functions

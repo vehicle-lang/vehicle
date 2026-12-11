@@ -380,11 +380,8 @@ instance (TypableBuiltin (LossBuiltin mode)) => HasTypeSystem (LossBuiltin mode)
   convertFromStandardBuiltins x = prependMissingFreeVarImplicitArgs =<< convertToLossBuiltins x
   restrictDeclType = restrictDecidabilityDeclType
   restrictRecordAnnotatedAsTensor = restrictDecidabilityRecordAnnotatedAsTensor
-  isAuxiliaryConstraint _ = False
-
-  solveAuxiliaryInstanceConstraint _ = return ()
-  addAuxiliaryInputOutputConstraints = return
-  generateDefaultAuxiliaryConstraint _ = return False
+  subtyping = Nothing
+  auxiliaryConstraints = Nothing
 
   -- Every `Real` in a record field becomes `Real ?g` (and every `Bool` a hole),
   -- so records become polymorphic in the gradients (and proposition types) of

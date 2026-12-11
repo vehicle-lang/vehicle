@@ -195,11 +195,18 @@ instance HasMetas (ArgInsertionProblem builtin) where
 instance HasMetas (ApplicationConstraint builtin) where
   findMetas s (InferArgs _ _ insertionProblem) = findMetas s insertionProblem
 
+instance HasMetas (CoercionConstraint builtin) where
+  findMetas s Coerce {..} = do
+    findMetas s coercedExpr
+    findMetas s coercionActualType
+    findMetas s coercionExpectedType
+
 instance HasMetas (Constraint builtin) where
   findMetas s = \case
     UnificationConstraint c -> findMetas s c
     InstanceConstraint c -> findMetas s c
     ApplicationConstraint c -> findMetas s c
+    CoercionConstraint c -> findMetas s c
 
 --------------------------------------------------------------------------------
 -- Substitution type
@@ -371,11 +378,27 @@ instance MetaSubstitutable m builtin (ApplicationConstraint builtin) where
   substMetasAt ctx s (InferArgs typeSol exprSol problem) =
     InferArgs typeSol exprSol <$> substMetasAt ctx s problem
 
+instance MetaSubstitutable m builtin (CoercionConstraint builtin) where
+  substMetasAt ctx s Coerce {..} = do
+    originalExpr' <- substMetasAt ctx s coercionOriginalExpr
+    coercedExpr' <- substMetasAt ctx s coercedExpr
+    actualType' <- substMetasAt ctx s coercionActualType
+    expectedType' <- substMetasAt ctx s coercionExpectedType
+    return $
+      Coerce
+        { coercionOriginalExpr = originalExpr',
+          coercedExpr = coercedExpr',
+          coercionActualType = actualType',
+          coercionExpectedType = expectedType',
+          coercionSolution = coercionSolution
+        }
+
 instance MetaSubstitutable m builtin (Constraint builtin) where
   substMetasAt ctx s = \case
     UnificationConstraint c -> UnificationConstraint <$> substMetasAt ctx s c
     InstanceConstraint c -> InstanceConstraint <$> substMetasAt ctx s c
     ApplicationConstraint c -> ApplicationConstraint <$> substMetasAt ctx s c
+    CoercionConstraint c -> CoercionConstraint <$> substMetasAt ctx s c
 
 --------------------------------------------------------------------------------
 -- Substitution operation

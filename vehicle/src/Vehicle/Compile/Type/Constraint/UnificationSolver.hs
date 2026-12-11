@@ -2,6 +2,7 @@
 
 module Vehicle.Compile.Type.Constraint.UnificationSolver
   ( runUnificationSolver,
+    createFreshUnificationConstraint,
     solveUnificationConstraint,
     unify,
     UnificationResult (..),
@@ -82,6 +83,25 @@ data UnificationResult builtin
     HardFailure (NonEmpty (UnificationProblem builtin))
   | -- | Only an error when further reduction will never occur.
     Blocked (NonEmpty (ConstraintInfo builtin))
+
+-- | Adds an entirely new unification constraint (as opposed to one
+-- derived from another constraint).
+createFreshUnificationConstraint ::
+  forall builtin m.
+  (MonadTypeChecker builtin m, TypableBuiltin builtin) =>
+  Provenance ->
+  BoundCtx (Type builtin) ->
+  UnificationConstraintOrigin builtin ->
+  Type builtin ->
+  Type builtin ->
+  m ()
+createFreshUnificationConstraint p ctx origin expectedType actualType = do
+  let env = boundContextToEnv ctx
+  let normExpectedType = Unforced env expectedType
+  let normActualType = Unforced env actualType
+  context <- createFreshConstraintCtx p ctx
+  let constraint = Unify origin normExpectedType normActualType
+  solveUnificationConstraint (WithContext constraint context)
 
 solveUnificationConstraint ::
   forall builtin m.

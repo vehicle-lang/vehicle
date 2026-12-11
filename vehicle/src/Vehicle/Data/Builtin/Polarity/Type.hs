@@ -8,7 +8,7 @@ where
 
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Type.Bidirectional (createFreshUnificationConstraint)
+import Vehicle.Compile.Type.Constraint.UnificationSolver (createFreshUnificationConstraint)
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.System
@@ -207,11 +207,16 @@ instance HasTypeSystem PolarityBuiltin where
   convertFromStandardBuiltins = traverse $ traverseBuiltinsM convertToPolarityTypes
   restrictDeclType = restrictDeclPolarityType
   restrictRecordAnnotatedAsTensor = restrictPolarityRecordAnnotatedAsTensor
-  isAuxiliaryConstraint _ = True
-  solveAuxiliaryInstanceConstraint = solvePolarityConstraint
-  addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (PolarityRelation . FunctionPolarity)
-  generateDefaultAuxiliaryConstraint _ = return False
   generaliseRecordDefinitions _ = False
+  subtyping = Nothing
+  auxiliaryConstraints =
+    Just
+      AuxiliaryConstraints
+        { isAuxiliaryConstraint = const True,
+          solveAuxiliaryInstanceConstraint = solvePolarityConstraint,
+          generateDefaultAuxiliaryConstraint = return False,
+          addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (PolarityRelation . FunctionPolarity)
+        }
 
 pattern PolarityExpr :: Provenance -> Polarity -> Expr PolarityBuiltin
 pattern PolarityExpr p pol = Builtin p (Polarity pol)
