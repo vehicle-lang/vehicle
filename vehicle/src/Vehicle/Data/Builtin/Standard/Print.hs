@@ -20,10 +20,6 @@ instance PrintableBuiltin Builtin where
     TypeClassOp VecLiteralTC {} -> Just $ \args -> normAppList (Builtin mempty b) args
     _ -> Nothing
 
-  isDerivedBuiltin b = case b of
-    DerivedFunction f -> Just $ identifierOf f
-    _ -> Nothing
-
   explainInstanceFailure = explainStandardInstanceFailure
 
 explainStandardInstanceFailure :: forall a. InstanceFailure Builtin a -> Maybe (InstanceFailureExplanation a)

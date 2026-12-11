@@ -54,6 +54,12 @@ instance Pretty DifferentiableLogicID where
 instance HasName DifferentiableLogicID Name where
   nameOf logicID = layoutAsText $ pretty logicID
 
+-- | The declaration that defines the logic.
+logicIdentifier :: DifferentiableLogicID -> Identifier
+logicIdentifier = \case
+  BuiltinLogic logic -> stdlibIdentifier (nameOf (BuiltinLogic logic))
+  CustomLogic name -> Identifier userModulePath name
+
 --------------------------------------------------------------------------------
 -- Interactive theorem provers
 

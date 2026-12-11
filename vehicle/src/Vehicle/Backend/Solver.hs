@@ -16,7 +16,7 @@ import Vehicle.Backend.Solver.QueryCompilation (compilePartitionsToQueries)
 import Vehicle.Backend.Solver.UserVariableElimination (eliminateExistless, eliminateExists)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Backend.Solver.UserVariableElimination.Error
-import Vehicle.Compile.EliminateRecords (RecordCtx, eliminateRecordQuantifier, eliminateTensorRecords)
+import Vehicle.Compile.Erase.Records (RecordCtx, eraseRecordQuantifier, eraseTensorRecords)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources, resourceErrors)
 import Vehicle.Compile.ExpandResources.Core
@@ -83,7 +83,7 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
   -- Replace the `@tensor` records in the specification with their underlying
   -- tensors. Note that this must happen after the resources are expanded, as
   -- the types of the networks are calculated from the original records.
-  (tensorRecordFreeProg, recordCtx) <- eliminateTensorRecords expandedProg
+  (tensorRecordFreeProg, recordCtx) <- eraseTensorRecords expandedProg
 
   -- Create the global settings object
   let settings =
@@ -231,7 +231,7 @@ compileQueries expr = do
       compileQuantifiedQuerySet True negatedArgs
     VQuantifyRecord args -> do
       PropertyMetaData {recordCtx = recordFields} <- ask
-      compileQueries =<< runFreshNameBoundContextT (eliminateRecordQuantifier recordFields args)
+      compileQueries =<< runFreshNameBoundContextT (eraseRecordQuantifier recordFields args)
     ---------------------
     -- Recursive cases --
     ---------------------

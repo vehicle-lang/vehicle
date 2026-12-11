@@ -8,6 +8,13 @@ module Vehicle.Compile.Dependency
     createDependencyGraph,
     createAdjacencyGraph,
     declDependencies,
+    ProgramRoots,
+    allUserDeclarations,
+    requestedUserDeclarations,
+    withBackendDeclarations,
+    isRequestedDecl,
+    isBackendDecl,
+    isRoot,
     pruneUnusedDeclarations,
     completelyUnusedDeclarations,
   )
@@ -19,7 +26,7 @@ import Data.Graph (Graph, Vertex, dfs, graphFromEdges, indegree, vertices)
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Set (Set)
-import Data.Set qualified as Set (difference, fromList, notMember, toList)
+import Data.Set qualified as Set (difference, fromList, member, notMember, toList)
 import Data.Tree qualified as Tree
 import GHC.Arr ((!))
 import Vehicle.Compile.Prelude
@@ -131,6 +138,49 @@ completelyUnusedDeclarations decls = do
   let indegrees = indegree graph
   let unusedVertices = filter (\v -> indegrees ! v == 0) (vertices graph)
   Set.fromList $ fmap identFromVertex unusedVertices
+
+--------------------------------------------------------------------------------
+-- Roots
+
+-- | The declarations that the compilation of a program starts from. Any other
+-- declaration is only needed if it is reachable from one of these.
+data ProgramRoots = ProgramRoots
+  { -- | The user declarations to compile, or `Nothing` if all of them are.
+    requestedDecls :: Maybe (Set Identifier),
+    -- | The declarations that a backend refers to by name, rather than via
+    -- the user's declarations (e.g. the logic used by the loss backend).
+    backendDecls :: Set Identifier
+  }
+  deriving stock (Show)
+
+-- | Compile every user declaration.
+allUserDeclarations :: ProgramRoots
+allUserDeclarations = ProgramRoots Nothing mempty
+
+-- | Compile only the provided user declarations.
+requestedUserDeclarations :: Set Identifier -> ProgramRoots
+requestedUserDeclarations idents = ProgramRoots (Just idents) mempty
+
+-- | Adds declarations that the backend refers to by name.
+withBackendDeclarations :: Set Identifier -> ProgramRoots -> ProgramRoots
+withBackendDeclarations idents roots = roots {backendDecls = backendDecls roots <> idents}
+
+-- | Whether the declaration is one of the user declarations to compile.
+-- Instances and record projections are never compiled in their own right, as
+-- they are inlined wherever they are used.
+isRequestedDecl :: ProgramRoots -> GenericDecl expr -> Bool
+isRequestedDecl roots d =
+  isUserCode d
+    && not (isInstanceDecl d || isProjectionDecl d)
+    && maybe True (Set.member (identifierOf d)) (requestedDecls roots)
+
+-- | Whether the declaration is referred to by name by the backend.
+isBackendDecl :: (HasIdentifier a) => ProgramRoots -> a -> Bool
+isBackendDecl roots d = identifierOf d `Set.member` backendDecls roots
+
+-- | Whether the declaration is a root of the program.
+isRoot :: ProgramRoots -> GenericDecl expr -> Bool
+isRoot roots d = isRequestedDecl roots d || isBackendDecl roots d
 
 --------------------------------------------------------------------------------
 -- Pruning

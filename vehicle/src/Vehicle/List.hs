@@ -50,12 +50,13 @@ list loggingSettings outputAsJSON ListOptions {..} = do
   -- Type check the program
   typedProg <-
     runCompileMonad loggingSettings outputAsJSON $
-      typeCheckUserProg $
-        TypeCheckOptions
-          { specification = specification,
-            secondaryTypeSystem = Nothing,
-            declarationsToCompile = mempty
-          }
+      fmap snd $
+        typeCheckUserProg (const $ return mempty) $
+          TypeCheckOptions
+            { specification = specification,
+              secondaryTypeSystem = Nothing,
+              declarationsToCompile = mempty
+            }
 
   runCompileMonad loggingSettings outputAsJSON $ do
     -- Expand any of the provided resources as the set of properties may be

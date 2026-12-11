@@ -19,7 +19,7 @@ import Vehicle.Backend.Loss.PurifyAssertion
 import Vehicle.Backend.Solver.UserVariableElimination.ConstraintSearch (findAllBounds)
 import Vehicle.Compile.Constants.TensorValue
 import Vehicle.Compile.Constants.TensorValue.Core
-import Vehicle.Compile.EliminateRecords (eliminateRecordQuantifier)
+import Vehicle.Compile.Erase.Records (eraseRecordQuantifier)
 import Vehicle.Compile.Error
 import Vehicle.Compile.LiftIf (unfoldIf)
 import Vehicle.Compile.LowerNot (lowerNot, negateQuantifierBody)
@@ -138,7 +138,7 @@ compileTopLevelRecordQuantifier (q, QuantifyRecordArgs recordType binder body) =
             quantifyRecordBinder = fmap (Unforced boundEnv) binder,
             quantifyRecordBody = Closure boundEnv body
           }
-  fieldQuantifiers <- eliminateRecordQuantifier mempty (q, vArgs)
+  fieldQuantifiers <- eraseRecordQuantifier mempty (q, vArgs)
   processExpr =<< unnormaliseInTensorCtx fieldQuantifiers
 
 compileQuantifier ::
@@ -480,7 +480,7 @@ compileBoolValue value = logEntryAndExit value $ do
     VQuantifyRatTensor args -> do
       tell $ Any True
       compileQuantifierInternal mempty args
-    VQuantifyRecord args -> compileBoolValue =<< eliminateRecordQuantifier mempty args
+    VQuantifyRecord args -> compileBoolValue =<< eraseRecordQuantifier mempty args
     -------------------
     -- Blocked cases --
     -------------------
