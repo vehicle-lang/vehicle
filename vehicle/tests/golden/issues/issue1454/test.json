@@ -1,0 +1,15 @@
+{
+  "name": "Marabou",
+  "run": "vehicle compile queries -f MarabouQueries -s spec.vcl -n f:network.onnx -o Marabou.queries/",
+  "needs": [
+    "spec.vcl",
+    "network.onnx"
+  ],
+  "produces": [
+    "Marabou.queries/p.vcl-plan",
+    "Marabou.queries/p-query1.txt",
+    "Marabou.queries/q.vcl-plan",
+    "Marabou.queries/q-query1.txt"
+  ],
+  "sizeOnly": ".vcl-plan"
+}

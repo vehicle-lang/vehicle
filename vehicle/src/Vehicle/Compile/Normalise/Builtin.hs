@@ -229,8 +229,10 @@ evalReduceTensor ::
   Accessor (expr builtin) (TensorOp2Args (thunk builtin)) ->
   (a -> a -> a) ->
   a ->
+  -- | Whether the operation is idempotent (i.e. `x op x = x`).
+  Bool ->
   EvalSimple expr thunk TensorReductionArgs builtin m
-evalReduceTensor accessReductionOp accessLit accessOp2 op2 unit = go
+evalReduceTensor accessReductionOp accessLit accessOp2 op2 unit isIdempotent = go
   where
     go :: EvalSimple expr thunk TensorReductionArgs builtin m
     go (TensorReductionArgs vds vxs) = do
@@ -247,6 +249,18 @@ evalReduceTensor accessReductionOp accessLit accessOp2 op2 unit = go
             v : vs -> do
               v' <- evalFull ds v
               Evaluated <$> foldM (foldFn ds) v' vs
+        -- A constant tensor whose (scalar) element is not a literal, e.g. one
+        -- arising from a quantifier over an index whose variable is unused.
+        (_, getExpr accessConstTensor -> Just (ConstTensorArgs _ x cds)) -> do
+          maybeDims <- getDims cds
+          case maybeDims of
+            Nothing -> return $ Unevaluable [fds, fxs]
+            Just dims
+              | product dims == 0 -> return $ Evaluated $ exprToThunk $ mkExpr accessLit (ZeroDimTensor unit)
+              | isIdempotent -> return $ Evaluated x
+              | otherwise -> do
+                  let scalarDims = exprToThunk IDimNil
+                  return $ Evaluated $ foldl1 (evalBop scalarDims) (replicate (product dims) x)
         _ ->
           return $ Unevaluable [fds, fxs]
 
@@ -324,10 +338,10 @@ evalImplies args = return $ Evaluated $ elimImplies args
 -- ReduceAnd
 
 evalReduceAndTensor :: (MonadNormBuiltin m, HasBoolExpr expr thunk builtin) => EvalSimple expr thunk TensorReductionArgs builtin m
-evalReduceAndTensor = evalReduceTensor accessReduceAnd accessBoolTensorLiteral accessAndTensor (&&) True
+evalReduceAndTensor = evalReduceTensor accessReduceAnd accessBoolTensorLiteral accessAndTensor (&&) True True
 
 evalReduceOrTensor :: (MonadNormBuiltin m, HasBoolExpr expr thunk builtin) => EvalSimple expr thunk TensorReductionArgs builtin m
-evalReduceOrTensor = evalReduceTensor accessReduceOr accessBoolTensorLiteral accessOrTensor (||) False
+evalReduceOrTensor = evalReduceTensor accessReduceOr accessBoolTensorLiteral accessOrTensor (||) False True
 
 -----------------------------------------------------------------------------
 -- If
@@ -570,16 +584,16 @@ evalPowRatTensor (TensorOp2Args _ xs e) = do
     _ -> return $ Unevaluable [xs', e']
 
 evalReduceAddRatTensor :: (MonadNormBuiltin m, HasRatExpr expr thunk builtin, PrintableBuiltin builtin) => EvalSimple expr thunk TensorReductionArgs builtin m
-evalReduceAddRatTensor = evalReduceTensor accessReduceAddRat accessRatTensorLiteral accessAddRatTensor (+) 0
+evalReduceAddRatTensor = evalReduceTensor accessReduceAddRat accessRatTensorLiteral accessAddRatTensor (+) 0 False
 
 evalReduceMulRatTensor :: (MonadNormBuiltin m, HasRatExpr expr thunk builtin, PrintableBuiltin builtin) => EvalSimple expr thunk TensorReductionArgs builtin m
-evalReduceMulRatTensor = evalReduceTensor accessReduceMulRat accessRatTensorLiteral accessMulRatTensor (*) 1
+evalReduceMulRatTensor = evalReduceTensor accessReduceMulRat accessRatTensorLiteral accessMulRatTensor (*) 1 False
 
 evalReduceMinRatTensor :: (MonadNormBuiltin m, HasRatExpr expr thunk builtin, PrintableBuiltin builtin) => EvalSimple expr thunk TensorReductionArgs builtin m
-evalReduceMinRatTensor = evalReduceTensor accessReduceMinRat accessRatTensorLiteral accessMinRatTensor min PosInfinity
+evalReduceMinRatTensor = evalReduceTensor accessReduceMinRat accessRatTensorLiteral accessMinRatTensor min PosInfinity True
 
 evalReduceMaxRatTensor :: (MonadNormBuiltin m, HasRatExpr expr thunk builtin, PrintableBuiltin builtin) => EvalSimple expr thunk TensorReductionArgs builtin m
-evalReduceMaxRatTensor = evalReduceTensor accessReduceMaxRat accessRatTensorLiteral accessMaxRatTensor max NegInfinity
+evalReduceMaxRatTensor = evalReduceTensor accessReduceMaxRat accessRatTensorLiteral accessMaxRatTensor max NegInfinity True
 
 -----------------------------------------------------------------------------
 -- Generic vector operations
