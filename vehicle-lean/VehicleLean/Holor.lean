@@ -46,6 +46,24 @@ instance instFintype : Fintype (HolorIndex ds) where
 
 instance instFinite : Finite (HolorIndex ds) := by infer_instance
 
+theorem length_val (is : HolorIndex ds) : is.val.length = ds.length :=
+  is.property.length_eq
+
+theorem val_lt (is : HolorIndex ds) {j : ℕ} (hj : j < ds.length) :
+    is.val[j]'(is.length_val ▸ hj) < ds[j] :=
+  is.property.get (is.length_val ▸ hj) hj
+
+/-- Get the `j`th element of a `HolorIndex` as a `Fin`. -/
+def toFin (is : HolorIndex ds) {j : ℕ} (hj : j < ds.length) : Fin (ds[j]) :=
+  ⟨is.val[j]'(is.length_val ▸ hj), is.val_lt hj⟩
+
+theorem singleton_val_lt (is : HolorIndex [d]) : is.val[0]'(by simp [length_val]) < d := by
+  simpa using is.val_lt (Nat.zero_lt_succ _)
+
+/-- Get the only element of a `HolorIndex` with one dimension as a `Fin`. -/
+def singletonToFin {n : ℕ} (is : HolorIndex [n]) : Fin n :=
+    is.toFin (Nat.zero_lt_succ _)
+
 end HolorIndex
 
 namespace Holor
@@ -154,6 +172,19 @@ instance instBoundedOrder [LE α] [BoundedOrder α] : BoundedOrder (Holor α ds)
 instance instCompleteLattice [CompleteLattice α] : CompleteLattice (Holor α ds) where
 
 end order
+
+section constructors
+
+/-- Construct a Holor from a Vector. -/
+def ofVector {n : ℕ} (xs : Vector α n) : Holor α [n] :=
+    fun t ↦ xs.get t.singletonToFin
+
+/-- Construct a Holor from a Matrix. -/
+def ofMatrix {n m : ℕ} (xs : Matrix (Fin n) (Fin m) α) : Holor α [n, m] :=
+    fun t ↦ xs (t.toFin (Nat.zero_lt_succ _)) (t.toFin (Nat.one_lt_succ_succ _))
+
+end constructors
+
 
 section HadamardMul
 
