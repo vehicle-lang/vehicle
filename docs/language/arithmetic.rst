@@ -29,10 +29,6 @@ The available operations over naturals are:
      - :code:`x * y`
      - :code:`Nat → Nat → Nat`
      - |backendall_full|
-   * - Divide
-     - :code:`x / y`
-     - :code:`Nat → Nat → Real`
-     - |backendall_full|
    * - Compare
      - | ``x < y``
        | ``x > y``
@@ -42,6 +38,9 @@ The available operations over naturals are:
        | ``x != y``
      - ``Nat → Nat → Bool``
      - |backendall_full|
+
+Subtraction and division are not available for naturals, as their results
+are not always natural numbers.
 
 Note that inequalities can be chained, so that ``x < y <= z`` will be
 expanded to ``x < y and y <= z``.

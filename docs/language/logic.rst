@@ -72,14 +72,14 @@ Equality
 Two expressions of the same type can be tested for equality/inequality
 using the :code:`==` and :code:`!=` operators respectively.
 
-The type of these operators are :code:`A → A → Bool` where :code:`A` can be any
+The type of these operators is :code:`A → A → Bool` where :code:`A` can be any
 of the following types:
 
-- :code:`Bool`, :code:`Nat`, :code:`Int`, :code:`Real`.
+- :code:`Nat` and :code:`Real`.
 - :code:`Index d` for any value of :code:`d`.
-- :code:`List A` if type :code:`A` also supports the operators.
-- :code:`Vector A n` if type :code:`A` also supports the operators.
-- :code:`Tensor A dims` if type :code:`A` also supports the operators.
+- :code:`Tensor Real dims`, in which case the tensors are equal if all of
+  their elements are equal.
+- a record whose fields all support the operators (see :doc:`records <records>`).
 
 For example:
 

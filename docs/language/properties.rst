@@ -19,8 +19,8 @@ Properties are declared by annotating declarations with the ``@property`` annota
    robust : Bool
    robust = forall x . f x ! 0 >= 0.0
 
-Only declarations with the types ``Bool``, ``Vector Bool n`` or ``Tensor Bool n`` may
-be annotated as properties. In the latter case, Vehicle will report the status of each
+Only declarations with the types ``Bool``, ``Vector Bool n`` or ``Tensor Bool dims`` may
+be annotated as properties. In the latter two cases, Vehicle will report the status of each
 element of the ``Vector`` or ``Tensor`` individually.
 
 Multiple properties
@@ -41,17 +41,17 @@ every element of a dataset, e.g.
 
    @property
    robust : Vector Bool 100
-   robust = foreach i . robustAround (x ! i)
+   robust = foreach i . robustAround (trainingDataset ! i)
 
 When this specification is passed to the verification backend, Vehicle will report the
-verifications status of each of hte individual elements of the dataset.
+verification status of each of the individual elements of the dataset.
 This is in contrast to if a ``forall`` quantifier was used, e.g.
 
 .. code-block:: agda
 
    @property
    robust : Bool
-   robust = forall i . robustAround (x ! i)
+   robust = forall i . robustAround (trainingDataset ! i)
 
 where Vehicle would only report whether the network is robust around *all* the elements
 in the dataset.

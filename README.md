@@ -48,7 +48,7 @@ and the corresponding output of the Vehicle compiler can be found [here](https:/
 ## Support
 
 If you are interested in adding support for a particular format or tool
-then open an issue on the [Issue Tracker](https://github.com/wenkokke/vehicle/issues)
+then open an issue on the [Issue Tracker](https://github.com/vehicle-lang/vehicle/issues)
 to discuss it with us.
 
 #### Neural network formats

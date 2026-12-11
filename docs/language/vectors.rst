@@ -66,7 +66,7 @@ There are three ways to create an instance of a vector:
    constructs a vector of 100 reals where the first 20 elements are ``1``
    and the remaining are ``0``.
 
-   When using the ``foreach`` to construct a vector of size ``n``` the type
+   When using the ``foreach`` to construct a vector of size ``n`` the type
    of variable ``i`` is ``Index n``. See the Index section for more details.
 
 #. The final way vectors can be created is to load them as a ``dataset``, e.g.
@@ -121,7 +121,7 @@ For example:
 .. code-block:: agda
 
    @dataset
-   myVector : Vector Real [10]
+   myVector : Vector Real 10
 
    firstElement : Real
    firstElement = myVector ! 0

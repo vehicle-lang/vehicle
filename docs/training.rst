@@ -84,9 +84,12 @@ Note that calling ``constraint_loss_fn()`` will require passing the relevant par
 Logic selection
 ---------------
 
-By default, Vehicle compiles properties into loss functions using the ``Vehicle`` differentiable logic. You can select a different logic by passing the ``logic`` argument to ``load_specification``. Available options are:
-- ``vehicle_lang.VehicleDifferentiableLogic()`` (default)
-- ``vehicle_lang.DL2DifferentiableLogic()``
+By default, Vehicle compiles properties into loss functions using the ``DL2`` differentiable logic. You can select a different logic by passing the ``logic`` argument to ``load_specification``. Available options are:
+
+- ``vehicle_lang.DL2DifferentiableLogic()`` (default)
+- ``vehicle_lang.VehicleDifferentiableLogic()``
+- ``vehicle_lang.CustomDifferentiableLogic(name)``, where ``name`` is the name of a
+  differentiable logic declared in the specification (see :doc:`language/differentiable-logics`).
 
 
 Custom samplers and declaration context
@@ -109,6 +112,52 @@ Pass a ``samplers`` dictionary if you want to override the default implementatio
    )
 
 
+
+Searching for counter-examples
+------------------------------
+
+As well as training, the same machinery can be used to search for counter-examples
+to (or witnesses of) the properties in a specification, using gradient descent.
+This can be a quick way to find out whether a network violates a property before
+trying to verify it.
+Unlike verification, the search is not exhaustive: if no counter-example is found,
+that does not mean that the property holds.
+
+Use the ``search`` function from the backend module, passing the implementations
+of the networks, datasets and parameters used by the properties:
+
+.. code-block:: python
+
+   import vehicle_lang as vcl
+   from vehicle_lang.loss import pytorch as loss_pt
+
+   results = loss_pt.search(
+       "spec.vcl",
+       logic=vcl.VehicleDifferentiableLogic(),
+       networks={"network": model},
+       num_searches=5,
+   )
+
+   for property_name, searches in results.items():
+       for samples in searches:
+           if samples:
+               print(f"{property_name}: found {samples[0]}")
+
+The search for each property is repeated ``num_searches`` times, each time from a
+different random starting point.
+The result maps the name of each property to a list with one entry for each search.
+Each entry is a list of samples, where each sample is a dictionary mapping the names
+of the quantified variables to their values.
+The list is empty if that search did not find a counter-example (for a ``forall``
+property) or witness (for an ``exists`` property).
+
+The starting points are chosen at random within the bounds that the property places
+on each quantified variable, e.g. ``0 < x < 1`` in ``forall x . 0 < x < 1 => ...``.
+As with training, the strategy used for each variable can be customised by passing
+a ``samplers`` dictionary.
+By default, each variable is optimised along a single trajectory of 10 steps.
+
+The TensorFlow backend provides the same function as ``vehicle_lang.loss.tensorflow.search``.
 
 Records
 -------
@@ -163,9 +212,9 @@ Loss API reference
 ------------------
 
 .. automodule:: vehicle_lang.loss.pytorch
-    :members: load_specification, PyTorchSampler, DefaultPyTorchSampler
+    :members: load_specification, search, PyTorchSampler, DefaultPyTorchSampler
     :undoc-members:
 
 .. automodule:: vehicle_lang.loss.tensorflow
-    :members: load_specification, TensorFlowSampler, DefaultTensorFlowSampler
+    :members: load_specification, search, TensorFlowSampler, DefaultTensorFlowSampler
     :undoc-members:

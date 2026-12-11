@@ -17,7 +17,10 @@ To get around this, Vehicle is capable of exporting a verified specification to
 *Interactive Theorem Provers* (ITPs), which are much more general purpose systems
 that are capable of formalising and reasoning about arbitrary code and models.
 
-This can be done using the :code:`vehicle export` command:
+This can be done using the :code:`vehicle export` command.
+The usual workflow is to first verify the specification, saving the results in a
+verification cache (see :doc:`verifying`), and then to export the specification
+from that cache:
 
 .. code-block:: bash
 
@@ -26,10 +29,26 @@ This can be done using the :code:`vehicle export` command:
     --cache examples/windController/windController.vcl-cache \
     --output examples/windController/agdaProof/WindControllerSpec.agda
 
+When exporting from a cache, the specification, networks, datasets and parameters
+are all read from the cache, and so do not need to be provided again.
+
+Alternatively, a specification can be exported before it has been verified by
+providing it directly, e.g.
+
+.. code-block:: bash
+
+  vehicle export \
+    --target Agda \
+    --specification examples/windController/windController.vcl \
+    --output examples/windController/agdaProof/WindControllerSpec.agda
+
+In this case the properties in the specification are exported as assumptions
+(e.g. postulates in Agda and axioms in Rocq) rather than proven facts.
+
 Programmatic compilation
 ------------------------
 
-Use the Python helpers when your workflow already lives in ``vehicle_lang``. ``vehicle_lang.compile_specification`` mirrors ``vehicle compile`` and accepts the same keyword arguments, while ``vehicle_lang.call_vehicle`` gives you direct access to lower-level commands when you need to run ``vehicle list`` or ``vehicle validate`` as part of a script.
+Use the Python helpers when your workflow already lives in ``vehicle_lang``. ``vehicle_lang.compile_specification`` mirrors ``vehicle compile`` and accepts the same keyword arguments, while ``vehicle_lang.call_vehicle`` gives you direct access to lower-level commands when you need to run, e.g., ``vehicle validate`` as part of a script.
 
 .. autoclass:: vehicle_lang.QueryFormat
      :members:
@@ -41,34 +60,62 @@ Use the Python helpers when your workflow already lives in ``vehicle_lang``. ``v
 Command-line options
 --------------------
 
-The table below contains the full list of command line arguments available
-for the :code:`export` command.
+The full list of command line arguments available for the :code:`export` command
+is as follows. Exactly one of ``--cache`` and ``--specification`` must be provided.
 
 .. option:: --target, -t
 
     Set which ITP to export the specification to.
-    Options are :code:`Agda` or :code:`Rocq`.
+    Options are :code:`Agda`, :code:`Rocq` and :code:`Isabelle`.
 
 .. option:: --cache, -c
 
-    Provide Vehicle the location of the verification cache from which the
-    exported specification should be generated. If not provided then
-    all ``@property`` declarations will be converted into ``postulates``.
+    The location of the verification cache from which the
+    exported specification should be generated.
+
+.. option:: --specification, -s
+
+    The ``.vcl`` file containing the specification to export. The properties in the
+    specification are exported as assumptions rather than proven facts.
+
+.. option:: --declaration, -e
+
+    Optional, and only with ``--specification``. The name of a declaration in the
+    specification to export. Can be provided multiple times. If not provided then
+    all declarations are exported.
+
+.. option:: --network, -n
+
+    Optional, and only with ``--specification``. See the description in :doc:`verifying`.
+
+.. option:: --dataset, -d
+
+    Optional, and only with ``--specification``. See the description in :doc:`verifying`.
+
+.. option:: --parameter, -p
+
+    Optional, and only with ``--specification``. See the description in :doc:`verifying`.
 
 .. option:: --output, -o
 
     Set the name and location of the generated output file.
+    If not provided then the output is printed to the command line.
 
-.. option:: --modulePrefix, -m
+.. option:: --module-name, -m
 
-    Set the prefix for the generated module. For example, setting  to
-    ``Baz.agda`` with a prefix of ``Foo.Bar`` will result in the Agda module
-    with the name `Foo.Bar.Baz`." This has no effect on the Rocq compilation.
+    Set the full name of the generated module, e.g. ``--module-name Foo.Bar.Baz``.
+    This is useful when the generated file is placed inside a larger project.
+    If not provided then the name of the output file (without its extension) is used.
+    This currently only affects the Agda backend.
+
+.. option:: --constructive-reals, -r
+
+    Rocq only. Use constructive reals instead of the mathcomp reals.
 
 Supported backends
 ------------------
 
-Currently the Agda and Rocq interactive theorem provers are supported, but adding
+Currently the Agda, Rocq and Isabelle interactive theorem provers are supported, but adding
 support for new ones should be relatively simple, assuming that they have
 the ability to call out to external solvers. Please get in touch if you are
 interested in adding support for a new ITP.
@@ -99,19 +146,19 @@ Agda version of the specification but at the moment the networks and
 datasets are left as postulates. This allows them to be used and
 programmed with abstractly but not to be evaluated or inspected.
 
-This is a not a fundemental limitation, as it would be possible to
+This is not a fundamental limitation, as it would be possible to
 gain the ability to evaluate them by implementing an Agda tactic
-that martialed the arguments, and then unmartialed results. This would
+that marshalled the arguments, and then unmarshalled the results. This would
 however be a significant undertaking.
 
 Poor interaction with Agda's caching mechanism
 ##############################################
 
-Due to its caching machinary, currently Agda only calls the
+Due to its caching machinery, currently Agda only calls the
 :code:`checkSpecification` macro when first type-checking the
 generated module or its contents changes. This means that it won't
 automatically detect changes to the backing network within a single
-Agda session. See `issues #73 <https://github.com/vehicle-lang/vehicle/issues/73>`_
+Agda session. See `issue #73 <https://github.com/vehicle-lang/vehicle/issues/73>`_
 for an upstream link to the proposed fix on Agda's end to guarantee
 the macro gets called every time the generated module is type-checked.
 

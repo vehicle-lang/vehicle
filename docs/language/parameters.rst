@@ -24,7 +24,7 @@ Parameters can be declared using the ``@parameter`` annotation as follows:
    epsilon : Real
 
 Parameters can be of the following types: :code:`Bool`, :code:`Index n`,
-:code:`Nat`, :code:`Int`, :code:`Real`.
+:code:`Nat` and :code:`Real`.
 
 Similar to networks and datasets, parameters are passed in at compile time via
 the :code:`--parameter` command line option. For example setting :code:`epsilon` to
@@ -62,6 +62,7 @@ The solution in this case is to set the ``infer`` option on the parameter as fol
    @dataset
    trainingOutputs : Tensor Real [n, 3]
 
+Inferable parameters must be of type :code:`Nat`.
 Unlike normal parameters, inferable parameters cannot be passed in at the
 command line using the ``--parameter`` option.
 Instead the compiler will try to automatically infer their value.

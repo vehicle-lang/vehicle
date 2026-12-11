@@ -31,7 +31,7 @@ As in most functional languages, function application is written
 by juxtaposition of the function with its arguments. For example, given
 a function ``f`` of type ``Real -> Bool -> Real`` and arguments ``x`` of
 type ``Real`` and ``y`` of type ``Bool``, the application of ``f`` to ``x``
-and ``y`` is written ``f x y`` and this expression has type ``Bool``.
+and ``y`` is written ``f x y`` and this expression has type ``Real``.
 
 This is unlike imperative languages such as Python, C or Java where
 you would write ``f(x,y)``.
@@ -46,7 +46,7 @@ Declarations may be used to define new functions. A declaration is of the form
    <name> : <type>
    <name> [<args>] = <expr>
 
-For example the function ``increment`` that takes adds ``1`` to a natural number may be
+For example the function ``increment`` that adds ``1`` to a natural number may be
 defined as follows:
 
 .. code-block:: agda
@@ -88,3 +88,24 @@ Multiple parameter lambdas are also supported:
 .. code-block:: agda
 
    \x y -> x + 2 * y
+
+Let expressions
+---------------
+
+A ``let`` expression gives a name to the value of an expression, so that
+it can be used several times without being written out each time, e.g.
+
+.. code-block:: agda
+
+   score : Tensor Real [2] -> Real
+   score x = let y = f x ! 0 in y * y + 2 * y
+
+Several names can be defined at once by separating them with commas.
+Each definition may use the names defined before it, e.g.
+
+.. code-block:: agda
+
+   let y = 1.0, z = y + 1.0 in y * z
+
+As with lambdas, the defined names may optionally be annotated by
+their type, e.g. ``let (y : Real) = 1.0 in y``.

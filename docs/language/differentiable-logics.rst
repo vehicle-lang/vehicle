@@ -14,29 +14,41 @@ Vehicle's loss function backend allows you to translate logical specifications i
 differentiable loss functions that can be used to train neural networks.
 This is achieved by using a *Differentiable Logic* which maps the Boolean operations such as ``and``, ``or``, ``not`` in the specification to real-valued operations.
 
-A differentiable logic has the following type signature:
+Vehicle comes with two built-in differentiable logics: ``VehicleLoss``, and
+``DL2Loss``, which is based on the logic from the
+`DL2 <https://proceedings.mlr.press/v97/fischer19a.html>`_ paper.
+
+Every differentiable logic is a value of the following record type:
 
 .. code-block:: agda
 
   record DifferentiableTensorLogic where
     { trueElement               : Real
     , falseElement              : Real
+    , pointwiseNegation         : Tensor Real dims -> Tensor Real dims
+    , pointwiseConjunction      : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
+    , pointwiseDisjunction      : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
     , pointwiseLessThan         : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
     , pointwiseLessEqualThan    : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
     , pointwiseGreaterThan      : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
     , pointwiseGreaterEqualThan : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
     , pointwiseEqual            : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
     , pointwiseNotEqual         : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
-    , pointwiseNegation         : Tensor Real dims -> Tensor Real dims
-    , pointwiseConjunction      : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
-    , pointwiseDisjunction      : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
-    , reduceConjunction         : Real -> Tensor Real dims -> Real
-    , reduceDisjunction         : Real -> Tensor Real dims -> Real
+    , reduceConjunction         : Tensor Real dims -> Real
+    , reduceDisjunction         : Tensor Real dims -> Real
     }
 
-While Vehicle comes with several built-in differentiable logics, you can also define your own custom differentiable logic by implementing the `DifferentiableTensorLogic` interface.
+The ``trueElement`` and ``falseElement`` fields are the values that ``True``
+and ``False`` are translated to. The ``pointwise`` fields translate the
+corresponding Boolean operations applied element by element to tensors,
+and the ``reduce`` fields translate the conjunction and disjunction of all
+the elements of a tensor.
 
-For example:
+Custom logics
+-------------
+
+You can also define your own differentiable logic by declaring a value of
+type ``DifferentiableTensorLogic`` in your specification, e.g.
 
 .. code-block:: agda
 
@@ -44,20 +56,24 @@ For example:
   CustomDL =
     { trueElement                = 0
     , falseElement               = infinity
+    , pointwiseNegation          = \{dims} x -> (const 1 dims) / x
+    , pointwiseConjunction       = \x y -> x + y
+    , pointwiseDisjunction       = \x y -> x * y
     , pointwiseLessThan          = \{dims} x y -> max (const 0 dims) (x - y)
     , pointwiseLessEqualThan     = \{dims} x y -> max (const 0 dims) (x - y)
     , pointwiseGreaterThan       = \{dims} x y -> max (const 0 dims) (y - x)
     , pointwiseGreaterEqualThan  = \{dims} x y -> max (const 0 dims) (y - x)
-    , pointwiseEqual             = \{dims} x y -> - (max (const 0 dims) (x - y) + max (const 0 dims) (y - x))
-    , pointwiseNotEqual          = \{dims} x y -> (max (const 0 dims) (x - y) + max (const 0 dims) (y - x))
-    , pointwiseNegation          = \{dims} x -> (const 1 dims) / x
-    , pointwiseConjunction       = \x y -> x + y
-    , pointwiseDisjunction       = \x y -> x * y
-    , reduceConjunction          = \e xs -> reduceAdd e xs
-    , reduceDisjunction          = \e xs -> reduceMul e xs
+    , pointwiseEqual             = \{dims} x y -> max (const 0 dims) (x - y) + max (const 0 dims) (y - x)
+    , pointwiseNotEqual          = \{dims} x y -> (const 1 dims) / (max (const 0 dims) (x - y) + max (const 0 dims) (y - x))
+    , reduceConjunction          = \xs -> reduceAdd xs
+    , reduceDisjunction          = \xs -> reduceMul xs
     }
 
-Notes on the logic above:
-  1. Strict and non-strict inequalities are treated the same in this logic, but you could define them differently if desired.
+In this logic, ``0`` means that a constraint is satisfied and larger values mean that
+it is further from being satisfied. Note that strict and non-strict inequalities are
+treated the same in this logic, but you could define them differently if desired.
 
-This custom logic can then be used in the loss function backend as described in :doc:`../training`.
+To use a custom logic, pass the name of its declaration wherever a logic is expected,
+e.g. ``vehicle compile loss --logic CustomDL ...`` on the command line, or
+``logic=vehicle_lang.CustomDifferentiableLogic("CustomDL")`` in Python
+(see :doc:`../training`).
