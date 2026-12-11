@@ -1,4 +1,5 @@
 {
+  "unknownResources": [],
   "types": [],
   "tag": "SpecificationSummary",
   "properties": [
@@ -22,6 +23,9 @@
     {
       "typeText": "Nat",
       "tag": "ParameterSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -40,6 +44,9 @@
     {
       "typeText": "Nat",
       "tag": "ParameterSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -58,6 +65,9 @@
     {
       "typeText": "Bool",
       "tag": "ParameterSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -76,6 +86,9 @@
     {
       "typeText": "Real",
       "tag": "ParameterSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -94,6 +107,9 @@
     {
       "typeText": "Index numClasses",
       "tag": "ParameterSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -121,6 +137,9 @@
     {
       "typeText": "Nat",
       "tag": "ParameterSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -141,6 +160,9 @@
     {
       "typeText": "Input -> Tensor Real [numClasses]",
       "tag": "NetworkSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -257,6 +279,9 @@
     {
       "typeText": "Pair -> Pair",
       "tag": "NetworkSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -356,6 +381,9 @@
     {
       "typeText": "Tensor Real (if flag then [1] else [2, 2]) -> Tensor Real [1]",
       "tag": "NetworkSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -411,6 +439,9 @@
     {
       "typeText": "Vector Pair n",
       "tag": "DatasetSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -481,6 +512,9 @@
     {
       "typeText": "Tensor Real [n, inputSize]",
       "tag": "DatasetSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -526,6 +560,9 @@
     {
       "typeText": "List (Index numClasses)",
       "tag": "DatasetSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -558,6 +595,9 @@
     {
       "typeText": "Vector Real (inputSize + 1)",
       "tag": "DatasetSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [

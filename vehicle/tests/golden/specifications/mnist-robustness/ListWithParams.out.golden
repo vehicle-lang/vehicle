@@ -1,4 +1,5 @@
 {
+  "unknownResources": [],
   "types": [
     {
       "typeText": "Tensor Real [28, 28]",
@@ -53,6 +54,9 @@
     {
       "typeText": "Real",
       "tag": "ParameterSummary",
+      "status": {
+        "tag": "Provided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -71,6 +75,9 @@
     {
       "typeText": "Nat",
       "tag": "ParameterSummary",
+      "status": {
+        "tag": "Inferred"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -91,6 +98,9 @@
     {
       "typeText": "Image -> Tensor Real [10]",
       "tag": "NetworkSummary",
+      "status": {
+        "tag": "Provided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -150,6 +160,9 @@
     {
       "typeText": "Vector Image n",
       "tag": "DatasetSummary",
+      "status": {
+        "tag": "Provided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [
@@ -194,6 +207,9 @@
     {
       "typeText": "Vector Label n",
       "tag": "DatasetSummary",
+      "status": {
+        "tag": "Provided"
+      },
       "provenance": {
         "tag": "Provenance",
         "contents": [

@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from typing import Dict
 
 import pytest
 import vehicle_lang as vcl
@@ -12,19 +13,25 @@ from vehicle_lang.list import (
     DatasetRecordType,
     DatasetTensorType,
     DatasetVectorType,
+    Inferred,
+    Invalid,
     KnownDims,
     KnownSize,
     MultiModal,
     NetworkType,
+    NotProvided,
     OpaqueDims,
     OpaqueSize,
     ParameterIndexType,
     ParameterNatType,
     PlainTensor,
+    Provided,
     RecordTensor,
+    ResourceStatus,
     SizeSummary,
     SpecificationSummary,
     UniModal,
+    UnknownResourceSummary,
 )
 from vehicle_lang.verify import PropertyAddress
 from vehicle_lang.verify._plan import multi_property_addresses, read_cache_index
@@ -175,3 +182,44 @@ def test_resource_types_known_sizes() -> None:
     assert size.value == 3
     with pytest.raises(ValueError):
         OpaqueSize("n", ("n",)).value
+
+
+def test_list_resource_statuses() -> None:
+    """
+    Tests that invalid or unknown resources are reported in the summary rather
+    than raising an error.
+    """
+    folder = HASKELL_GOLDEN_TESTS_PATH / "features/list-resourceStatus"
+    summary = vcl.list_entities(
+        folder / "spec.vcl",
+        networks={"f": folder / "fake.onnx"},
+        datasets={"d": folder / "dataset-nat-4.idx", "e": folder / "dataset-nat-4.idx"},
+        parameters={
+            "epsilon": "1.5abc",
+            "k": 3,
+            "label": 2,
+            "badLabel": 7,
+            "otherLabel": 3,
+            "typo": 1,
+        },
+    )
+    statuses: Dict[str, ResourceStatus] = {
+        **{r.name: r.status for r in summary.networks},
+        **{r.name: r.status for r in summary.datasets},
+        **{r.name: r.status for r in summary.parameters},
+    }
+    assert isinstance(statuses["n"], Inferred)
+    assert isinstance(statuses["m"], NotProvided)
+    assert isinstance(statuses["f"], Provided)
+    assert isinstance(statuses["d"], Provided)
+    assert isinstance(statuses["e"], Invalid)
+    assert isinstance(statuses["epsilon"], Invalid)
+    assert isinstance(statuses["flag"], NotProvided)
+    assert isinstance(statuses["k"], Provided)
+    # The sizes of these are inferred from a dataset declared after them.
+    assert isinstance(statuses["label"], Provided)
+    assert isinstance(statuses["badLabel"], Invalid)
+    assert isinstance(statuses["otherLabel"], Provided)
+    assert "1.5abc" in statuses["epsilon"].errors[0].problem
+    assert statuses["k"].errors == ()
+    assert summary.unknownResources == [UnknownResourceSummary("Parameter", "typo")]

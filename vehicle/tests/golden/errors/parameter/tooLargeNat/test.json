@@ -1,0 +1,5 @@
+{
+  "name": "Marabou",
+  "run": "vehicle compile queries -s tooLargeNat.vcl -f MarabouQueries -p n:99999999999999999999",
+  "needs": ["tooLargeNat.vcl"]
+}

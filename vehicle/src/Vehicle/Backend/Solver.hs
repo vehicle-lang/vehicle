@@ -18,7 +18,7 @@ import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Backend.Solver.UserVariableElimination.Error
 import Vehicle.Compile.EliminateRecords (RecordCtx, eliminateRecordQuantifier, eliminateTensorRecords)
 import Vehicle.Compile.Error
-import Vehicle.Compile.ExpandResources (expandResources)
+import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources, resourceErrors)
 import Vehicle.Compile.ExpandResources.Core
 import Vehicle.Compile.LiftIf (unfoldIf)
 import Vehicle.Compile.LowerNot
@@ -66,24 +66,31 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
     Just folder -> liftIO $ createDirectoryIfMissing True folder
 
   -- Expand out the external resources in the specification (datasets, networks etc.)
-  (resourceFreeProg, networkCtx, integrityInfo, missingResources, uninferableParameters) <-
-    expandResources resources typedProg
-  case (missingResources, uninferableParameters) of
-    (r : rs, _) -> throwError [ResourcesNotProvided (r :| rs)]
-    (_, r : rs) -> throwError [InferableParametersUninferrable (r :| rs)]
-    ([], []) -> return ()
+  expandedResources@ExpandedResourcesResult {..} <- expandResources resources typedProg
+
+  -- Queries can only be compiled if all the resources were provided, and
+  -- their values are valid.
+  case resourceErrors expandedResources of
+    err : errs -> throwError $ fmap ResourceError (err :| errs)
+    [] -> return ()
+  case missingResources of
+    r : rs -> throwError [ResourceError $ ResourcesNotProvided (r :| rs)]
+    [] -> return ()
+  case uninferableParameters of
+    r : rs -> throwError [ResourceError $ InferableParametersUninferrable (r :| rs)]
+    [] -> return ()
 
   -- Replace the `@tensor` records in the specification with their underlying
   -- tensors. Note that this must happen after the resources are expanded, as
   -- the types of the networks are calculated from the original records.
-  (tensorRecordFreeProg, recordCtx) <- eliminateTensorRecords resourceFreeProg
+  (tensorRecordFreeProg, recordCtx) <- eliminateTensorRecords expandedProg
 
   -- Create the global settings object
   let settings =
         CompilationSettings
           { originalProg = typedProg,
             queryFormat = queryFormat,
-            networkCtx = networkCtx,
+            networkCtx = networkContext,
             recordCtx = recordCtx,
             outputLocation = maybeVerificationFolder
           }

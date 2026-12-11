@@ -181,7 +181,16 @@ checkDimension ctx currentDim expectedDimValue actualDim = do
     VNatLiteral expectedDim
       | expectedDim == actualDim -> return ()
       | otherwise -> do
-          throwError [DatasetDimensionSizeMismatch (declProv ctx) (datasetFile ctx) expectedDim actualDim currentDim]
+          -- If the dimension is an inferable parameter whose value was
+          -- inferred from an earlier resource, then report the contradiction.
+          implicitParams <- getInferableParameterContext
+          let newEntry = (declProv ctx, Dataset, actualDim)
+          case asFreeVar expectedDimValue of
+            Just dimIdent
+              | Just (_, _, Just existingEntry) <- Map.lookup dimIdent implicitParams ->
+                  throwError [InferableParameterContradictory dimIdent existingEntry newEntry]
+            _ ->
+              throwError [DatasetDimensionSizeMismatch (declProv ctx) (datasetFile ctx) expectedDim actualDim currentDim]
     VNatParameter dimIdent -> do
       implicitParams <- getInferableParameterContext
       let newEntry = (declProv ctx, Dataset, actualDim)
@@ -193,6 +202,14 @@ checkDimension ctx currentDim expectedDimValue actualDim = do
             | value == actualDim -> return ()
             | otherwise -> throwError [InferableParameterContradictory dimIdent existingEntry newEntry]
     _ -> variableSizeError ctx expectedDimValue
+
+-- | If the thunk is syntactically a reference to another declaration, then
+-- returns the identifier of that declaration.
+asFreeVar :: Thunk Builtin -> Maybe Identifier
+asFreeVar = \case
+  Forced (VFreeVar ident []) -> Just ident
+  Unforced _ (FreeVar _ ident) -> Just ident
+  _ -> Nothing
 
 parseList ::
   (MonadExpandResources m, Vector.Unbox a) =>
@@ -285,10 +302,10 @@ partitionData dim dims content = do
 toTensor :: (Eq a, Vector.Unbox a) => TensorShape -> Vector a -> Tensor a
 toTensor shape values = Tensor.fromVector shape (V.convert values)
 
-variableSizeError :: (MonadError (NonEmpty BackendError) m) => ParseContext m a -> UnforcedType Builtin -> m b
+variableSizeError :: (MonadError (NonEmpty ResourceError) m) => ParseContext m a -> UnforcedType Builtin -> m b
 variableSizeError ParseContext {..} dim =
   throwError [DatasetVariableSizeTensor declProv expectedDatasetType dim]
 
-dimensionMismatchError :: (MonadError (NonEmpty BackendError) m) => ParseContext m a -> m b
+dimensionMismatchError :: (MonadError (NonEmpty ResourceError) m) => ParseContext m a -> m b
 dimensionMismatchError ParseContext {..} =
   throwError [DatasetDimensionsMismatch declProv datasetFile expectedDatasetType actualDims]

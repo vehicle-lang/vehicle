@@ -29,6 +29,9 @@ data ExternalResource
   | Parameter
   deriving stock (Eq, Show, Generic)
 
+instance ToJSON ExternalResource where
+  toJSON = genericToJSON jsonOptions
+
 instance Pretty ExternalResource where
   pretty = \case
     Network -> "network"
@@ -57,6 +60,12 @@ data Resources = Resources
     datasets :: DatasetLocations,
     parameters :: ParameterValues
   }
+
+deleteResource :: ExternalResource -> Name -> Resources -> Resources
+deleteResource resourceType name Resources {..} = case resourceType of
+  Network -> Resources {networks = Map.delete name networks, ..}
+  Dataset -> Resources {datasets = Map.delete name datasets, ..}
+  Parameter -> Resources {parameters = Map.delete name parameters, ..}
 
 instance Pretty Resources where
   pretty Resources {..} =

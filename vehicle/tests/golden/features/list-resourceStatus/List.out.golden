@@ -1,0 +1,376 @@
+{
+  "unknownResources": [
+    {
+      "tag": "UnknownResourceSummary",
+      "resourceType": "Parameter",
+      "name": "typo"
+    }
+  ],
+  "types": [],
+  "tag": "SpecificationSummary",
+  "properties": [],
+  "parameters": [
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "Inferred"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          6,
+          1,
+          6,
+          2
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "n",
+      "inferable": true
+    },
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          10,
+          1,
+          10,
+          2
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "m",
+      "inferable": true
+    },
+    {
+      "typeText": "Index n",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          20,
+          1,
+          20,
+          6
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterIndexType",
+        "contents": {
+          "tag": "KnownSize",
+          "contents": 4
+        }
+      },
+      "name": "label",
+      "inferable": false
+    },
+    {
+      "typeText": "Index n",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "Invalid",
+        "contents": [
+          {
+            "tag": "VehicleUserError",
+            "provenance": {
+              "tag": "Provenance",
+              "contents": [
+                24,
+                1,
+                24,
+                9
+              ]
+            },
+            "problem": "Mismatch in the type of parameter 'badLabel'.\nExpected something of type 'Index 4' but was provided the value '7'.",
+            "fix": "either change the size of the index or ensure the value provided is in the range '0...3' (inclusive)."
+          }
+        ]
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          24,
+          1,
+          24,
+          9
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterIndexType",
+        "contents": {
+          "tag": "KnownSize",
+          "contents": 4
+        }
+      },
+      "name": "badLabel",
+      "inferable": false
+    },
+    {
+      "typeText": "Index m",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          29,
+          1,
+          29,
+          11
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterIndexType",
+        "contents": {
+          "tag": "OpaqueSize",
+          "contents": [
+            "m",
+            [
+              "m"
+            ]
+          ]
+        }
+      },
+      "name": "otherLabel",
+      "inferable": false
+    },
+    {
+      "typeText": "Real",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "Invalid",
+        "contents": [
+          {
+            "tag": "VehicleUserError",
+            "provenance": {
+              "tag": "Provenance",
+              "contents": [
+                41,
+                1,
+                41,
+                8
+              ]
+            },
+            "problem": "The value '1.5abc' provided for parameter 'epsilon' could not be parsed as a 'Rat'. Expected a number, e.g. '-1.5', '2e-3' or '8/255'.",
+            "fix": "either change the type of 'epsilon' in the specification or change the value provided."
+          }
+        ]
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          41,
+          1,
+          41,
+          8
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterRealType"
+      },
+      "name": "epsilon",
+      "inferable": false
+    },
+    {
+      "typeText": "Bool",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          45,
+          1,
+          45,
+          5
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterBoolType"
+      },
+      "name": "flag",
+      "inferable": false
+    },
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          49,
+          1,
+          49,
+          2
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "k",
+      "inferable": false
+    }
+  ],
+  "networks": [
+    {
+      "typeText": "Tensor Real [m] -> Tensor Real [1]",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          15,
+          1,
+          15,
+          2
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 1
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "OpaqueSize",
+                    "contents": [
+                      "m",
+                      [
+                        "m"
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "name": "f"
+    }
+  ],
+  "datasets": [
+    {
+      "typeText": "Vector Nat n",
+      "tag": "DatasetSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          33,
+          1,
+          33,
+          2
+        ]
+      },
+      "name": "d",
+      "datasetType": {
+        "tag": "DatasetVectorType",
+        "contents": [
+          {
+            "tag": "DatasetElementType",
+            "contents": {
+              "tag": "DatasetNatType"
+            }
+          },
+          {
+            "tag": "KnownSize",
+            "contents": 4
+          }
+        ]
+      }
+    },
+    {
+      "typeText": "Vector Nat 5",
+      "tag": "DatasetSummary",
+      "status": {
+        "tag": "Invalid",
+        "contents": [
+          {
+            "tag": "VehicleUserError",
+            "provenance": {
+              "tag": "Provenance",
+              "contents": [
+                37,
+                1,
+                37,
+                2
+              ]
+            },
+            "problem": "Mismatch in the size of the first dimension of dataset 'e'.\nAccording to the specification it should be '5' but was actually found to be '4' when reading 'dataset-nat-4.idx'.",
+            "fix": "change the dimensions of 'e' in the specification or check that 'dataset-nat-4.idx' is in the format you were expecting."
+          }
+        ]
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          37,
+          1,
+          37,
+          2
+        ]
+      },
+      "name": "e",
+      "datasetType": {
+        "tag": "DatasetVectorType",
+        "contents": [
+          {
+            "tag": "DatasetElementType",
+            "contents": {
+              "tag": "DatasetNatType"
+            }
+          },
+          {
+            "tag": "KnownSize",
+            "contents": 5
+          }
+        ]
+      }
+    }
+  ]
+}

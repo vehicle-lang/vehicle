@@ -7,8 +7,10 @@ module Vehicle.Compile
   )
 where
 
+import Control.Monad.Except (MonadError (..))
 import Control.Monad.IO.Class (MonadIO, liftIO)
 import Control.Monad.Writer.Strict (MonadWriter (..), WriterT (..))
+import Data.List.NonEmpty (NonEmpty (..))
 import System.Directory (makeAbsolute)
 import Vehicle.Backend.ITP.Agda
 import Vehicle.Backend.ITP.Imandra
@@ -21,7 +23,7 @@ import Vehicle.Backend.Prelude
 import Vehicle.Backend.Solver
 import Vehicle.Compile.EliminateRecords (eliminateTensorRecords)
 import Vehicle.Compile.Error
-import Vehicle.Compile.ExpandResources (expandResources)
+import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources, resourceErrors)
 import Vehicle.Compile.FunctionaliseResources (functionaliseResources)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly)
@@ -127,7 +129,14 @@ compileToITP ::
   m ()
 compileToITP ITPOptions {..} typedProg = do
   resources <- mkExternalResources specification networkLocations datasetLocations parameterValues
-  (expandedProg, _, _, _, _) <- expandResources resources typedProg
+  expandedResources@ExpandedResourcesResult {expandedProg = expandedProg} <- expandResources resources typedProg
+
+  -- The ITP backends do not require all the resources to be provided, but any
+  -- resources that are provided must have valid values.
+  case resourceErrors expandedResources of
+    err : errs -> throwError $ fmap ResourceError (err :| errs)
+    [] -> return ()
+
   -- Analyse the program to find out which `Bool`s are decidable and which aren't.
   decProg <- decidabilityTypeCheck expandedProg
 

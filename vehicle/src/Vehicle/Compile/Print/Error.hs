@@ -82,11 +82,11 @@ instance FormattableError FrontendError where
 instance FormattableError BackendError where
   formatError = backendErrorDetails
 
-backendErrorDetails :: BackendError -> VehicleError
-backendErrorDetails = \case
-  ---------------
-  -- Resources --
-  ---------------
+instance FormattableError ResourceError where
+  formatError = resourceErrorDetails
+
+resourceErrorDetails :: ResourceError -> VehicleError
+resourceErrorDetails = \case
   ResourcesNotProvided ((resourceType, (ident, p)) :| _) ->
     VehicleUserError
       { provenance = Just p,
@@ -163,7 +163,7 @@ backendErrorDetails = \case
             <+> "as the size of the"
             <+> pretty io
             <+> "tensor"
-            <+> squotes (prettyFriendlyEmptyCtx tDim)
+            <+> squotes (pretty tDim)
             <+> "is not a constant at compile time.",
         fix =
           Just $
@@ -172,19 +172,25 @@ backendErrorDetails = \case
               <+> pretty io
               <+> "tensor is constant."
       }
-  NetworkTypeHasImplicitSizeTensor (ident, p) networkType implIdent _io ->
+  NetworkTypeHasImplicitSizeTensor (ident, p) networkType implIdent io ->
     VehicleUserError
       { provenance = Just p,
         problem =
           unsupportedAnnotationTypeDescription (pretty NetworkDef) ident networkType
-            <+> "as the use of the inferable parameter"
-            <+> quotePretty implIdent
-            <+> "in the type of network declarations is not currently supported.",
+            <+> "as the size of the"
+            <+> pretty io
+            <+> "tensor depends on the inferable parameter"
+            <+> prettyIdentName implIdent
+            <+> "whose value has not been inferred.",
         fix =
           Just $
-            "instanstiate inferable parameter"
-              <+> quotePretty implIdent
-              <+> "to an explicit value"
+            "either provide a dataset whose dimensions determine the value of"
+              <+> prettyIdentName implIdent
+              <+> "and that is declared before"
+              <+> prettyIdentName ident
+              <> ", or make"
+                <+> prettyIdentName implIdent
+                <+> "an explicit parameter."
       }
   -- Dataset errors
   DatasetVariableSizeTensor (ident, p) datasetType variableDim ->
@@ -329,6 +335,9 @@ backendErrorDetails = \case
             <+> prettyResource Parameter ident
             <+> "could not be parsed as"
             <+> prettyBuiltinType expectedType
+            <> "."
+              <+> "Expected"
+              <+> expectedParameterValueFormat expectedType
             <> ".",
         fix =
           Just $
@@ -387,32 +396,31 @@ backendErrorDetails = \case
               <+> prettyIdentName ident
               <+> "or ensure the value provided is non-negative."
       }
-  ParameterTypeInferableParameterIndex (ident, p) _varIndent ->
+  ParameterValueTooLarge (ident, p) value ->
     VehicleUserError
       { provenance = Just p,
         problem =
-          "The use of an inferable parameter for the size of an"
-            <+> pretty IndexType
-            <+> "in the type of"
+          "The value"
+            <+> quotePretty value
+            <+> "provided for"
             <+> prettyResource Parameter ident
-            <+> "is not currently supported.",
-        fix =
-          Just $
-            "either replace the inferable parameter with a concrete value or"
-              <+> "open an issue on the Github tracker to request support."
+            <+> "is too large. The largest supported value is"
+            <+> pretty (maxBound :: Int)
+            <> ".",
+        fix = Just "provide a smaller value."
       }
   InferableParameterContradictory ident ((ident1, _p1), r1, v1) ((ident2, p2), r2, v2) ->
     VehicleUserError
       { provenance = Just p2,
         problem =
           "Found contradictory values for inferable parameter"
-            <+> quotePretty ident
+            <+> prettyIdentName ident
             <> "."
-            <> "Inferred the value"
+              <+> "Inferred the value"
               <+> squotes (pretty v1)
               <+> "from"
               <+> prettyResource r1 ident1
-            <> "but inferred the value"
+              <+> "but inferred the value"
               <+> squotes (pretty v2)
               <+> "from"
               <+> prettyResource r2 ident2
@@ -432,9 +440,10 @@ backendErrorDetails = \case
               <+> "be used as the dimension of a dataset"
               <+> "(networks will be supported later)."
       }
-  --------------------
-  -- Backend errors --
-  --------------------
+
+backendErrorDetails :: BackendError -> VehicleError
+backendErrorDetails = \case
+  ResourceError err -> resourceErrorDetails err
   MultiPropertyTraveralError prov err -> propertyTraversalErrorDetails prov err
   VariableSizeTensorQuantification (ident, _p) ctx binder dims -> do
     let (name, p) = getNamedBinderInfo binder
@@ -1128,6 +1137,15 @@ prettyBuiltinType t = article <+> squotes (pretty t)
     article = case t of
       IndexType -> "an"
       _ -> "a"
+
+-- | A description of the format accepted for a parameter value of the given type.
+expectedParameterValueFormat :: BuiltinType -> Doc a
+expectedParameterValueFormat = \case
+  BoolType -> "either" <+> squotes "true" <+> "or" <+> squotes "false"
+  NatType -> "a non-negative whole number, e.g." <+> squotes "3"
+  IndexType -> "a non-negative whole number, e.g." <+> squotes "3"
+  RatType -> "a number, e.g." <+> squotes "-1.5" <> "," <+> squotes "2e-3" <+> "or" <+> squotes "8/255"
+  t -> "a value of type" <+> squotes (pretty t)
 
 prettyQuantifierArticle :: Quantifier -> Doc a
 prettyQuantifierArticle q =

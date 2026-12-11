@@ -5,6 +5,7 @@ module Vehicle.Compile.Error
     VehicleError,
     FrontendError (..),
     BackendError (..),
+    ResourceError (..),
     UnboundedNetworkInput (..),
     ParseError (..),
     ScopeError (..),
@@ -17,6 +18,7 @@ module Vehicle.Compile.Error
     FailedInstanceConstraintError (..),
     FailedUnificationConstraintsError (..),
     MissingResource,
+    InvalidResource,
     UninferableParameter,
     UnboundedIndices,
     ParseLocation,
@@ -142,6 +144,10 @@ type MissingResource = (ExternalResource, DeclProvenance)
 
 type UninferableParameter = DeclProvenance
 
+-- | A resource whose provided value was found to be invalid, along with the
+-- reasons why.
+type InvalidResource = (ExternalResource, DeclProvenance, NonEmpty ResourceError)
+
 --------------------------------------------------------------------------------
 -- Compilation errors
 
@@ -178,15 +184,16 @@ data UnboundedNetworkInput = UnboundedNetworkInput
   }
   deriving stock (Show)
 
--- | Errors thrown by the back end of the compiler.
-data BackendError
+-- | Errors thrown whilst reading in and checking the external resources
+-- (networks, datasets and parameters) provided for a specification.
+data ResourceError
   = -- Resource loading errors
     ResourcesNotProvided (NonEmpty MissingResource)
   | ResourceIOError DeclProvenance ExternalResource IOException
   | UnsupportedResourceFormat DeclProvenance ExternalResource String
   | UnableToParseResource DeclProvenance ExternalResource String
   | -- Unsupported networks
-    NetworkTypeHasVariableSizeTensor DeclProvenance (Forced.GluedType Builtin) (UnforcedType Builtin) InputOrOutput
+    NetworkTypeHasVariableSizeTensor DeclProvenance (Forced.GluedType Builtin) Text InputOrOutput
   | NetworkTypeHasImplicitSizeTensor DeclProvenance (Forced.GluedType Builtin) Identifier InputOrOutput
   | -- Unsupported datasets
     DatasetVariableSizeTensor DeclProvenance (Forced.GluedType Builtin) (Thunk Builtin)
@@ -198,12 +205,18 @@ data BackendError
   | DatasetInvalidNat DeclProvenance FilePath Int
   | -- Unsupported parameters
     ParameterTypeVariableSizeIndex DeclProvenance (Forced.GluedType Builtin) (ForcedValue Builtin)
-  | ParameterTypeInferableParameterIndex DeclProvenance Identifier
   | ParameterValueUnparsable DeclProvenance String BuiltinType
-  | ParameterValueInvalidIndex DeclProvenance Int Int
-  | ParameterValueInvalidNat DeclProvenance Int
+  | ParameterValueInvalidIndex DeclProvenance Integer Int
+  | ParameterValueInvalidNat DeclProvenance Integer
+  | ParameterValueTooLarge DeclProvenance Integer
   | InferableParameterContradictory Identifier (DeclProvenance, ExternalResource, Int) (DeclProvenance, ExternalResource, Int)
   | InferableParametersUninferrable (NonEmpty UninferableParameter)
+  deriving stock (Show)
+
+-- | Errors thrown by the back end of the compiler.
+data BackendError
+  = -- Resource errors
+    ResourceError ResourceError
   | -- Query backend
     NoPropertiesFound
   | UnsupportedAlternatingQuantifiers QueryFormatID DeclProvenance (Diagnosis (Quantifier, Provenance, PolarityProvenance))
@@ -228,8 +241,7 @@ data BackendError
     UnimplementedFeature Provenance (Doc Void)
   | -- Other
     UnsupportedInequality QueryFormatID DeclProvenance
-
-deriving stock instance Show BackendError
+  deriving stock (Show)
 
 -- | The result of attempting to locate the original source of an error that
 -- was detected during compilation, but whose root cause can only be found by
@@ -241,14 +253,13 @@ data Diagnosis a
     DiagnosisFailed (NonEmpty FrontendError)
   | -- | Diagnosis succeeded and found the original source.
     Diagnosed a
-  deriving (Show)
+  deriving stock (Show)
 
 data BlockingReason
   = BlockingNetwork Identifier
   | BlockingDatasetOrParameter Identifier
   | BlockingVar Lv
-
-deriving stock instance Show BlockingReason
+  deriving stock (Show)
 
 --------------------------------------------------------------------------------
 -- The final error type

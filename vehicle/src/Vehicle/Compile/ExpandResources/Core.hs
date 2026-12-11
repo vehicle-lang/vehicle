@@ -5,6 +5,7 @@ import Control.Monad.Except (MonadError (..))
 import Control.Monad.State
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as ByteString
+import Data.List.NonEmpty (NonEmpty)
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Proxy (Proxy (..))
@@ -45,6 +46,12 @@ data ExpandResourcesState = ExpandResourcesState
     inferableParamCtx :: InferableParameterContext,
     nonInferableParamCtx :: ExplicitParameterContext,
     missingResources :: [MissingResource],
+    -- | The resources that were provided but found to be invalid, along with
+    -- the reasons why, in reverse order of declaration.
+    invalidResources :: [InvalidResource],
+    -- | The parameters whose values cannot be checked until all the resources
+    -- have been read, in reverse order of declaration.
+    deferredParameters :: [DeferredParameter],
     unusedResources :: Resources,
     -- | Integrity information for the network files read so far.
     networkIntegrityInfo :: Map Name ResourceIntegrityInfo,
@@ -59,13 +66,21 @@ initialExpandResourcesState resources =
       inferableParamCtx = mempty,
       nonInferableParamCtx = mempty,
       missingResources = mempty,
+      invalidResources = mempty,
+      deferredParameters = mempty,
       unusedResources = resources,
       networkIntegrityInfo = mempty,
       datasetIntegrityInfo = mempty
     }
 
+-- | The monad in which the resources are read in and checked.
+type MonadResource m =
+  ( MonadLogger m,
+    MonadError (NonEmpty ResourceError) m
+  )
+
 type MonadExpandResources m =
-  ( MonadBackend m,
+  ( MonadResource m,
     MonadState ExpandResourcesState m,
     MonadFreeContext Builtin m
   )
@@ -195,6 +210,37 @@ findNetworkValue p ident = do
             ..
           }
       return $ Just result
+
+-- | An index parameter whose size is an inferable parameter that was not
+-- known when the parameter was read, along with the value provided for it.
+type DeferredParameter = (DeclProvenance, Type Builtin, Identifier, String)
+
+noteDeferredParameter ::
+  (MonadExpandResources m) =>
+  DeferredParameter ->
+  m ()
+noteDeferredParameter param =
+  modify $ \ExpandResourcesState {..} ->
+    ExpandResourcesState
+      { deferredParameters = param : deferredParameters,
+        ..
+      }
+
+-- | Records that the value provided for the resource is invalid. Note that the
+-- value was provided, and so is not recorded as an unused resource.
+noteInvalidResource ::
+  (MonadExpandResources m) =>
+  ExternalResource ->
+  DeclProvenance ->
+  NonEmpty ResourceError ->
+  m ()
+noteInvalidResource resourceType decl@(ident, _) errs =
+  modify $ \ExpandResourcesState {..} ->
+    ExpandResourcesState
+      { invalidResources = (resourceType, decl, errs) : invalidResources,
+        unusedResources = deleteResource resourceType (nameOf ident) unusedResources,
+        ..
+      }
 
 addPossibleInferableParameterSolution ::
   (MonadExpandResources m) =>

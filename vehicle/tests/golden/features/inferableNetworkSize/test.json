@@ -1,0 +1,7 @@
+[
+  {
+    "name": "List",
+    "run": "vehicle list -s spec.vcl -d d:dataset-nat-4.idx -n f:fake.onnx -j",
+    "needs": ["spec.vcl", "dataset-nat-4.idx", "fake.onnx"]
+  }
+]

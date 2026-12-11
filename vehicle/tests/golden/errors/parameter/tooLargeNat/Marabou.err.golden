@@ -1,0 +1,2 @@
+Error in file 'tooLargeNat.vcl' at Line 3, Columns 1-2: The value '99999999999999999999' provided for parameter 'n' is too large. The largest supported value is 9223372036854775807.
+Fix: provide a smaller value.

@@ -1,0 +1,2 @@
+Error in file 'trailingRat.vcl' at Line 3, Columns 1-2: The value '1.5abc' provided for parameter 'r' could not be parsed as a 'Rat'. Expected a number, e.g. '-1.5', '2e-3' or '8/255'.
+Fix: either change the type of 'r' in the specification or change the value provided.
