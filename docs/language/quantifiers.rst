@@ -101,7 +101,7 @@ is semantically equivalent to:
    pointwiseLess x y = x ! 0 < y ! 0 and x ! 1 < y ! 1 and x ! 2 < y ! 2
 
 The type annotation ``Index 3`` on the quantified variable ``i`` is
-included for clarity but are not need in practice as it can be inferred
+included for clarity but is not needed in practice as it can be inferred
 by the compiler.
 
 Quantifying over a collection

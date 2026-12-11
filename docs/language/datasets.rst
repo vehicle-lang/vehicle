@@ -25,12 +25,13 @@ grammar:
 
 .. code-block:: agda
 
-   t ::= List r | Vector r n | Tensor s ns | p
-   s ::= Index n | Nat | Int | Real
-   r ::= t | s | p
+   t ::= List r | Vector r n | Tensor Real ns | p
+   r ::= t | Index n | Nat | Real
 
 where :code:`n` is a known constant, :code:`ns` is a list of known constants
 and :code:`p` is a record annotated with ``@tensor`` (see :ref:`tensor records <tensor-records>`).
+Note that tensors in datasets must contain real numbers, whereas lists and
+vectors may also contain natural numbers and indices.
 
 Once declared, datasets can be used as any other named ``List``, ``Vector`` or ``Tensor``
 would be, e.g.
@@ -45,13 +46,17 @@ Supported formats
 The actual implementation of the dataset is provided when using the
 specification during training or verification.
 
-At the moment only the ``IDX`` format is supported. A full description of this
-format can be found at the bottom of this `page <http://yann.lecun.com/exdb/mnist/>`_.
+At the moment only the ``IDX`` format is supported, and dataset files must have
+the ``.idx`` file extension.
+IDX is the simple binary format originally used to distribute the MNIST dataset.
+An IDX file consists of a header, which gives the type of the elements and the size
+of each dimension, followed by the elements themselves.
 
 There are numerous libraries for converting datasets into this format:
- - Python - https://github.com/ivanyu/idx2numpy
- - C++ - https://github.com/JohnnyVM/idx-library
- - Haskell - https://hackage.haskell.org/package/mnist-idx
+
+- Python - https://github.com/ivanyu/idx2numpy
+- C++ - https://github.com/JohnnyVM/idx-library
+- Haskell - https://hackage.haskell.org/package/mnist-idx
 
 If you would be interested in other formats being supported, please get in touch.
 

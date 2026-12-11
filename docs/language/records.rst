@@ -10,7 +10,7 @@ Basics
 
 |backendall_full|
 
-Records allow you to group logical sets of parameters to together.
+Records allow you to group related values together.
 The syntax for defining a record is as follows:
 
 .. code-block:: agda

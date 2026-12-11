@@ -18,8 +18,28 @@ project = "Vehicle"
 copyright = "2022"
 author = "Matthew Daggitt, Wen Kokke, et al."
 
-release = "0.1"
-version = "0.1.0"
+
+def _read_vehicle_version() -> str:
+    # Read the version directly from `_version.py`, as importing `vehicle_lang`
+    # would require its dependencies to be installed.
+    version_file = os.path.join(
+        os.path.dirname(__file__),
+        os.path.pardir,
+        "vehicle-python",
+        "src",
+        "vehicle_lang",
+        "_version.py",
+    )
+    with open(version_file, encoding="utf-8") as handle:
+        for line in handle:
+            if line.startswith("VERSION"):
+                return line.split("=", 1)[1].strip().strip('"')
+    raise RuntimeError(f"Could not find the version of Vehicle in {version_file}")
+
+
+# The full version, e.g. 0.30.0, and the short version, e.g. 0.30.
+release = _read_vehicle_version()
+version = ".".join(release.split(".")[:2])
 
 # -- General configuration
 
@@ -64,6 +84,8 @@ autodoc_mock_imports = [
     "torch",
     "tensorflow",
     "jaxtyping",
+    "vnnlib",
+    "black",
 ]
 
 # -- Options for MyST --------------------------------------------------------

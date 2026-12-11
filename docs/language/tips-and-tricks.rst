@@ -63,7 +63,8 @@ a score between :code:`0` and :code:`1`
 
 .. code-block:: agda
 
-   network classify : Tensor Real [24, 24] -> Tensor Real [10]
+   @network
+   classify : Tensor Real [24, 24] -> Tensor Real [10]
 
 and wanted to encode that it did not answer confidently
 for some out-of-distribution input :code:`x`.
@@ -73,24 +74,24 @@ calculate the maximum score and then require it to be less than 0.2:
 .. code-block:: agda
 
    largestScore : Tensor Real [10] -> Real
-   largestScore xs = fold max 0 xs
+   largestScore xs = reduceMax xs
 
    isUncertainAbout : Tensor Real [24, 24] -> Bool
    isUncertainAbout x = largestScore (classify x) <= 0.2
 
 However, this definition would experience an exponential blow-up when
-compiled down to low-level verification queries, as :code:`max` is compiled down
-to an :code:`if` statement and each branch of the 10 :code:`if` statements would
+compiled down to low-level verification queries, as taking the maximum is compiled down
+to :code:`if` statements and each branch of the 10 :code:`if` statements would
 need to be explored. In total 1024 queries would be generated.
 
 This blow-up can be avoided by instead using a "relational" approach to
-encoding the constraint, instead stating that all classes scores must be less
+encoding the constraint, instead stating that the scores of all classes must be less
 than 0.2:
 
 .. code-block:: agda
 
    isUncertainAbout : Tensor Real [24, 24] -> Bool
-   isUncertainAbout x = forall i . x ! i <= 0.2
+   isUncertainAbout x = forall i . classify x ! i <= 0.2
 
 In summary, prefer to use relations to express your constraints and
 only perform computation and use :code:`if` statements when you absolutely
@@ -110,7 +111,7 @@ writing specifications.
    isArgmin : Index n -> Tensor Real [n] -> Bool
    isArgmin i x = forall j . i != j => x ! i < x ! j
 
-:code:`argmin`
+:code:`argmax`
 ~~~~~~~~~~~~~~
 
 .. code-block:: agda
@@ -124,8 +125,8 @@ writing specifications.
 For a classification task where the network produces a score
 for each class and the class with the lowest score is chosen,
 the definition :code:`isArgmin` can be extended as follows
-to form a predicate that says the network advises the `i`th class
-when applied to input `x`:
+to form a predicate that says the network advises the ``i``-th class
+when applied to input ``x``:
 
 .. code-block:: agda
 

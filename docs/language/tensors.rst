@@ -18,13 +18,14 @@ that represent its dimensions. For example ``Tensor Real [24, 24]`` would be
 a 24-by-24 matrix of real numbers.
 
 Note that a 0-dimensional tensor is equivalent to the raw value in Vehicle,
-e.g. the type ``Tensor Real []`` can be used interchangably as `Real`.
+e.g. the type ``Tensor Real []`` can be used interchangeably with ``Real``.
 
 Creation
 --------
 
 As tensors are really just vectors underneath the hood, they can be
-created by the same three mechanisms:
+created by the same three mechanisms as vectors, as well as a fourth one
+specific to tensors:
 
 #. Use the same syntax as lists, e.g. the 2-by-2 identity matrix can
    be defined as follows:
@@ -51,7 +52,7 @@ created by the same three mechanisms:
      identity : Tensor Real [1000,1000]
      identity = foreach i j . if i == j then 1 else 0
 
-#. The final way tensors can be created is to load them as a ``dataset``, e.g.
+#. Loading them as a ``dataset``, e.g.
 
    .. code-block:: agda
 
@@ -59,6 +60,18 @@ created by the same three mechanisms:
      myLargeTensor : Tensor Real [10000, 10000]
 
    See the section on datasets for more details.
+
+#. The ``const`` function, which creates a tensor with the given dimensions
+   in which every element has the same value, e.g.
+
+   .. code-block:: agda
+
+     zeros : Tensor Real [28, 28]
+     zeros = const 0 [28, 28]
+
+   This is particularly useful in combination with the pointwise operations
+   below, e.g. ``max (const 0 dims) x`` replaces every negative element of
+   ``x`` with ``0``.
 
 Operations
 ----------
@@ -98,12 +111,12 @@ The following operations over tensors are currently supported:
      - |backendall_full|
    * - | Pointwise
        | comparisons
-     - | ``x .< y``
-       | ``x .> y``
-       | ``x .<= y``
-       | ``x .>= y``
-       | ``x .== y``
-       | ``x .!= y``
+     - | ``x <. y``
+       | ``x >. y``
+       | ``x <=. y``
+       | ``x >=. y``
+       | ``x ==. y``
+       | ``x !=. y``
      - | ``Tensor A ds →``
        | ``Tensor A ds →``
        | ``Tensor Bool ds``
@@ -212,6 +225,22 @@ The following operations over tensors are currently supported:
      - | ``Tensor A ds → A``
        | (if ``A`` supports ``*``)
      - |backendall_full|
+   * - | Pointwise
+       | min
+     - ``min t1 t2``
+     - | ``Tensor A ds →``
+       | ``Tensor A ds →``
+       | ``Tensor A ds``
+       | (if ``A`` supports ``min``)
+     - |backendall_full|
+   * - | Pointwise
+       | max
+     - ``max t1 t2``
+     - | ``Tensor A ds →``
+       | ``Tensor A ds →``
+       | ``Tensor A ds``
+       | (if ``A`` supports ``max``)
+     - |backendall_full|
    * - | Reduce
        | min
      - ``reduceMin t``
@@ -234,8 +263,11 @@ The following operations over tensors are currently supported:
        | |backendrocq_part| (:ref:`⤴ <exporting-rocq-transpose-limitation>`)
        | |backendimandra_full|
        | |backendisabelle_full|
-
-
+   * - Constant
+     - ``const x ds``
+     - | ``A → (ds : List Nat) →``
+       | ``Tensor A ds``
+     - |backendall_full|
 
 Non-constant dimensions
 -----------------------
@@ -244,7 +276,8 @@ As with vectors, although the dimensions of a tensor are usually a
 list of constants (e.g. ``[1, 2, 3]``), in practice they can be any
 valid expression of type ``List Nat``.
 For example:
-  -  ``Tensor Real [2 + d]`` is the type of vectors of length ``2 + d``.
 
-  -  ``Tensor Real (10 :: ds)`` is the type of tensors whose first dimension
-     is of size 10 and then has remaining dimensions ``ds``.
+- ``Tensor Real [2 + d]`` is the type of one-dimensional tensors of length ``2 + d``.
+
+- ``Tensor Real (10 :: ds)`` is the type of tensors whose first dimension
+  is of size 10 and then has remaining dimensions ``ds``.
