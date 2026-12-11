@@ -1,0 +1,3 @@
+Error in file 'underAppliedTensorType.vcl' at Line 2, Columns 5-11: 'Tensor Bool' does not have the expected type.
+  Expected: Type
+  Actual:   (@0 List Nat) -> {{ IsTensorType Bool _ }} -> Type

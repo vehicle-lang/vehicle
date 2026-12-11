@@ -245,12 +245,18 @@ typeCheckRecordDef p ident anns uncheckedTelescope uncheckedFields operations is
       generaliseOverUnsolvedMetasAndConstraints substDecl
     else return substDecl
 
-checkDeclType :: (TCM builtin m, HasName name Name) => name -> Type builtin -> m (Type builtin)
+checkDeclType :: forall builtin m name. (TCM builtin m, HasName name Name) => name -> Type builtin -> m (Type builtin)
 checkDeclType ident declType = do
   let pass = bidirectionalPassDoc <+> "type of" <+> quotePretty (nameOf ident)
   logDebug MaxDetail ""
-  logCompilerSection2 MaxDetail pass $ do
-    checkExprType mempty Relevant (TypeUniverse mempty 0) declType
+  checkedType <-
+    logCompilerSection2 MaxDetail pass $
+      checkExprType mempty Relevant (TypeUniverse mempty 0) declType
+  -- There is no point checking anything else about the declaration (e.g. its
+  -- body or whether its type is valid for its annotation) against an
+  -- ill-typed type, as doing so only produces spurious follow-on errors.
+  haltIfTypingErrorsRecorded @builtin
+  return checkedType
 
 restrictAbstractDefType ::
   (TCM builtin m) =>
@@ -310,11 +316,15 @@ recoverDecl action = do
 
 -- | Tries to solve constraints. Passes in the type of the current declaration
 -- being checked, as metas are handled different according to whether they
--- occur in the type or not.
+-- occur in the type or not. Halts checking of the declaration if any errors
+-- have been recorded, so the checks for unsolved constraints and metas that
+-- follow never report problems that are only consequences of those errors.
 solveConstraints :: forall builtin m. (TCM builtin m) => Proxy builtin -> m ()
-solveConstraints proxy = logCompilerSection2 MaxDetail "constraint solving" $ do
-  sortConstraints
-  loopOverConstraints 1
+solveConstraints proxy = do
+  logCompilerSection2 MaxDetail "constraint solving" $ do
+    sortConstraints
+    loopOverConstraints 1
+  haltIfTypingErrorsRecorded @builtin
   where
     sortConstraints :: m ()
     sortConstraints = do
@@ -377,16 +387,14 @@ checkAllUnknownsSolved :: forall builtin m. (MonadTypeChecker builtin m, Normali
 checkAllUnknownsSolved proxy = do
   -- First check all user constraints (i.e. unification and type-class
   -- constraints) are solved.
-  checkAllConstraintsSolved proxy getActiveConstraints id
+  checkAllConstraintsSolved getActiveConstraints id
   -- Then check all meta-variables have been solved.
   checkAllMetasSolved proxy
 
--- | Checks that all meta-variables have been solved, ignoring those that may
--- be unsolved only because a constraint failed.
+-- | Checks that all meta-variables have been solved.
 checkAllMetasSolved :: forall builtin m. (MonadTypeChecker builtin m, Eq builtin, NormalisableBuiltin builtin) => Proxy builtin -> m ()
 checkAllMetasSolved proxy = do
-  affectedMetas <- getMetasAffectedByFailedConstraints proxy
-  unsolvedMetas <- (`MetaSet.difference` affectedMetas) <$> getUnsolvedMetas proxy
+  unsolvedMetas <- getUnsolvedMetas proxy
   case MetaSet.toList unsolvedMetas of
     [] -> return ()
     m : ms -> do

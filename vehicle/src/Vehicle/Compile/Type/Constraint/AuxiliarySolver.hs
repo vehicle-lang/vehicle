@@ -52,7 +52,7 @@ handleAuxiliaryConstraintProgress solution originalConstraint@(WithContext _ ctx
   Failed err ->
     -- Record the failure and discard the constraint, rather than halting,
     -- so that other independent errors in the declaration can be found.
-    recordFailedConstraint err (mapObject InstanceConstraint originalConstraint)
+    recordTypingError err
 
 instance Semigroup (AuxiliaryConstraintProgress builtin) where
   x@Failed {} <> _ = x

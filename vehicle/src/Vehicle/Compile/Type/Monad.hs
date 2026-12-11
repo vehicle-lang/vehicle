@@ -43,7 +43,7 @@ module Vehicle.Compile.Type.Monad
   )
 where
 
-import Control.Monad (filterM, unless, when)
+import Control.Monad (unless, when)
 import Control.Monad.Except (MonadError (..))
 import Data.Foldable (toList)
 import Data.List (sortOn)
@@ -159,8 +159,8 @@ createFailedApplicationConstraint ::
   TypingError builtin ->
   m (Expr builtin, Type builtin)
 createFailedApplicationConstraint ctx problem err = do
-  (WithContext constraint context, result) <- newApplicationConstraint ctx problem
-  recordFailedConstraint err (WithContext (ApplicationConstraint constraint) context)
+  (_, result) <- newApplicationConstraint ctx problem
+  recordTypingError err
   return result
 
 -- | Creates an application constraint for the problem, along with the
@@ -432,21 +432,13 @@ findFirstConstraint p xs = do
     Empty -> Nothing
 
 checkAllConstraintsSolved ::
-  (Foldable t, MonadTypeChecker builtin m, Eq builtin, NormalisableBuiltin builtin) =>
-  Proxy builtin ->
+  (Foldable t, MonadTypeChecker builtin m) =>
   m (t (Contextualised constraint (ConstraintContext builtin))) ->
   (constraint -> Constraint builtin) ->
   m ()
-checkAllConstraintsSolved proxy getConstraints toConstraint = do
+checkAllConstraintsSolved getConstraints toConstraint = do
   allConstraints <- getConstraints
-  let constraints = mapObject toConstraint <$> toList allConstraints
-
-  -- Constraints that are unsolved only because another constraint failed
-  -- are not reported, as the failure itself has already been recorded.
-  affectedMetas <- getMetasAffectedByFailedConstraints proxy
-  unaffectedConstraints <- filterM (isUnaffectedBy proxy affectedMetas . objectIn) constraints
-
-  case unaffectedConstraints of
+  case mapObject toConstraint <$> toList allConstraints of
     [] -> return ()
     (c : cs) -> throwError $ UnsolvedConstraints (c :| cs)
 

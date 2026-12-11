@@ -108,7 +108,7 @@ solveUnificationConstraint ::
   (MonadUnify builtin m) =>
   WithContext (UnificationConstraint builtin) ->
   m ()
-solveUnificationConstraint constraint@(WithContext (Unify origin e1 e2) ctx) = do
+solveUnificationConstraint (WithContext (Unify origin e1 e2) ctx) = do
   result <- unify (boundContextOf ctx) e1 e2
   case result of
     Success -> return ()
@@ -122,7 +122,7 @@ solveUnificationConstraint constraint@(WithContext (Unify origin e1 e2) ctx) = d
       let err = FailedUnificationConstraints $ FailedUnificationConstraintsError freeCtx finalFailedConstraints
       -- Record the failure and discard the constraint, rather than halting,
       -- so that other independent errors in the declaration can be found.
-      recordFailedConstraint err (mapObject UnificationConstraint constraint)
+      recordTypingError err
 
 createNewConstraint ::
   (MonadUnify builtin m) =>

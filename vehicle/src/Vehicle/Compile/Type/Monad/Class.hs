@@ -1,7 +1,7 @@
 module Vehicle.Compile.Type.Monad.Class where
 
-import Control.Monad (forM, unless)
-import Control.Monad.Except (MonadError)
+import Control.Monad (unless)
+import Control.Monad.Except (MonadError (..))
 import Control.Monad.Reader (ReaderT (..))
 import Control.Monad.State (StateT (..))
 import Control.Monad.Trans.Class (lift)
@@ -15,7 +15,7 @@ import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Proxy (Proxy (..))
-import Data.Sequence (Seq, (><), (|>))
+import Data.Sequence (Seq, ViewR (..), (><), (|>))
 import Data.Sequence qualified as Seq
 import GHC.Stack (HasCallStack)
 import Prettyprinter (fill)
@@ -60,10 +60,7 @@ data TypeCheckerDeclState builtin = TypeCheckerDeclState
     nextConstraintID :: !ConstraintID,
     -- | Errors found in the current declaration that did not prevent
     -- type-checking from continuing. Stored in the order they were found.
-    recordedErrors :: !(Seq (TypingError builtin)),
-    -- | Constraints that have failed and been discarded without halting
-    -- type-checking (see `recordFailedConstraint`).
-    discardedConstraints :: !(Seq (WithContext (Constraint builtin)))
+    recordedErrors :: !(Seq (TypingError builtin))
   }
 
 emptyTypeCheckerDeclState ::
@@ -80,8 +77,7 @@ emptyTypeCheckerDeclState =
       auxiliaryInstanceConstraints = mempty,
       freshNameState = 0,
       nextConstraintID = 0,
-      recordedErrors = mempty,
-      discardedConstraints = mempty
+      recordedErrors = mempty
     }
 
 -- | The meta-variables and constraints relating the variables currently in scope.
@@ -462,68 +458,19 @@ recordTypingError err =
 getRecordedTypingErrors :: forall builtin m. (MonadTypeChecker builtin m) => m (Seq (TypingError builtin))
 getRecordedTypingErrors = recordedErrors <$> getTypeCheckerDeclState @builtin
 
--- | Records that a constraint has failed with the provided error. The
--- constraint should then be discarded rather than re-added. Any meta-variables
--- or constraints left unsolved as a consequence of the failure are not
--- reported as additional errors (see `getMetasAffectedByFailedConstraints`).
-recordFailedConstraint ::
-  forall builtin m.
-  (MonadTypeChecker builtin m) =>
-  TypingError builtin ->
-  WithContext (Constraint builtin) ->
-  m ()
-recordFailedConstraint err constraint = do
-  recordTypingError err
-  modifyTypeCheckerDeclState @builtin $ \state ->
-    state {discardedConstraints = discardedConstraints state |> constraint}
-
--- | The constraints that have failed so far in the current declaration.
-getFailedConstraints :: forall builtin m. (MonadTypeChecker builtin m) => m (Seq (WithContext (Constraint builtin)))
-getFailedConstraints = discardedConstraints <$> getTypeCheckerDeclState @builtin
-
--- | Computes the set of unsolved meta-variables that may be unsolved only
--- because a constraint failed. These are the meta-variables in the failed
--- constraints, together with any meta-variables linked to them, either via an
--- active constraint or via the type of an unsolved meta-variable.
-getMetasAffectedByFailedConstraints ::
-  forall builtin m.
-  (MonadTypeChecker builtin m) =>
-  Proxy builtin ->
-  m MetaSet
-getMetasAffectedByFailedConstraints proxy = do
-  failed <- getFailedConstraints @builtin
-  if null failed
-    then return mempty
-    else do
-      failedMetas <- MetaSet.unions <$> traverse (failedConstraintMetas . objectIn) (toList failed)
-      activeConstraints <- getActiveConstraints @builtin
-      constraintMetas <- traverse (metasIn proxy . objectIn) (toList activeConstraints)
-      unsolvedMetas <- getUnsolvedMetas proxy
-      metaTypeMetas <- forM (MetaSet.toList unsolvedMetas) $ \meta -> do
-        metaType <- getMetaType @builtin meta
-        MetaSet.insert meta <$> metasIn proxy metaType
-      let affectedMetas = linkedMetas (constraintMetas <> metaTypeMetas) failedMetas
-      logDebug MaxDetail $ "Metas affected by failed constraints:" <+> pretty affectedMetas
-      return affectedMetas
-  where
-    -- The metas standing for the solution of an application or coercion
-    -- constraint are not counted as occurring in it, but are never solved if
-    -- it fails.
-    failedConstraintMetas :: Constraint builtin -> m MetaSet
-    failedConstraintMetas c = do
-      metas <- metasIn proxy c
-      return $ case c of
-        ApplicationConstraint InferArgs {..} ->
-          MetaSet.insert typeSolution $ MetaSet.insert exprSolution metas
-        CoercionConstraint Coerce {..} ->
-          MetaSet.insert coercionSolution metas
-        _ -> metas
-
--- | Returns whether the provided object mentions none of the provided metas.
-isUnaffectedBy :: forall builtin m a. (MonadTypeChecker builtin m, HasMetas a) => Proxy builtin -> MetaSet -> a -> m Bool
-isUnaffectedBy proxy affectedMetas x
-  | MetaSet.null affectedMetas = return True
-  | otherwise = MetaSet.disjoint affectedMetas <$> metasIn proxy x
+-- | Halts type-checking of the current declaration if any errors have been
+-- recorded so far. Used when further checking would only produce spurious
+-- follow-on errors, e.g. checking a body against an ill-typed type. The most
+-- recent recorded error is thrown rather than recorded, so that the errors are
+-- still reported once each and in the order they were found.
+haltIfTypingErrorsRecorded :: forall builtin m. (MonadTypeChecker builtin m) => m ()
+haltIfTypingErrorsRecorded = do
+  errs <- getRecordedTypingErrors @builtin
+  case Seq.viewr errs of
+    EmptyR -> return ()
+    rest :> lastErr -> do
+      modifyTypeCheckerDeclState @builtin $ \state -> state {recordedErrors = rest}
+      throwError lastErr
 
 -- | Resets all the state associated with the declaration currently being
 -- checked, i.e. the current declaration, the meta-variable context, the
