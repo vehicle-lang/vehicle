@@ -4,35 +4,22 @@
   - [Installing Vehicle](#installing-vehicle)
   - [Building Vehicle](#building-vehicle)
     - [Getting the source](#getting-the-source)
+    - [Repository layout](#repository-layout)
     - [Building the Vehicle compiler](#building-the-vehicle-compiler)
       - [Dependencies](#dependencies)
-        - [Installing GHC and Cabal](#installing-ghc-and-cabal)
-        - [The preferred version of GHC](#the-preferred-version-of-ghc)
-        - [Pre-commit hooks](#pre-commit-hooks)
+      - [Setting up the pre-commit hooks](#setting-up-the-pre-commit-hooks)
       - [Building](#building)
       - [Testing](#testing)
-        - [Running specific tests](#running-specific-tests)
-        - [The unit tests](#the-unit-tests)
-        - [The LSP tests](#the-lsp-tests)
-        - [The golden tests](#the-golden-tests)
-        - [Adding golden tests](#adding-golden-tests)
-        - [Updating the golden files](#updating-the-golden-files)
       - [Debugging](#debugging)
-        - [Profiling](#profiling)
-        - [Loops](#loops)
-      - [Installing from source](#installing-from-source)
+      - [Installing the compiler from source](#installing-the-compiler-from-source)
     - [Building the Vehicle Python bindings](#building-the-vehicle-python-bindings)
       - [Dependencies](#dependencies-1)
-      - [Building](#building-1)
+      - [Setup](#setup)
       - [Testing](#testing-1)
-        - [Running tests for specific versions of Python](#running-tests-for-specific-versions-of-python)
-        - [Running specific tests](#running-specific-tests-1)
-        - [The executable tests](#the-executable-tests)
-        - [The loss function tests](#the-loss-function-tests)
-        - [The pygments tests](#the-pygments-tests)
-      - [Installing from source](#installing-from-source-1)
+      - [Building wheels and installing from source](#building-wheels-and-installing-from-source)
       - [Installing in editable mode](#installing-in-editable-mode)
   - [Editor support](#editor-support)
+  - [Submitting changes](#submitting-changes)
 - [Publishing a release](#publishing-a-release)
 
 # Getting started
@@ -53,14 +40,14 @@ pip install vehicle-lang --upgrade
 
 ### Backend extras
 
-The `vehicle_lang` package keeps deep-learning frameworks behind optional extras so you only install what you need:
+The `vehicle-lang` package keeps deep-learning frameworks behind optional extras, so you only install the ones you need:
 
 ```sh
-pip install "vehicle_lang[pytorch]"
-pip install "vehicle_lang[tensorflow]"
+pip install "vehicle-lang[pytorch]"
+pip install "vehicle-lang[tensorflow]"
 ```
 
-Install both extras or combine them with any others to only install what is needed for you.
+To install several extras at once, separate them with commas, _e.g._, `pip install "vehicle-lang[pytorch,tensorflow]"`.
 
 ## Building Vehicle
 
@@ -68,35 +55,49 @@ Install both extras or combine them with any others to only install what is need
 
 ### Getting the source
 
-The main repository is [vehicle-lang/vehicle]. This contains the Vehicle compiler, the standard library, bindings for Python, Agda and Rocq, and a bunch of examples and tools.
+The main repository is [vehicle-lang/vehicle]. It contains the Vehicle compiler, the standard library, bindings for Python, Agda, Rocq, Isabelle and Imandra, and a collection of examples and tools.
 
-The very first step to work on Vehicle is to clone the repository:
+To start working on Vehicle, clone the repository:
 
 ```sh
 git clone https://github.com/vehicle-lang/vehicle.git
 cd vehicle
 ```
 
+The default branch is `dev`. Base your work on it.
+
+### Repository layout
+
+The directories you are most likely to need are:
+
+| Directory | Contents |
+| --- | --- |
+| `vehicle/` | The Vehicle compiler: the library (`src/`), the executable (`app/`) and the tests (`tests/`). |
+| `vehicle-syntax/` | The parser and grammar of the Vehicle language. |
+| `tasty-golden-executable/` | The custom framework that runs the golden tests. |
+| `vehicle-python/` | The Python bindings, published to PyPI as `vehicle-lang`. |
+| `vehicle-agda/`, `vehicle-rocq/`, `vehicle-isabelle/`, `vehicle-imandra/` | Support libraries for the interactive theorem prover backends. |
+| `docs/` | The user documentation, built with Sphinx. Some pages include sections of this file. |
+| `examples/` | Example specifications. |
+| `scripts/` | Helper scripts for formatting, profiling and benchmarking. |
+
 ### Building the Vehicle compiler
 
 #### Dependencies
 
-Building the Vehicle compiler requires the Haskell compiler, called [GHC], and the Haskell package manager, called [Cabal]. The Vehicle compiler can be built with:
+To build the Vehicle compiler you need the Haskell compiler, [GHC], and the Haskell package manager, [Cabal]. CI currently tests the compiler with GHC versions from 9.4.8 up to 9.14.1. The exact versions are listed in [build-vehicle.yml].
 
-- _at least_ the latest three major releases of GHC; and
-- the latest major release of Cabal.
-
-We recommend that you install [our preferred version of GHC](#the-preferred-version-of-ghc)
+We recommend that you install [our preferred version of GHC](#the-preferred-version-of-ghc).
 
 <a id="installing-ghc-and-cabal"></a>
 
 ##### Installing GHC and Cabal
 
-We recommend you install GHC and Cabal using [GHCup].
+We recommend that you install GHC and Cabal using [GHCup].
 
-1. Install GHCup following the instruction on the website: <https://www.haskell.org/ghcup/>
+1. Install GHCup by following the instructions on its website: <https://www.haskell.org/ghcup/>
 
-2. Install GHC 9.4.8 and the latest version of Cabal.
+2. Install GHC 9.4.8 and Cabal.
 
    Run the following commands:
 
@@ -108,7 +109,7 @@ We recommend you install GHC and Cabal using [GHCup].
    ghcup set cabal 3.10.2.1
    ```
 
-3. Check if your installation was successful.
+3. Check that the installation worked.
 
    Run the following command:
 
@@ -135,21 +136,21 @@ We recommend you install GHC and Cabal using [GHCup].
    compiled using version 3.10.2.1 of the Cabal library
    ```
 
-If you'd like to use a different version of GHC, you can find the list of versions that we test with in [build-vehicle.yml]. However, be aware that building the Python bindings _requires_ [our preferred version](#the-preferred-version-of-ghc).
+You can use a different version of GHC from the range that CI tests. However, building the Python bindings _requires_ [our preferred version](#the-preferred-version-of-ghc).
 
 ##### The preferred version of GHC
 
-The preferred version of GHC is currently _GHC 9.4.8_, which is the version of GHC we recommend you use, and which is required to build the Python bindings.
+The preferred version of GHC is currently _GHC 9.4.8_. We recommend that you use it, and the Python bindings require it.
 
-#### Setting up the Pre-commit hooks
+#### Setting up the pre-commit hooks
 
-The Vehicle repository has a variety of pre-commit hooks that check and ensure code quality, managed by [pre-commit]. The pre-commit hooks require [pre-commit], [cabal-fmt] and [ormolu].
+The Vehicle repository uses [pre-commit] to run formatters and linters before each commit. The hooks need [pre-commit], [cabal-fmt] and [ormolu]. CI checks formatting with ormolu 0.7.1.0, so install that exact version, or CI may disagree with your local formatting.
 
 We recommend that you install these hooks.
 
 1. Ensure that you have installed GHC and Cabal.
 
-2. Install pre-commit following the instruction on the website: <https://pre-commit.com/#install>
+2. Install pre-commit by following the instructions on its website: <https://pre-commit.com/#install>
 
 3. Install cabal-fmt.
 
@@ -167,15 +168,9 @@ We recommend that you install these hooks.
    cabal install ormolu-0.7.1.0 --ignore-project --overwrite-policy=always
    ```
 
-5. Navigate to your local copy of the Vehicle repository.
+   Ensure that the directory where Cabal installs executables (usually `~/.local/bin` or `~/.cabal/bin`) is on your `PATH`.
 
-   ```sh
-   cd path/to/vehicle
-   ```
-
-6. Install the pre-commit hooks.
-
-   Run the following command:
+5. From the root of your local copy of the Vehicle repository, install the pre-commit hooks:
 
    ```sh
    pre-commit install
@@ -183,13 +178,13 @@ We recommend that you install these hooks.
 
    This should print:
 
-   ```sh
+   ```
    pre-commit installed at .git/hooks/pre-commit
    ```
 
-   If you ever clone a fresh copy of the Vehicle repository, you'll have to rerun this command.
+   You need to run this command again in every fresh clone of the repository.
 
-7. Test the pre-commit hooks.
+6. Test the pre-commit hooks.
 
    Run the following command:
 
@@ -197,7 +192,9 @@ We recommend that you install these hooks.
    pre-commit run --all-files
    ```
 
-The hooks run every time you run `git commit`. You can skip the hooks by adding the `--no-verify` flag to your Git command.
+The hooks run every time you run `git commit`. If a hook fails, it has often already fixed the problem: review its changes, stage them, and commit again. CI checks every file, not just the ones you changed, so `pre-commit run --all-files` is the best way to reproduce a CI failure locally.
+
+To skip a single hook, set `SKIP`, _e.g._, `SKIP=ormolu git commit ...`. To skip all hooks, add the `--no-verify` flag to `git commit`.
 
 #### Building
 
@@ -211,72 +208,72 @@ Ensure that you have the source code and that you have installed GHC and Cabal.
    cabal update
    ```
 
-2. Navigate to your local copy of the Vehicle repository.
-
-   ```sh
-   cd path/to/vehicle
-   ```
-
-3. Build the Vehicle compiler:
+2. From the root of your local copy of the Vehicle repository, build the Vehicle compiler:
 
    ```sh
    cabal build vehicle:exe:vehicle
    ```
 
-<a id="testing"></a>
+   The first build downloads and compiles all of Vehicle's dependencies, so it can take a while.
 
-<a id="testing-1"></a>
+To run the compiler you just built without installing it, use `cabal run`, _e.g._:
+
+```sh
+cabal run vehicle:exe:vehicle -- --help
+```
+
+<a id="testing"></a>
 
 #### Testing
 
-Ensure that you can successfully build the Vehicle compiler.
+Ensure that you can build the Vehicle compiler.
 
-The tests for the Vehicle compiler are in the `vehicle/tests/` subdirectory and use [the Tasty testing framework] as well as a custom driver for golden file tests—see `vehicle/tests/golden/Vehicle/Test/Golden.hs`.
+The tests for the Vehicle compiler are in the `vehicle/tests/` directory. They use [the Tasty testing framework], and the golden tests also use the custom driver in `tasty-golden-executable/`.
 
 There are three test suites for the Vehicle compiler:
 
 - [The unit tests](#the-unit-tests) (`unit-tests`)
-- [The LSP tests](#the-lsp-tests) (`lsp-tests`)
 - [The golden tests](#the-golden-tests) (`golden-tests`)
+- [The LSP tests](#the-lsp-tests) (`lsp-tests`)
 
-The standard command to test the Vehicle compiler runs the unit, LSP, and compiler tests:
+To run the two suites that CI runs, use:
 
 ```sh
-cabal test unit-tests lsp-tests golden-tests --test-show-details=streaming --test-option=--color=always
+cabal test unit-tests golden-tests --test-show-details=streaming --test-option=--color=always
 ```
 
-This command is run on GitHub Actions whenever changes are pushed to Vehicle the default branch or an open pull request—see `.github/workflows/build-vehicle.yml`.
-
-This command builds the Vehicle compiler, if necessary, and runs the unit and compiler tests. The last lines of output should tell you about the tests, and should look like:
+This builds the Vehicle compiler if necessary and then runs the tests. The last lines of output should look like this:
 
 ```
 Running 1 test suites...
 Test suite unit-tests: RUNNING...
 Tests
-  DeBruijnIndices
-    substUnderLambdaClosed:       OK
+  CommandLineParser
+    noMode
+      redirectLogs:                  OK
+      logging:                       OK
 
   ...
 
-All 18 tests passed (0.00s)
+All 10 tests passed (0.00s)
 Test suite unit-tests: PASS
 
 Running 1 test suites...
 Test suite golden-tests: RUNNING...
 Compiler
-  compile
-    simple-quantifierIn
-      TypeCheck:                (0.04s)
-      Agda:                     (0.04s)
-      Marabou:                  (0.05s)
+  specifications
+    windController
+      TypeCheck:      OK (2.33s)
+      List:           OK (1.95s)
+      ...
 
   ...
 
-All 155 tests passed (12.33s)
+All 503 tests passed (31.16s)
 Test suite golden-tests: PASS
 ```
 
-The option `--test-show-details=streaming` asks the testing framework to print some live details about the tests it is running, and `--test-option=--color=always` asks it to use colour. If you omit these options, the output is much less verbose, and looks like:
+The option `--test-show-details=streaming` prints details about each test as it runs, and `--test-option=--color=always` turns on colour. Without these options the output is much shorter:
 
 ```
 Running 1 test suites...
@@ -289,43 +286,52 @@ Test suite golden-tests: PASS
 
 ##### Running specific tests
 
-You can use the option `--test-option="-p /X/"` to only run tests with `X` in their name, _e.g._, if you only want to run the tests for the wind controller example (`examples/windController/`), you can add `--test-option="-p /windController/"`:
+To run only the tests whose name contains `X`, add `--test-option="-p /X/"`. For example, to run only the tests for the wind controller specification (`vehicle/tests/golden/specifications/windController/`), add `--test-option="-p /windController/"`:
 
 ```
 Running 1 test suites...
 Test suite golden-tests: RUNNING...
 Compiler
-  compile
+  specifications
     windController
-      TypeCheck: OK (0.05s)
-      Marabou:   OK (0.06s)
-      Agda:      OK (0.05s)
+      TypeCheck:      OK (2.33s)
+      List:           OK (1.95s)
+      VNNLib:         OK (2.71s)
+      Marabou:        OK (2.32s)
+      Agda:           OK (2.52s)
+      AgdaVerify:     SKIP (externals not on allowlist: [agda])
+      Rocq:           OK (2.61s)
+      RocqVerify:     SKIP (externals not on allowlist: [rocq])
+      Isabelle:       OK (2.80s)
+      IsabelleVerify: SKIP (externals not on allowlist: [isabelle])
+      Imandra:        OK (2.42s)
+      DL2Loss:        OK (1.25s)
+      Search:         OK (0.89s)
 
-All 3 tests passed (0.15s)
-
+All 13 tests passed (3.21s)
 Test suite golden-tests: PASS
 ```
 
-If you want to further restrict those to only the test for the Agda backend, you can add `--test-option="-p /windController.Agda/"`:
+To narrow this down to the tests for the Agda backend, add `--test-option="-p /windController.Agda/"` instead:
 
 ```
 Running 1 test suites...
 Test suite golden-tests: RUNNING...
 Compiler
-  compile
+  specifications
     windController
-      Agda:      OK (0.06s)
+      Agda:       OK (0.23s)
+      AgdaVerify: SKIP (externals not on allowlist: [agda])
 
-All 1 tests passed (0.06s)
-
+All 2 tests passed (0.23s)
 Test suite golden-tests: PASS
 ```
 
-For more information, see [the Tasty documentation] on patterns.
+For more information on patterns, see [the Tasty documentation].
 
 ##### The unit tests
 
-The unit tests test properties of the internals of Vehicle, _e.g._, of the Vehicle library.
+The unit tests check the internals of the compiler, _e.g._, the command-line parser.
 
 Run the following command:
 
@@ -333,27 +339,11 @@ Run the following command:
 cabal test unit-tests --test-show-details=streaming --test-option=--color=always
 ```
 
-You can use `--test-option="--vehicle-logging X"` to set the logging level, where `X` is one of `NoDetail`, `MinDetail`, `MidDetail`, or `MaxDetail`. The logging levels can be found by running `vehicle --help`.
-
-These tests are specified in Haskell in `vehicle/tests/unit/`.
-
-##### The LSP tests
-
-The LSP tests use `lsp-test` to exercise the `vehicle lsp` server in an end-to-end session.
-
-Run the following command:
-
-```sh
-cabal test lsp-tests --test-show-details=streaming --test-option=--color=always
-```
-
-These tests are specified in Haskell under `vehicle/tests/LSP/`.
-
-Note: Currently the LSP tests are not run in CI as the language server is still in early development. They will be added to CI once the language server is more stable.
+These tests are written in Haskell, in `vehicle/tests/unit/`.
 
 ##### The golden tests
 
-The golden tests test properties of the compiler as a whole, by running it with various input files and comparing the output to golden files, which have the `.golden` file extension.
+The golden tests check the compiler as a whole. They run it on input files and compare its output with expected output stored in golden files, which have the `.golden` file extension.
 
 Run the following command:
 
@@ -361,7 +351,7 @@ Run the following command:
 cabal test golden-tests --test-show-details=streaming --test-option=--color=always
 ```
 
-These tests are specified in `test.json` files in `vehicle/tests/golden/`, _e.g._, `vehicle/tests/golden/compile/windController/test.json`:
+The tests live in `vehicle/tests/golden/`, sorted into the categories `errors`, `features`, `issues`, `specifications` and `warnings`. Each test directory contains a `test.json` file. The following is an extract from `vehicle/tests/golden/specifications/windController/test.json`:
 
 ```json
 [
@@ -374,16 +364,11 @@ These tests are specified in `test.json` files in `vehicle/tests/golden/`, _e.g.
     "name": "Marabou",
     "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -o Marabou.queries/ --network controller:controller.onnx",
     "needs": ["spec.vcl", "controller.onnx"],
-    "produces": ["Marabou.queries/*.txt", "Marabou.queries/.vcl-cache-index"],
+    "produces": ["Marabou.queries/*.txt", "Marabou.queries/*.vcl-plan"],
     "ignore": {
       "lines": ".*\"fileHash\".*"
-    }
-  },
-  {
-    "name": "Agda",
-    "run": "vehicle compile itp -s spec.vcl -t Agda -o Agda.agda",
-    "needs": ["spec.vcl"],
-    "produces": ["Agda.agda"]
+    },
+    "sizeOnly": ".vcl-plan"
   },
   {
     "name": "Rocq",
@@ -393,17 +378,10 @@ These tests are specified in `test.json` files in `vehicle/tests/golden/`, _e.g.
   },
   {
     "name": "RocqVerify",
-    "run": "vehicle compile itp -s spec.vcl -t Rocq -o Rocq.v && coqc -vok Rocq.v -w none",
+    "run": "vehicle compile itp -s spec.vcl -t Rocq -o Rocq.v && rocq compile -w none -vok Rocq.v",
     "needs": ["spec.vcl"],
-    "produces": ["Rocq.v"],
-    "external": ["coqc"],
-    "ignore": {"files": [".Rocq.aux", "Rocq.glob", "Rocq.vok"]}
-  },
-  {
-    "name": "DL2Loss",
-    "run": "vehicle compile loss -s spec.vcl -l DL2Loss -o DL2Loss.vcl --network controller:controller.onnx",
-    "needs": ["spec.vcl"],
-    "produces": ["DL2Loss.json"]
+    "external": ["rocq"],
+    "ignore": {"files": ["Rocq.v", ".Rocq.aux", "Rocq.glob", "Rocq.vok"]}
   }
 ]
 ```
@@ -413,74 +391,104 @@ Each `test.json` file contains a list of test cases. Each test case must have th
 - `name`: The name of the test case.
 - `run`: The command to run.
 
-Optionally, each test case can specify the following fields:
+A test case can also have the following optional fields:
 
-- `needs`: A list of input files needed by the command.
-- `produces`: A list of output files produced by the command.
-- `external`: A list of external programs needed by the command.
+- `needs`: A list of input files that the command needs.
+- `produces`: A list of output files that the command produces. Glob patterns are allowed.
+- `external`: A list of external programs that the command needs. See below.
 - `enabled`: Whether the test case is enabled.
-- `ignore`: An object containing settings for the diff algorithm.
-  - `matches`: A regular expression, which matches lines that should be ignored by the diff algorithm.
-- `timeout`: A timeout after which the test case is considered to have failed. The timeout should be a number suffixes with `ms` for miliseconds, `s` for seconds, `m` for minutes, or `h` for hours.
+- `ignore`: Settings for the diff algorithm:
+  - `lines`: A regular expression matching lines that the diff should ignore.
+  - `files`: A list of output files that the diff should ignore.
+- `sizeOnly`: A file extension, _e.g._, `.vcl-plan`. For files with this extension, the test only reports changes in size, not the full diff. This is useful for very large files where a full diff is not informative.
+- `timeout`: A time after which the test case fails. Write it as a number with the suffix `ms` (milliseconds), `s` (seconds), `m` (minutes) or `h` (hours).
 
-The logging level can be changed by changing the command in the `test.json` file. Changing the logging level changes the output of the command, which breaks the golden test.
+The standard output of the command is compared with `<name>.out.golden`, if that file exists. Each file listed in `produces` is compared with the file of the same name with `.golden` appended.
 
-Some golden tests require external tools, such as the RocqVerify test above. To run these tests, add `--test-option="--allowlist-externals=<external>"` to the test command, where `<external>` is the name of the external dependency, such as `coqc`.
+Test cases that list an `external` program are skipped by default. To run them, add `--test-option="--allowlist-externals=<external>"` to the test command, where `<external>` is the name of the program, _e.g._, `rocq`.
 
-Some golden tests diff extremely large files such as `.vcl-plan`s, for which the diff isn't very meaningful.
-In order to only display the change in size for a given file type, add `--test-option="--sizeOnly=<extension>"` to the test command, where `<extension>` is the extension of the chosen file type.
+To display only the change in size for a file type in every test, add `--test-option="--sizeOnly=<extension>"` to the test command.
+
+To change the logging level of the compiler during the golden tests, add `--test-option="--vehicle-logging=<level>"`, where `<level>` is one of `NoDetail`, `MinDetail`, `MidDetail` or `MaxDetail`. Logging changes the output of the compiler, so the golden tests will fail while it is turned on. Use it only to debug a failing test.
+
+##### Adding golden tests
+
+1. Create a new directory under the appropriate category in `vehicle/tests/golden/`, _e.g._, `vehicle/tests/golden/issues/myIssue/`.
+2. Add the input files, _e.g._, `spec.vcl`, and a `test.json` file that describes the test cases.
+3. Generate the golden files by running the new tests with `--accept`, as described in [Updating the golden files](#updating-the-golden-files), _e.g._:
+   ```sh
+   cabal test golden-tests --test-option="-p /myIssue/" --test-option="--accept"
+   ```
+4. Check that the generated `.golden` files contain the output you expect, and commit them with the test.
 
 ##### Updating the golden files
 
-If the output of the Vehicle compiler changes, it is necessary to update the `vehicle/tests/golden/` files for the compiler tests.
+If you change the output of the Vehicle compiler, you need to update the golden files in `vehicle/tests/golden/`.
 
-**Warning**: The following is a destructive action! Mistakes may result in faulty tests!
+**Warning**: The following procedure overwrites the golden files. If you accept wrong output, the tests will check for that wrong output from then on.
 
-You can use the option `--test-option="--accept"` to accept the new output of the golden tests, and update the golden files.
+The option `--test-option="--accept"` replaces the golden files with the current output of the compiler. The procedure for updating the golden files is:
 
-The procedure for updating the golden files is:
-
-1. Ensure that all changes are committed.
+1. Ensure that all your changes are committed, so that you can see what `--accept` changes.
 2. Run the following command:
    ```sh
    cabal test golden-tests --test-option="--accept"
    ```
-3. Review the changes to the golden files, _e.g._, by inspecting the output of the following command:
+3. Review the changes to the golden files, _e.g._, with:
    ```sh
    git diff
    ```
-4. The _only_ changes to the golden files.
+4. Check that every change is one you intended. If any are not, discard them with `git restore <path>` and fix the compiler instead.
+
+##### The LSP tests
+
+The LSP tests use `lsp-test` to run end-to-end sessions with the language server (`vehicle lsp`).
+
+Run the following command:
+
+```sh
+cabal test lsp-tests --test-show-details=streaming --test-option=--color=always
+```
+
+These tests are written in Haskell, in `vehicle/tests/LSP/`.
+
+Note: The LSP tests are not run in CI yet, because the language server is still in early development. They will be added to CI once the language server is more stable.
+
+##### Continuous integration
+
+CI runs on GitHub Actions and is configured in `.github/workflows/ci.yml`:
+
+- On pull requests, CI builds and tests the compiler and the Python bindings on Linux, using the primary GHC version only.
+- In the merge queue and on release tags, CI runs the full matrix (Linux, macOS and Windows, and every supported GHC version), plus the Agda, Rocq and Isabelle integration tests.
+
+So a pull request that passes CI can still fail in the merge queue, _e.g._, on Windows or on an older GHC version.
 
 #### Debugging
 
+##### Logging
+
+To see what the compiler is doing, run it directly with logging turned on:
+
+```sh
+cabal run vehicle:exe:vehicle -- --logging=MaxDetail ...
+```
+
+This is also the best way to investigate a suspected infinite loop: the golden tests only report the output of a run that finishes, so a loop just looks like a test that never ends.
+
+##### Extra logging
+
+Some useful debugging information is not logged even at the highest logging level, because it is too verbose. For example, to see how expressions are normalised, enable the commented-out versions of `showEntry` and `showExit` in `Vehicle.Compile.Normalise.Force`.
+
 ##### Profiling
 
-There are scripts for profiling the time and memory consumption of the Vehicle compiler:
+There are scripts for profiling the time and memory use of the Vehicle compiler:
 
 - `./scripts/vehicle-profile-time`
 - `./scripts/vehicle-profile-heap`
 
-For more information, see the comments at the top of these files.
+For instructions, see the comments at the top of these files.
 
-##### Loops
-
-The compiler tests test the output of a successful run of the Vehicle compiler. If the Vehicle compiler loops, it does not terminate. Consequently, if you suspect there is an infinite loop, it is easier to run Vehicle directly with logging:
-
-```sh
-cabal run exe:vehicle -- --logging=MaxDetail ...
-```
-
-##### Extra logging
-
-There is various useful debugging information that can be logged, but is not available even when the max logging
-level is set because its simply too verbose. This includes:
-
-1. If you want to see normalisation behaviour, in `Vehicle.Compile.Normalise.NBE`, there are various disabled logging functions (e.g. `showEntry`) that can be enabled.
-
-2. If you want to see the current contexts attached lambda `Value` constructors, in
-   `Vehicle.Compile.Descope.descopeNormExpr` there is some disabled code that attaches that information to `prettyVerbose`.
-
-#### Installing compiler from source
+#### Installing the compiler from source
 
 Ensure that you have the source code and that you have installed GHC and Cabal.
 
@@ -492,23 +500,17 @@ Ensure that you have the source code and that you have installed GHC and Cabal.
    cabal update
    ```
 
-2. Navigate to your local copy of the Vehicle repository.
-
-   ```sh
-   cd path/to/vehicle
-   ```
-
-3. Install the Vehicle compiler:
+2. From the root of your local copy of the Vehicle repository, install the Vehicle compiler:
 
    ```sh
    cabal install vehicle:exe:vehicle --install-method=copy --overwrite-policy=always
    ```
 
-   The last few lines of output should tell you _where_ Cabal installed the Vehicle compiler. By default, this is either `~/.local/bin` or `~/.cabal/bin`. You can tell Cabal where to install executables by passing `--installdir`.
+   The last lines of the output tell you _where_ Cabal installed the Vehicle compiler. By default, this is either `~/.local/bin` or `~/.cabal/bin`. To choose a different directory, pass `--installdir`.
 
-   Ensure that the directory where Vehicle is installed is on your system PATH.
+   Ensure that the directory where Vehicle is installed is on your `PATH`.
 
-4. Check if your installation was successful.
+3. Check that the installation worked.
 
    Run the following command:
 
@@ -522,231 +524,170 @@ Ensure that you have the source code and that you have installed GHC and Cabal.
 
 #### Dependencies
 
-Building the Vehicle Python bindings requires
+To build the Vehicle Python bindings you need:
 
-- GHC and Cabal—specifically [our preferred version of GHC](#the-preferred-version-of-ghc)
-- [uv](https://docs.astral.sh/uv/) for Python environment management, locking, and builds (see the official [Projects guide](https://docs.astral.sh/uv/guides/projects/))
-- A supported CPython (3.10–3.13). Feature or pre-release interpreters are not guaranteed to work. We recommend pinning the interpreter with ``uv python pin`` so every sync uses the same version (see [Installing Python](https://docs.astral.sh/uv/guides/install-python/)).
+- GHC and Cabal: specifically, [our preferred version of GHC](#the-preferred-version-of-ghc).
+- [uv](https://docs.astral.sh/uv/), which manages the Python environment, the lockfile and builds (see the official [Projects guide](https://docs.astral.sh/uv/guides/projects/)).
+- A supported version of CPython (3.10–3.13). Pre-release versions of Python are not guaranteed to work. We recommend pinning the interpreter with `uv python pin`, so that every sync uses the same version (see [Installing Python](https://docs.astral.sh/uv/guides/install-python/)).
 
-##### Installing uv and bindings
+##### Installing uv
 
-Follow the official `uv` installation guide or run one of the quick installers:
+Follow the official `uv` installation guide, or run one of the quick installers:
 
 - macOS / Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
 - Windows (PowerShell): `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
 
-Verify your installation with `uv --version`.
-
-`uv sync` reads `vehicle-python/pyproject.toml`, resolves dependencies into `uv.lock`, and materialises the environment in `.venv`. The base dependency set is intentionally small; install whichever extras you need with the `--extra` flag (see [Managing dependencies](https://docs.astral.sh/uv/concepts/projects/dependencies/)). PyTorch is the recommended backend, so most workflows begin with:
-
-```
-uv sync --extra pytorch
-```
-
-Add TensorFlow only when targeting platforms that ship TensorFlow wheels:
-
-```
-uv sync --extra tensorflow
-uv sync --extra pytorch --extra tensorflow
-uv sync --all-extras
-```
-
-The deep-learning backends remain optional—install only what you require to keep your local environment minimal.
-
-##### Troubleshooting
-
-###### On Linux
-
-If you get an error that looks like:
-
-```
-The virtual environment was not created successfully because ensurepip is not
-available.  On Debian/Ubuntu systems, you need to install the python3-venv
-package using the following command.
-
-    apt install python3.10-venv
-
-You may need to use sudo with that command.  After installing the python3-venv
-package, recreate your virtual environment.
-```
-
-It means that Vehicle's testing framework is using the system installation of Python, but that the package for creating virtual environments is missing. The solution is to install it using your system package manager, as suggested by the text of the error message.
+Check the installation with `uv --version`.
 
 #### Setup
 
-Ensure that you have the source code and that you have installed GHC/Cabal plus `uv`.
+Ensure that you have the source code, GHC, Cabal and `uv`.
 
-1. Navigate to your local copy of the Vehicle repository.
-
-   ```sh
-   cd path/to/vehicle
-   ```
-
-2. Navigate to the `vehicle-python` subdirectory.
+1. Go to the `vehicle-python` directory in your local copy of the Vehicle repository:
 
    ```sh
-   cd vehicle-python
+   cd path/to/vehicle/vehicle-python
    ```
 
-3. Create (or refresh) the project environment. For example, to install the testing stack plus both deep-learning backends:
+2. Create (or refresh) the project environment:
 
-  ```sh
-  uv sync --extra test --extra pytorch --extra tensorflow
-  ```
+   ```sh
+   uv sync --extra test --extra pytorch
+   ```
+
+   `uv sync` reads `vehicle-python/pyproject.toml` and `uv.lock`, creates the environment in `.venv`, and installs the bindings into it. This includes building the Vehicle compiler, so the first sync takes a while.
+
+   The base dependencies are deliberately few. Install the extras you need with the `--extra` flag (see [Managing dependencies](https://docs.astral.sh/uv/concepts/projects/dependencies/)):
+
+   - `test`: the test dependencies.
+   - `pytorch`: the PyTorch backend, which we recommend.
+   - `tensorflow`: the TensorFlow backend.
+
+   For example, `uv sync --extra test --extra pytorch --extra tensorflow` installs both backends, and `uv sync --all-extras` installs everything.
+
+<a id="testing-1"></a>
 
 #### Testing
 
-Ensure that you can successfully build the Vehicle Python bindings. The tests for the Vehicle Python bindings live in the `vehicle-python/tests/` subdirectory and use [pytest] for discovery and execution; `uv` provides interpreter and dependency management. The pytest configuration remains in `vehicle-python/pyproject.toml` under `[tool.pytest]`.
+Ensure that you have completed the [setup](#setup). The tests for the Python bindings are in `vehicle-python/tests/` and use [pytest]. The pytest configuration is in `vehicle-python/pyproject.toml`.
 
-There are three test suites for the Vehicle Python bindings:
+The tests are organised as follows:
 
-- [The executable tests](#the-executable-tests)
-- [The loss function tests](#the-loss-function-tests)
-- [The pygments tests](#the-pygments-tests)
+- `tests/interface/`: tests of the public interface of `vehicle_lang`, _e.g._, the `vehicle` executable (`test_main.py`), verification and loss functions.
+- `tests/internals/`: tests of internal modules, _e.g._, the backends and [the Pygments syntax highlighter] integration (`test_pygments.py`).
+- `tests/*.py`: tests of training, search, records and the golden specifications.
 
-##### Running the test suite for one Python version
+##### Running all tests
 
-After syncing the project (for example via `uv sync --extra test --extra pygments --extra pytorch`), run every suite for the currently pinned interpreter with:
+To run every test with the pinned interpreter, run the following command from `vehicle-python`:
 
 ```sh
-uv run --extra test --extra pygments python -m pytest
+uv run --extra test python -m pytest
 ```
 
-Add `--extra tensorflow` when running on a platform where TensorFlow wheels are available (Linux `x86_64`/`aarch64`, macOS `x86_64`, or Windows `AMD64` with Python < 3.13).
+Add `--extra pytorch` or `--extra tensorflow` to also run the tests for those backends.
 
-##### Matrix testing across Python versions
+##### Running specific tests
 
-Install the supported interpreters (one-time):
+Pass a file or directory to pytest to run only the tests in it, _e.g._:
+
+```sh
+uv run --extra test python -m pytest tests/interface/test_main.py
+```
+
+Use pytest selectors such as `-k` to run only the tests whose names match, _e.g._:
+
+```sh
+uv run --extra test python -m pytest -k 'test_main'
+```
+
+For more information, see [the pytest documentation].
+
+##### Running the tests on every supported Python version
+
+Install the supported interpreters (you only need to do this once):
 
 ```sh
 uv python install 3.10 3.11 3.12 3.13
 ```
 
-Then iterate across them, letting `uv` handle the right interpreter each time:
+Then run the tests with each of them:
 
 ```sh
 for version in 3.10 3.11 3.12 3.13; do
   echo "==> pytest under Python ${version}"
   UV_PYTHON_PREFERENCE=managed \
-    uv run --python "${version}" --extra test --extra pygments python -m pytest "$@"
+    uv run --python "${version}" --extra test python -m pytest
 done
 ```
 
-On PowerShell, the equivalent loop is:
+In PowerShell, the equivalent loop is:
 
 ```powershell
-$versions = @(3.10, 3.11, 3.12, 3.13)
+$versions = @("3.10", "3.11", "3.12", "3.13")
 foreach ($version in $versions) {
   Write-Host "==> pytest under Python $version"
   $env:UV_PYTHON_PREFERENCE = "managed"
-  uv run --python $version --extra test --extra pygments python -m pytest $args
+  uv run --python $version --extra test python -m pytest
 }
 ```
 
-The loops forward any additional pytest arguments. Add `--extra tensorflow` when running on a platform where the TensorFlow extra is supported. This replaces the old `tox` matrix, so CI and local workflows retain multi-version coverage.
+You can add pytest arguments after `python -m pytest`, and `--extra tensorflow` where TensorFlow is supported.
 
-##### Running specific tests
+#### Building wheels and installing from source
 
-Tests are invoked directly through pytest. Pass a file to focus on just that file:
+Ensure that you have completed the [setup](#setup).
 
-```sh
-uv run --extra test --extra pygments python -m pytest tests/test_main.py
-```
+1. Build the Vehicle Python bindings. From `vehicle-python`, run:
 
-Use pytest selectors such as `-k` to narrow to specific names, _e.g._:
+   ```sh
+   uv build
+   ```
 
-```sh
-uv run --extra test --extra pygments python -m pytest -k 'test_main'
-```
+   This creates the directory `dist`, which contains "wheels", the binary distribution format for Python packages. The wheels have file names like `vehicle_lang-0.30.0-cp311-cp311-macosx_13_0_arm64`:
 
-For more information, see [the pytest documentation].
+   ```sh
+   #   Supported
+   #   Python   _____
+   #   versions      \
+   #                  vvvvvvvvvvv
+   vehicle_lang-0.30.0-cp311-cp311-macosx_13_0_arm64
+   #                              ^^^^^^^^^^^^^^^^^
+   #   Supported                /
+   #   Operating System  ______/
+   #   and Architecture
+   ```
 
-##### The executable tests
+   On Linux, the operating system part is a [manylinux] platform tag, such as `manylinux2014` or `manylinux_2_28`. The `manylinux_2_28` tag means that the wheel works on any Linux distribution with glibc 2.28 or later. The `manylinux2014` tag is an alias for `manylinux_2_17`.
 
-The executable tests verify that the Vehicle compiler is installed as part of the Python package.
+   `uv build` uses the interpreter pinned for the project, or the system default if none is pinned. To build for a different version of Python, run `uv python install <version>` and `uv python pin <version>`, then build again.
 
-Run the following command:
+   To build and repair the wheels the way CI does (with `auditwheel` on Linux and `delocate` on macOS), use the helper script instead:
 
-```sh
-uv run --extra test --extra pygments python -m pytest tests/test_main.py
-```
+   ```sh
+   uv run --extra wheel scripts/build-wheel.sh
+   ```
 
-##### The loss function tests
+   **Warning**: Wheels built with these instructions are less portable than the wheels built by CI:
 
-The loss function tests cover translating Vehicle specifications into loss functions.
+   - macOS wheels built locally require _at least_ your version of macOS.
+   - Linux wheels built locally require _at least_ your system's version of glibc, whereas CI builds them in a `manylinux_2_28` container.
 
-Run the following command:
+     You can find your system's glibc version by running:
 
-```sh
-uv run --extra test --extra pygments python -m pytest tests/test_loss*.py
-```
+     ```sh
+     python -c 'import platform; print(platform.libc_ver())'
+     ```
 
-##### The pygments tests
+2. Install the wheel into the Python environment you want to use (outside the uv-managed project):
 
-The pygments tests verify the integration with [the Pygments syntax highlighter].
+   ```sh
+   python -m pip install dist/vehicle_lang-*.whl
+   ```
 
-Run the following command:
+   If `dist/` contains more than one wheel, give the full file name of the one that matches your Python version and platform.
 
-```sh
-uv run --extra test --extra pygments python -m pytest tests/internals/test_pygments.py
-```
-
-
-#### Building Wheels and installing from source
-
-Follow the Python setup instructions above and then:
-
-1. Build the Vehicle Python bindings:
-
-  ```sh
-  uv build
-  ```
-
-This creates the directory `dist` which contains "wheels", which are the binary distribution format for Python packages. These wheels will have file names such as `vehicle_lang-0.30.0-cp311-cp311-macosx_13_0_arm64`:
-
-```sh
-#   Supported
-#   Python   _____
-#   versions      \
-#                  vvvvvvvvvvv
-vehicle_lang-0.30.0-cp311-cp311-macosx_13_0_arm64
-#                              ^^^^^^^^^^^^^^^^^
-#   Supported                /
-#   Operating System  ______/
-#   and Architecture
-```
-
-On Linux, the operating system will be a [manylinux] platform tag, such as `manylinux2014` or `manylinux_2_28`. The `manylinux_2_28` tag means that the wheel is compatible with any Linux distribution based on libc 2.28 or later. The `manylinux2014` tag is an alias for `manylinux_2_17`.
-
-`uv build` uses the interpreter that was pinned for the project (or the system default if none has been pinned). If you'd prefer to build with a different Python version, run `uv python install <version>` followed by `uv python pin <version>` and rebuild. For Linux builds that need delocation, use the helper script:
-
-```sh
-uv run --extra wheel scripts/build-wheel.sh
-```
-
-`scripts/build-wheel.sh` mirrors the CI behaviour and may prompt you to install a few additional build-time utilities.
-
-**Warning**: The binary distributions built following these instructions are less portable than those that are built by the CI:
-
-- The macOS wheels built following these instructions will require _at least_ your version of macOS, whereas the wheels built on CI are backwards compatible to macOS 10.10 (Yosemite).
-
-- The Linux wheels built following these instructions will require _at least_ your system version of libc, whereas the wheels built on CI are backwards compatible to libc 2.17 (Ubuntu 18.04).
-
-  You can determine your system's libc version via Python by running:
-
-  ```sh
-  python -c 'import platform; print(platform.libc_ver())'
-  ```
-
-2. Install the resulting wheel into whichever interpreter you plan to use (outside the uv-managed project):
-
-  ```sh
-  python -m pip install dist/vehicle_lang-<version>-py3-none-any.whl
-  ```
-
-  Replace `<version>` with the current version string from `dist/`.
-
-3. Check if your installation of the Vehicle compiler was successful.
+3. Check that the Vehicle compiler was installed.
 
    Run the following command:
 
@@ -756,7 +697,7 @@ uv run --extra wheel scripts/build-wheel.sh
 
    This should print `0.30.0`.
 
-4. Check if your installation of the `vehicle_lang` package was successful.
+4. Check that the `vehicle_lang` package was installed.
 
    Run the following command:
 
@@ -768,24 +709,27 @@ uv run --extra wheel scripts/build-wheel.sh
 
 #### Installing in editable mode
 
-If you are developing the Python bindings it can be cumbersome to rebuild the Vehicle compiler from source on every test run. Rely on the uv-managed project environment instead of a separate editable install—`uv sync` automatically installs the local project in editable mode whenever the lockfile changes.
+When you are working on the Python bindings, you don't need a separate editable install: `uv sync` already installs the local project into `.venv` in editable mode, so changes to the Python code take effect immediately.
 
-If the Haskell code changes then run:
+The Vehicle compiler inside the bindings is _not_ rebuilt automatically. When the Haskell code changes, rebuild it with:
+
 ```sh
-uv sync --extra test --extra pytorch --extra tensorflow --reinstall-package vehicle_lang
+uv sync --extra test --extra pytorch --reinstall-package vehicle_lang
 ```
-and then run pytest directly via `uv run`:
+
+and then run pytest as usual:
+
 ```sh
 uv run python -m pytest
 ```
 
-You'll need to re-run `uv sync` whenever the dependency graph (or the preferred GHC version) changes so that the editable install stays aligned with the lockfile.
+Run `uv sync` again whenever the dependencies (or the preferred GHC version) change, so that your environment matches the lockfile.
 
 ## Editor support
 
 You can use whatever development environment you prefer.
 
-We recommend using [VSCode] with the following extensions, based on what parts of Vehicle intend to work on:
+We recommend [VSCode] with the following extensions, depending on which parts of Vehicle you intend to work on:
 
 | Project | Language | Extension |
 | --- | --- | --- |
@@ -798,140 +742,59 @@ We recommend using [VSCode] with the following extensions, based on what parts o
 | vehicle-python | Python | [Python](https://marketplace.visualstudio.com/items?itemName=ms-python.python), [Pylance](https://marketplace.visualstudio.com/items?itemName=ms-python.vscode-pylance), [Black Formatter](https://marketplace.visualstudio.com/items?itemName=ms-python.black-formatter), [isort](https://marketplace.visualstudio.com/items?itemName=ms-python.isort) |
 | vehicle-python | TOML | [Even Better TOML](https://marketplace.visualstudio.com/items?itemName=tamasfe.even-better-toml) |
 
+## Submitting changes
+
+1. Create a branch from `dev` for your change.
+2. Make your change, and add or update tests for it. If your change affects the compiler's output, [update the golden files](#updating-the-golden-files).
+3. If your change is visible to users, describe it under `## Next release` in `ChangeLog.md`.
+4. Run the pre-commit hooks and the tests locally.
+5. Open a pull request against `dev`. Once CI passes and the pull request is approved, it is merged through the merge queue, which runs the [full CI matrix](#continuous-integration).
+
 # Publishing a release
 
-Vehicle is released via [PyPI], the Python Package Index.
+Vehicle is released on [PyPI], the Python Package Index, and on GitHub Releases. CI builds the wheels for every supported platform and publishes them when a version tag is pushed, so you don't need to build or upload anything yourself.
 
-Ensure that you have the source code and that you have installed both GHC and Cabal and a supported Python interpreter plus [`pipx`][pipx].
-
-To publish new releases to PyPI, you need a PyPI account that is authorised as a collaborator on [the `vehicle_lang` project], and you need to create a [PyPI API token] for that account and add it to your [.pypirc file].
-
-Finally, you need access to a machine running macOS with an M1/M2 chipset.
+To publish a release, you need permission to push tags to [vehicle-lang/vehicle], and you need [`pipx`][pipx] installed. You also need GHC, Cabal and `uv` to run the tests locally.
 
 The procedure to create a new release is:
 
-1. Navigate to your local copy of the Vehicle repository.
+1. Go to your local copy of the Vehicle repository.
 
-2. Ensure that you are on the default branch `dev`.
+2. Ensure that you are on the default branch `dev`, and that it is up to date with GitHub.
 
 3. Ensure that all changes are _committed and pushed_.
 
-4. Ensure that the tests are passing on CI: <https://github.com/vehicle-lang/vehicle/actions/workflows/ci.yml?query=branch%3Adev>
+4. Ensure that the latest CI run in the merge queue passed: <https://github.com/vehicle-lang/vehicle/actions/workflows/ci.yml?query=event%3Amerge_group>
 
-5. Run all tests and fix any errors.
+5. In `ChangeLog.md`, rename the `## Next release` heading to the new version, _e.g._, `## v1.2.0`.
 
-  **Vehicle compiler tests**
+6. Choose which part of the version number to increase, and preview the change:
 
-  Run the following command from the root of the repository:
-
-  ```sh
-  cabal test all
-  ```
-
-  **Vehicle Python bindings tests**
-
-  From `vehicle-python`, ensure the lockfile is current, then execute the pytest matrix:
-
-  ```sh
-  uv sync --extra test --extra pygments --extra pytorch --extra tensorflow
-  for version in 3.10 3.11 3.12 3.13; do
-    UV_PYTHON_PREFERENCE=managed \
-      uv run --python "${version}" --extra test --extra pygments python -m pytest
-  done
-  ```
-
-  Add any pytest arguments (for example `-k test_main`) to the `python -m pytest` invocation. When TensorFlow wheels aren't available on your platform, drop `--extra tensorflow` from the `uv sync` line. See the compiler testing guidance above for more background.
-
-   **Vehicle documentation tests**
-
-  Run the following commands from `docs` to build the Sphinx documentation via the local pyproject:
-
-  ```sh
-  cd docs
-  uv sync
-  uv run sphinx-build -nW --keep-going -b html . _build/html
-  ```
-
-  `uv sync` creates (or updates) `.venv` inside `docs/` and keeps it in lockstep with `docs/pyproject.toml` and `docs/uv.lock`.
-
-   If any errors occur, fix them, and restart from step **1**.
-
-6. Choose the appropriate version number to increase.
-
-   - If you're increasing the **major** version, run this command:
+   - For a **major** version, run:
 
      ```sh
      pipx run bumpver update --major --dry
      ```
 
-   - If you're increasing the **minor** version, run this command:
+   - For a **minor** version, run:
 
      ```sh
      pipx run bumpver update --minor --dry
      ```
 
-   - If you're increasing the **patch** version, run this command:
+   - For a **patch** version, run:
 
      ```sh
      pipx run bumpver update --patch --dry
      ```
 
-   The output will contain a diff of the changes to be made.
+   The output contains a diff of the changes that bumpver will make.
 
-   If the diff looks reasonable, rerun the command without the `--dry` flag.
+   If the diff looks right, run the same command without the `--dry` flag.
 
-   This will update the version, create a Git tag, and push it to GitHub.
+   This updates the version number everywhere, commits the change, creates a Git tag, and pushes both to GitHub.
 
-7. Ensure that the CI successfully builds and publishes Vehicle to PyPI: <https://github.com/vehicle-lang/vehicle/actions/workflows/ci.yml?query=branch%3Adev>
-
-8. Add identifiers for the new version to `CITATION.cff` at the top of the list under the `identifiers` key.
-
-   You can use the following as a template:
-
-   ```yaml
-   - type: url
-    value: "https://github.com/vehicle-lang/vehicle/releases/tag/v0.13.0"
-    description: "The GitHub release URL of tag v0.13.0."
-   - type: url
-      value: "https://gpypi.org/project/vehicle-lang/0.13.0/"
-      description: "The PyPI release URL of version 0.13.0."
-   ```
-
-9. **On a macOS machine with an M1/M2 chipset**
-
-   There are no GitHub Actions runners with an M1/M2 chipset, so the binary distributions for this platform must be built and published manually from an appropriate machine.
-
-  Run the following command from `vehicle-python` to build and delocate the wheels using the helper script:
-
-  ```sh
-  uv run --extra wheel scripts/build-wheel.sh
-  ```
-
-   This creates the directory `dist` which contains "wheels", which are the binary distribution format for Python packages. If you're on macOS with an M1/M2 chipset, these look like:
-
-   ```
-   vehicle_lang-0.30.0-cp310-cp310-macosx_13_0_arm64.whl
-   vehicle_lang-0.30.0-cp37-cp37m-macosx_13_0_arm64.whl
-   vehicle_lang-0.30.0-cp39-cp39-macosx_13_0_arm64.whl
-   vehicle_lang-0.30.0-cp311-cp311-macosx_13_0_arm64.whl
-   vehicle_lang-0.30.0-cp38-cp38-macosx_13_0_arm64.whl
-   ```
-
-   Run the following command to check each wheel's metadata:
-
-   ```sh
-   pipx run twine check --strict dist/*.whl
-   ```
-
-   **Warning**: The following is a destructive action! Published versions cannot be changed!
-
-   Run the following command to upload each wheel to [PyPI]:
-
-   ```sh
-   pipx run twine upload dist/*.whl
-   ```
-
-   Edit the release on GitHub and add the wheel files in `dist/`.
+7. Check that CI builds the wheels and publishes them to PyPI and GitHub Releases: <https://github.com/vehicle-lang/vehicle/actions/workflows/ci.yml?query=event%3Apush>
 
    The release will be at a URL like:
 
@@ -940,26 +803,17 @@ The procedure to create a new release is:
 [vehicle-lang/vehicle]: https://github.com/vehicle-lang/vehicle
 [GHC]: https://www.haskell.org/ghc/
 [Cabal]: https://www.haskell.org/cabal/
-[build-vehicle.yml]: .github/workflows/build-vehicle.yml#
+[build-vehicle.yml]: .github/workflows/build-vehicle.yml
 [GHCup]: https://www.haskell.org/ghcup/
-[SWIG]: https://swig.org
 [pipx]: https://pypa.github.io/pipx/
-[Python]: https://www.python.org
-[supported versions of CPython]: https://devguide.python.org/versions/
-[pyenv]: https://github.com/pyenv/pyenv
 [the Tasty testing framework]: https://hackage.haskell.org/package/tasty
 [the Tasty documentation]: https://hackage.haskell.org/package/tasty#patterns
 [pytest]: https://docs.pytest.org/en/latest/
-[the pytest documentation]: https://docs.pytest.org/en/7.3.x/how-to/usage.html#specifying-which-tests-to-run
-[editable mode]: https://pip.pypa.io/en/latest/topics/local-project-installs/
+[the pytest documentation]: https://docs.pytest.org/en/stable/how-to/usage.html#specifying-which-tests-to-run
 [the Pygments syntax highlighter]: https://pygments.org
 [PyPI]: https://pypi.org
-[the `vehicle_lang` project]: https://pypi.org/project/vehicle-lang/
-[.pypirc file]: https://packaging.python.org/en/latest/specifications/pypirc/
-[PyPI API token]: https://pypi.org/help/#apitoken
 [VSCode]: https://code.visualstudio.com/
 [pre-commit]: https://pre-commit.com/
 [cabal-fmt]: https://hackage.haskell.org/package/cabal-fmt
 [ormolu]: https://hackage.haskell.org/package/ormolu
-[build]: https://pypi.org/project/build/
 [manylinux]: https://github.com/pypa/manylinux#readme
