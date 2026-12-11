@@ -146,16 +146,18 @@ instance HasTypeSystem Builtin where
   restrictRecordAnnotatedAsTensor = restrictStandardRecordAnnotatedAsTensorType
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
-  auxiliaryConstraints =
-    Just
-      AuxiliaryConstraints
-        { isAuxiliaryConstraint = \case
-            App (Builtin _ NatInDomainConstraint) _ -> True
-            _ -> False,
-          solveAuxiliaryInstanceConstraint = solveIndexConstraint,
-          generateDefaultAuxiliaryConstraint = addNewStandardAuxiliaryConstraintUsingDefaults Proxy,
-          addAuxiliaryInputOutputConstraints = return
-        }
+  auxiliaryConstraints = Just standardAuxiliaryConstraints
+
+standardAuxiliaryConstraints :: AuxiliaryConstraints Builtin
+standardAuxiliaryConstraints =
+  AuxiliaryConstraints
+    { isAuxiliaryConstraint = \case
+        App (Builtin _ NatInDomainConstraint) _ -> True
+        _ -> False,
+      solveAuxiliaryInstanceConstraint = solveIndexConstraint,
+      generateDefaultAuxiliaryConstraint = addNewStandardAuxiliaryConstraintUsingDefaults Proxy,
+      addAuxiliaryInputOutputConstraints = return
+    }
 
 restrictStandardDeclType ::
   forall m.

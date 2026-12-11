@@ -192,14 +192,16 @@ instance HasTypeSystem LinearityBuiltin where
   restrictRecordAnnotatedAsTensor = restrictLinearityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
-  auxiliaryConstraints =
-    Just
-      AuxiliaryConstraints
-        { isAuxiliaryConstraint = const True,
-          solveAuxiliaryInstanceConstraint = solveLinearityConstraint,
-          generateDefaultAuxiliaryConstraint = return False,
-          addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (LinearityRelation . FunctionLinearity)
-        }
+  auxiliaryConstraints = Just linearityAuxiliaryConstraints
+
+linearityAuxiliaryConstraints :: AuxiliaryConstraints LinearityBuiltin
+linearityAuxiliaryConstraints =
+  AuxiliaryConstraints
+    { isAuxiliaryConstraint = const True,
+      solveAuxiliaryInstanceConstraint = solveLinearityConstraint,
+      generateDefaultAuxiliaryConstraint = return False,
+      addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (LinearityRelation . FunctionLinearity)
+    }
 
 pattern LinearityExpr :: Provenance -> Linearity -> Expr LinearityBuiltin
 pattern LinearityExpr p lin = Builtin p (Linearity lin)

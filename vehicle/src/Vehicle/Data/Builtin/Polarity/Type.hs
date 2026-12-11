@@ -209,14 +209,16 @@ instance HasTypeSystem PolarityBuiltin where
   restrictRecordAnnotatedAsTensor = restrictPolarityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
-  auxiliaryConstraints =
-    Just
-      AuxiliaryConstraints
-        { isAuxiliaryConstraint = const True,
-          solveAuxiliaryInstanceConstraint = solvePolarityConstraint,
-          generateDefaultAuxiliaryConstraint = return False,
-          addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (PolarityRelation . FunctionPolarity)
-        }
+  auxiliaryConstraints = Just polarityAuxiliaryConstraints
+
+polarityAuxiliaryConstraints :: AuxiliaryConstraints PolarityBuiltin
+polarityAuxiliaryConstraints =
+  AuxiliaryConstraints
+    { isAuxiliaryConstraint = const True,
+      solveAuxiliaryInstanceConstraint = solvePolarityConstraint,
+      generateDefaultAuxiliaryConstraint = return False,
+      addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (PolarityRelation . FunctionPolarity)
+    }
 
 pattern PolarityExpr :: Provenance -> Polarity -> Expr PolarityBuiltin
 pattern PolarityExpr p pol = Builtin p (Polarity pol)

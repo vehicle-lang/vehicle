@@ -295,9 +295,6 @@ evalBoolTensorToProp (TensorOp1Args _ value) = do
     Just (StandardBuiltinConstructor (BoolTensorLiteral t), []) -> do
       let op = if anyTensor not t then PropFalse else PropTrue
       Evaluated $ mkExpr accessBuiltinC (DecidabilityBuiltinFunction op, [])
-    -- Otherwise it is a coercion of a non-literal Boolean (e.g. a variable or
-    -- a record field) to a proposition, which is kept and compiled by the
-    -- backends.
     _ -> Unevaluable [value]
 
 evalBoolVectorToProp ::

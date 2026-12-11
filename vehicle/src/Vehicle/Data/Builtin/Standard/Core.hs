@@ -4,8 +4,6 @@ module Vehicle.Data.Builtin.Standard.Core
   ( module Syntax,
     Builtin (..),
     builtinCast,
-    accessFromNatToIndex,
-    accessFromNatToRat,
     accessFromVectorToList,
     isTensorType,
     builtinDerivedFunction,
@@ -342,16 +340,6 @@ instance BuiltinHasIterate Builtin where
 
 builtinCast :: BuiltinCast -> DSLExpr Builtin
 builtinCast = builtin . BuiltinCast
-
-accessFromNatToIndex ::
-  (HasBuiltinConstructor expr thunk) =>
-  Accessor (expr Builtin) (FromNatToIndexArgs (thunk Builtin))
-accessFromNatToIndex = accessArgs (castAccessor (FromNat FromNatToRat))
-
-accessFromNatToRat ::
-  (HasBuiltinConstructor expr thunk) =>
-  Accessor (expr Builtin) (FromNatToSimpleArgs (thunk Builtin))
-accessFromNatToRat = accessArgs (castAccessor (FromNat FromNatToIndex))
 
 accessFromVectorToList ::
   (HasBuiltinConstructor expr thunk) =>
