@@ -1,0 +1,5 @@
+{
+  "name": "Marabou",
+  "run": "vehicle compile queries -s indexBeforeDataset.vcl -f MarabouQueries -p label:7 -d d:dataset-nat-4.idx",
+  "needs": ["indexBeforeDataset.vcl", "dataset-nat-4.idx"]
+}

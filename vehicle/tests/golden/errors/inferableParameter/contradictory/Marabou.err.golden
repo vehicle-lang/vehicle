@@ -1,0 +1,2 @@
+Error in file 'contradictory.vcl' at Line 9, Columns 1-3: Found contradictory values for inferable parameter 'n'. Inferred the value '4' from dataset 'd1' but inferred the value '5' from dataset 'd2'.
+Fix: make sure the provided resources are consistent with each other.

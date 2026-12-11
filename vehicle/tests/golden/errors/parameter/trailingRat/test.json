@@ -1,0 +1,5 @@
+{
+  "name": "Marabou",
+  "run": "vehicle compile queries -s trailingRat.vcl -f MarabouQueries -p r:1.5abc",
+  "needs": ["trailingRat.vcl"]
+}

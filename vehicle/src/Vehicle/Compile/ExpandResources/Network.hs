@@ -5,16 +5,15 @@ where
 
 import Control.Monad.Except (MonadError (..))
 import Data.Map qualified as Map
+import Data.Text (Text)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core
-import Vehicle.Compile.Normalise.Force
-import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource.Extract (getNetworkType)
+import Vehicle.Compile.Resource (DimsSummary (..), SizeSummary (..))
+import Vehicle.Compile.Resource.Extract (getNetworkType, summariseDims)
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue
-import Vehicle.Data.Code.Interface
-import Vehicle.Data.Variable.Bound.Context.Name (MonadNameContext, runFreshNameBoundContextT)
+import Vehicle.Data.Variable.Bound.Context.Name (runFreshNameBoundContextT)
 import Vehicle.Verify.Core (NetworkContextInfo (..))
 
 --------------------------------------------------------------------------------
@@ -35,40 +34,35 @@ checkNetwork decl networkType filePath = do
 -- throwing an error if any of them are not known.
 tensorDimensions ::
   forall m.
-  (MonadExpandResources m, MonadNameContext m) =>
+  (MonadExpandResources m) =>
   DeclProvenance ->
   Type Builtin ->
   InputOrOutput ->
   UnforcedDims Builtin ->
   m [Int]
-tensorDimensions decl networkType io = goDims
+tensorDimensions decl networkType io dims = do
+  -- Any parameters whose values are known have already been substituted into
+  -- the context, and so are reduced away when summarising the dimensions.
+  summary <- summariseDims dims
+  case summary of
+    KnownDims sizes -> traverse knownSize sizes
+    OpaqueDims text params -> variableSizeError text params
   where
     gluedType :: GluedType Builtin
     gluedType =
       -- This is a hack...
       Glued networkType (Unforced emptyBoundEnv networkType)
 
-    goDims :: UnforcedDims Builtin -> m [Int]
-    goDims dims = do
-      forcedDims <- forceThunk dims
-      case toDimensionsValue forcedDims of
-        VDimsNil -> return []
-        VDimsCons d ds -> (:) <$> goDim d <*> goDims ds
-        _ -> throwError [NetworkTypeHasVariableSizeTensor decl gluedType dims io]
+    knownSize :: SizeSummary -> m Int
+    knownSize = \case
+      KnownSize n -> return n
+      OpaqueSize text params -> variableSizeError text params
 
-    goDim :: UnforcedDims Builtin -> m Int
-    goDim dim = do
-      forcedDim <- forceThunk dim
-      case forcedDim of
-        INatLiteral n -> return n
-        VFreeVar varIdent _ -> do
-          implicitParameters <- getInferableParameterContext
-          case Map.lookup varIdent implicitParameters of
-            Just (_, _, Nothing) -> throwError [NetworkTypeHasImplicitSizeTensor decl gluedType varIdent io]
-            Just (_, _, Just (_, _, d)) -> return d
-            Nothing -> do
-              explicitParameters <- getExplicitParameterContext
-              case Map.lookup varIdent explicitParameters of
-                Nothing -> throwError [NetworkTypeHasVariableSizeTensor decl gluedType dim io]
-                Just value -> goDim value
-        _ -> throwError [NetworkTypeHasVariableSizeTensor decl gluedType dim io]
+    variableSizeError :: Text -> [Name] -> m a
+    variableSizeError text params = do
+      -- If the size depends on an inferable parameter then its value has not
+      -- been inferred from any of the resources read so far.
+      inferableParams <- getInferableParameterContext
+      case filter ((`elem` params) . nameOf) (Map.keys inferableParams) of
+        inferableIdent : _ -> throwError [NetworkTypeHasImplicitSizeTensor decl gluedType inferableIdent io]
+        [] -> throwError [NetworkTypeHasVariableSizeTensor decl gluedType text io]

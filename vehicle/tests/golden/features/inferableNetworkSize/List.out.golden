@@ -1,0 +1,121 @@
+{
+  "unknownResources": [],
+  "types": [],
+  "tag": "SpecificationSummary",
+  "properties": [],
+  "parameters": [
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "Inferred"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          4,
+          1,
+          4,
+          2
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "n",
+      "inferable": true
+    }
+  ],
+  "networks": [
+    {
+      "typeText": "Tensor Real [n] -> Tensor Real [n]",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          10,
+          1,
+          10,
+          2
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 4
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 4
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "name": "f"
+    }
+  ],
+  "datasets": [
+    {
+      "typeText": "Vector Nat n",
+      "tag": "DatasetSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          7,
+          1,
+          7,
+          2
+        ]
+      },
+      "name": "d",
+      "datasetType": {
+        "tag": "DatasetVectorType",
+        "contents": [
+          {
+            "tag": "DatasetElementType",
+            "contents": {
+              "tag": "DatasetNatType"
+            }
+          },
+          {
+            "tag": "KnownSize",
+            "contents": 4
+          }
+        ]
+      }
+    }
+  ]
+}

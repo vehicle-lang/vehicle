@@ -1,0 +1,5 @@
+{
+  "name": "Marabou",
+  "run": "vehicle compile queries -s networkBeforeDataset.vcl -f MarabouQueries -d d:dataset-nat-4.idx -n f:fake.onnx",
+  "needs": ["networkBeforeDataset.vcl", "dataset-nat-4.idx", "fake.onnx"]
+}

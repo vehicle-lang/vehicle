@@ -1,0 +1,5 @@
+{
+  "name": "Marabou",
+  "run": "vehicle compile queries -s contradictory.vcl -f MarabouQueries -d d1:dataset-nat-4.idx -d d2:dataset-nat-5.idx",
+  "needs": ["contradictory.vcl", "dataset-nat-4.idx", "dataset-nat-5.idx"]
+}

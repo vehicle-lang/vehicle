@@ -1,0 +1,3 @@
+Error in file 'indexBeforeDataset.vcl' at Line 7, Columns 1-6: Mismatch in the type of parameter 'label'.
+Expected something of type 'Index 4' but was provided the value '7'.
+Fix: either change the size of the index or ensure the value provided is in the range '0...3' (inclusive).

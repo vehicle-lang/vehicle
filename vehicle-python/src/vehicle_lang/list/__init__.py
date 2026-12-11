@@ -1,9 +1,11 @@
 import json
+from abc import ABCMeta
 from dataclasses import dataclass
 from itertools import product
 from pathlib import Path
-from typing import Any, List, Mapping, Optional
+from typing import Any, List, Mapping, Optional, Tuple
 
+from typing_extensions import override
 from vehicle_lang.verify import PropertyAddress
 
 from .. import session
@@ -40,8 +42,64 @@ from .._ast.common import (
     TensorRepresentation,
     UniModal,
 )
-from ..error import VehicleInternalError
+from ..error import VehicleInternalError, VehicleUserError
 from ..typing import DeclarationName
+
+################################################################################
+# Resource statuses
+
+
+@dataclass(frozen=True, init=False)
+class ResourceStatus(metaclass=ABCMeta):
+    """The status of the value of a network, dataset or parameter."""
+
+    def __init__(self) -> None:
+        raise TypeError("Cannot instantiate abstract class ResourceStatus")
+
+    @property
+    def errors(self) -> Tuple[VehicleUserError, ...]:
+        """The problems with the value provided for the resource, if any."""
+        return ()
+
+
+@dataclass(frozen=True)
+class NotProvided(ResourceStatus):
+    """
+    No value was provided for the resource (or, for an inferable parameter, its
+    value could not be inferred).
+    """
+
+
+@dataclass(frozen=True)
+class Provided(ResourceStatus):
+    """
+    The value provided for the resource is valid. Note that the contents of
+    network files are not currently checked against their types.
+    """
+
+
+@dataclass(frozen=True)
+class Inferred(ResourceStatus):
+    """
+    The value of the inferable parameter was inferred from the values of other
+    resources.
+    """
+
+
+@dataclass(frozen=True)
+class Invalid(ResourceStatus):
+    """The value provided for the resource is invalid."""
+
+    problems: Tuple[VehicleUserError, ...]
+
+    @property
+    @override
+    def errors(self) -> Tuple[VehicleUserError, ...]:
+        return self.problems
+
+
+################################################################################
+# Summaries
 
 
 @dataclass(frozen=True)
@@ -57,6 +115,7 @@ class NetworkSummary:
     name: str
     typeText: str
     networkType: NetworkType[DimsSummary]
+    status: ResourceStatus
 
 
 @dataclass(frozen=True)
@@ -65,6 +124,7 @@ class DatasetSummary:
     name: str
     typeText: str
     datasetType: DatasetType
+    status: ResourceStatus
 
 
 @dataclass(frozen=True)
@@ -74,6 +134,7 @@ class ParameterSummary:
     typeText: str
     parameterType: ParameterType
     inferable: bool
+    status: ResourceStatus
 
 
 @dataclass(frozen=True)
@@ -100,12 +161,22 @@ class PropertySummary:
 
 
 @dataclass(frozen=True)
+class UnknownResourceSummary:
+    """A provided resource that does not correspond to any declaration."""
+
+    # One of "Network", "Dataset" or "Parameter".
+    resourceType: str
+    name: str
+
+
+@dataclass(frozen=True)
 class SpecificationSummary:
     types: List[TypeSummary]
     networks: List[NetworkSummary]
     datasets: List[DatasetSummary]
     parameters: List[ParameterSummary]
     properties: List[PropertySummary]
+    unknownResources: List[UnknownResourceSummary]
 
 
 def list_entities(
@@ -120,6 +191,12 @@ def list_entities(
     Not all resources need to be provided. Those that are provided are used to
     determine anything that depends on them, e.g. the dimensions of a property
     of type `Vector Bool n`, where `n` is inferred from the size of a dataset.
+
+    Providing an invalid value for a resource does not raise an error. Instead,
+    the problems with it are reported in the `status` of that resource, and it
+    is otherwise treated as if its value were not provided. Any provided
+    resources that do not correspond to a declaration in the specification are
+    reported in `unknownResources`.
 
     :param specification: The path to the Vehicle specification file to list entities for.
     :param networks: A map from the network names in the specification to files containing the networks.
@@ -153,7 +230,14 @@ __all__ = [
     "DatasetSummary",
     "ParameterSummary",
     "PropertySummary",
+    "UnknownResourceSummary",
     "list_entities",
+    # Resource statuses
+    "ResourceStatus",
+    "NotProvided",
+    "Provided",
+    "Inferred",
+    "Invalid",
     # Sizes
     "SizeSummary",
     "KnownSize",

@@ -1,0 +1,4 @@
+Error in file 'networkBeforeDataset.vcl' at Line 7, Columns 1-2: The type of @network 'f':
+  Tensor Real [n] -> Tensor Real [n]
+is not supported as the size of the input tensor depends on the inferable parameter 'n' whose value has not been inferred.
+Fix: either provide a dataset whose dimensions determine the value of 'n' and that is declared before 'f', or make 'n' an explicit parameter.
