@@ -32,8 +32,8 @@ jobs:
   # The full matrix and the integration tests run in the merge queue.
   ################################################################################
 
-  build-vehicle:
-    uses: ./.github/workflows/build-vehicle.yml
+  build-vehicle-compiler:
+    uses: ./.github/workflows/build-vehicle-compiler.yml
     with:
       quick: ${{ github.event_name == 'pull_request' }}
 
@@ -86,7 +86,7 @@ jobs:
     name: All checks passed
     if: always()
     needs:
-      - build-vehicle
+      - build-vehicle-compiler
       - build-vehicle-python
       - test-integration-isabelle
       - test-integration-rocq
@@ -95,17 +95,23 @@ jobs:
       - test-integration-citation-cff
       - test-integration-ormolu
     runs-on: ubuntu-latest
+    env:
+      # These jobs only run in the merge queue and on release tags, so they are
+      # expected to be skipped on pull requests (and nowhere else). The lines
+      # are folded into a single comma-separated list.
+      SKIPPED_ON_PULL_REQUESTS: >-
+        test-integration-isabelle,
+        test-integration-rocq,
+        test-integration-agda
     steps:
       - name: ✅ Check that every job passed
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
           jobs: ${{ toJSON(needs) }}
-          # These jobs only run in the merge queue and on release tags, so they
-          # are expected to be skipped on pull requests (and nowhere else).
           allowed-skips: >-
             ${{
               github.event_name == 'pull_request'
-              && 'test-integration-isabelle, test-integration-rocq, test-integration-agda'
+              && env.SKIPPED_ON_PULL_REQUESTS
               || '[]'
             }}
 
@@ -118,7 +124,7 @@ jobs:
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     needs:
-      - build-vehicle
+      - build-vehicle-compiler
       - build-vehicle-python
       - test-integration-bumpver
       - test-integration-ormolu
@@ -149,7 +155,7 @@ jobs:
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     needs:
-      - build-vehicle
+      - build-vehicle-compiler
       - build-vehicle-python
       - test-integration-isabelle
       - test-integration-rocq

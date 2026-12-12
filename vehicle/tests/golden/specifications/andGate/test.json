@@ -11,25 +11,11 @@
     "produces": ["Agda.agda"]
   },
   {
-    "name": "AgdaVerify",
-    "run": "vehicle compile itp -s spec.vcl -t Agda -o Agda.agda -c Marabou.queries && agda -v0 -WnoUnsupportedIndexedMatch -i . -l vehicle-0.1.0 Agda.agda",
-    "needs": ["spec.vcl", "fake.onnx", "Marabou.queries/.vcl-cache-index", "Marabou.queries/andGateCorrect.vcl-result"],
-    "external": ["agda"],
-    "ignore": {"files": ["Agda.agda", "Agda.agdai"]}
-  },
-  {
     "name": "Rocq",
     "run": "vehicle compile itp -s spec.vcl -t Rocq -o Rocq.v",
     "needs": ["spec.vcl"],
     "produces": ["Rocq.v"],
     "ignore": {"lines": ".*vehicle_validate.*"}
-  },
-  {
-    "name": "RocqVerify",
-    "run": "vehicle compile itp -s spec.vcl -t Rocq -o Rocq.v -c Marabou.queries && rocq compile -w none -vok Rocq.v",
-    "needs": ["spec.vcl", "fake.onnx", "Marabou.queries/.vcl-cache-index", "Marabou.queries/andGateCorrect.vcl-result"],
-    "external": ["rocq"],
-    "ignore": {"files": ["Rocq.v", ".Rocq.aux", "Rocq.glob", "Rocq.vok"]}
   },
   {
     "name": "Isabelle",
@@ -40,23 +26,6 @@
     "produces": [
       "isabelle/Isabelle.thy"
     ]
-  },
-  {
-    "name": "IsabelleVerify",
-    "run": "vehicle compile itp -s spec.vcl -t Isabelle -o isabelle/Isabelle.thy && isabelle build -d vehicle-isabelle/ -d isabelle/ IsabelleTest > /dev/null 2>&1 && echo $? || echo 1",
-    "enabled": true,
-    "external": ["isabelle"],
-    "needs": [
-      "spec.vcl",
-      "isabelle/ROOT",
-      "../../../../../vehicle-isabelle/ROOT",
-      "../../../../../vehicle-isabelle/Vehicle.thy"
-    ],
-    "ignore": {
-      "files": [
-        "isabelle/Isabelle.thy"
-      ]
-    }
   },
   {
     "name": "Marabou",
@@ -82,5 +51,29 @@
     "run": "vehicle compile loss --lossMode Search -s spec.vcl -l DL2Loss -o Search.vcl",
     "needs": ["spec.vcl"],
     "produces": ["Search.vcl"]
+  },
+  {
+    "name": "AgdaCache",
+    "run": "vehicle compile itp -s spec.vcl -t Agda -o AgdaCache.agda -c Marabou.queries",
+    "needs": ["spec.vcl", "Marabou.queries/.vcl-cache-index"],
+    "produces": ["AgdaCache.agda"],
+    "ignore": {"lines": ".*cache = .*"}
+  },
+  {
+    "name": "RocqCache",
+    "run": "vehicle compile itp -s spec.vcl -t Rocq -o RocqCache.v -c Marabou.queries",
+    "needs": ["spec.vcl", "Marabou.queries/.vcl-cache-index"],
+    "produces": ["RocqCache.v"],
+    "ignore": {"lines": ".*vehicle_validate.*"}
+  },
+  {
+    "name": "ValidateVerified",
+    "run": "vehicle validate --cache=Marabou.queries",
+    "needs": ["spec.vcl", "fake.onnx", "Marabou.queries/.vcl-cache-index", "Marabou.queries/andGateCorrect.vcl-result"]
+  },
+  {
+    "name": "ValidateUnverified",
+    "run": "vehicle validate --cache=Unverified.queries",
+    "needs": ["spec.vcl", "fake.onnx", "Unverified.queries/.vcl-cache-index", "Unverified.queries/andGateCorrect.vcl-result"]
   }
 ]

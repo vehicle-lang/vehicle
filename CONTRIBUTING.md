@@ -85,7 +85,7 @@ The directories you are most likely to need are:
 
 #### Dependencies
 
-To build the Vehicle compiler you need the Haskell compiler, [GHC], and the Haskell package manager, [Cabal]. CI currently tests the compiler with GHC versions from 9.4.8 up to 9.14.1. The exact versions are listed in [build-vehicle.yml].
+To build the Vehicle compiler you need the Haskell compiler, [GHC], and the Haskell package manager, [Cabal]. CI currently tests the compiler with GHC versions from 9.4.8 up to 9.14.1. The exact versions are listed in [build-vehicle-compiler.yml].
 
 We recommend that you install [our preferred version of GHC](#the-preferred-version-of-ghc).
 
@@ -299,16 +299,13 @@ Compiler
       VNNLib:         OK (2.71s)
       Marabou:        OK (2.32s)
       Agda:           OK (2.52s)
-      AgdaVerify:     SKIP (externals not on allowlist: [agda])
       Rocq:           OK (2.61s)
-      RocqVerify:     SKIP (externals not on allowlist: [rocq])
       Isabelle:       OK (2.80s)
-      IsabelleVerify: SKIP (externals not on allowlist: [isabelle])
       Imandra:        OK (2.42s)
       DL2Loss:        OK (1.25s)
       Search:         OK (0.89s)
 
-All 13 tests passed (3.21s)
+All 10 tests passed (3.21s)
 Test suite golden-tests: PASS
 ```
 
@@ -320,10 +317,9 @@ Test suite golden-tests: RUNNING...
 Compiler
   specifications
     windController
-      Agda:       OK (0.23s)
-      AgdaVerify: SKIP (externals not on allowlist: [agda])
+      Agda: OK (0.23s)
 
-All 2 tests passed (0.23s)
+All 1 tests passed (0.23s)
 Test suite golden-tests: PASS
 ```
 
@@ -375,13 +371,6 @@ The tests live in `vehicle/tests/golden/`, sorted into the categories `errors`, 
     "run": "vehicle compile itp -s spec.vcl -t Rocq -o Rocq.v",
     "needs": ["spec.vcl"],
     "produces": ["Rocq.v"]
-  },
-  {
-    "name": "RocqVerify",
-    "run": "vehicle compile itp -s spec.vcl -t Rocq -o Rocq.v && rocq compile -w none -vok Rocq.v",
-    "needs": ["spec.vcl"],
-    "external": ["rocq"],
-    "ignore": {"files": ["Rocq.v", ".Rocq.aux", "Rocq.glob", "Rocq.vok"]}
   }
 ]
 ```
@@ -406,6 +395,54 @@ A test case can also have the following optional fields:
 The standard output of the command is compared with `<name>.out.golden`, if that file exists. Each file listed in `produces` is compared with the file of the same name with `.golden` appended.
 
 Test cases that list an `external` program are skipped by default. To run them, add `--test-option="--allowlist-externals=<external>"` to the test command, where `<external>` is the name of the program, _e.g._, `rocq`.
+
+##### Checking the theorem prover golden files
+
+The golden tests check that the files generated for the interactive theorem provers (Agda, Rocq and Isabelle) match their golden files. A test folder can also contain an `itp-tests.json` file, which describes checks that the theorem provers accept those golden files. These checks do not need Vehicle, only the theorem prover and its Vehicle library (`vehicle-agda`, `vehicle-rocq` or `vehicle-isabelle`). For example, `vehicle/tests/golden/specifications/windController/itp-tests.json` contains:
+
+```json
+[
+  {"prover": "agda"},
+  {"prover": "rocq"},
+  {"prover": "isabelle"}
+]
+```
+
+Each check has a `prover` field (`agda`, `rocq` or `isabelle`), and passes if that prover accepts the golden file generated for it, _i.e._, `Agda.agda.golden`, `Rocq.v.golden` or `isabelle/Isabelle.thy.golden`. The command run for each prover is in `scripts/check-itp-goldens`. A check can also have the following optional fields:
+
+- `file`: The file to check, if not the default one for the prover. It is copied from the golden file of the same name with `.golden` appended.
+- `session`: For Isabelle, the session to build, defined in `isabelle/ROOT` in the test folder. Defaults to `IsabelleTest`.
+- `name`: A name for the check, shown in the output.
+- `expect`: `failure` if the prover should reject the file rather than accept it.
+- `expect-output`: Text that the output of the prover must contain.
+- `cache`: For files generated with a verification cache, whose proofs run `vehicle validate`. See below.
+- `enabled`: Whether the check is enabled.
+
+The Agda and Rocq libraries check the proofs in files generated with a verification cache by running `vehicle validate --cache=<folder>`, which passes if its output contains `Status: verified`. To test this without Vehicle, such checks run the theorem prover with a mock `vehicle`, `scripts/mock-vehicle/vehicle`, which prints a given output. Its outputs are the golden outputs of tests that run the real `vehicle validate`, so the two cannot drift apart. For example, `vehicle/tests/golden/specifications/andGate/itp-tests.json` contains:
+
+```json
+{
+  "prover": "agda",
+  "name": "unverified cache",
+  "file": "AgdaCache.agda",
+  "cache": {
+    "folder": "Marabou.queries",
+    "validate-output": "ValidateUnverified.out"
+  },
+  "expect": "failure",
+  "expect-output": "Status: unverified"
+}
+```
+
+Here `AgdaCache.agda.golden` and `ValidateUnverified.out.golden` are the golden files of the `AgdaCache` and `ValidateUnverified` tests in the `test.json` of the same folder. The check creates the cache folder containing the output, points the path of the cache in the copied file at it, and puts the mock first on the `PATH`. Agda only runs executables listed in `$AGDA_DIR/executables`, so for Agda the absolute path of the mock must be listed there.
+
+To run the checks for a theorem prover, run the following command from the root of the repository:
+
+```sh
+scripts/check-itp-goldens rocq
+```
+
+Add `-p <pattern>` to only run the checks for the test folders whose path contains `<pattern>`, _e.g._, `-p windController`.
 
 To display only the change in size for a file type in every test, add `--test-option="--sizeOnly=<extension>"` to the test command.
 
@@ -460,6 +497,7 @@ CI runs on GitHub Actions and is configured in `.github/workflows/ci.yml`:
 
 - On pull requests, CI builds and tests the compiler and the Python bindings on Linux, using the primary GHC version only.
 - In the merge queue and on release tags, CI runs the full matrix (Linux, macOS and Windows, and every supported GHC version), plus the Agda, Rocq and Isabelle integration tests.
+- The integration tests do not need Vehicle. They type-check the theorem prover golden files (see [Checking the theorem prover golden files](#checking-the-theorem-prover-golden-files)).
 
 So a pull request that passes CI can still fail in the merge queue, _e.g._, on Windows or on an older GHC version.
 
@@ -803,7 +841,7 @@ The procedure to create a new release is:
 [vehicle-lang/vehicle]: https://github.com/vehicle-lang/vehicle
 [GHC]: https://www.haskell.org/ghc/
 [Cabal]: https://www.haskell.org/cabal/
-[build-vehicle.yml]: .github/workflows/build-vehicle.yml
+[build-vehicle-compiler.yml]: .github/workflows/build-vehicle-compiler.yml
 [GHCup]: https://www.haskell.org/ghcup/
 [pipx]: https://pypa.github.io/pipx/
 [the Tasty testing framework]: https://hackage.haskell.org/package/tasty

@@ -14,8 +14,9 @@ let validate_command cache_path =
   Printf.sprintf "vehicle validate --cache=%s" (Filename.quote cache_path)
 
 let check_successful output =
-  (* Match Agda's substring check on "verified" *)
-  let target = "verified" in
+  (* Match Agda's substring check on "Status: verified". Checking for just
+     "verified" would also accept "Status: unverified". *)
+  let target = "Status: verified" in
   let lt = String.length target in
   let lo = String.length output in
   if lo < lt then false
