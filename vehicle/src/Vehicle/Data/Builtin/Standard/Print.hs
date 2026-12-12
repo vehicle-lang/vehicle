@@ -7,7 +7,7 @@ import Data.Text qualified as Text
 import Vehicle.Data.AST.Expr.Scoped (Expr (..), normAppList, pattern App)
 import Vehicle.Data.Builtin.Interface.Print
 import Vehicle.Data.Builtin.Standard.Core
-import Vehicle.Data.Code.Interface (pattern IBoolType, pattern ICons, pattern IDimNil, pattern IListType, pattern INatLiteral, pattern INatType, pattern IRatType, pattern ITensorType, pattern IVectorType)
+import Vehicle.Data.Code.Interface (pattern ICons, pattern IDimNil, pattern IListType, pattern INatLiteral, pattern INatType, pattern IRatType, pattern ITensorType, pattern IVectorType)
 import Vehicle.Libraries.Stdlib (hasQuantifierIdent)
 import Vehicle.Prelude
 
@@ -119,8 +119,9 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
     quantifiableTypes =
       vsep
         ( [ "1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')",
-            "2. Index n",
-            "3. a record whose fields all have one of these types"
+            "2. Bool",
+            "3. Index n",
+            "4. a record whose fields all have one of these types"
           ] ::
             [Doc a]
         )
@@ -135,11 +136,6 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
             <+> var
             <+> "can only take a bounded number of values, change its type to 'Index k',"
             <+> "whose values are 0, 1, ..., k - 1."
-      ITensorType IBoolType IDimNil ->
-        Just $
-          "write the property separately for the cases where"
-            <+> var
-            <+> "is 'True' and where it is 'False'."
       IVectorType (ITensorType IRatType IDimNil) n ->
         Just $
           "change its type to"

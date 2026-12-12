@@ -1,8 +1,9 @@
--- | The type-class operations defined in the stdlib, which certain overloaded
--- surface-syntax operators are desugared into rather than into builtins
--- (e.g. `x > y` is desugared into `gtTC x y`, where `gtTC` is an operation of
--- the `HasComparison` type class). These are the stdlib counterparts of the
--- builtin `TypeClassOp`s.
+-- | The type-class operations defined in the stdlib. Most are those which
+-- certain overloaded surface-syntax operators are desugared into rather than
+-- into builtins (e.g. `x > y` is desugared into `gtTC x y`, where `gtTC` is an
+-- operation of the `HasComparison` type class), while the rest are only used
+-- by definitions in the stdlib.
+-- These are the stdlib counterparts of the builtin `TypeClassOp`s.
 --
 -- This module is the single source of truth for the names of those operations.
 -- It is used both when desugaring the surface-syntax operators, and when
@@ -33,10 +34,12 @@ data StdlibTypeClassOp
   | ForeachTC
   | MapTC
   | FoldTC
+  | ToIndexTC
+  | FromIndexTC
   deriving stock (Eq, Show)
 
 -- | Displays the surface-syntax operator that the type-class operation is
--- desugared from.
+-- desugared from, or its name if it has no surface syntax.
 instance Pretty StdlibTypeClassOp where
   pretty = \case
     QuantifierTC q -> pretty q
@@ -49,6 +52,8 @@ instance Pretty StdlibTypeClassOp where
     ForeachTC -> "foreach"
     MapTC -> "map"
     FoldTC -> "fold"
+    ToIndexTC -> "toIndex"
+    FromIndexTC -> "fromIndex"
     ComparisonTC op -> pretty op
 
 -- | All the stdlib type-class operations.
@@ -58,6 +63,7 @@ stdlibTypeClassOps =
     <> [AddTC, SubTC, MulTC, DivTC, NegTC]
     <> fmap ComparisonTC comparisonOps
     <> [AtTC, ForeachTC, MapTC, FoldTC]
+    <> [ToIndexTC, FromIndexTC]
 
 -- | The name of the type-class operation in the stdlib.
 stdlibTypeClassOpName :: StdlibTypeClassOp -> Text
@@ -79,6 +85,8 @@ stdlibTypeClassOpName = \case
   ForeachTC -> "foreachTC"
   MapTC -> "mapTC"
   FoldTC -> "foldTC"
+  ToIndexTC -> "toIndex"
+  FromIndexTC -> "fromIndex"
 
 -- | Finds the stdlib type-class operation with the provided name, if any.
 lookupStdlibTypeClassOp :: Text -> Maybe StdlibTypeClassOp

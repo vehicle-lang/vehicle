@@ -156,6 +156,7 @@ compileBoolExpr value = do
     VBoolVectorAt {} -> unblockAndRec forcedValue
     VBoolFoldList {} -> unblockAndRec forcedValue
     VBoolParameter {} -> unblockAndRec forcedValue
+    VBoolBoundVar {} -> developerError "Quantifiers over finite types should have been unfolded during normalisation"
   where
     unblockAndRec e = compileBoolExpr =<< Unblocking.unblockBoolExpr unblockingActions (Forced e)
 

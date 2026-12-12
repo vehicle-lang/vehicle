@@ -1,5 +1,6 @@
 module Vehicle.Compile.Erase.Instances
   ( eraseInstancesAndCasts,
+    eraseStdlibInstanceOps,
   )
 where
 
@@ -39,10 +40,9 @@ eraseInstancesAndCasts (Main decls) =
       decl : ds -> do
         decl1 <- lift $ traverse (traverseBuiltinsM removeBuiltinInstances) decl
         decl2 <- lift $ traverse (traverseBuiltinsM removeCasts) decl1
-        decl3 <- traverse (traverseFreeVarsM (\_b r -> r) removeExternalInstances) decl2
-        decl4 <- traverse removeInstanceProjections decl3
-        ds' <- addDeclToContext decl4 $ resolveDecls ds
-        return (decl4 : ds')
+        decl3 <- traverse eraseStdlibInstanceOps decl2
+        ds' <- addDeclToContext decl3 $ resolveDecls ds
+        return (decl3 : ds')
 
     removeBuiltinInstances :: BuiltinUpdate m builtin builtin
     removeBuiltinInstances p b args
@@ -64,7 +64,19 @@ eraseInstancesAndCasts (Main decls) =
       Just f -> f args
       Nothing -> return $ normAppList (Builtin p b) args
 
-    removeExternalInstances :: FreeVarUpdate (FreeContextT builtin m) builtin
+-- | Replaces every application of an operation of a standard library
+-- type-class to a solved instance argument with the
+-- corresponding method of the instance, and then reduces any projections out of
+-- instances. The instances must be in the free context.
+eraseStdlibInstanceOps ::
+  forall builtin m.
+  (MonadLogger m, MonadFreeContext builtin m, Show builtin) =>
+  Expr builtin ->
+  m (Expr builtin)
+eraseStdlibInstanceOps expr =
+  traverseFreeVarsM (\_b r -> r) removeExternalInstances expr >>= removeInstanceProjections
+  where
+    removeExternalInstances :: FreeVarUpdate m builtin
     removeExternalInstances recGo p ident args
       | Set.member ident stdlibInstanceOps = do
           args' <- traverseArgs recGo args
@@ -83,6 +95,10 @@ eraseInstancesAndCasts (Main decls) =
               -- cannot infer the type of.
               let finalValue = substArgs newSolution remainingArgs
               return finalValue
+            -- The instance is a variable (e.g. in the definition of a derived
+            -- builtin that is generic over the instance, such as `forallFinite`),
+            -- and so the application cannot be reduced until it is unfolded.
+            BoundVar {} -> return $ normAppList (FreeVar p ident) args'
             _ -> developerError "Malformed standard instance argument"
       | otherwise = do
           args' <- traverseArgs recGo args

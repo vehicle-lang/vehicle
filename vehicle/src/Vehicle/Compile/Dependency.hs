@@ -31,6 +31,7 @@ import Data.Tree qualified as Tree
 import GHC.Arr ((!))
 import Vehicle.Compile.Prelude
 import Vehicle.Data.Builtin.Standard
+import Vehicle.Libraries.Stdlib (stdlibDependenciesOfBuiltin)
 
 --------------------------------------------------------------------------------
 -- Adjacency graph
@@ -110,15 +111,7 @@ declDependencies d = execWriter (traverse_ go d)
       Universe {} -> return ()
       Meta {} -> return ()
       Hole {} -> return ()
-      Builtin _ b -> case b of
-        DerivedFunction f -> do
-          tell [identifierOf f]
-        -- A quantifier over a record is later split into quantifiers over its
-        -- fields, which may introduce quantifiers over indices (of either
-        -- kind, as the quantifier may be negated in the meantime).
-        BuiltinFunction QuantifyRecord {} -> do
-          tell [identifierOf (QuantifyIndex Forall), identifierOf (QuantifyIndex Exists)]
-        _ -> return ()
+      Builtin _ b -> tell (Set.fromList (stdlibDependenciesOfBuiltin b))
       FreeVar _ v -> do
         tell [v]
         return ()
@@ -126,7 +119,7 @@ declDependencies d = execWriter (traverse_ go d)
       Pi _ binder res -> do traverse_ go binder; go res
       Lam _ binder body -> do traverse_ go binder; go body
       Let _ bound binder body -> do go bound; traverse_ go binder; go body
-      Record _ _ fields -> traverse_ (go . snd) fields
+      Record _ recordType fields -> do go recordType; traverse_ (go . snd) fields
       RecordProj _ recordType record _ -> do go recordType; go record
 
 --------------------------------------------------------------------------------

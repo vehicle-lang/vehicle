@@ -28,7 +28,8 @@ import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Maybe (fromMaybe, mapMaybe)
-import Data.Set qualified as Set (member, unions)
+import Data.Set (Set)
+import Data.Set qualified as Set (fromList, member, unions)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Vehicle.Compile.Prelude
@@ -59,20 +60,24 @@ monomorphise ::
   Prog builtin ->
   DeclarationFilter builtin ->
   m (Prog builtin)
-monomorphise prog = monomorphiseKeepingOpaque prog (const False)
+monomorphise prog = monomorphiseKeepingOpaque prog (const []) (const False)
 
 -- | Monomorphises the program, except for the opaque declarations which are
 -- never specialised, and are kept unchanged if they are used or are roots.
+-- Opaque declarations may also be used by builtins, as given by the provided
+-- function.
 monomorphiseKeepingOpaque ::
   forall m builtin.
   (MonadLogger m, Hashable builtin, PrintableBuiltin builtin) =>
   Prog builtin ->
+  (builtin -> [Identifier]) ->
   DeclarationFilter builtin ->
   DeclarationFilter builtin ->
   m (Prog builtin)
-monomorphiseKeepingOpaque prog opaqueDecls rootDecls =
+monomorphiseKeepingOpaque prog builtinReferences opaqueDecls rootDecls =
   logCompilerSection2 MinDetail "monomorphisation" $ do
-    (prog2, substitutions) <- evalStateT (runWriterT (monomorphiseProg opaqueDecls rootDecls prog)) mempty
+    let initialState = CollectState mempty mempty
+    (prog2, substitutions) <- evalStateT (runReaderT (runWriterT (monomorphiseProg opaqueDecls rootDecls prog)) builtinReferences) initialState
     result <- runReaderT (replacePreviousApplications prog2) substitutions
     logCompilerPassOutput $ prettyExternal result
     return result
@@ -89,9 +94,18 @@ type CandidateApplications builtin = Map Identifier (NonEmpty [Arg builtin])
 -- | Solution identifier for a candidate monomorphisation application
 type SubsitutionSolutions builtin = Map Identifier (Type builtin, HashMap [Arg builtin] Identifier)
 
+-- | The state of the backward pass.
+data CollectState builtin = CollectState
+  { -- | The applications of the declarations found so far.
+    candidateApplications :: CandidateApplications builtin,
+    -- | The declarations referred to by the builtins found so far.
+    builtinReferenced :: Set Identifier
+  }
+
 type MonadCollect builtin m =
   ( MonadLogger m,
-    MonadState (CandidateApplications builtin) m,
+    MonadState (CollectState builtin) m,
+    MonadReader (builtin -> [Identifier]) m,
     MonadWriter (SubsitutionSolutions builtin) m,
     Hashable builtin,
     PrintableBuiltin builtin
@@ -117,8 +131,10 @@ monomorphiseDecls ::
 monomorphiseDecls opaqueDecls rootDecls decl
   | opaqueDecls decl = do
       let ident = identifierOf decl
-      isUsed <- gets (Map.member ident)
-      modify (Map.delete ident)
+      isApplied <- gets (Map.member ident . candidateApplications)
+      isReferencedByBuiltin <- gets (Set.member ident . builtinReferenced)
+      let isUsed = isApplied || isReferencedByBuiltin
+      modifyApplications (Map.delete ident)
       if isUsed || rootDecls decl
         then do
           collectReferences decl
@@ -140,11 +156,11 @@ monomorphiseDecl ::
 monomorphiseDecl rootDecls decl =
   logCompilerSection2 MaxDetail "monomorphising based on previous applications" $ do
     let ident = identifierOf decl
-    maybeApplications <- gets (Map.lookup ident)
+    maybeApplications <- gets (Map.lookup ident . candidateApplications)
     result <- case maybeApplications of
       Nothing -> handleUnusedDecl rootDecls decl
       Just apps -> handleUsedDecl apps decl
-    modify (Map.delete ident)
+    modifyApplications (Map.delete ident)
     return result
 
 handleUsedDecl ::
@@ -266,7 +282,14 @@ collectReferences :: forall builtin m. (MonadCollect builtin m) => Decl builtin 
 collectReferences decl =
   logCompilerSection2 MaxDetail ("collecting internal applications for" <+> quotePretty (identifierOf decl)) $ do
     traverse_ (traverseFreeVarsM (const id) collectReference) decl
+    traverse_ (traverseBuiltinsM collectBuiltinReferences) decl
   where
+    collectBuiltinReferences :: BuiltinUpdate m builtin builtin
+    collectBuiltinReferences p b args = do
+      references <- asks ($ b)
+      modify (\st -> st {builtinReferenced = builtinReferenced st <> Set.fromList references})
+      return $ normAppList (Builtin p b) args
+
     collectReference :: FreeVarUpdate m builtin
     collectReference recGo p ident args = do
       args' <- traverse (traverse recGo) args
@@ -284,7 +307,13 @@ collectReferences decl =
                 <> line
                 <> "arguments:" <+> prettyVerbose args
             )
-      modify (Map.insertWith (<>) ident (args NonEmpty.:| []))
+      modifyApplications (Map.insertWith (<>) ident (args NonEmpty.:| []))
+
+modifyApplications ::
+  (MonadState (CollectState builtin) m) =>
+  (CandidateApplications builtin -> CandidateApplications builtin) ->
+  m ()
+modifyApplications f = modify (\st -> st {candidateApplications = f (candidateApplications st)})
 
 --------------------------------------------------------------------------------
 -- Forward pass - insert the monorphised identifiers

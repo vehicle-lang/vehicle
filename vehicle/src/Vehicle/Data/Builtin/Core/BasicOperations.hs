@@ -101,6 +101,13 @@ chainable :: ComparisonOp -> ComparisonOp -> Bool
 chainable e1 e2 = (e1 == e2 || e1 == flipStrictness e2) && e1 /= Ne
 
 --------------------------------------------------------------------------------
+-- Negation
+
+-- | Whether or not something (e.g. a Boolean atom, or the result of a query
+-- set) is negated.
+type IsNegated = Bool
+
+--------------------------------------------------------------------------------
 -- Quantifiers
 
 data Quantifier

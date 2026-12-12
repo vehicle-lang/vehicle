@@ -467,8 +467,6 @@ elabExpr expr = case expr of
   B.ForeachTensor tk -> builtinFunction V.ForeachTensor tk []
   B.MapList tk -> builtinFunction V.MapList tk []
   B.FoldList tk -> builtinFunction V.FoldList tk []
-  B.QuantifyForAllIndex tk -> derivedFunction (V.QuantifyIndex V.Forall) tk []
-  B.QuantifyExistsIndex tk -> derivedFunction (V.QuantifyIndex V.Exists) tk []
   B.QuantifyForallRealTensor tk -> elabQuantifyRatTensor V.Forall tk []
   B.QuantifyExistsRealTensor tk -> elabQuantifyRatTensor V.Exists tk []
   B.QuantifyForallTensorLike tk -> builtinFunction (V.QuantifyRecord V.Forall) tk []

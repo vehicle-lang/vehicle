@@ -308,7 +308,7 @@ traverseFreeVarsM underBinder processFreeVar = go
         binder' <- traverse go binder
         body' <- underBinder binder' (go body)
         return $ Let p bound' binder' body'
-      Record p i fs -> Record p i <$> traverseRecordFields go fs
+      Record p t fs -> Record p <$> go t <*> traverseRecordFields go fs
       RecordProj p t r field -> RecordProj p <$> go t <*> go r <*> pure field
 
 freeVarsIn :: Expr builtin -> Set Identifier
@@ -467,7 +467,7 @@ instance Substitutable (Expr builtin) (Expr builtin) where
     Pi p binder res -> Pi p <$> traverse subst binder <*> underDBBinder (subst res)
     Let p e1 binder e2 -> Let p <$> subst e1 <*> traverse subst binder <*> underDBBinder (subst e2)
     Lam p binder e -> Lam p <$> traverse subst binder <*> underDBBinder (subst e)
-    Record p i fs -> Record p i <$> traverseRecordFields subst fs
+    Record p t fs -> Record p <$> subst t <*> traverseRecordFields subst fs
     RecordProj p t r field -> RecordProj p <$> subst t <*> subst r <*> pure field
 
 shiftDBIndex :: Ix -> Lv -> Ix

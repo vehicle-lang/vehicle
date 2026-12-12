@@ -1,2 +1,2 @@
 g : Bool -> Bool
-g forallIndex = forallIndex
+g forallInList = forallInList

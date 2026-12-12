@@ -33,7 +33,7 @@ data TensorTypeClassField
   | FieldCompareNat ComparisonOp
   | FieldCompareIndex ComparisonOp
   | FieldCompareRatTensor ComparisonOp
-  | FieldQuantifyIndex Quantifier
+  | FieldQuantifyFinite Quantifier
   | FieldQuantifyInList Quantifier
   | FieldForeachTensor
   | FieldAtTensor
@@ -83,7 +83,7 @@ data DecidabilityBuiltinFunction
   | PropNaryProductAt
   | PropNaryProductForeach
   | -- Taken from DerivedFunctions
-    PropQuantifyIndex Quantifier
+    PropQuantifyFinite Quantifier
   | PropQuantifyInList Quantifier
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (Hashable)
@@ -238,7 +238,7 @@ instance Pretty DecidabilityBuiltinFunction where
     PropCompareNat op -> pretty (CompareNat op) <> symbol
     PropCompareIndex op -> pretty (CompareIndex op) <> symbol
     PropCompareRatTensor op -> pretty (CompareRatTensor op) <> symbol
-    PropQuantifyIndex q -> pretty (QuantifyIndex q) <> symbol
+    PropQuantifyFinite q -> pretty (QuantifyFinite q) <> symbol
     PropQuantifyInList q -> pretty (QuantifyInList q) <> symbol
     PropNaryProduct -> pretty VectorType <> symbol
     PropNaryProductForeach -> pretty ForeachVector <> symbol

@@ -49,12 +49,6 @@ outputRepresentation = fmap (first (const ())) . networkOutputType . networkType
 
 type QueryText = Text
 
--- | Tracks whether or not the result of the query set should be negated.
--- Not that at first glance this might seem like it can be lifted to whether
--- or not the property is negated, but recall a property can have multiple
--- query sets. e.g. prop = (forall x . P x) and (exists x . Q y).
-type QuerySetNegationStatus = Bool
-
 --------------------------------------------------------------------------------
 -- Property addresses
 

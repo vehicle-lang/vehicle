@@ -21,7 +21,7 @@ import GHC.Real (denominator, numerator)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
 import Prettyprinter.Render.Text (renderStrict)
 import System.FilePath (takeBaseName)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -773,9 +773,8 @@ compileTermDef localeAssms n binderCount t e = do
 idxBasedOp :: (MonadIsabelleCompile m) => [LocaleDef] -> Provenance -> Code -> [Arg DecidabilityBuiltin] -> m Code
 idxBasedOp localeAssms p op args = case args of
   [(ExplicitArg _ (Lam _ binder _body))] -> case (typeOf binder) of
-    (App (Builtin _p (StandardBuiltinType IndexType)) [maxIdx]) -> do
-      idxArg <- (compileExpr False localeAssms (argExpr maxIdx))
-      annotateApp localeAssms [RequireImport VehicleTensor] (op <+> idxArg <> " ") args
+    (App (Builtin _p (StandardBuiltinType IndexType)) [maxIdx]) ->
+      idxSizedOp localeAssms op (argExpr maxIdx) args
     _ -> unsupported
   _ -> unsupported
   where
@@ -784,6 +783,12 @@ idxBasedOp localeAssms p op args = case args of
         [ UnimplementedFeature p $
             "Compiling" <+> squotes (unAnnotate op) <+> "to Isabelle when its argument is not an explicit lambda over an `Index` type"
         ]
+
+-- | An operation over indices that is passed the number of indices.
+idxSizedOp :: (MonadIsabelleCompile m) => [LocaleDef] -> Code -> Expr DecidabilityBuiltin -> [Arg DecidabilityBuiltin] -> m Code
+idxSizedOp localeAssms op size args = do
+  idxArg <- compileExpr False localeAssms size
+  annotateApp localeAssms [RequireImport VehicleTensor] (op <+> idxArg <> " ") args
 
 compileBuiltin :: (MonadIsabelleCompile m) => Bool -> [LocaleDef] -> Provenance -> DecidabilityBuiltin -> [Arg DecidabilityBuiltin] -> m Code
 compileBuiltin isOutType localeAssms p b args = case b of
@@ -889,9 +894,17 @@ compileBuiltin isOutType localeAssms p b args = case b of
     -- Booleans are already propositions.
     BoolTensorToProp -> annotateNotation localeAssms [] maxPrecedence "$0" Nothing args
     BoolVectorToProp -> monoError
-    PropQuantifyIndex q -> case q of
-      Forall -> idxBasedOp localeAssms p "forallIndex" args
-      Exists -> idxBasedOp localeAssms p "existsIndex" args
+    PropQuantifyFinite q -> do
+      let finiteArgs = getFiniteQuantifierArgs args
+      case indexQuantifierSize finiteArgs of
+        Just size -> do
+          let op = case q of
+                Forall -> "forallIndex"
+                Exists -> "existsIndex"
+          idxSizedOp localeAssms op size [finiteQuantifierPredicate finiteArgs]
+        Nothing -> do
+          let (binder, body) = finiteQuantifierBinderAndBody finiteArgs
+          compileTypeLevelQuantifier localeAssms q [binder] body
     PropQuantifyInList q -> case q of
       Forall -> annotateApp localeAssms [RequireImport VehicleUtils] "forallInList" args
       Exists -> annotateApp localeAssms [RequireImport VehicleUtils] "existsInList" args
@@ -906,8 +919,8 @@ compileBuiltin isOutType localeAssms p b args = case b of
 
     unsupportedArgsError = throwError [UnimplementedFeature p (unsupportedQuantifierArgsFeature b "Isabelle")]
 
-    -- Quantifiers over both tensors and records are compiled to quantifiers
-    -- over the type of their binder.
+    -- Quantifiers over tensors, records and finite types are compiled to
+    -- quantifiers over the type of their binder.
     compileQuantifier q = case reverse args of
       (ExplicitArg _ (Lam _ binder body)) : _ -> compileTypeLevelQuantifier localeAssms q [binder] body
       _ -> unsupportedArgsError
@@ -930,9 +943,14 @@ compileApp isOutType localeAssms fun args = case fun of
 
 compileDerivedFunction :: (MonadIsabelleCompile m) => [LocaleDef] -> Provenance -> DerivedFunction -> [Arg DecidabilityBuiltin] -> m Code
 compileDerivedFunction localeAssms p fn args = case fn of
-  QuantifyIndex q -> case q of
-    Exists -> annotateApp localeAssms [RequireImport VehicleUtils] "existsIndex" args
-    Forall -> annotateApp localeAssms [RequireImport VehicleUtils] "forallIndex" args
+  QuantifyFinite q -> do
+    let finiteArgs = getFiniteQuantifierArgs args
+    let predicate = [finiteQuantifierPredicate finiteArgs]
+    case indexQuantifierSize finiteArgs of
+      Just {} -> case q of
+        Exists -> annotateApp localeAssms [RequireImport VehicleUtils] "existsIndex" predicate
+        Forall -> annotateApp localeAssms [RequireImport VehicleUtils] "forallIndex" predicate
+      Nothing -> unsupported
   QuantifyInList {} -> unsupported
   TypeAnn -> annotateNotation localeAssms [] minPrecedence "$1 :: $0" Nothing args
   where

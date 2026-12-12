@@ -2,10 +2,10 @@
 
 @tensor
 record Flags where
-  { a : Bool
-  , b : Bool
+  { a : Tensor Bool [2]
+  , b : Tensor Bool [2]
   }
 
 @property
 p : Bool
-p = forall (q : Flags) . q.a or not q.a
+p = forall (q : Flags) . q.a ! 0 or not q.b ! 1

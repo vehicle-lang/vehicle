@@ -1,5 +1,6 @@
 Error in file 'quantifiedVectorNat.vcl' at Line 3, Columns 13-23: Cannot quantify over 'x' because it has type 'Vector Nat 2'.
 You may only quantify over variables of the following types:
   1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')
-  2. Index n
-  3. a record whose fields all have one of these types
+  2. Bool
+  3. Index n
+  4. a record whose fields all have one of these types

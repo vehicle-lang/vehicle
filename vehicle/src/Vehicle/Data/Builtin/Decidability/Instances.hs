@@ -137,5 +137,5 @@ comparisonCandidates op =
 
 quantifierCandidates :: Quantifier -> [TempCandidate]
 quantifierCandidates q =
-  tensorTypeClassCandidate (FieldQuantifyIndex q) (builtinDerivedFunction $ QuantifyIndex q) (PropQuantifyIndex q)
+  tensorTypeClassCandidate (FieldQuantifyFinite q) (builtinDerivedFunction $ QuantifyFinite q) (PropQuantifyFinite q)
     <> tensorTypeClassCandidate (FieldQuantifyInList q) (builtinDerivedFunction $ QuantifyInList q) (PropQuantifyInList q)

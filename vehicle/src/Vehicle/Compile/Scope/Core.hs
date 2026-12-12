@@ -53,6 +53,12 @@ class (PrintableBuiltin builtin, Ord builtin) => ScopableBuiltin builtin where
     [DerivableRecordOperation] ->
     m [Decl builtin]
 
+  -- | The builtin, if any, that references to the given declaration are
+  -- scoped as, e.g. the stdlib declarations that define derived builtins.
+  builtinForDeclaration ::
+    Identifier ->
+    Maybe builtin
+
 --------------------------------------------------------------------------------
 -- Scope checking over declarations
 

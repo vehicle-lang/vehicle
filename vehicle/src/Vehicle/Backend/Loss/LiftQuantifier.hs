@@ -84,6 +84,7 @@ compileHardBooleanTree value = do
     VReduceOrTensor {} -> unblock
     VBoolTensorAt {} -> unblock
     VBoolParameter {} -> unblock
+    VBoolBoundVar {} -> unblock
   where
     unblock :: m (Property LiftedData)
     unblock = do
@@ -113,6 +114,9 @@ liftQuantifiers (value, liftedBinders) = logEntryAndExit value $ do
       tensorQuantifier <- eraseRecordQuantifier mempty args
       liftQuantifiers (tensorQuantifier, liftedBinders)
     VCompareIndex _ -> do
+      newExpr <- updateVarLevels liftedBinders value
+      return $ NonTrivial $ DisjunctAll [([], newExpr)]
+    VBoolBoundVar {} -> do
       newExpr <- updateVarLevels liftedBinders value
       return $ NonTrivial $ DisjunctAll [([], newExpr)]
     VCompareNat _ -> do

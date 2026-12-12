@@ -4,6 +4,8 @@ module Vehicle.Data.Builtin.Standard.Type () where
 
 import Data.Foldable (traverse_)
 import Data.Foldable qualified as Foldable
+import Data.Map (Map)
+import Data.Map qualified as Map
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Scope.Core
@@ -44,6 +46,14 @@ instance DesugarableBuiltin Builtin where
 
 instance ScopableBuiltin Builtin where
   generateAuxiliaryRecordDefinitions = generateBuiltinAuxiliaryRecordDefinitions
+  builtinForDeclaration ident = Map.lookup ident derivedFunctionsByIdentifier
+
+-- | References to the stdlib declarations that define the derived builtins
+-- are scoped as the builtins themselves, so that later passes (e.g. the ITP
+-- backends) can recognise them.
+derivedFunctionsByIdentifier :: Map Identifier Builtin
+derivedFunctionsByIdentifier =
+  Map.fromList [(identifierOf f, DerivedFunction f) | f <- enumerate]
 
 --------------------------------------------------------------------------------
 -- Typing

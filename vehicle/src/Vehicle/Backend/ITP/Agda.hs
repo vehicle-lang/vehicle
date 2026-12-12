@@ -21,7 +21,7 @@ import GHC.Real (denominator, numerator)
 import GHC.Stack (HasCallStack)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
 import System.FilePath (takeBaseName)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.CapitaliseTypeNames (capitaliseTypeNames)
 import Vehicle.Compile.Error
@@ -434,7 +434,12 @@ compileExpr expr = do
       OnlyType -> do
         cInput <- compileBinder binder
         cOutput <- addNameToContext binder $ compileExpr result
-        return $ cInput <+> "→" <+> cOutput
+        -- The arrow is right associative, so an input that is itself a
+        -- function type (or other loosely binding expression) needs brackets.
+        let cInput'
+              | getPrecedence cInput <= minPrecedence = parens cInput
+              | otherwise = cInput
+        return $ annotate (mempty, minPrecedence) (cInput' <+> "→" <+> cOutput)
       _ -> do
         let (binders, body) = foldPiBinders binder result
         compileTypeLevelQuantifier Forall (binder :| binders) body
@@ -540,13 +545,21 @@ compileApp fun args = case fun of
 
 compileDerivedFunction ::
   (MonadAgdaCompile m) =>
+  Provenance ->
   DerivedFunction ->
   [Arg DecidabilityBuiltin] ->
   m Code
-compileDerivedFunction fn args = case fn of
-  QuantifyIndex q -> case q of
-    Exists -> annotateApp [VehicleUtils] Nothing "existsIndex" args
-    Forall -> annotateApp [VehicleUtils] Nothing "forallIndex" args
+compileDerivedFunction p fn args = case fn of
+  QuantifyFinite q -> do
+    let finiteArgs = getFiniteQuantifierArgs args
+    let predicate = [finiteQuantifierPredicate finiteArgs]
+    case indexQuantifierSize finiteArgs of
+      Just {} -> case q of
+        Exists -> annotateApp [VehicleUtils] Nothing "existsIndex" predicate
+        Forall -> annotateApp [VehicleUtils] Nothing "forallIndex" predicate
+      -- Decidable quantification over other finite types would require
+      -- support in the Agda library.
+      Nothing -> throwError [UnimplementedFeature p (unsupportedBuiltinFeature fn "Agda")]
   QuantifyInList q -> case q of
     Exists -> annotateApp [DataList] (Just listQualifier) "any" args
     Forall -> annotateApp [DataList] (Just listQualifier) "all" args
@@ -560,8 +573,8 @@ compileBuiltin p b args = case b of
   StandardBuiltinType t -> compileBuiltinType t args
   StandardBuiltinConstructor c -> compileBuiltinConstructor c args
   StandardBuiltinFunction f -> compileBuiltinFunction p f args
-  StandardBuiltinDerivedFunction f -> compileDerivedFunction f args
-  DecidabilityBuiltinFunction f -> compileDecidabilityBuiltinFunction p f args
+  StandardBuiltinDerivedFunction f -> compileDerivedFunction p f args
+  DecidabilityBuiltinFunction f -> compileDecidabilityBuiltinFunction f args
   DecidabilityBuiltinTypeClass {} -> monoError b
   DecidabilityBuiltinTypeClassOp {} -> monoError b
 
@@ -657,11 +670,10 @@ compileBuiltinFunction p f args = case f of
 
 compileDecidabilityBuiltinFunction ::
   (MonadAgdaCompile m) =>
-  Provenance ->
   DecidabilityBuiltinFunction ->
   [Arg DecidabilityBuiltin] ->
   m Code
-compileDecidabilityBuiltinFunction p f args = case f of
+compileDecidabilityBuiltinFunction f args = case f of
   PropType -> return $ compileType 0
   -- Booleans are coerced to propositions via `T`.
   BoolTensorToProp -> annotateApp [DataBool] (Just boolQualifier) "T" args
@@ -675,7 +687,9 @@ compileDecidabilityBuiltinFunction p f args = case f of
   PropCompareIndex op -> compileIndexPropComparison op args
   PropCompareNat op -> compilePropComparison NatPropComparison op args
   PropCompareRatTensor op -> compilePropComparison RatTensorPropComparison op args
-  PropQuantifyIndex q -> compileQuantifierFunction p q args
+  PropQuantifyFinite q -> do
+    let (binder, body) = finiteQuantifierBinderAndBody (getFiniteQuantifierArgs args)
+    compileTypeLevelQuantifier q [binder] body
   PropQuantifyInList q -> case q of
     Forall -> annotateApp [DataListAll] (Just listQualifier) "All" args
     Exists -> annotateApp [DataListAny] (Just listQualifier) "Any" args

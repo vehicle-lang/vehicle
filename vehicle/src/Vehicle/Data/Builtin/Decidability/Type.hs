@@ -68,7 +68,7 @@ typeDecidabilityBuiltin = \case
 typeOfDerivedFunction :: DerivedFunction -> DSLExpr DecidabilityBuiltin
 typeOfDerivedFunction = \case
   TypeAnn -> forAllExpl "t" type0 $ \t -> t ~> t
-  QuantifyIndex {} -> forAllDim Relevant $ \d -> (tIndex d ~> tBool) ~> tBool
+  QuantifyFinite {} -> forAllTypes $ \t -> (t ~> tBool) ~> tBool
   QuantifyInList {} -> forAllTypes $ \t -> (t ~> tBool) ~> tList t ~> tBool
 
 typeDecidableTypeClass :: DecidabilityBuiltinTypeClass -> DSLExpr DecidabilityBuiltin
@@ -124,7 +124,7 @@ typeDecidableTypeClassOp = \case
                       ~> tTensor tRat (append tDims pointwiseDims reducedDims)
                       ~> tensor tBool pointwiseDims
               FieldQuantifyInList {} -> typeOfQuantifyInList tensorSol
-              FieldQuantifyIndex {} -> typeOfQuantifyIndex tensorSol
+              FieldQuantifyFinite {} -> typeOfQuantifyFinite tensorSol
 
 absTensorType :: DSLExpr DecidabilityBuiltin
 absTensorType = type0 ~> tDims .~> type0
@@ -151,7 +151,7 @@ typeDecidableFunction = \case
         tTensor tRat (append tDims pointwiseDims reducedDims)
           ~> tTensor tRat (append tDims pointwiseDims reducedDims)
           ~> tProp
-  PropQuantifyIndex _q -> typeOfQuantifyIndex propTensor
+  PropQuantifyFinite _q -> typeOfQuantifyFinite propTensor
   PropQuantifyInList _q -> typeOfQuantifyInList propTensor
   PropNaryProduct -> developerError "PropNaryProduct not supported"
   PropNaryProductAt -> developerError "PropNaryProduct not supported"
@@ -172,8 +172,8 @@ typeOfCastBoolTensor t = forAllDims $ \dims -> tBoolTensor dims ~> t .@@ [dims]
 typeOfCastVector :: DSLExpr DecidabilityBuiltin -> DSLExpr DecidabilityBuiltin -> DSLExpr DecidabilityBuiltin
 typeOfCastVector tElem tRes = forAllDim Irrelevant $ \d -> tVector tElem d ~> tRes .@@ [d]
 
-typeOfQuantifyIndex :: DSLExpr DecidabilityBuiltin -> DSLExpr DecidabilityBuiltin
-typeOfQuantifyIndex t = forAllDim Relevant $ \d -> (tIndex d ~> t @@ [tBool] .@@ [dimNil]) ~> t @@ [tBool] .@@ [dimNil]
+typeOfQuantifyFinite :: DSLExpr DecidabilityBuiltin -> DSLExpr DecidabilityBuiltin
+typeOfQuantifyFinite t = forAllTypes $ \tElem -> (tElem ~> t @@ [tBool] .@@ [dimNil]) ~> t @@ [tBool] .@@ [dimNil]
 
 typeOfQuantifyInList :: DSLExpr DecidabilityBuiltin -> DSLExpr DecidabilityBuiltin
 typeOfQuantifyInList t = forAllTypes $ \tElem -> (tElem ~> t @@ [tBool] .@@ [dimNil]) ~> tList tElem ~> t @@ [tBool] .@@ [dimNil]
@@ -299,7 +299,14 @@ convertToDecidabilityBuiltins p b args = return $
       normAppList (Builtin p b') args
     DerivedFunction f -> case f of
       TypeAnn -> sameDerivedFunction f
-      QuantifyIndex q -> insertTypeArgumentAndConvertTo (TensorTypeClassFieldTC $ FieldQuantifyIndex q)
+      QuantifyFinite q -> case args of
+        -- The size of the finite type and its `IsFinite` instance are not
+        -- needed to determine decidability, nor by the ITP backends which
+        -- quantify over the type directly, so they are removed here. This
+        -- avoids having to type the `IsFinite` record in this system.
+        [tElem, _size, InstanceArg {}, predicate] ->
+          normAppList (Builtin p $ DecidabilityBuiltinTypeClassOp (TensorTypeClassFieldTC $ FieldQuantifyFinite q)) [implicit (Hole p "_"), finiteDomain tElem, predicate]
+        _ -> developerError $ "Malformed" <+> quotePretty (QuantifyFinite q) <+> "with" <+> pretty (length args) <+> "arguments"
       QuantifyInList q -> insertTypeArgumentAndConvertTo (TensorTypeClassFieldTC $ FieldQuantifyInList q)
     _ -> monomorphisationError b args
   where
@@ -310,6 +317,17 @@ convertToDecidabilityBuiltins p b args = return $
       [] -> developerError "unexpected quantifier args"
       -- We remove the extra unused _pDims in this pass as we don't need it in the decidability backend.
       _pDims : as -> normAppList (Builtin p (StandardBuiltinFunction $ QuantifyRatTensor q d)) as
+
+    -- The variable bound by a quantifier over a finite type ranges over the
+    -- values of that type, and so if the type is `Bool` (i.e. `Tensor Bool []`)
+    -- it must be the decidable `Bool` rather than `Prop`. Otherwise, e.g.
+    -- `exists (b : Bool) . b` would be translated to `exists (b : Prop) . b`.
+    -- Any use of the variable as a `Prop` (e.g. `b and (forall x . ...)`) is
+    -- then handled by the coercion from `Bool` to `Prop` (see `decidabilitySubtyping`).
+    finiteDomain tElem = flip fmap tElem $ \case
+      App (Builtin p' (DecidabilityBuiltinTypeClassOp TensorTypeTC)) tensorArgs ->
+        App (Builtin p' (StandardBuiltinType TensorType)) tensorArgs
+      t -> t
 
     -- Apply a cast
     castWith f original = normAppList (Builtin p $ DecidabilityBuiltinTypeClassOp f) [explicit original]

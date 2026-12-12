@@ -13,7 +13,7 @@ import Vehicle.Prelude.Prettyprinter
 
 data DerivedFunction
   = TypeAnn
-  | QuantifyIndex Quantifier
+  | QuantifyFinite Quantifier
   | QuantifyInList Quantifier
   deriving stock (Eq, Show, Ord, Generic)
   deriving anyclass (NFData, Hashable, Serialize)
@@ -22,7 +22,7 @@ data DerivedFunction
 instance Pretty DerivedFunction where
   pretty = \case
     TypeAnn -> "typeAnn"
-    QuantifyIndex q -> pretty q <> "Index"
+    QuantifyFinite q -> pretty q <> "Finite"
     QuantifyInList q -> pretty q <> "InList"
 
 instance HasIdentifier DerivedFunction where

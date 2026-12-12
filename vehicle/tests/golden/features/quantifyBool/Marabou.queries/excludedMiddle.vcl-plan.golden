@@ -1,0 +1,7 @@
+{
+  "tag": "PropertyVerificationPlan",
+  "propertyPlan": {
+    "tag": "Trivial",
+    "contents": true
+  }
+}

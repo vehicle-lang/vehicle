@@ -367,12 +367,15 @@ solveConstraints proxy = do
     tryToUnstick :: (TCM builtin m) => m Bool
     tryToUnstick =
       firstSuccess
-        [ -- First try to decide any coercions whose expected types are still unknown
-          logCompilerSection2 MaxDetail "trying to solve a coercion constraint using the join of its lower bounds" $
-            addNewConstraintUsingCoercionDefaults proxy,
-          -- Then try to use default instances
+        [ -- First try to use default instances. These are tried before the coercion
+          -- defaults as the expected type of a coercion is often blocked on the
+          -- solution to an instance (e.g. `?sol Bool []` where `?sol` is the solution
+          -- to `TensorTypeTC`), which unification alone could never solve.
           logCompilerSection2 MaxDetail "trying to generate a new constraint using instance defaults" $
             addNewInstanceConstraintUsingDefaults proxy,
+          -- Then try to decide any coercions whose expected types are still unknown
+          logCompilerSection2 MaxDetail "trying to solve a coercion constraint using the join of its lower bounds" $
+            addNewConstraintUsingCoercionDefaults proxy,
           -- Then if that fails try to use default auxiliary instances
           logCompilerSection2 MaxDetail "trying to generate a new constraint using auxiliary instance defaults" $
             case auxiliaryConstraints @builtin of
