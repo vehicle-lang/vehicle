@@ -117,7 +117,11 @@ gradientTypeCheck roots lossMode differentiableLogic prog = do
         _ -> False
 
   relevantGradProg <- eraseIrrelevantCode (isGradientType, isGradientArg) gradProg
-  monoDecProg <- monomorphise relevantGradProg (isRequestedDecl roots)
+  -- The loss backends generate new properties (e.g. the domain-extracted
+  -- properties of the search backend) that the user cannot have requested,
+  -- and so every property is kept.
+  let keepDecl d = isRequestedDecl roots d || isPropertyDecl d
+  monoDecProg <- monomorphise relevantGradProg keepDecl
   eraseInstancesAndCasts monoDecProg
 
 typeCheckWithSubsystem ::
