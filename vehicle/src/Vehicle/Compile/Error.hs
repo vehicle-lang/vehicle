@@ -167,6 +167,7 @@ data FrontendError
     TypeError (TypingError builtin)
   | -- Declaration filtering errors
     MissingRequestedDeclarations (NonEmpty Name)
+  | UnknownDifferentiableLogic Name [Name]
 
 deriving stock instance Show FrontendError
 
@@ -229,8 +230,7 @@ data BackendError
   | -- | The set of networks is all the networks applied in the query.
     UnboundedNetworkInputVariables DeclProvenance CompleteNamedBoundCtx (Set NetworkName) (NonEmpty UnboundedNetworkInput)
   | -- Loss backend errors
-    UnknownDifferentiableLogic Name [Name]
-  | UnreducableDifferentiableLogic DeclProvenance
+    UnreducableDifferentiableLogic DeclProvenance
   | UnsupportedLossOperation DeclProvenance (Maybe Provenance) (Doc Void)
   | UnsupportedIfLossOperation Provenance
   | UnorderableDifferentiableLogic DeclProvenance (Thunk Builtin) (Either BlockingReason (ForcedValue Builtin))

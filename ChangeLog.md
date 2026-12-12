@@ -81,6 +81,8 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
 
 * Fixed the implementation of plain records in the loss backend so that they now successfully compile.
 
+* Fixed a bug where compiling with a user-defined logic and `--declaration` reported that the logic did not exist unless it was one of the requested declarations.
+
 ### Solver backend
 
 * Networks with multiple inputs and/or outputs are now supported when compiling to VNNLIB queries. Such networks are declared by using a record as the input or output type, with a field for each input or output of the network, e.g.

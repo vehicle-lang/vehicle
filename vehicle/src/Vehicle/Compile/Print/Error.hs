@@ -635,20 +635,6 @@ backendErrorDetails = \case
             <> unboundedNetworkInputsNotes ctx networks unboundedInputs,
         fix = unboundedNetworkInputsFix ctx networks unboundedInputs
       }
-  UnknownDifferentiableLogic name possibleNames ->
-    VehicleUserError
-      { provenance = Nothing,
-        problem =
-          "Unable to find a differentiable logic named"
-            <+> quotePretty name,
-        fix =
-          Just $
-            "use one of the following available logics:"
-              <> lineIndent (starredList (fmap pretty possibleNames))
-              <> line
-              <> "or declare your own logic called" <+> quotePretty name
-              <> "."
-      }
   UnreducableDifferentiableLogic (ident, p) ->
     VehicleUserError
       { provenance = Just p,
@@ -753,6 +739,20 @@ frontendErrorDetails = \case
         fix =
           Just
             "check the spelling of the names and that the correct specification is being used."
+      }
+  UnknownDifferentiableLogic name possibleNames ->
+    VehicleUserError
+      { provenance = Nothing,
+        problem =
+          "Unable to find a differentiable logic named"
+            <+> quotePretty name,
+        fix =
+          Just $
+            "use one of the following available logics:"
+              <> lineIndent (starredList (fmap pretty possibleNames))
+              <> line
+              <> "or declare your own logic called" <+> quotePretty name
+              <> "."
       }
 
 parseErrorDetails :: ParseError -> VehicleError

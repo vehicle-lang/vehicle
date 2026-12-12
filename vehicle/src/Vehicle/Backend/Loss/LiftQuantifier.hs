@@ -7,7 +7,7 @@ where
 import Control.Monad (void)
 import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.RWS (MonadReader, ask)
-import Vehicle.Compile.EliminateRecords (eliminateRecordQuantifier)
+import Vehicle.Compile.Erase.Records (eraseRecordQuantifier)
 import Vehicle.Compile.Error
 import Vehicle.Compile.LiftIf (unfoldIf)
 import Vehicle.Compile.LowerNot (lowerNot, negateQuantifierBody)
@@ -72,7 +72,7 @@ compileHardBooleanTree value = do
           case leafDisjunction of
             NonTrivial disjuncts -> return $ NonTrivial $ Query $ QuerySet False disjuncts
             Trivial bool -> return $ Trivial bool
-    VQuantifyRecord args -> compileHardBooleanTree =<< eliminateRecordQuantifier mempty args
+    VQuantifyRecord args -> compileHardBooleanTree =<< eraseRecordQuantifier mempty args
     VBoolIf args -> compileHardBooleanTree =<< unfoldIf args
     VImplies args -> compileHardBooleanTree $ elimImplies args
     VCompareIndex _ -> unblock
@@ -110,7 +110,7 @@ liftQuantifiers (value, liftedBinders) = logEntryAndExit value $ do
       liftQuantifiers (result, liftedBinders)
     VQuantifyRatTensor (q, args) -> liftQuantifier q args liftedBinders
     VQuantifyRecord args -> do
-      tensorQuantifier <- eliminateRecordQuantifier mempty args
+      tensorQuantifier <- eraseRecordQuantifier mempty args
       liftQuantifiers (tensorQuantifier, liftedBinders)
     VCompareIndex _ -> do
       newExpr <- updateVarLevels liftedBinders value

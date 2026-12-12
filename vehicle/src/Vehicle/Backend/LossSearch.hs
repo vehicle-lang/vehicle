@@ -12,6 +12,7 @@ import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Vehicle.Backend.Loss.Domain (compileQuantifier)
 import Vehicle.Backend.Loss.LiftQuantifier (LiftedData, compileHardBooleanTree)
+import Vehicle.Compile.Erase.DerivedBuiltins (eraseDerivedBuiltinsInExpr)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.Quote (unnormalise)
@@ -19,7 +20,6 @@ import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendlyEmptyCtx)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
-import Vehicle.Data.Builtin.Interface.Print (PrintableBuiltin (..))
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Builtin.Standard.Normalise ()
 import Vehicle.Data.Code.BooleanExpr (DisjunctAll (..))
@@ -200,19 +200,7 @@ reconstructDecls p ident sort typ boolExpr domainExtractedExprs = case domainExt
     let domainExtractedDecl = DefFunction p newIdentDomainExtracted sort typ e
     let newNameBool = newNameDomainExtracted <> "_bool"
     let newIdentBool = changeName ident newNameBool
-    finalBoolExpr <- traverseBuiltinsM replaceDerivedApplication boolExpr
+    finalBoolExpr <- eraseDerivedBuiltinsInExpr boolExpr
     let boolDecl = DefFunction p newIdentBool sort typ finalBoolExpr
     (newDomainExtractedNames, boolDecls, domainExtractedDecls) <- reconstructDecls p ident sort typ boolExpr es
     return (newNameDomainExtracted : newDomainExtractedNames, boolDecl : boolDecls, domainExtractedDecl : domainExtractedDecls)
-
-replaceDerivedApplication ::
-  (MonadSearch m) =>
-  BuiltinUpdate m Builtin Builtin
-replaceDerivedApplication p b args = do
-  case isDerivedBuiltin b of
-    Nothing -> return $ normAppList (Builtin p b) args
-    Just ident -> do
-      decl <- getDeclEntry (Proxy @Builtin) ident
-      case decl of
-        DefFunction _ _ _ _ value -> return $ normAppList value args
-        _ -> developerError $ "found invalid derived builtin" <+> quotePretty ident

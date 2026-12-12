@@ -1,20 +1,21 @@
 {-# OPTIONS_GHC -Wno-orphans #-}
 
 module Vehicle.Backend.Loss.LogicCompilation
-  ( findAndLiftLogic,
-    isLogicDecl,
+  ( findLogicDeclaration,
+    findAndLiftLogic,
   )
 where
 
 import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.State (MonadState, StateT (..), modify)
+import Control.Monad.Writer.Strict (MonadTrans (..), execWriterT, tell)
 import Data.List (find)
 import Data.Map.Ordered.Strict (OMap, (|>))
 import Data.Map.Ordered.Strict qualified as OMap
 import Data.Maybe (fromMaybe)
 import Data.Proxy (Proxy (..))
 import Data.Set qualified as Set
-import Vehicle.Backend.Prelude (DifferentiableLogicID (..))
+import Vehicle.Backend.Prelude (DifferentiableLogicID (..), logicIdentifier)
 import Vehicle.Compile.Dependency (createAdjacencyGraph, topologicalSort)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Force
@@ -32,6 +33,23 @@ import Vehicle.Data.Variable.Free.Context
 
 --------------------------------------------------------------------------------
 -- Interface
+
+-- | Finds the declaration of the logic in the program, which must be done
+-- before the program is specialised, as the logic is one of its roots.
+findLogicDeclaration :: (MonadFrontend m) => DifferentiableLogicID -> Prog Builtin -> m Identifier
+findLogicDeclaration logicID prog = do
+  availableLogics <- execWriterT $ traverseProgDecls prog $ \d -> case d of
+    DefFunction _ i _ t _ -> do
+      whenM (isLogicDecl t) $ do
+        lift $ tell [i]
+      return $ Just d
+    _ -> return $ Just d
+  let ident = logicIdentifier logicID
+  if ident `elem` availableLogics
+    then return ident
+    else case logicID of
+      BuiltinLogic name -> developerError $ "No logic record found for builtin logic" <+> quotePretty name
+      CustomLogic name -> throwError [UnknownDifferentiableLogic name (fmap nameOf availableLogics)]
 
 -- | Locates the requested differentiable logic and lifts it, and all its
 -- dependencies, to the top of the program. The lifting is required because the
