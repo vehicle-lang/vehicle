@@ -18,13 +18,13 @@ Definition numberOfDogs : nat := 6%N.
 
 Definition Dog : Type := 'I_numberOfDogs.
 
-Definition greatDane : 'I_6%N := 1.
+Definition greatDane : 'I_numberOfDogs := 1.
 
-Definition germanShepherd : 'I_6%N := 2.
+Definition germanShepherd : 'I_numberOfDogs := 2.
 
-Definition chihuahua : 'I_6%N := 4.
+Definition chihuahua : 'I_numberOfDogs := 4.
 
-Definition pekinese : 'I_6%N := 5.
+Definition pekinese : 'I_numberOfDogs := 5.
 
 Definition smallDogs : seq Dog := chihuahua :: pekinese :: nil.
 
@@ -34,7 +34,7 @@ Definition Image : Type := 'nT[R]_[4, 4].
 
 Definition Score : Type := 'sT[R].
 
-Parameter score : Image -> 'nT[R]_[6].
+Parameter score : Image -> 'nT[R]_[numberOfDogs].
 
 Definition validPixel (p : 'sT[R]) : Prop := const_t (0 : R) <= p /\ p <= const_t (1 : R).
 

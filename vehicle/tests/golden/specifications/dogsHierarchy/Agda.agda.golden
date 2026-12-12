@@ -26,16 +26,16 @@ numberOfDogs = 6
 Dog : Set
 Dog = Fin numberOfDogs
 
-greatDane : Fin 6
+greatDane : Fin numberOfDogs
 greatDane = # 1
 
-germanShepherd : Fin 6
+germanShepherd : Fin numberOfDogs
 germanShepherd = # 2
 
-chihuahua : Fin 6
+chihuahua : Fin numberOfDogs
 chihuahua = # 4
 
-pekinese : Fin 6
+pekinese : Fin numberOfDogs
 pekinese = # 5
 
 smallDogs : List Dog
@@ -50,7 +50,7 @@ Image = Tensor ℚ (4 ∷ (4 ∷ []))
 Score : Set
 Score = Tensor ℚ []
 
-postulate score : Image → Tensor ℚ (6 ∷ [])
+postulate score : Image → Tensor ℚ (numberOfDogs ∷ [])
 
 ValidPixel : Tensor ℚ [] → Set
 ValidPixel p = (natScalar 0) ≤ p × p ≤ (natScalar 1)

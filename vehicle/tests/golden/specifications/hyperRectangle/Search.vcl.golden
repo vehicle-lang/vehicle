@@ -1,6 +1,9 @@
 DL2Loss : DifferentiableTensorLogic;
 DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \dims -> \x -> const 1.0 dims / x, pointwiseConjunction = \dims -> \x -> \y -> x + y, pointwiseDisjunction = \dims -> \x -> \y -> x * y, pointwiseLessThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseLessEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseGreaterThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseGreaterEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseEqual = \dims -> \x -> \y -> max (x - y) (y - x), pointwiseNotEqual = \dims -> \x -> \y -> const 1.0 dims / max (x - y) (y - x), reduceConjunction = \dims -> \xs -> reduceAdd xs, reduceDisjunction = \dims -> \xs -> reduceMul xs} 
 
+inputSize : Nat;
+inputSize = 30
+
 pos : Index;
 pos = 0
 
@@ -24,7 +27,7 @@ inputTranspose = foreach i. foreach j. inputs ! j ! i
 
 @property;
 property_0 : Tensor Real;
-property_0 = search [30] (foreach i. minList (inputTranspose ! i)) (foreach i. maxList (inputTranspose ! i)) (\x -> DL2Loss.reduceDisjunction [2] (foreach i. DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseGreaterThan [] (classifier x ! pos) (classifier x ! i)) (not i != pos) DL2Loss.trueElement)))
+property_0 = search [inputSize] (foreach i. minList (inputTranspose ! i)) (foreach i. maxList (inputTranspose ! i)) (\x -> DL2Loss.reduceDisjunction [2] (foreach i. DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseGreaterThan [] (classifier x ! pos) (classifier x ! i)) (not i != pos) DL2Loss.trueElement)))
 
 @property;
 property_0_bool : Tensor Bool;

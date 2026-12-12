@@ -78,7 +78,7 @@
             [
               0,
               {
-                "userVariableType": "Tensor Real [30]",
+                "userVariableType": "Tensor Real [inputSize]",
                 "userVariableRep": {
                   "tag": "PlainTensor",
                   "contents": [

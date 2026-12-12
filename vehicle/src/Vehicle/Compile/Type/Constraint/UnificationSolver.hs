@@ -517,9 +517,24 @@ renameThunk ::
   PartialRenaming ->
   ThunkWithMetas builtin ->
   RenameT m (Expr builtin)
-renameThunk mode renaming thunk = do
-  (value, _) <- lift $ forceThunkWithMetas (codCtx renaming) thunk
-  renameValue mode renaming value
+renameThunk mode renaming thunk = case thunk of
+  -- Applications of free variables are kept as they are rather than unfolded,
+  -- so that the solution refers to the declaration (e.g. `inputSize`) rather
+  -- than its definition. Declarations are closed so this doesn't affect scoping.
+  --
+  -- This only works for thunks that haven't yet been forced, as forcing a free
+  -- variable unfolds its definition. The more principled fix would be glued
+  -- evaluation, where forcing a free variable produces a value that remembers
+  -- the unfolded application alongside its definition. Unification would then
+  -- compare the unfolded definitions, but solutions (and quoting in general)
+  -- would use the application.
+  Unforced env expr
+    | (FreeVar p ident, args) <- toHead expr -> do
+        args' <- traverse (traverse (renameThunk mode renaming . Unforced env)) args
+        return $ normAppList (FreeVar p ident) args'
+  _ -> do
+    (value, _) <- lift $ forceThunkWithMetas (codCtx renaming) thunk
+    renameValue mode renaming value
 
 renameValue ::
   forall builtin m.

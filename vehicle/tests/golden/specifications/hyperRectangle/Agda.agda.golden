@@ -22,7 +22,7 @@ inputSize : ℕ
 inputSize = 30
 
 InputVector : Set
-InputVector = Tensor ℚ (30 ∷ [])
+InputVector = Tensor ℚ (inputSize ∷ [])
 
 OutputVector : Set
 OutputVector = Tensor ℚ (2 ∷ [])
@@ -43,7 +43,7 @@ Advises x i = ∀ j → FinBase.toℕ j ≢ FinBase.toℕ i → (classifier x ! 
 
 postulate n : ℕ
 
-postulate inputs : Tensor ℚ (n ∷ (30 ∷ []))
+postulate inputs : Tensor ℚ (n ∷ (inputSize ∷ []))
 
 minList : Tensor ℚ (n ∷ []) → Tensor ℚ []
 minList v = reduceMin v
@@ -51,7 +51,7 @@ minList v = reduceMin v
 maxList : Tensor ℚ (n ∷ []) → Tensor ℚ []
 maxList v = reduceMax v
 
-inputTranspose : Tensor ℚ (30 ∷ (n ∷ []))
+inputTranspose : Tensor ℚ (inputSize ∷ (n ∷ []))
 inputTranspose = foreach (λ i → foreach (λ j → (inputs ! j) ! i))
 
 vectorMin : InputVector
