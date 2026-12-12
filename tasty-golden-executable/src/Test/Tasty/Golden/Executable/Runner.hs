@@ -38,7 +38,7 @@ import Data.Traversable (for)
 import General.Extra.Diff (isBoth, mapDiff)
 import General.Extra.File (createDirectoryRecursive, listFilesRecursive, writeFileChanged)
 import System.Directory (copyFile, copyFileWithMetadata, createDirectoryIfMissing, doesFileExist, removeFile)
-import System.FilePath (isAbsolute, isExtensionOf, makeRelative, stripExtension, takeDirectory, takeExtension, (<.>), (</>))
+import System.FilePath (isAbsolute, isExtensionOf, makeRelative, normalise, stripExtension, takeDirectory, takeExtension, (<.>), (</>))
 import System.IO (IOMode (..), withFile)
 import System.IO.Error (isDoesNotExistError)
 import System.IO.Temp (withSystemTempDirectory)
@@ -503,10 +503,13 @@ findTestProducesActual testIgnoreFiles = do
       fail $
         printf "glob: found absolute path %s" file
   -- Filter out the files copied by 'copyTestNeeds' or matched by 'testIgnoreFiles'.
+  -- The needs are written with '/' in the test specification, whereas the files
+  -- found use the platform's separator, so both are normalised before comparing.
+  let normalisedTestNeeds = map normalise testNeeds
   let tempFilesProducedAndNotIgnored =
         [ file
           | file <- tempFiles,
-            file `notElem` testNeeds,
+            normalise file `notElem` normalisedTestNeeds,
             and [not (ignore `match` file) | ignore <- testIgnoreFiles]
         ]
   return tempFilesProducedAndNotIgnored

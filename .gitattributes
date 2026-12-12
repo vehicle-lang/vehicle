@@ -2,6 +2,8 @@
 # https://github.com/tweag/ormolu#zap-beware-gits-coreautocrlf-on-windows-zap
 *.hs text eol=lf
 
-# The validate error tests record the hash of this file, which must not change
-# when it is checked out on Windows.
+# The validate tests record the hashes of these files, which must not change
+# when they are checked out on Windows.
 vehicle/tests/golden/errors/validate/spec.vcl -text
+vehicle/tests/golden/specifications/andGate/spec.vcl -text
+vehicle/tests/golden/specifications/andGate/fake.onnx -text
