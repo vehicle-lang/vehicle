@@ -1,0 +1,45 @@
+[
+  {"prover": "agda"},
+  {
+    "prover": "agda",
+    "name": "verified cache",
+    "file": "AgdaCache.agda",
+    "cache": {
+      "folder": "Marabou.queries",
+      "validate-output": "ValidateVerified.out"
+    }
+  },
+  {
+    "prover": "agda",
+    "name": "unverified cache",
+    "file": "AgdaCache.agda",
+    "cache": {
+      "folder": "Marabou.queries",
+      "validate-output": "ValidateUnverified.out"
+    },
+    "expect": "failure",
+    "expect-output": "Status: unverified"
+  },
+  {"prover": "rocq"},
+  {
+    "prover": "rocq",
+    "name": "verified cache",
+    "file": "RocqCache.v",
+    "cache": {
+      "folder": "Marabou.queries",
+      "validate-output": "ValidateVerified.out"
+    }
+  },
+  {
+    "prover": "rocq",
+    "name": "unverified cache",
+    "file": "RocqCache.v",
+    "cache": {
+      "folder": "Marabou.queries",
+      "validate-output": "ValidateUnverified.out"
+    },
+    "expect": "failure",
+    "expect-output": "Status: unverified"
+  },
+  {"prover": "isabelle"}
+]

@@ -1,0 +1,4 @@
+[
+  {"prover": "rocq"},
+  {"prover": "isabelle", "session": "IsabelleTestRank2"}
+]

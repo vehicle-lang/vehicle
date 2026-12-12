@@ -1,0 +1,39 @@
+#!/bin/sh
+# A mock of the `vehicle` executable, used by `scripts/check-itp-goldens` so
+# that the theorem prover libraries' checking of verification caches can be
+# tested without Vehicle.
+#
+# It only supports `vehicle validate --cache=<folder>` (or `--cache <folder>`
+# or `-c <folder>`), which the Agda and Rocq libraries call. It prints the
+# contents of `<folder>/validate.out` and exits with code 0, as Vehicle does.
+# The checks copy the golden output of the real `vehicle validate` to
+# `validate.out`, so the mock gives the same output as Vehicle.
+
+set -eu
+
+fail() {
+  echo "mock vehicle: $*" >&2
+  exit 2
+}
+
+[ "$#" -ge 1 ] && [ "$1" = "validate" ] ||
+  fail "only 'vehicle validate' is supported, but was given: $*"
+shift
+
+cache=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+  --cache=*) cache="${1#--cache=}" ;;
+  --cache | -c)
+    [ "$#" -ge 2 ] || fail "missing value for $1"
+    cache="$2"
+    shift
+    ;;
+  *) fail "unsupported argument to 'vehicle validate': $1" ;;
+  esac
+  shift
+done
+
+[ -n "$cache" ] || fail "no cache was given to 'vehicle validate'"
+[ -f "$cache/validate.out" ] || fail "no mock output '$cache/validate.out'"
+cat "$cache/validate.out"

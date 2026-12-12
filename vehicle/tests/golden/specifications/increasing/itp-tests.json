@@ -1,0 +1,5 @@
+[
+  {"prover": "agda"},
+  {"prover": "rocq", "enabled": false},
+  {"prover": "isabelle", "enabled": false}
+]

@@ -100,19 +100,15 @@ example demonstrates this layout.
 
 ## Tests
 
-`test/run_validate_test.sh` exercises the three outcome paths (valid
-cache, tampered cache, missing cache) against the windController spec.
-It builds the cache with `vehicle compile queries` and records the property
-as verified itself, so no solver is needed. Run with:
+The Rocq files that Vehicle generates for its golden tests, including those
+that use the `vehicle_validate` tactic with a verified and an unverified
+cache, are type-checked by running the following command from the root of
+the repository, after installing this library:
 
 ```sh
-dune runtest
+scripts/check-itp-goldens rocq
 ```
 
-or directly:
-
-```sh
-sh test/run_validate_test.sh
-```
-
-The test is automatically skipped if `vehicle` is not on `PATH`.
+The tactic is tested against a mock `vehicle` that gives the output of the
+real `vehicle validate`, so Vehicle itself is not needed. See
+`CONTRIBUTING.md` in the root of the repository for details.
