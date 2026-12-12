@@ -1,7 +1,7 @@
--- Test that DerivedFunction builtins (e.g. forallIndex) are correctly
+-- Test that DerivedFunction builtins (e.g. forallFinite) are correctly
 -- replaced when monomorphised with multiple different type arguments.
 -- Uses `forall` over two different tensor sizes to trigger two distinct
--- monomorphisations of forallIndex (Index 3 and Index 5).
+-- monomorphisations of forallFinite (Index 3 and Index 5).
 
 @network
 f : Tensor Real [3] -> Tensor Real [5]

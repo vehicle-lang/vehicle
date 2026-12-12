@@ -18,8 +18,9 @@ import Vehicle.Compile.Type.Constraint.ApplicationSolver (ArgInsertionProblemSol
 import Vehicle.Compile.Type.Constraint.CoercionSolver (checkCoercion)
 import Vehicle.Compile.Type.Constraint.UnificationSolver (createFreshUnificationConstraint)
 import Vehicle.Compile.Type.Core
+import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Monad
-import Vehicle.Compile.Type.Monad.Class (getDeclType, getRecordDefinition, recordTypingError)
+import Vehicle.Compile.Type.Monad.Class (getDeclType, getRecordDefinition, metasIn, recordTypingError)
 import Vehicle.Compile.Type.System (HasTypeSystem (..), TCM)
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin (..))
 import Vehicle.Data.Universe (UniverseLevel (..))
@@ -95,8 +96,26 @@ checkExpr expectedType expr = do
           let finalLamBinder = setBinderRelevance checkedLamBinder (relevanceOf piBinder)
 
           -- Add bound variable to context and check if the type of the expression
-          -- matches the expected result type.
-          checkedBody <- addBinderToContext finalLamBinder $ checkExpr resultType body
+          -- matches the expected result type. If the type of the lambda binder still
+          -- contains metas then the variable is instead given the type of the pi
+          -- binder. The two have been unified, but that unification may be pending
+          -- (e.g. if the type of the lambda binder is blocked on an instance), and
+          -- the coercion solver unifies, rather than coerces, any expression whose
+          -- type is not yet known. Without this, a use of the variable that needs a
+          -- coercion (e.g. `\c -> c or p` checked against `Bool -> Bool` in the
+          -- decidability system, where `p` is a `Prop`) would instead fix the type
+          -- of the variable, contradicting the type of the pi binder. Otherwise the
+          -- type of the lambda binder is used, so that any errors refer to the type
+          -- the user wrote.
+          --
+          -- This should eventually be fixed by allowing the CoercionSolver to defer
+          -- constraints but I can't get that to work currently so we have this
+          -- hack instead.
+          lamBinderMetas <- metasIn (Proxy @builtin) (typeOf finalLamBinder)
+          let contextBinder
+                | MetaSet.null lamBinderMetas = finalLamBinder
+                | otherwise = replaceBinderType (typeOf piBinder) finalLamBinder
+          checkedBody <- addBinderToContext contextBinder $ checkExpr resultType body
 
           return $ Lam p finalLamBinder checkedBody
 

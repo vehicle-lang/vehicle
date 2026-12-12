@@ -1,7 +1,6 @@
 module Vehicle.Compile.Erase.DerivedBuiltins
   ( eraseDerivedBuiltins,
     eraseDerivedBuiltinsInExpr,
-    isDerivedBuiltinDecl,
     removeDerivedBuiltinDecls,
   )
 where
@@ -9,6 +8,7 @@ where
 import Data.Proxy (Proxy (..))
 import Data.Set (Set)
 import Data.Set qualified as Set
+import Vehicle.Compile.Erase.Instances (eraseStdlibInstanceOps)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyExternal)
 import Vehicle.Data.Builtin.Standard
@@ -35,13 +35,17 @@ eraseDerivedBuiltins (Main decls) =
 
 -- | Replaces every application of a derived builtin in the expression with its
 -- definition, which must be in the free context.
-eraseDerivedBuiltinsInExpr :: (MonadFreeContext Builtin m) => Expr Builtin -> m (Expr Builtin)
+eraseDerivedBuiltinsInExpr :: (MonadLogger m, MonadFreeContext Builtin m) => Expr Builtin -> m (Expr Builtin)
 eraseDerivedBuiltinsInExpr = traverseBuiltinsM $ \p b args -> case b of
   DerivedFunction f -> do
     decl <- getDeclEntry (Proxy @Builtin) (identifierOf f)
     case decl of
-      -- The definition may itself use other derived builtins.
-      DefFunction _ _ _ _ definition -> eraseDerivedBuiltinsInExpr (substArgs definition args)
+      -- The definition may itself use other derived builtins, and the
+      -- operations of standard library type-classes in the
+      -- quantifiers over finite types), whose instances are now known.
+      DefFunction _ _ _ _ definition -> do
+        unfolded <- eraseStdlibInstanceOps (substArgs definition args)
+        eraseDerivedBuiltinsInExpr unfolded
       _ -> developerError $ "Unexpected declaration of derived builtin" <+> quotePretty f
   _ -> return $ normAppList (Builtin p b) args
 

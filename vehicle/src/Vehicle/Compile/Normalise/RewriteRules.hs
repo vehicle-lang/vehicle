@@ -595,7 +595,7 @@ liftForeach outputCtx createForeachArgs lv dim = go
                 Unevaluable {} -> return $ mkExpr accessForeachTensor args
                 Evaluated xs -> forceAndRewriteTensor xs
 
-    -- Distribute the `forallIndex` across a liftable operation (e.g. `not`).
+    -- Distribute the `foreach` across a liftable operation (e.g. `not`).
     -- e.g. `foreach i . op (x(i))` -> `op (foreach i . x(i))`
     goOp1 ::
       ForcedValue builtin ->
@@ -609,7 +609,7 @@ liftForeach outputCtx createForeachArgs lv dim = go
         _ -> goOp1 body remainingOp1s
       [] -> return Nothing
 
-    -- Distribute the `forallIndex` across a liftable operation (e.g. `and`).
+    -- Distribute the `foreach` across a liftable operation (e.g. `and`).
     -- e.g. `foreach i . x(i) op y(i)` -> `(foreach i . x(i)) op (forall i . y(i))`
     goOp2 ::
       ForcedValue builtin ->
@@ -646,7 +646,7 @@ liftForeach outputCtx createForeachArgs lv dim = go
           _ -> goLiterals value remainingLiterals
       _ -> return Nothing
 
-    -- Distribute the `forallIndex` across comparisons operation (e.g. `<=`).
+    -- Distribute the `foreach` across comparisons operation (e.g. `<=`).
     -- e.g. `foreach i . x(i) op y(i)` -> `(foreach i . x(i)) op (forall i . y(i))`
     goComparisons ::
       ForcedValue builtin ->

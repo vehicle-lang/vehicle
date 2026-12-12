@@ -1,6 +1,0 @@
-Error in file 'unquantifiableRecordField.vcl' at Line 15, Columns 13-22: Cannot quantify over 'o' of type 'Outer' because its field 'inner.flag' has type 'Bool'.
-You may only quantify over variables of the following types:
-  1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')
-  2. Index n
-  3. a record whose fields all have one of these types
-Fix: write the property separately for the cases where 'o.inner.flag' is 'True' and where it is 'False'.

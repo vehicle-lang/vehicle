@@ -22,7 +22,7 @@ import Data.Text qualified as Text
 import GHC.Real (denominator, numerator)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
 import System.FilePath (takeBaseName)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -439,7 +439,7 @@ compilePropertyExpr moduleDefs ident expr = do
   return $ "axiom" <+> name <+> hsep binderNames <+> "=" <> line <> indent 2 cBody
 
 -- | Extract forall binders from a property expression, returning binder names and compiled body.
---   Handles both Pi binders and quantifier builtins (QuantifyRatTensor, PropQuantifyIndex, etc.)
+--   Handles both Pi binders and quantifier builtins (QuantifyRatTensor, PropQuantifyFinite, etc.)
 extractForallBinders ::
   (MonadImandraCompile m) =>
   [ModuleDef] ->
@@ -508,9 +508,8 @@ resolveReturnType moduleDefs _ e = compileExpr True moduleDefs e
 idxBasedOp :: (MonadImandraCompile m) => [ModuleDef] -> Provenance -> Code -> [Arg DecidabilityBuiltin] -> m Code
 idxBasedOp moduleDefs p op args = case args of
   [(ExplicitArg _ (Lam _ binder _body))] -> case (typeOf binder) of
-    (App (Builtin _p (StandardBuiltinType IndexType)) [maxIdx]) -> do
-      idxArg <- (compileExpr False moduleDefs (argExpr maxIdx))
-      annotateApp moduleDefs [RequireImport ImlVehicle] (op <+> idxArg) args
+    (App (Builtin _p (StandardBuiltinType IndexType)) [maxIdx]) ->
+      idxSizedOp moduleDefs op (argExpr maxIdx) args
     _ -> unsupported
   _ -> unsupported
   where
@@ -519,6 +518,12 @@ idxBasedOp moduleDefs p op args = case args of
         [ UnimplementedFeature p $
             "Compiling" <+> squotes (unAnnotate op) <+> "to Imandra when its argument is not an explicit lambda over an `Index` type"
         ]
+
+-- | An operation over indices that is passed the number of indices.
+idxSizedOp :: (MonadImandraCompile m) => [ModuleDef] -> Code -> Expr DecidabilityBuiltin -> [Arg DecidabilityBuiltin] -> m Code
+idxSizedOp moduleDefs op size args = do
+  idxArg <- compileExpr False moduleDefs size
+  annotateApp moduleDefs [RequireImport ImlVehicle] (op <+> idxArg) args
 
 --------------------------------------------------------------------------------
 -- Expression Compilation
@@ -721,9 +726,21 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
     -- Booleans are already propositions.
     BoolTensorToProp -> annotateNotation moduleDefs [] maxPrecedence "$0" Nothing args
     BoolVectorToProp -> monoError
-    PropQuantifyIndex q -> case q of
-      Forall -> idxBasedOp moduleDefs p "forall_index" args
-      Exists -> idxBasedOp moduleDefs p "exists_index" args
+    -- Universal quantifiers are implicit in axioms (see `compileTypeLevelQuantifier`),
+    -- but there is no corresponding way of expressing existential ones.
+    PropQuantifyFinite q -> do
+      let finiteArgs = getFiniteQuantifierArgs args
+      case indexQuantifierSize finiteArgs of
+        Just size -> do
+          let op = case q of
+                Forall -> "forall_index"
+                Exists -> "exists_index"
+          idxSizedOp moduleDefs op size [finiteQuantifierPredicate finiteArgs]
+        Nothing -> case q of
+          Forall -> do
+            let (binder, body) = finiteQuantifierBinderAndBody finiteArgs
+            compileTypeLevelQuantifier moduleDefs q [binder] body
+          Exists -> unsupportedError
     PropQuantifyInList q -> case q of
       Forall -> annotateApp moduleDefs [RequireImport ImlVehicle] "forall_in_list" args
       Exists -> annotateApp moduleDefs [RequireImport ImlVehicle] "exists_in_list" args
@@ -737,8 +754,8 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
     unsupportedError = throwError [UnimplementedFeature p (unsupportedBuiltinFeature b "Imandra")]
     unsupportedArgsError = throwError [UnimplementedFeature p (unsupportedQuantifierArgsFeature b "Imandra")]
 
-    -- Quantifiers over both tensors and records are compiled to quantifiers
-    -- over the type of their binder.
+    -- Quantifiers over tensors, records and finite types are compiled to
+    -- quantifiers over the type of their binder.
     compileQuantifier q = case reverse args of
       (ExplicitArg _ (Lam _ binder body)) : _ -> compileTypeLevelQuantifier moduleDefs q [binder] body
       _ -> unsupportedArgsError
@@ -761,9 +778,14 @@ compileApp _isOutType moduleDefs fun args = case fun of
 
 compileDerivedFunction :: (MonadImandraCompile m) => [ModuleDef] -> Provenance -> DerivedFunction -> [Arg DecidabilityBuiltin] -> m Code
 compileDerivedFunction moduleDefs p fn args = case fn of
-  QuantifyIndex q -> case q of
-    Exists -> annotateApp moduleDefs [RequireImport ImlVehicle] "exists_index" args
-    Forall -> annotateApp moduleDefs [RequireImport ImlVehicle] "forall_index" args
+  QuantifyFinite q -> do
+    let finiteArgs = getFiniteQuantifierArgs args
+    let predicate = [finiteQuantifierPredicate finiteArgs]
+    case indexQuantifierSize finiteArgs of
+      Just {} -> case q of
+        Exists -> annotateApp moduleDefs [RequireImport ImlVehicle] "exists_index" predicate
+        Forall -> annotateApp moduleDefs [RequireImport ImlVehicle] "forall_index" predicate
+      Nothing -> unsupported
   QuantifyInList {} -> unsupported
   TypeAnn -> annotateNotation moduleDefs [] minPrecedence "($1 : $0)" Nothing args
   where

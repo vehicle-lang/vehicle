@@ -13,6 +13,7 @@ import GHC.Generics (Generic)
 import Vehicle.Backend.Loss.Domain (compileQuantifier)
 import Vehicle.Backend.Loss.LiftQuantifier (LiftedData, compileHardBooleanTree)
 import Vehicle.Compile.Erase.DerivedBuiltins (eraseDerivedBuiltinsInExpr)
+import Vehicle.Compile.Erase.Instances (eraseStdlibInstanceOps)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.Quote (unnormalise)
@@ -197,10 +198,14 @@ reconstructDecls p ident sort typ boolExpr domainExtractedExprs = case domainExt
     exprCount <- demand @Int
     let newNameDomainExtracted = nameOf ident <> "_" <> T.pack (show exprCount)
     let newIdentDomainExtracted = changeName ident newNameDomainExtracted
-    let domainExtractedDecl = DefFunction p newIdentDomainExtracted sort typ e
+    -- Normalisation may have unfolded the definitions of derived builtins (e.g.
+    -- the quantifiers over finite types), leaving applications of the
+    -- operations of the standard library's type-classes.
+    finalDomainExtractedExpr <- eraseStdlibInstanceOps e
+    let domainExtractedDecl = DefFunction p newIdentDomainExtracted sort typ finalDomainExtractedExpr
     let newNameBool = newNameDomainExtracted <> "_bool"
     let newIdentBool = changeName ident newNameBool
-    finalBoolExpr <- eraseDerivedBuiltinsInExpr boolExpr
+    finalBoolExpr <- eraseStdlibInstanceOps =<< eraseDerivedBuiltinsInExpr boolExpr
     let boolDecl = DefFunction p newIdentBool sort typ finalBoolExpr
     (newDomainExtractedNames, boolDecls, domainExtractedDecls) <- reconstructDecls p ident sort typ boolExpr es
     return (newNameDomainExtracted : newDomainExtractedNames, boolDecl : boolDecls, domainExtractedDecl : domainExtractedDecls)

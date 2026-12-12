@@ -45,6 +45,7 @@ lowerNot actions (TensorOp1Args dims value) = do
     VBoolTensorCompareIndex (op, args) -> return $ Forced $ mkExpr accessCompareIndex (neg op, args)
     VBoolTensorCompareNat (op, args) -> return $ Forced $ mkExpr accessCompareNat (neg op, args)
     VBoolTensorCompareRatTensor (op, args) -> negateCompareRatTensorArgs op args
+    VBoolTensorBoundVar {} -> return $ Forced $ mkExpr accessNotTensor (TensorOp1Args dims (Forced forcedValue))
     VBoolTensorQuantifyRat (q, args) -> return $ Forced $ mkExpr accessQuantifyRatTensor (neg q, negateQuantifierBody args)
     VBoolTensorQuantifyRecord (q, args) -> return $ Forced $ mkExpr accessQuantifyRecord (neg q, negateRecordQuantifierBody args)
     -- Recursive cases

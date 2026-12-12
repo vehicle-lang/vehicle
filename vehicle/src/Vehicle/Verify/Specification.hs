@@ -28,6 +28,7 @@ import GHC.Generics (Generic)
 import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Prelude (Name, Pretty (..), jsonOptions)
 import Vehicle.Compile.Resource (TensorRepresentation)
+import Vehicle.Data.Builtin.Core.BasicOperations (IsNegated)
 import Vehicle.Data.Code.BooleanExpr
 import Vehicle.Data.MaybeTrivial
 import Vehicle.Data.Tensor (TensorShape)
@@ -66,7 +67,8 @@ data CompilationStep
 -- Query set
 
 data QuerySet a = QuerySet
-  { negated :: !QuerySetNegationStatus,
+  { -- | Whether or not the result of the query set is negated.
+    negated :: !IsNegated,
     queries :: !(DisjunctAll a)
   }
   deriving stock (Show, Generic, Functor, Foldable, Traversable)
@@ -152,7 +154,8 @@ type PropertyPlan = MaybeTrivial (BooleanExpr QuerySetPlan)
 
 -- | The plan for a set of queries arising from a single top-level quantifier.
 data QuerySetPlan = QuerySetPlan
-  { negated :: !QuerySetNegationStatus,
+  { -- | Whether or not the result of the query set should be negated.
+    negated :: !IsNegated,
     querySetVariables :: !QuerySetVariables,
     partitions :: !(DisjunctAll PartitionPlan)
   }

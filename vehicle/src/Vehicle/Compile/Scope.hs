@@ -155,7 +155,9 @@ scopeVar :: (MonadScopeExpr builtin m) => Provenance -> Name -> m (Expr builtin)
 scopeVar p symbol = do
   maybeVariable <- lookupVariable p symbol
   case maybeVariable of
-    Left ident -> return $ FreeVar p ident
+    Left ident -> return $ case builtinForDeclaration ident of
+      Just b -> Builtin p b
+      Nothing -> FreeVar p ident
     Right ix -> return $ BoundVar p ix
 
 calculateConcreteRecordType ::

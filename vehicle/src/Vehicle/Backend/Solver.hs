@@ -251,6 +251,7 @@ compileQueries expr = do
     VCompareIndex {} -> unblock forcedValue
     VCompareNat {} -> unblock forcedValue
     VBoolParameter {} -> unblock forcedValue
+    VBoolBoundVar {} -> developerError "No bound variables should exist at top-level"
     -----------------
     -- Mixed cases --
     -----------------
@@ -314,7 +315,7 @@ compileUnquantifiedQuerySet value =
 compileQuerySetPartitions ::
   (MonadPropertyStructure m, MonadSupply QueryID m, MonadTensorBoundContext m, MonadStdIO m, MonadError (NonEmpty BackendError) m) =>
   GlobalCtx ->
-  QuerySetNegationStatus ->
+  IsNegated ->
   MaybeTrivial Partitions ->
   m PropertyPlan
 compileQuerySetPartitions globalCtx isPropertyNegated maybePartitions = case maybePartitions of

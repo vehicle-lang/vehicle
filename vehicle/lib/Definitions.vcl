@@ -69,16 +69,6 @@ existsInList : (a -> Bool) -> List a -> Bool
 existsInList f xs = fold (\x y -> x or y) False (map f xs)
 
 --------------------------------------------------------------------------------
--- Index
---------------------------------------------------------------------------------
-
-existsIndex : {n : Nat} -> (Index n -> Bool) -> Bool
-existsIndex f = reduceOr (foreach i . f i)
-
-forallIndex : {n : Nat} -> (Index n -> Bool) -> Bool
-forallIndex f = reduceAnd (foreach i . f i)
-
---------------------------------------------------------------------------------
 -- Type classes
 --------------------------------------------------------------------------------
 
@@ -140,6 +130,39 @@ record HasNeg t1 t2 where
 realTensorHasNeg : HasNeg (Tensor Real dims) (Tensor Real dims)
 realTensorHasNeg = { negTC = negRealTensor }
 
+--------------------------------------------------------------------------------
+-- Finite types
+--------------------------------------------------------------------------------
+
+-- A type `t` is finite if it is in bijection with `Index n` for some `n`.
+-- Operations over finite types are defined by translating them into the
+-- corresponding operations over `Index n`.
+@typeclass
+record IsFinite (t : Type) (n : Nat) where
+  { toIndex : t -> Index n
+  , fromIndex : Index n -> t
+  }
+
+@instance
+indexIsFinite : IsFinite (Index n) n
+indexIsFinite =
+  { toIndex = \i -> i
+  , fromIndex = \i -> i
+  }
+
+@instance
+boolIsFinite : IsFinite Bool 2
+boolIsFinite =
+  { toIndex = \b -> if b then 1 else 0
+  , fromIndex = \i -> compareIndexEq i 1
+  }
+
+forallFinite : {t : Type} -> {n : Nat} -> {{IsFinite t n}} -> (t -> Bool) -> Bool
+forallFinite f = reduceAnd (foreach i . f (fromIndex i))
+
+existsFinite : {t : Type} -> {n : Nat} -> {{IsFinite t n}} -> (t -> Bool) -> Bool
+existsFinite f = reduceOr (foreach i . f (fromIndex i))
+
 -- Quantifiers
 @typeclass
 record HasQuantifier t where
@@ -150,8 +173,15 @@ record HasQuantifier t where
 @instance
 indexHasQuantifier : HasQuantifier (Index n)
 indexHasQuantifier =
-  { forallTC = quantifyForAllIndex
-  , existsTC = quantifyExistsIndex
+  { forallTC = forallFinite
+  , existsTC = existsFinite
+  }
+
+@instance
+boolHasQuantifier : HasQuantifier Bool
+boolHasQuantifier =
+  { forallTC = forallFinite
+  , existsTC = existsFinite
   }
 
 @instance

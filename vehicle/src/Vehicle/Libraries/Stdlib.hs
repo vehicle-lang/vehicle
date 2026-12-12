@@ -6,6 +6,9 @@ module Vehicle.Libraries.Stdlib
     stdlibContent,
     stdlibBuiltinModulePath,
     stdlibInstanceOps,
+    stdlibCompilerReferencedDecls,
+    isCompilerReferenced,
+    stdlibDependenciesOfBuiltin,
     isBuiltinModule,
     validPropertyTypeIdent,
     validInferableParameterTypeIdent,
@@ -15,6 +18,8 @@ module Vehicle.Libraries.Stdlib
     validNetworkIOTypeIdent,
     validNetworkFieldTypeIdent,
     hasQuantifierIdent,
+    indexIsFiniteIdent,
+    boolIsFiniteIdent,
     hasAddIdent,
     hasSubIdent,
     hasMulIdent,
@@ -41,14 +46,50 @@ import Data.Text.Encoding (decodeUtf8)
 import Vehicle.Backend.Prelude
 import Vehicle.Data.Builtin.Core (ComparisonOp)
 import Vehicle.Data.Builtin.Core.BasicOperations (ComparisonOp (..))
+import Vehicle.Data.Builtin.Core.Derived (DerivedFunction (..))
 import Vehicle.Data.Builtin.Core.StdlibTypeClassOp
+import Vehicle.Data.Builtin.Standard.Core (Builtin (..), BuiltinFunction (..), Quantifier (..))
 import Vehicle.Libraries
 import Vehicle.Libraries.Core (LibraryContent)
 import Vehicle.Prelude
 
 stdlibInstanceOps :: Set Identifier
 stdlibInstanceOps =
-  Set.fromList $ fmap (stdlibIdentifier . stdlibTypeClassOpName) stdlibTypeClassOps
+  Set.fromList $
+    fmap (stdlibIdentifier . stdlibTypeClassOpName) stdlibTypeClassOps
+
+-- | The declarations of the standard library that the compiler itself refers to
+-- by name, rather than only through references in the program.
+-- These are therefore never specialised.
+stdlibCompilerReferencedDecls :: Set Identifier
+stdlibCompilerReferencedDecls =
+  -- Derived builtins, which are unfolded in place of the builtins
+  Set.fromList (fmap identifierOf (enumerate @DerivedFunction))
+    -- instances which are introduced when quantifiers over records are eliminated
+    <> Set.fromList [indexIsFiniteIdent, boolIsFiniteIdent]
+    -- Operations of the type-classes, which are replaced by the methods of their instances
+    <> stdlibInstanceOps
+
+isCompilerReferenced :: Identifier -> Bool
+isCompilerReferenced ident = ident `Set.member` stdlibCompilerReferencedDecls
+
+-- | The declarations of the standard library that a builtin refers to, either
+-- because it is defined by one (e.g. the derived builtins) or because a later
+-- pass will introduce references to them in its place.
+stdlibDependenciesOfBuiltin :: Builtin -> [Identifier]
+stdlibDependenciesOfBuiltin = \case
+  DerivedFunction f -> [identifierOf f]
+  -- A quantifier over a record is later split into quantifiers over its
+  -- fields, which may introduce quantifiers over finite types (of either
+  -- kind, as the quantifier may be negated in the meantime) using the
+  -- `IsFinite` instances for `Index n` and `Bool`.
+  BuiltinFunction QuantifyRecord {} ->
+    [ identifierOf (QuantifyFinite Forall),
+      identifierOf (QuantifyFinite Exists),
+      indexIsFiniteIdent,
+      boolIsFiniteIdent
+    ]
+  _ -> []
 
 stdlibBuiltinModulePath :: Maybe SecondaryTypeSystem -> ModulePath
 stdlibBuiltinModulePath typeSystem = ModulePath $ case typeSystem of
@@ -87,6 +128,12 @@ validDatasetListElementTypeIdent = stdlibIdentifier "HasValidDatasetListElementT
 
 hasQuantifierIdent :: Identifier
 hasQuantifierIdent = stdlibIdentifier "HasQuantifier"
+
+indexIsFiniteIdent :: Identifier
+indexIsFiniteIdent = stdlibIdentifier "indexIsFinite"
+
+boolIsFiniteIdent :: Identifier
+boolIsFiniteIdent = stdlibIdentifier "boolIsFinite"
 
 hasAddIdent :: Identifier
 hasAddIdent = stdlibIdentifier "HasAdd"

@@ -471,6 +471,7 @@ compileBoolValue value = logEntryAndExit value $ do
     VBoolLiteral b -> return $ Trivial b
     VCompareNat args -> traverse singletonUnconstrainedPartition =<< purifyNatComparison args
     VCompareIndex args -> traverse singletonUnconstrainedPartition =<< purifyIndexComparison args
+    VBoolBoundVar {} -> NonTrivial <$> singletonUnconstrainedPartition value
     ---------------------
     -- Recursive cases --
     ---------------------

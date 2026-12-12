@@ -37,6 +37,7 @@ import Vehicle.Data.Tensor (TensorShape, shapeOf)
 import Vehicle.Data.Variable.Bound.Context.Name (runFreshNameBoundContextT)
 import Vehicle.Data.Variable.Bound.Context.Name.Class (MonadNameContext)
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext, addDeclToContext, getInstantiatedRecordFields, getRecordProvenance, isTensorRecord, runFreshFreeContextT)
+import Vehicle.Libraries.Stdlib (boolIsFiniteIdent, indexIsFiniteIdent)
 
 --------------------------------------------------------------------------------
 -- Elimination of `@tensor` records
@@ -339,8 +340,8 @@ eraseRecordQuantifier recordCtx (q, args@QuantifyRecordArgs {..}) = do
 --
 -- The quantifier used for each field depends on its type: tensors (including
 -- `@tensor` records, which have already been replaced by their underlying
--- tensors) are quantified over by `QuantifyRatTensor`, indices by
--- `QuantifyIndex` and records by `QuantifyRecord` (which is in turn
+-- tensors) are quantified over by `QuantifyRatTensor`, indices and Booleans by
+-- `QuantifyFinite` and records by `QuantifyRecord` (which is in turn
 -- eliminated by this function). The type-checker guarantees, via the
 -- generated `HasQuantifier` instance for the record, that every field has one
 -- of these types.
@@ -375,6 +376,11 @@ eliminatePlainRecordQuantifier recordCtx q recordIdent typeArgs QuantifyRecordAr
   let substVar i = if i == 0 then Right recordValue else Left (Ix (unIx i + numberOfFields - 1))
   let newBody = reduceFieldProjections recordIdent $ substituteDB 0 substVar body
 
+  -- A quantifier over a finite type with the provided size and `IsFinite` instance.
+  let quantifyFinite domain size instArg fn = do
+        let quantifier = Builtin p (DerivedFunction (QuantifyFinite q))
+        normAppList quantifier [implicit domain, implicit size, instanceArg instArg, fn]
+
   -- Quantify over each field in turn, with the first field outermost.
   let quantifyField (fieldName, fieldType) innerExpr = do
         fieldTypeExpr <- deepEval fieldType
@@ -387,17 +393,25 @@ eliminatePlainRecordQuantifier recordCtx q recordIdent typeArgs QuantifyRecordAr
         let fn = explicit $ Lam p fieldBinder innerExpr
         forcedFieldType <- forceThunk fieldType
         case toTypeValue forcedFieldType of
-          VTensorType _ dims -> do
-            pointwiseDims <- deepEval (Forced IDimNil :: Thunk Builtin)
-            baseDims <- deepEval dims
-            -- Remember if the field was originally a `@tensor` record.
-            let domain = maybe TensorDomain RecordDomain $ Map.lookup fieldName =<< Map.lookup recordIdent recordCtx
-            let quantifier = Builtin p (BuiltinFunction (QuantifyRatTensor q domain))
-            return $ normAppList quantifier [implicit pointwiseDims, implicitIrrelevant baseDims, fn]
+          VTensorType elemType dims -> do
+            forcedElemType <- forceThunk elemType
+            forcedDims <- forceThunk dims
+            case (forcedElemType, forcedDims) of
+              -- Fields of type `Bool` are quantified over using its `IsFinite` instance.
+              (IBoolType, IDimNil) -> do
+                let instArg = FreeVar p boolIsFiniteIdent
+                return $ quantifyFinite fieldTypeExpr (INatLiteral 2) instArg fn
+              _ -> do
+                pointwiseDims <- deepEval (Forced IDimNil :: Thunk Builtin)
+                baseDims <- deepEval dims
+                -- Remember if the field was originally a `@tensor` record.
+                let domain = maybe TensorDomain RecordDomain $ Map.lookup fieldName =<< Map.lookup recordIdent recordCtx
+                let quantifier = Builtin p (BuiltinFunction (QuantifyRatTensor q domain))
+                return $ normAppList quantifier [implicit pointwiseDims, implicitIrrelevant baseDims, fn]
           VIndexType size -> do
             sizeExpr <- deepEval size
-            let quantifier = Builtin p (DerivedFunction (QuantifyIndex q))
-            return $ normAppList quantifier [implicit sizeExpr, fn]
+            let instArg = App (FreeVar p indexIsFiniteIdent) [implicit sizeExpr]
+            return $ quantifyFinite fieldTypeExpr sizeExpr instArg fn
           VTypeFreeVar {} -> do
             let quantifier = Builtin p (BuiltinFunction (QuantifyRecord q))
             return $ normAppList quantifier [implicitIrrelevant fieldTypeExpr, fn]

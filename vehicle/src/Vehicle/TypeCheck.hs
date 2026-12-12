@@ -25,7 +25,6 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Dependency (AdjacencyGraph, ProgramRoots, allUserDeclarations, emptyAdjacencyGraph, insertEdge, insertNode, isRoot, pruneUnusedDeclarations, requestedUserDeclarations, topologicalSort, withBackendDeclarations)
-import Vehicle.Compile.Erase.DerivedBuiltins (isDerivedBuiltinDecl)
 import Vehicle.Compile.Erase.Instances (eraseInstancesAndCasts)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Monomorphisation (monomorphiseKeepingOpaque)
@@ -48,7 +47,7 @@ import Vehicle.Data.Builtin.Standard.Type ()
 import Vehicle.Data.Code.ModuleInterface (ImportedModuleContext, ModuleInterface (..), mergeImportedFreeCtxs, typedModule)
 import Vehicle.Libraries (ensureLatestVersionOfLibraryInstalled, resolveLibrary)
 import Vehicle.Libraries.Core (ResolvedLibrary (..))
-import Vehicle.Libraries.Stdlib (getStdlib, stdlibContent, stdlibInstanceOps, stdlibName)
+import Vehicle.Libraries.Stdlib (getStdlib, isCompilerReferenced, stdlibContent, stdlibDependenciesOfBuiltin, stdlibName)
 import Vehicle.Prelude.Logging.Instance
 import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification, readSpecification)
 
@@ -129,22 +128,15 @@ checkDeclarationNamesPresent (Main decls) requestedDeclNames = do
 -- arguments leaves the instances unused, and so the program is pruned again
 -- afterwards.
 --
--- Some declarations are never specialised:
---   * the definitions of the derived builtins, as the derived builtins
---     themselves are kept as builtins (see `Vehicle.Compile.Erase.DerivedBuiltins`).
---   * the methods of the standard library's type-classes, as instance
---     resolution replaces their applications by the instance's implementation.
+-- The declarations of the standard library that the compiler itself refers to
+-- by name (see `stdlibCompilerReferencedDecls`) are never specialised. They are
+-- kept if they are used, including by builtins (see `stdlibDependenciesOfBuiltin`).
 specialiseProgram :: (MonadLogger m) => ProgramRoots -> Prog Builtin -> m (Prog Builtin)
 specialiseProgram roots prog =
   logCompilerSection2 MinDetail "specialisation of the program" $ do
-    -- The definitions of the derived builtins are kept, as the derived
-    -- builtins are referred to as builtins rather than by their definitions.
-    let isSpecialisationRoot d = isRoot roots d || isDerivedBuiltinDecl d
-    let isOpaqueDecl d = isDerivedBuiltinDecl d || identifierOf d `Set.member` stdlibInstanceOps
-
-    monoProg <- monomorphiseKeepingOpaque prog isOpaqueDecl isSpecialisationRoot
+    monoProg <- monomorphiseKeepingOpaque prog stdlibDependenciesOfBuiltin (isCompilerReferenced . identifierOf) (isRoot roots)
     resolvedProg <- eraseInstancesAndCasts monoProg
-    pruneUnusedDeclarations isSpecialisationRoot resolvedProg
+    pruneUnusedDeclarations (isRoot roots) resolvedProg
 
 printPropertyTypes ::
   (MonadStdIO m, MonadFrontend m, PrintableBuiltin builtin) =>

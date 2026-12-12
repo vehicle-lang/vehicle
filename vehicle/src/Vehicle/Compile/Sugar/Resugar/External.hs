@@ -246,7 +246,7 @@ delabDerivedFunction :: (MonadDelab m) => V.DerivedFunction -> [V.Arg V.Builtin]
 delabDerivedFunction fun args = case fun of
   -- Reverse the arguments to make it un-well typed again
   V.TypeAnn -> delabInfixOp2 B.Ann tokElemOf (reverse args)
-  V.QuantifyIndex q -> delabQuantifier q (rawHead fun) args
+  V.QuantifyFinite q -> delabQuantifier q (rawHead fun) args
   V.QuantifyInList q -> delabQuantifierIn q (rawHead fun) args
 
 delabBuiltinFunction :: (MonadDelab m) => V.BuiltinFunction -> [V.Arg V.Builtin] -> m B.Expr
@@ -355,6 +355,8 @@ delabStdlibTypeClassOp tcOp args = case tcOp of
   ForeachTC -> delabForeach fallbackHead args
   MapTC -> delabApp (B.Map tokMap) args
   FoldTC -> delabApp (B.Fold tokFold) args
+  ToIndexTC -> delabApp fallbackHead args
+  FromIndexTC -> delabApp fallbackHead args
   NegTC -> case args of
     [arg] | V.isExplicit arg -> delabOp1 B.Neg tokSub args
     _ -> delabApp fallbackHead args

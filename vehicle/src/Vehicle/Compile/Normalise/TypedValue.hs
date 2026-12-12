@@ -108,12 +108,21 @@ data BoolValue
   | VBoolVectorAt (AtVectorArgs (Thunk Builtin))
   | VBoolFoldList (FoldListArgs (Thunk Builtin))
   | VBoolParameter Identifier
+  | -- | A (possibly negated) bound variable of type `Bool` applied to its
+    -- spine, e.g. `b` or `not b` where `b` is bound by a quantifier over
+    -- `Bool`. As neither can be reduced any further, the negation cannot be
+    -- pushed any further inwards, and so unlike other negations it is
+    -- considered to be part of the atom. Only negations whose argument is an
+    -- already forced variable are recognised, which is the form produced by
+    -- `lowerNot`.
+    VBoolBoundVar IsNegated Lv (UnforcedSpine Builtin)
 
 builtinToBoolValue :: Builtin -> UnforcedSpine Builtin -> BoolValue
 builtinToBoolValue b spine = case VBuiltin b spine of
   (getExpr accessBoolTensorLiteral -> Just (ZeroDimTensor v)) -> VBoolLiteral v
   (getExpr accessAndTensor -> Just args) -> VAnd args
   (getExpr accessOrTensor -> Just args) -> VOr args
+  (getExpr accessNotTensor -> Just (TensorOp1Args _ (Forced (VBoundVar v spine')))) -> VBoolBoundVar True v spine'
   (getExpr accessNotTensor -> Just args) -> VNot args
   (getExpr accessImpliesTensor -> Just args) -> VImplies args
   (getExpr accessCompareRatTensor -> Just args) -> VCompareRatTensor args
@@ -132,6 +141,7 @@ toBoolValue :: (HasCallStack) => ForcedValue Builtin -> BoolValue
 toBoolValue expr = case expr of
   VBuiltin b spine -> builtinToBoolValue b spine
   VFreeVar ident [] -> VBoolParameter ident
+  VBoundVar v spine -> VBoolBoundVar False v spine
   _ -> developerError $ "ill-typed Bool expression:" <+> prettyVerbose expr
 
 -------------------------------------------------------------------------------
@@ -159,6 +169,7 @@ data BoolTensorValue
   | VBoolTensorIf (IfArgs (Thunk Builtin))
   | VBoolTensorFoldList (FoldListArgs (Thunk Builtin))
   | VBoolTensorParameter Identifier
+  | VBoolTensorBoundVar Lv (UnforcedSpine Builtin)
 
 builtinToBoolTensorValue :: Builtin -> UnforcedSpine Builtin -> BoolTensorValue
 builtinToBoolTensorValue b spine = case VBuiltin b spine of
@@ -185,7 +196,7 @@ builtinToBoolTensorValue b spine = case VBuiltin b spine of
 toBoolTensorValue :: ForcedValue Builtin -> BoolTensorValue
 toBoolTensorValue = \case
   VBuiltin b spine -> builtinToBoolTensorValue b spine
-  VBoundVar {} -> illTyped "VBoundVar"
+  VBoundVar v spine -> VBoolTensorBoundVar v spine
   VFreeVar ident [] -> VBoolTensorParameter ident
   VFreeVar {} -> illTyped "VFreeVar"
   VRecordAcc {} -> illTyped "VRecordAcc"

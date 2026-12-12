@@ -45,6 +45,8 @@ r : Bool
 r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
 ```
 
+* Quantification over `Bool` is now allowed.
+
 * Rational literals can now be written in scientific notation, e.g. `1e-3`. Previously `1e-3` was silently parsed as `1 e - 3`.
 
 * Record literals can now be passed directly as function arguments without surrounding

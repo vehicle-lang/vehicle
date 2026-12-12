@@ -20,7 +20,7 @@ import Data.Text.Internal.Read qualified as Text.Read
 import Data.Version (makeVersion)
 import GHC.Real (denominator, numerator)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -600,9 +600,13 @@ compileBuiltin p b args = case b of
     -- Booleans are coerced to propositions via `is_true`.
     BoolTensorToProp -> compileApplication [MathcompImport Boot] "is_true" args
     BoolVectorToProp -> monoError
-    PropQuantifyIndex q -> case q of
-      Forall -> compileApplication [VehicleImport VehicleUtils] "forallIndex" args
-      Exists -> compileApplication [VehicleImport VehicleUtils] "existsIndex" args
+    PropQuantifyFinite q -> do
+      let finiteArgs = getFiniteQuantifierArgs args
+      case indexQuantifierSize finiteArgs of
+        Just {} -> compileIndexQuantifier q finiteArgs
+        Nothing -> do
+          let (binder, body) = finiteQuantifierBinderAndBody finiteArgs
+          compileTypeLevelQuantifier q [binder] body
     PropQuantifyInList q -> case q of
       Forall -> compileApplication [VehicleImport VehicleUtils] "forallInList" args
       Exists -> compileApplication [VehicleImport VehicleUtils] "existsInList" args
@@ -636,9 +640,11 @@ compileApp fun args = case fun of
 
 compileDerivedFunction :: (MonadRocqCompile m) => Provenance -> DerivedFunction -> [Arg DecidabilityBuiltin] -> m Code
 compileDerivedFunction p fn args = case fn of
-  QuantifyIndex q -> case q of
-    Exists -> compileApplication [VehicleImport VehicleUtils] "existsIndex" args
-    Forall -> compileApplication [VehicleImport VehicleUtils] "forallIndex" args
+  QuantifyFinite q -> do
+    let finiteArgs = getFiniteQuantifierArgs args
+    case indexQuantifierSize finiteArgs of
+      Just {} -> compileIndexQuantifier q finiteArgs
+      Nothing -> unsupported
   QuantifyInList {} -> unsupported
   TypeAnn -> case args of
     [typeArg, valueArg]
@@ -659,6 +665,13 @@ compileDerivedFunction p fn args = case fn of
       Builtin _ (StandardBuiltinConstructor (IndexLiteral n)) -> Just n
       App (Builtin _ (StandardBuiltinConstructor (IndexLiteral n))) _ -> Just n
       _ -> Nothing
+
+compileIndexQuantifier :: (MonadRocqCompile m) => Quantifier -> FiniteQuantifierArgs -> m Code
+compileIndexQuantifier q finiteArgs = do
+  let fn = case q of
+        Forall -> "forallIndex"
+        Exists -> "existsIndex"
+  compileApplication [VehicleImport VehicleUtils] fn [finiteQuantifierPredicate finiteArgs]
 
 compileQuantifierFunction :: (MonadRocqCompile m) => Provenance -> Quantifier -> [Arg DecidabilityBuiltin] -> m Code
 compileQuantifierFunction p q args = case reverse args of
