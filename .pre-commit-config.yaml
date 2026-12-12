@@ -40,11 +40,22 @@ repos:
     rev: "1.0.6"
     hooks:
       - id: flynt
-  - repo: https://github.com/pycqa/isort
-    # Can't update to 10.0 until we drop Python 3.10 support:
-    rev: "9.0.2"
+  # isort is a local hook, rather than using https://github.com/pycqa/isort,
+  # so that pre-commit autoupdate does not bump it. We can't update to 10.0
+  # until we drop Python 3.10 support. When we do, switch back to:
+  #   - repo: https://github.com/pycqa/isort
+  #     rev: "<version>"
+  #     hooks:
+  #       - id: isort
+  - repo: local
     hooks:
       - id: isort
+        name: isort
+        entry: isort
+        language: python
+        additional_dependencies: ["isort==9.0.2"]
+        require_serial: true
+        types_or: [cython, pyi, python]
         # isort otherwise takes its settings from the directory of the first file
         # it is given, so whether `vehicle_lang` is classified as first-party
         # depends on which files are checked. Always use the repository root.
