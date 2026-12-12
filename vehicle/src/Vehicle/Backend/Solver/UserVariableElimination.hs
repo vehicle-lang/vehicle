@@ -26,7 +26,7 @@ import Vehicle.Backend.Solver.UserVariableElimination.EliminateExists (eliminate
 import Vehicle.Backend.Solver.UserVariableElimination.LinearExpr (LinearityError (..), compileLinearAssertion)
 import Vehicle.Backend.Solver.UserVariableElimination.PurifyAssertion (purifyAssertion)
 import Vehicle.Compile.Constants.Rational
-import Vehicle.Compile.EliminateRecords (eliminateRecordQuantifier, getQuantifiedVariableRepresentation)
+import Vehicle.Compile.Erase.Records (eraseRecordQuantifier, getQuantifiedVariableRepresentation)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core (lookupNetworkInfo)
 import Vehicle.Compile.LiftIf (unfoldIf)
@@ -142,7 +142,7 @@ compileBoolExpr value = do
     VQuantifyRatTensor (Exists, args) -> eliminateExists args
     VQuantifyRecord args -> do
       recordFields <- asks recordCtx
-      compileBoolExpr =<< eliminateRecordQuantifier recordFields args
+      compileBoolExpr =<< eraseRecordQuantifier recordFields args
     ---------------------
     -- Recursive cases --
     ---------------------

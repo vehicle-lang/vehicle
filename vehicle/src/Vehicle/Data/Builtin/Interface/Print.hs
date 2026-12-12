@@ -46,8 +46,6 @@ class (Show builtin, Pretty builtin, ConvertableBuiltin builtin Builtin) => Prin
   -- builtin type. Used for printing.
   coercionArgs :: builtin -> Maybe ([Arg builtin] -> Expr builtin)
 
-  isDerivedBuiltin :: builtin -> Maybe Identifier
-
   -- | An explanation, specific to the type class, of why there is no instance
   -- of the type class for the provided arguments, if there is a more helpful
   -- one than the generic explanation. This allows the most common mistakes

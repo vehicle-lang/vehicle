@@ -15,7 +15,7 @@ import Data.Map.Ordered qualified as OMap
 import Data.Text (Text)
 import Prettyprinter (brackets)
 import Vehicle.Compile.Constants.Rational
-import Vehicle.Compile.EliminateRecords (RecordCtx)
+import Vehicle.Compile.Erase.Records (RecordCtx)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core
 import Vehicle.Compile.Normalise.Force (forceThunk)

@@ -11,17 +11,21 @@ import Control.Monad.Except (MonadError (..))
 import Control.Monad.IO.Class (MonadIO, liftIO)
 import Control.Monad.Writer.Strict (MonadWriter (..), WriterT (..))
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Set (Set)
+import Data.Set qualified as Set
 import System.Directory (makeAbsolute)
 import Vehicle.Backend.ITP.Agda
 import Vehicle.Backend.ITP.Imandra
 import Vehicle.Backend.ITP.Isabelle
 import Vehicle.Backend.ITP.Rocq
 import Vehicle.Backend.Loss.JSON
+import Vehicle.Backend.Loss.LogicCompilation (findLogicDeclaration)
 import Vehicle.Backend.LossSearch (convertToSearchTree)
 import Vehicle.Backend.LossTraining (convertToLossTensors)
 import Vehicle.Backend.Prelude
 import Vehicle.Backend.Solver
-import Vehicle.Compile.EliminateRecords (eliminateTensorRecords)
+import Vehicle.Compile.Dependency (ProgramRoots)
+import Vehicle.Compile.Erase.Records (eraseTensorRecords)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources, resourceErrors)
 import Vehicle.Compile.FunctionaliseResources (functionaliseResources)
@@ -93,9 +97,9 @@ declarationsOf = \case
 
 compile :: (MonadStdIO IO) => LoggingSettings -> OutputAsJSON -> CompileOptions -> IO ()
 compile loggingSettings outputAsJSON options = do
-  prog <-
+  (roots, prog) <-
     runCompileMonad loggingSettings outputAsJSON $
-      typeCheckUserProg $
+      typeCheckUserProg (backendDeclarationsOf options) $
         TypeCheckOptions
           { specification = specificationOf options,
             secondaryTypeSystem = Nothing,
@@ -104,9 +108,19 @@ compile loggingSettings outputAsJSON options = do
 
   runCompileMonad loggingSettings outputAsJSON $
     case options of
-      LossTarget lossOptions -> compileToLossFunction lossOptions prog outputAsJSON
+      LossTarget lossOptions -> compileToLossFunction roots lossOptions prog outputAsJSON
       QueryTarget queryOptions -> compileToQueryFormat queryOptions prog
-      ITPTarget itpOptions -> compileToITP itpOptions prog
+      ITPTarget itpOptions -> compileToITP roots itpOptions prog
+
+-- | The declarations that the backend refers to by name, rather than via the
+-- user's declarations.
+-- | The declarations that the backend refers to by name, which are therefore
+-- roots of the program.
+backendDeclarationsOf :: (MonadFrontend m) => CompileOptions -> Prog Builtin -> m (Set Identifier)
+backendDeclarationsOf options prog = case options of
+  LossTarget LossOptions {..} -> Set.singleton <$> findLogicDeclaration differentiableLogicID prog
+  QueryTarget {} -> return mempty
+  ITPTarget {} -> return mempty
 
 --------------------------------------------------------------------------------
 -- Backend-specific compilation functions
@@ -124,10 +138,11 @@ compileToQueryFormat QueryOptions {..} typedProg = do
 
 compileToITP ::
   (MonadBackend m, MonadStdIO m) =>
+  ProgramRoots ->
   ITPOptions ->
   Prog Builtin ->
   m ()
-compileToITP ITPOptions {..} typedProg = do
+compileToITP roots ITPOptions {..} typedProg = do
   resources <- mkExternalResources specification networkLocations datasetLocations parameterValues
   expandedResources@ExpandedResourcesResult {expandedProg = expandedProg} <- expandResources resources typedProg
 
@@ -138,7 +153,7 @@ compileToITP ITPOptions {..} typedProg = do
     [] -> return ()
 
   -- Analyse the program to find out which `Bool`s are decidable and which aren't.
-  decProg <- decidabilityTypeCheck expandedProg
+  decProg <- decidabilityTypeCheck roots expandedProg
 
   -- Make the cache path absolute so that `compile` can be invoked
   -- from any working directory.
@@ -167,30 +182,32 @@ compileToITP ITPOptions {..} typedProg = do
 compileToLossFunction ::
   forall m.
   (MonadBackend m, MonadStdIO m) =>
+  ProgramRoots ->
   LossOptions ->
   Prog Builtin ->
   OutputAsJSON ->
   m ()
-compileToLossFunction LossOptions {..} typedProg outputAsJSON = do
+compileToLossFunction roots LossOptions {..} typedProg outputAsJSON = do
   -- Replace the `@tensor` records in the specification with their underlying
   -- tensors. The loss functions do not need to describe the quantified
   -- variables in terms of the original records, so the information about the
   -- fields of the remaining records is not needed.
-  (tensorRecordFreeProg, _) <- eliminateTensorRecords typedProg
+  (tensorRecordFreeProg, _) <- eraseTensorRecords typedProg
   if lossFunctionMode == Training
-    then compileToTrainingLoss differentiableLogicID outputFile tensorRecordFreeProg outputAsJSON
-    else compileToSearchLoss differentiableLogicID outputFile tensorRecordFreeProg outputAsJSON
+    then compileToTrainingLoss roots differentiableLogicID outputFile tensorRecordFreeProg outputAsJSON
+    else compileToSearchLoss roots differentiableLogicID outputFile tensorRecordFreeProg outputAsJSON
 
 compileToTrainingLoss ::
   forall m.
   (MonadBackend m, MonadStdIO m) =>
+  ProgramRoots ->
   DifferentiableLogicID ->
   Maybe FilePath ->
   Prog Builtin ->
   OutputAsJSON ->
   m ()
-compileToTrainingLoss differentiableLogicID outputFile typedProg outputAsJSON = do
-  lossTensorProg <- convertToLossTensors differentiableLogicID typedProg
+compileToTrainingLoss roots differentiableLogicID outputFile typedProg outputAsJSON = do
+  lossTensorProg <- convertToLossTensors roots differentiableLogicID typedProg
   hoistedProg <- hoistInferableParameters lossTensorProg
   functionalisedProg <- functionaliseResources hoistedProg
   jsonProg <- convertToJSONProg functionalisedProg
@@ -202,15 +219,16 @@ compileToTrainingLoss differentiableLogicID outputFile typedProg outputAsJSON = 
 compileToSearchLoss ::
   forall m.
   (MonadBackend m, MonadStdIO m) =>
+  ProgramRoots ->
   DifferentiableLogicID ->
   Maybe FilePath ->
   Prog Builtin ->
   OutputAsJSON ->
   m ()
-compileToSearchLoss differentiableLogicID outputFile typedProg outputAsJSON = do
+compileToSearchLoss roots differentiableLogicID outputFile typedProg outputAsJSON = do
   (booleanTrees, boolDecls, domainExtractedProg) <- convertToSearchTree typedProg
   -- boolDecls are not converted into loss
-  lossTensorProg <- convertToLossTensors differentiableLogicID domainExtractedProg
+  lossTensorProg <- convertToLossTensors roots differentiableLogicID domainExtractedProg
   let searchProg = Main (programDeclarations lossTensorProg ++ boolDecls)
   jsonSearchProg <- convertToJSONSearchProg (booleanTrees, searchProg)
   let outputText

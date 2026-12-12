@@ -10,7 +10,6 @@ import Prettyprinter (brackets)
 import Vehicle.Compile.Normalise.Builtin
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Data.AST.Expr.Scoped
-import Vehicle.Data.AST.Name (HasIdentifier (..))
 import Vehicle.Data.Builtin.Core.BasicOperations
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Builtin.Interface.Print
@@ -35,7 +34,6 @@ data LossBuiltin (mode :: LossMode)
   | LossBuiltinConstructor LossBuiltinConstructor
   | StandardBuiltinFunction S.BuiltinFunction
   | LossBuiltinFunction LossBuiltinFunction
-  | StandardDerivedFunction S.DerivedFunction
   | LossBuiltinCast LossBuiltinCast
   | LossBuiltinTypeClass LossBuiltinTypeClass
   | LossBuiltinTypeClassOp LossBuiltinTypeClassOp
@@ -564,7 +562,6 @@ instance ConvertableBuiltin (LossBuiltin mode) Builtin where
     StandardBuiltinConstructor op -> Builtin p $ BuiltinConstructor op
     LossBuiltinConstructor op -> convertBuiltin p op
     StandardBuiltinFunction op -> Builtin p $ BuiltinFunction op
-    StandardDerivedFunction op -> Builtin p $ DerivedFunction op
     LossBuiltinCast op -> convertBuiltin p op
     LossBuiltinFunction op -> convertBuiltin p op
     LossBuiltinTypeClass op -> convertBuiltin p op
@@ -572,9 +569,6 @@ instance ConvertableBuiltin (LossBuiltin mode) Builtin where
 
 instance PrintableBuiltin (LossBuiltin mode) where
   coercionArgs = const Nothing
-  isDerivedBuiltin = \case
-    StandardDerivedFunction f -> Just $ identifierOf f
-    _ -> Nothing
   explainInstanceFailure _ = Nothing
 
 tGradient :: DSLExpr (LossBuiltin mode)

@@ -120,6 +120,12 @@ library
     Vehicle.Compile
     Vehicle.Compile.Constants.Rational
     Vehicle.Compile.Descope
+    Vehicle.Compile.Erase.DerivedBuiltins
+    Vehicle.Compile.Erase.ImplicitArgs
+    Vehicle.Compile.Erase.Instances
+    Vehicle.Compile.Erase.Irrelevance
+    Vehicle.Compile.Erase.Records
+    Vehicle.Compile.Erase.TypeSynonyms
     Vehicle.Compile.Error
     Vehicle.Compile.ExpandResources
     Vehicle.Compile.ExpandResources.Core
@@ -197,7 +203,6 @@ library
     Vehicle.Compile.Constants.TensorValue
     Vehicle.Compile.Constants.TensorValue.Core
     Vehicle.Compile.Dependency
-    Vehicle.Compile.EliminateRecords
     Vehicle.Compile.ExpandResources.Dataset.IDX
     Vehicle.Compile.FunctionaliseResources
     Vehicle.Compile.LiftIf
@@ -229,7 +234,6 @@ library
     Vehicle.Compile.Type.Constraint.UnificationSolver
     Vehicle.Compile.Type.Core
     Vehicle.Compile.Type.Generalise
-    Vehicle.Compile.Type.Irrelevance
     Vehicle.Compile.Type.Meta
     Vehicle.Compile.Type.Meta.Map
     Vehicle.Compile.Type.Meta.Set

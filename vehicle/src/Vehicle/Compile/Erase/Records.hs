@@ -1,15 +1,15 @@
 -- | Utilities for compiling away records.
 --
 -- Records annotated with `@tensor` are eliminated from the whole program in a
--- single pass (`eliminateTensorRecords`) before it is passed to the loss and
+-- single pass (`eraseTensorRecords`) before it is passed to the loss and
 -- solver backends. Quantifiers over other records are split into quantifiers
--- over their fields by the backends themselves (`eliminateRecordQuantifier`),
+-- over their fields by the backends themselves (`eraseRecordQuantifier`),
 -- as the name of the user's variable is only known once the quantifier has
 -- been applied.
-module Vehicle.Compile.EliminateRecords
-  ( eliminateTensorRecords,
+module Vehicle.Compile.Erase.Records
+  ( eraseTensorRecords,
     RecordCtx,
-    eliminateRecordQuantifier,
+    eraseRecordQuantifier,
     getQuantifiedVariableRepresentation,
   )
 where
@@ -43,7 +43,7 @@ import Vehicle.Data.Variable.Free.Context (MonadFreeContext, addDeclToContext, g
 
 -- | For each record that is not annotated with `@tensor`, the representation
 -- of each of its fields whose type was a `@tensor` record. This allows the
--- variables introduced by `eliminateRecordQuantifier` for those fields to
+-- variables introduced by `eraseRecordQuantifier` for those fields to
 -- still be described in terms of the original record, even though the types
 -- of the fields are now tensors.
 type RecordCtx = Map Identifier (Map Name (TensorRepresentation () TensorShape))
@@ -64,11 +64,11 @@ type RecordCtx = Map Identifier (Map Name (TensorRepresentation () TensorShape))
 --     can still describe the variable in terms of the original record.
 --
 -- The declarations of the records themselves are removed from the program.
-eliminateTensorRecords ::
+eraseTensorRecords ::
   (MonadLogger m) =>
   Prog Builtin ->
   m (Prog Builtin, RecordCtx)
-eliminateTensorRecords (Main decls) =
+eraseTensorRecords (Main decls) =
   logCompilerSection2 MinDetail "elimination of @tensor records" $
     runFreshFreeContextT (Proxy @Builtin) $ do
       (decls', recordCtx) <- goDecls emptyTable mempty decls
@@ -312,13 +312,13 @@ eliminateInExpr table = go
 
 -- | Eliminates a quantifier over a record that is not annotated with
 -- `@tensor` (quantifiers over `@tensor` records having already been
--- eliminated by `eliminateTensorRecords`).
-eliminateRecordQuantifier ::
+-- eliminated by `eraseTensorRecords`).
+eraseRecordQuantifier ::
   (MonadLogger m, MonadFreeContext Builtin m, MonadNameContext m) =>
   RecordCtx ->
   (Quantifier, QuantifyRecordArgs (Thunk Builtin) (Closure Builtin)) ->
   m (Thunk Builtin)
-eliminateRecordQuantifier recordCtx (q, args@QuantifyRecordArgs {..}) = do
+eraseRecordQuantifier recordCtx (q, args@QuantifyRecordArgs {..}) = do
   forcedType <- forceThunk quantifyRecordType
   (recordIdent, typeArgs) <- case forcedType of
     VFreeVar ident spine -> return (ident, spine)
