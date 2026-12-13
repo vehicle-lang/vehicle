@@ -7,14 +7,13 @@
 {-# OPTIONS --allow-exec #-}
 
 open import Vehicle
-open import Vehicle.Utils
 open import Vehicle.Data.Tensor as 𝕋
 open import Data.Unit
 open import Data.Empty
 open import Data.Product
 open import Data.Sum
 open import Data.Rational as ℚ using (ℚ)
-open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_)
+open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_; not; _∧_; _∨_)
 open import Data.Fin as Fin using (Fin; #_)
 open import Data.List.Base
 
@@ -47,7 +46,7 @@ getFlag : Inner → 𝔹.Bool
 getFlag o = flag o
 
 postulate viaFunction : ∀ (x : Tensor ℚ []) → 𝔹.T (getFlag record
-                          { flag = x >ᵇ∙ (natScalar 0)
+                          { flag = x >ᵇ (natScalar 0)
                           ; val = x
                           }) ⊎ x ≤ (natScalar 0)
 

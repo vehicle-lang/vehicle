@@ -5,7 +5,9 @@
 (*  - Rocq version: 9.0.0 *)
 
 From mathcomp Require Import all_boot.
+From mathcomp Require Import all_algebra.
 From vehicle Require Import utils.
+Local Open Scope ring_scope.
 Local Open Scope order_scope.
 
 
@@ -21,3 +23,27 @@ Axiom ltIndex : (0%N < 1%N)%N.
 Axiom geqIndex : (0%N >= 1%N)%N.
 
 Axiom gtIndex : (0%N > 1%N)%N.
+
+Definition boolEqIndex (i : 'I_2%N) : nat := if (i == 0)%N then 0%N else 1%N.
+
+Definition boolNeqIndex (i : 'I_2%N) : nat := if (i != 0)%N then 0%N else 1%N.
+
+Definition boolLeqIndex (i : 'I_2%N) (j : 'I_3%N) : nat := if (i <= j)%N then 0%N else 1%N.
+
+Definition boolLtIndex (i : 'I_2%N) (j : 'I_3%N) : nat := if (i < j)%N then 0%N else 1%N.
+
+Definition boolGeqIndex (i : 'I_2%N) (j : 'I_3%N) : nat := if (i >= j)%N then 0%N else 1%N.
+
+Definition boolGtIndex (i : 'I_2%N) (j : 'I_3%N) : nat := if (i > j)%N then 0%N else 1%N.
+
+Definition boolEqNat (n : nat) : nat := if (n == 0%N)%N then 0%N else 1%N.
+
+Definition boolNeqNat (n : nat) : nat := if (n != 0%N)%N then 0%N else 1%N.
+
+Definition boolLeqNat (n : nat) (m : nat) : nat := if (n <= m)%N then 0%N else 1%N.
+
+Definition boolLtNat (n : nat) (m : nat) : nat := if (n < m)%N then 0%N else 1%N.
+
+Definition boolGeqNat (n : nat) (m : nat) : nat := if (n >= m)%N then 0%N else 1%N.
+
+Definition boolGtNat (n : nat) (m : nat) : nat := if (n > m)%N then 0%N else 1%N.

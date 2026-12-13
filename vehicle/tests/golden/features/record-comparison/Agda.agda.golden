@@ -7,10 +7,9 @@
 {-# OPTIONS --allow-exec #-}
 
 open import Vehicle
-open import Vehicle.Utils
 open import Vehicle.Data.Tensor as 𝕋
 open import Data.Rational as ℚ using (ℚ)
-open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_)
+open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_; not; _∧_; _∨_)
 open import Data.List.Base
 
 module Agda where
@@ -35,10 +34,10 @@ p2 = record
   }
 
 test : 𝔹.Bool
-test = (a p1 <ᵇ∙ a p2) ∧ (b p1 <ᵇ∙ b p2)
+test = (a p1 <ᵇ a p2) ∧ (b p1 <ᵇ b p2)
 
 testEq : 𝔹.Bool
-testEq = (a p1 ≡ᵇ∙ a p2) ∧ (b p1 ≡ᵇ∙ b p2)
+testEq = (a p1 ≡ᵇ a p2) ∧ (b p1 ≡ᵇ b p2)
 
 testNe : 𝔹.Bool
-testNe = (a p1 ≢ᵇ∙ a p2) ∨ (b p1 ≢ᵇ∙ b p2)
+testNe = (a p1 ≢ᵇ a p2) ∨ (b p1 ≢ᵇ b p2)
