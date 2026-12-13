@@ -1,2 +1,2 @@
 p : Quantified forall
-q : Unquantified
+q : Quantified exists

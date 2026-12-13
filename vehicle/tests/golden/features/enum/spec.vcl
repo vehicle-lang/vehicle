@@ -14,4 +14,4 @@ p = forall (c : Colour) x . c != Blue and 0 <= x <= 1 => f [x + value c] ! 0 >= 
 
 @property
 q : Bool
-q = exists c . c == Green and f [value c] ! 0 >= 0
+q = exists c x . c == Green and 0 <= x <= 1 and f [x + value c] ! 0 >= 0

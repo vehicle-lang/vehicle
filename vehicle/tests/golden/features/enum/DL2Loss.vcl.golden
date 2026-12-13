@@ -10,4 +10,4 @@ p f = DL2Loss.reduceConjunction [3] (foreach i. DL2Loss.pointwiseNegation [] (se
 
 @property;
 q : (Tensor Real -> Tensor Real) -> Tensor Real;
-q f = DL2Loss.reduceDisjunction [3] (foreach i. where (DL2Loss.pointwiseGreaterEqualThan [] (f [value i] ! 0) 0.0) (i == 1) DL2Loss.trueElement)
+q f = DL2Loss.reduceDisjunction [3] (foreach i. search [] 0.0 1.0 (\x -> where (DL2Loss.pointwiseGreaterEqualThan [] (f [x + value i] ! 0) 0.0) (i == 1) DL2Loss.trueElement))

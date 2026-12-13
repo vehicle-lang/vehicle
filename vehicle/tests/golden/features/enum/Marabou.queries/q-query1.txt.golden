@@ -6,4 +6,5 @@
 // Assertions
 y0 >= 0.0
 // Input bounds
-x0 = 0.0
+x0 >= 1.0
+x0 <= 2.0
