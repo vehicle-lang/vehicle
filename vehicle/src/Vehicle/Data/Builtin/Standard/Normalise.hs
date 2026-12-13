@@ -5,6 +5,7 @@ module Vehicle.Data.Builtin.Standard.Normalise where
 import Vehicle.Compile.Normalise.Builtin
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Data.Builtin.Core as Syntax
+import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Builtin.Standard.Print ()
 import Vehicle.Data.Code.Interface
@@ -59,6 +60,8 @@ instance NormalisableBuiltin Builtin where
       WhereTensor {} -> None
       QuantifyRatTensor {} -> None
       QuantifyRecord {} -> None
+      EnumToIndex e -> Eval (evalEnumToIndex e)
+      EnumFromIndex e -> Eval (evalEnumFromIndex e)
     BuiltinCast c -> case c of
       FromNat FromNatToNat -> Eval forcedEvalFromNatToNat
       FromNat FromNatToIndex -> Eval forcedEvalFromNatToIndex
@@ -125,6 +128,31 @@ forcedEvalVectorToList (VectorToListArgs t d xs) = do
   return $ case d' of
     INatLiteral n | n == length xs -> Evaluated $ exprToThunk $ mkListExpr t xs
     _ -> Unevaluable [d']
+
+-- | Converts a constructor of an enum to its index.
+evalEnumToIndex ::
+  forall m expr thunk.
+  (MonadNormBuiltin m, HasBuiltinConstructor expr thunk) =>
+  Enumeration ->
+  EvalSimple expr thunk Op1Args Builtin m
+evalEnumToIndex e (Op1Args value) = do
+  forcedValue <- force @expr value
+  return $ case getExpr accessBuiltinC forcedValue of
+    Just (BuiltinConstructor (EnumLiteral _ i), []) ->
+      Evaluated $ exprToThunk $ IIndexLiteral i (exprToThunk $ INatLiteral (enumSize e))
+    _ -> Unevaluable [forcedValue]
+
+-- | Converts an index to the constructor of the enum with that index.
+evalEnumFromIndex ::
+  forall m expr thunk.
+  (MonadNormBuiltin m, HasBuiltinConstructor expr thunk) =>
+  Enumeration ->
+  EvalSimple expr thunk Op1Args Builtin m
+evalEnumFromIndex e (Op1Args value) = do
+  forcedValue <- force @expr value
+  return $ case forcedValue of
+    IIndexLiteral i _ -> Evaluated $ exprToThunk $ mkExpr accessBuiltinC (BuiltinConstructor (EnumLiteral e i), [])
+    _ -> Unevaluable [forcedValue]
 
 instance (HasBuiltinConstructor expr thunk) => HasTensorLiterals expr Builtin where
   tensorLiterals =

@@ -18,6 +18,7 @@ module Vehicle.Libraries.Stdlib
     validNetworkIOTypeIdent,
     validNetworkFieldTypeIdent,
     hasQuantifierIdent,
+    isFiniteIdent,
     indexIsFiniteIdent,
     boolIsFiniteIdent,
     hasAddIdent,
@@ -28,7 +29,8 @@ module Vehicle.Libraries.Stdlib
     subTCProj,
     mulTCProj,
     divTCProj,
-    hasComparisonIdent,
+    hasEqIdent,
+    hasOrderIdent,
     stdlibCompareRatTensorReduced,
     validDatasetTypeIdent,
     validDatasetListElementTypeIdent,
@@ -129,6 +131,9 @@ validDatasetListElementTypeIdent = stdlibIdentifier "HasValidDatasetListElementT
 hasQuantifierIdent :: Identifier
 hasQuantifierIdent = stdlibIdentifier "HasQuantifier"
 
+isFiniteIdent :: Identifier
+isFiniteIdent = stdlibIdentifier "IsFinite"
+
 indexIsFiniteIdent :: Identifier
 indexIsFiniteIdent = stdlibIdentifier "indexIsFinite"
 
@@ -162,8 +167,11 @@ divTCProj = stdlibIdentifier (stdlibTypeClassOpName DivTC)
 differentiableTensorLogicIdent :: Identifier
 differentiableTensorLogicIdent = stdlibIdentifier "DifferentiableTensorLogic"
 
-hasComparisonIdent :: Identifier
-hasComparisonIdent = stdlibIdentifier "HasComparison"
+hasEqIdent :: Identifier
+hasEqIdent = stdlibIdentifier "HasEq"
+
+hasOrderIdent :: Identifier
+hasOrderIdent = stdlibIdentifier "HasOrder"
 
 isBuiltinModule :: ModulePath -> Bool
 isBuiltinModule = \case

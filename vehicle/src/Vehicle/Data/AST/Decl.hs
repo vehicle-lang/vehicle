@@ -38,6 +38,11 @@ data GenericDecl expr
       (GenericTelescope expr) -- Type parameters.
       (GenericRecordFields expr) -- Fields.
       [DerivableRecordOperation] -- Operations
+  | -- | A declaration of a new enumerated type, e.g. `enum Colour = Red | Green`.
+    DefEnum
+      Provenance -- Location in source file.
+      Identifier -- Name of definition.
+      [(Provenance, Name)] -- The constructors, in order.
   deriving stock (Show, Functor, Foldable, Traversable, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
@@ -46,12 +51,14 @@ instance HasProvenance (GenericDecl expr) where
     DefAbstract p _ _ _ -> p
     DefFunction p _ _ _ _ -> p
     DefRecord p _ _ _ _ _ -> p
+    DefEnum p _ _ -> p
 
 instance HasIdentifier (GenericDecl expr) where
   identifierOf = \case
     DefAbstract _ i _ _ -> i
     DefFunction _ i _ _ _ -> i
     DefRecord _ i _ _ _ _ -> i
+    DefEnum _ i _ -> i
 
 instance HasName (GenericDecl expr) Name where
   nameOf = nameOf . identifierOf
@@ -64,22 +71,30 @@ mapIdentifier f = \case
   DefAbstract p n r t -> DefAbstract p (f n) r t
   DefFunction p n b t e -> DefFunction p (f n) b t e
   DefRecord p n b t e s -> DefRecord p (f n) b t e s
+  DefEnum p n cs -> DefEnum p (f n) cs
 
 isPropertyDecl :: GenericDecl expr -> Bool
 isPropertyDecl = \case
   DefAbstract {} -> False
   DefFunction _ _ anns _ _ -> isAnnotatedAsProperty anns
   DefRecord {} -> False
+  DefEnum {} -> False
 
 isTypeClassDecl :: GenericDecl expr -> Bool
 isTypeClassDecl = \case
   DefAbstract {} -> False
   DefFunction {} -> False
   DefRecord _ _ anns _ _ _ -> isAnnotatedAsTypeClass anns
+  DefEnum {} -> False
 
 isInstanceDecl :: GenericDecl expr -> Bool
 isInstanceDecl = \case
   DefFunction _ _ (FunctionDecl _ (Just (AnnInstance {}))) _ _ -> True
+  _ -> False
+
+isEnumConstructorDecl :: GenericDecl expr -> Bool
+isEnumConstructorDecl = \case
+  DefFunction _ _ EnumConstructorDecl _ _ -> True
   _ -> False
 
 isProjectionDecl :: GenericDecl expr -> Bool
@@ -92,6 +107,7 @@ isAbstractDecl = \case
   DefAbstract {} -> True
   DefFunction {} -> False
   DefRecord {} -> False
+  DefEnum {} -> False
 
 isExternalResourceDecl :: GenericDecl expr -> Bool
 isExternalResourceDecl = \case
@@ -102,6 +118,7 @@ isExternalResourceDecl = \case
     BuiltinDef {} -> False
   DefFunction {} -> False
   DefRecord {} -> False
+  DefEnum {} -> False
 
 getRecordFieldsFromDecl :: GenericDecl expr -> GenericRecordFields expr
 getRecordFieldsFromDecl = \case
@@ -172,6 +189,8 @@ data DefFunctionSort
     FunctionDecl LHSBinderCount (Maybe FunctionDeclAnnotation)
   | -- | The function was generated as a projection from a record
     ProjectionDecl LHSBinderCount
+  | -- | The function was generated as a constructor of an enum
+    EnumConstructorDecl
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
@@ -180,12 +199,15 @@ incrLHSBinderCount amount = \case
   TypeDecl count -> TypeDecl (count + amount)
   FunctionDecl count ann -> FunctionDecl (count + amount) ann
   ProjectionDecl count -> ProjectionDecl (count + amount)
+  -- Constructors of enums never refer to resources, and so never gain binders.
+  EnumConstructorDecl -> EnumConstructorDecl
 
 lhsBinderCount :: DefFunctionSort -> LHSBinderCount
 lhsBinderCount = \case
   TypeDecl count -> count
   FunctionDecl count _ann -> count
   ProjectionDecl count -> count
+  EnumConstructorDecl -> 0
 
 -- | The priority of the candidate when trying to find a default.
 -- Instances with lower priority will be used as a default in

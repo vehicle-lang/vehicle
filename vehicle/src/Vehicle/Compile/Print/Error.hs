@@ -810,6 +810,22 @@ parseErrorDetails = \case
               <+> prettyIdentName name
               <> "."
       }
+  EnumDefWithAnnotation p name ann ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "cannot add a"
+            <+> ann
+            <+> "annotation to enum definition"
+            <+> prettyIdentName name
+            <> ".",
+        fix =
+          Just $
+            "remove the"
+              <+> ann
+              <+> "annotation"
+              <> "."
+      }
   TypeDefWithAnnotation p name ann ->
     VehicleUserError
       { provenance = Just p,

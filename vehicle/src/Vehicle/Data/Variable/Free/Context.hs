@@ -146,6 +146,7 @@ isFunctionWhoseReturnType ::
 isFunctionWhoseReturnType predicate decl = case decl of
   DefAbstract {} -> return False
   DefRecord {} -> return False
+  DefEnum {} -> return False
   DefFunction _ _ _ t _ -> runFreshNameBoundContextT $ go $ Unforced emptyBoundEnv t
   where
     go :: Thunk builtin -> NameBoundContextT m Bool

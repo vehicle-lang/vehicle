@@ -94,6 +94,8 @@ typeOfBuiltinFunction = \case
   Transpose -> forAllPolarities $ \pol -> pol ~> pol
   SearchRatTensor {} -> developerError "SearchRatTensor should not appear in polarity typing"
   WhereTensor {} -> developerError "WhereTensor should not appear in polarity typing"
+  EnumToIndex {} -> forAllPolarities $ \pol -> pol ~> pol
+  EnumFromIndex {} -> forAllPolarities $ \pol -> pol ~> pol
 
 typeOfConstructor :: BuiltinConstructor -> PolarityDSLExpr
 typeOfConstructor = \case
@@ -108,6 +110,7 @@ typeOfConstructor = \case
   NatTensorLiteral {} -> unquantified
   BoolTensorLiteral {} -> unquantified
   RatTensorLiteral {} -> unquantified
+  EnumLiteral {} -> unquantified
 
 typeOfPolarityRelation :: PolarityRelation -> PolarityDSLExpr
 typeOfPolarityRelation = \case

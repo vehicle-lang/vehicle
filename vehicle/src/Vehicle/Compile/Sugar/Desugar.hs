@@ -110,6 +110,11 @@ elabDeclGroup anns = \case
     d' <- elabRecordDefinition anns name telescope fields supports
     return (d', ds)
 
+  -- Enum declaration
+  B.DefEnum _ name constructors :| ds -> do
+    d' <- elabEnumDefinition anns name constructors
+    return (d', ds)
+
   -- Annotation declaration.
   B.DefAnn ann annOpts :| (d : ds) -> do
     annotation <- parseAnnotation (ann, annOpts)
@@ -288,6 +293,21 @@ elabRecordDefinition annotations name telescope fields supports = do
   supports' <- elabSupportedOperations supports
 
   return $ V.DefRecord p ident sort telescope' fields' supports'
+
+elabEnumDefinition ::
+  (MonadElab m) =>
+  [AnnotationResult] ->
+  B.Name ->
+  [B.EnumConstructor] ->
+  m (V.Decl Builtin)
+elabEnumDefinition annotations name constructors = do
+  p <- mkProvenance name
+  ident <- elabName name
+  case annotations of
+    [] -> return ()
+    ann : _ -> throwError $ EnumDefWithAnnotation p ident (pretty ann)
+  constructors' <- traverse (\(B.EnumCon c) -> (,tkSymbol c) <$> mkProvenance c) constructors
+  return $ V.DefEnum p ident constructors'
 
 elabGenericDefFun ::
   (MonadElab m, DesugarableBuiltin Builtin) =>

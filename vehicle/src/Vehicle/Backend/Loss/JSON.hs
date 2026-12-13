@@ -259,6 +259,7 @@ convertDecl decl = flip runReaderT (identifierOf decl, provenanceOf decl) $ case
       ParameterDef _ -> DefAbstract (nameOf ident) Parameter typ'
       BuiltinDef -> developerError "DefAbstractSort BuiltinDef is not yet implemented"
   S.DefRecord {} -> return Nothing
+  S.DefEnum {} -> developerError "Enums should have been erased before JSON conversion"
   S.DefFunction _ ident sort typ body -> do
     typ' <- convertTypeValue typ
     expr' <- convertExpr body
@@ -483,6 +484,7 @@ convertBuiltin b spine = case b of
     B.NatLiteral x -> convertNullaryOp b (Dimension x) spine
     B.RatTensorLiteral t -> convertNullaryOp b (RatTensor t) spine
     B.VectorLiteral -> convertVectorLiteral spine
+    B.EnumLiteral {} -> developerError "Enums should have been erased before JSON conversion"
   BuiltinFunction op -> case op of
     B.Not -> convertTensorOp1 b BoolNot spine
     B.And -> convertTensorOp2 b BoolAnd spine
@@ -490,6 +492,8 @@ convertBuiltin b spine = case b of
     B.Implies -> convertTensorOp2 b BoolImplies spine
     B.QuantifyRatTensor {} -> developerError "QuantifyRatTensor should not have reached JSON conversion"
     B.QuantifyRecord {} -> developerError "QuantifyRecord should not have reached JSON conversion"
+    B.EnumToIndex {} -> developerError "Enums should have been erased before JSON conversion"
+    B.EnumFromIndex {} -> developerError "Enums should have been erased before JSON conversion"
     B.If -> convertIf spine
     B.CompareIndex cmp -> convertCompareIndex cmp spine
     B.CompareNat cmp -> convertCompareNat cmp spine

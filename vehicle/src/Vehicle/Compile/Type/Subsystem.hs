@@ -14,6 +14,7 @@ import Data.Text (Text)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Dependency (ProgramRoots, isRequestedDecl, pruneUnusedDeclarations)
 import Vehicle.Compile.Erase.DerivedBuiltins (eraseDerivedBuiltins, removeDerivedBuiltinDecls)
+import Vehicle.Compile.Erase.Enums (eraseEnums)
 import Vehicle.Compile.Erase.ImplicitArgs (eraseImplicitArgs)
 import Vehicle.Compile.Erase.Instances (eraseInstancesAndCasts)
 import Vehicle.Compile.Erase.Irrelevance (eraseIrrelevantCode)
@@ -49,7 +50,8 @@ polarityTypeCheck ::
   Prog Builtin ->
   m (Either (NonEmpty FrontendError) (Prog PolarityBuiltin))
 polarityTypeCheck roots prog = do
-  unfoldedProg <- eraseDerivedBuiltins prog
+  enumFreeProg <- eraseEnums prog
+  unfoldedProg <- eraseDerivedBuiltins enumFreeProg
   prunedProg <- pruneUnusedDeclarations (isRequestedDecl roots) unfoldedProg
   irrelevantFreeProg <- eraseIrrelevantCode (const True, const True) prunedProg
   implicitFreeProg <- eraseImplicitArgs irrelevantFreeProg
@@ -61,7 +63,8 @@ linearityTypeCheck ::
   Prog Builtin ->
   m (Either (NonEmpty FrontendError) (Prog LinearityBuiltin))
 linearityTypeCheck roots prog = do
-  unfoldedProg <- eraseDerivedBuiltins prog
+  enumFreeProg <- eraseEnums prog
+  unfoldedProg <- eraseDerivedBuiltins enumFreeProg
   prunedProg <- pruneUnusedDeclarations (isRequestedDecl roots) unfoldedProg
   irrelevantFreeProg <- eraseIrrelevantCode (const True, const True) prunedProg
   implicitFreeProg <- eraseImplicitArgs irrelevantFreeProg
@@ -97,7 +100,8 @@ gradientTypeCheck ::
   Prog Builtin ->
   m (Prog (LossBuiltin mode))
 gradientTypeCheck roots lossMode differentiableLogic prog = do
-  unfoldedProg <- eraseDerivedBuiltins prog
+  enumFreeProg <- eraseEnums prog
+  unfoldedProg <- eraseDerivedBuiltins enumFreeProg
   errorOrGradProg <- typeCheckWithSubsystem GradientCarryingTypes (lossBuiltinInstances lossMode differentiableLogic) unfoldedProg
   gradProg <- case errorOrGradProg of
     Left errs ->

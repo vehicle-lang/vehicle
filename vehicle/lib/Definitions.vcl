@@ -264,57 +264,81 @@ tensorToTensorHasValidNetworkType = {}
 
 -- Comparisons
 @typeclass
-record HasComparison t1 t2 where
+record HasEq t1 t2 where
+  { eqTC : t1 -> t2 -> Bool
+  , neTC : t1 -> t2 -> Bool
+  }
+
+@typeclass
+record HasOrder t1 t2 where
   { leTC : t1 -> t2 -> Bool
   , ltTC : t1 -> t2 -> Bool
   , geTC : t1 -> t2 -> Bool
   , gtTC : t1 -> t2 -> Bool
-  , eqTC : t1 -> t2 -> Bool
-  , neTC : t1 -> t2 -> Bool
   }
 
 @instance
-indexHasComparison : HasComparison (Index n1) (Index n2)
-indexHasComparison =
-  { leTC = compareIndexLe
-  , ltTC = compareIndexLt
-  , geTC = compareIndexGe
-  , gtTC = compareIndexGt
-  , eqTC = compareIndexEq
+indexHasEq : HasEq (Index n1) (Index n2)
+indexHasEq =
+  { eqTC = compareIndexEq
   , neTC = compareIndexNe
   }
 
 @instance
-natHasComparison : HasComparison Nat Nat
-natHasComparison =
-  { leTC = compareNatLe
-  , ltTC = compareNatLt
-  , geTC = compareNatGe
-  , gtTC = compareNatGt
-  , eqTC = compareNatEq
+indexHasOrder : HasOrder (Index n1) (Index n2)
+indexHasOrder =
+  { leTC = compareIndexLe
+  , ltTC = compareIndexLt
+  , geTC = compareIndexGe
+  , gtTC = compareIndexGt
+  }
+
+@instance
+natHasEq : HasEq Nat Nat
+natHasEq =
+  { eqTC = compareNatEq
   , neTC = compareNatNe
   }
 
 @instance
-realTensorEmptyDimsHasComparison : HasComparison (Tensor Real []) (Tensor Real [])
-realTensorEmptyDimsHasComparison =
-  { leTC = compareRatTensorPointwiseLe
-  , ltTC = compareRatTensorPointwiseLt
-  , geTC = compareRatTensorPointwiseGe
-  , gtTC = compareRatTensorPointwiseGt
-  , eqTC = compareRatTensorPointwiseEq
+natHasOrder : HasOrder Nat Nat
+natHasOrder =
+  { leTC = compareNatLe
+  , ltTC = compareNatLt
+  , geTC = compareNatGe
+  , gtTC = compareNatGt
+  }
+
+@instance
+realTensorEmptyDimsHasEq : HasEq (Tensor Real []) (Tensor Real [])
+realTensorEmptyDimsHasEq =
+  { eqTC = compareRatTensorPointwiseEq
   , neTC = compareRatTensorPointwiseNe
   }
 
 @instance
-realTensorHasComparison : HasComparison (Tensor Real (dim :: dims)) (Tensor Real (dim :: dims))
-realTensorHasComparison =
+realTensorEmptyDimsHasOrder : HasOrder (Tensor Real []) (Tensor Real [])
+realTensorEmptyDimsHasOrder =
+  { leTC = compareRatTensorPointwiseLe
+  , ltTC = compareRatTensorPointwiseLt
+  , geTC = compareRatTensorPointwiseGe
+  , gtTC = compareRatTensorPointwiseGt
+  }
+
+@instance
+realTensorHasEq : HasEq (Tensor Real (dim :: dims)) (Tensor Real (dim :: dims))
+realTensorHasEq =
+  { eqTC = compareRatTensorReducedEq
+  , neTC = compareRatTensorReducedNe
+  }
+
+@instance
+realTensorHasOrder : HasOrder (Tensor Real (dim :: dims)) (Tensor Real (dim :: dims))
+realTensorHasOrder =
   { leTC = compareRatTensorReducedLe
   , ltTC = compareRatTensorReducedLt
   , geTC = compareRatTensorReducedGe
   , gtTC = compareRatTensorReducedGt
-  , eqTC = compareRatTensorReducedEq
-  , neTC = compareRatTensorReducedNe
   }
 
 -- Dataset tensor element types

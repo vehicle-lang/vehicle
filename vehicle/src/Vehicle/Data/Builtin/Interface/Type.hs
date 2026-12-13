@@ -113,6 +113,16 @@ typeOfBuiltinFunction = \case
         ~> tBoolTensor dims
         ~> tRatTensor dimNil
         ~> tRatTensor dims
+  EnumToIndex e -> tEnum e ~> tEnumIndex e
+  EnumFromIndex e -> tEnumIndex e ~> tEnum e
+
+-- | The type of an enum.
+tEnum :: Enumeration -> DSLExpr builtin
+tEnum = freeVar . enumIdentifier
+
+-- | The type of the indices of the constructors of an enum.
+tEnumIndex :: (HasStandardBuiltins builtin) => Enumeration -> DSLExpr builtin
+tEnumIndex e = tIndex (natLit (enumSize e))
 
 typeOfBuiltinConstructor :: (HasStandardBuiltins builtin) => BuiltinConstructor -> DSLExpr builtin
 typeOfBuiltinConstructor = \case
@@ -125,6 +135,7 @@ typeOfBuiltinConstructor = \case
   NatTensorLiteral t -> tNatTensor (shapeOf t)
   BoolTensorLiteral t -> tBoolTensor (shapeOf t)
   RatTensorLiteral t -> tRatTensor (shapeOf t)
+  EnumLiteral e _ -> tEnum e
 
 typeOfTCOp1 :: (DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin) -> DSLExpr builtin
 typeOfTCOp1 constraint =

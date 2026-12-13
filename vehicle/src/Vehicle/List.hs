@@ -14,6 +14,7 @@ import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Proxy (Proxy (..))
 import Data.Text (Text, pack)
+import Data.Text qualified as Text
 import GHC.Generics
 import Vehicle.Compile.Error (BackendError (MultiPropertyTraveralError), MultiPropertyTraveralError (..), ResourceError (NetworkTypeHasImplicitSizeTensor), VehicleError)
 import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources)
@@ -283,6 +284,17 @@ searchDecl decl = do
       | isTypeDeclSort sort -> addType p ident (Unforced emptyBoundEnv body)
       | otherwise -> return ()
     DefRecord {} -> return ()
+    DefEnum p ident constructors -> addEnum p ident (fmap snd constructors)
+
+addEnum :: (MonadList m) => Provenance -> Identifier -> [Name] -> m ()
+addEnum p ident constructors = do
+  let summary =
+        TypeSummary
+          { provenance = p,
+            name = nameOf ident,
+            typeText = Text.intercalate " | " constructors
+          }
+  modify $ \s -> s {types = summary : types s}
 
 addType :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
 addType p ident body = do

@@ -369,6 +369,7 @@ getDeclType proxy ident = do
     DefAbstract _ _ _ t -> t
     DefFunction _ _ _ t _ -> t
     DefRecord p _ _ telescope _ _ -> foldr (Pi p) (Universe p 0) telescope
+    DefEnum p _ _ -> Universe p 0
 
 addTypedDeclToContext ::
   (MonadTypeChecker builtin m) =>

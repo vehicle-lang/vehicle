@@ -272,6 +272,7 @@ prependBinderAndSolve decl (meta, binder) =
       DefFunction _ i s t e -> DefFunction p i (incrLHSBinderCount 1 s) <$> alterType t <*> alterBody e
       DefAbstract _ i s t -> DefAbstract p i s <$> alterType t
       DefRecord _ i s telescope fields ops -> return $ DefRecord p i s (typeBinder : telescope) fields ops
+      DefEnum {} -> developerError "Enum declarations should not contain meta-variables"
 
     -- Substitute the new meta solution through.
     setCurrentDecl $ Just (finalDecl, False)

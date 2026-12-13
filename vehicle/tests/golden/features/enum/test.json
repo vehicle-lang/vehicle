@@ -1,0 +1,109 @@
+[
+  {
+    "name": "TypeCheck",
+    "run": "vehicle typecheck -s spec.vcl",
+    "needs": [
+      "spec.vcl"
+    ]
+  },
+  {
+    "name": "CheckPolarity",
+    "run": "vehicle typecheck -s spec.vcl -t Polarity",
+    "needs": [
+      "spec.vcl"
+    ]
+  },
+  {
+    "name": "CheckLinearity",
+    "run": "vehicle typecheck -s spec.vcl -t Linearity",
+    "needs": [
+      "spec.vcl"
+    ]
+  },
+  {
+    "name": "Marabou",
+    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -o Marabou.queries/ --network f:fake.onnx",
+    "needs": [
+      "spec.vcl",
+      "fake.onnx"
+    ],
+    "produces": [
+      "Marabou.queries/*.txt",
+      "Marabou.queries/*.vcl-plan"
+    ],
+    "ignore": {
+      "lines": ".*\"fileHash\".*"
+    },
+    "sizeOnly": ".vcl-plan"
+  },
+  {
+    "name": "DL2Loss",
+    "run": "vehicle compile loss -s spec.vcl -l DL2Loss -o DL2Loss.vcl",
+    "needs": [
+      "spec.vcl"
+    ],
+    "produces": [
+      "DL2Loss.vcl"
+    ]
+  },
+  {
+    "name": "Agda",
+    "run": "vehicle compile itp -s spec.vcl -t Agda -o Agda.agda",
+    "needs": [
+      "spec.vcl"
+    ],
+    "produces": [
+      "Agda.agda"
+    ]
+  },
+  {
+    "name": "Rocq",
+    "run": "vehicle compile itp -s spec.vcl -t Rocq -o Rocq.v",
+    "needs": [
+      "spec.vcl"
+    ]
+  },
+  {
+    "name": "TypeCheck-recordField",
+    "run": "vehicle typecheck -s recordField.vcl",
+    "needs": [
+      "recordField.vcl"
+    ]
+  },
+  {
+    "name": "Marabou-recordField",
+    "run": "vehicle compile queries -s recordField.vcl -f MarabouQueries -o Marabou-recordField.queries/ --network f:fake.onnx",
+    "needs": [
+      "recordField.vcl",
+      "fake.onnx"
+    ],
+    "produces": [
+      "Marabou-recordField.queries/*.txt",
+      "Marabou-recordField.queries/*.vcl-plan"
+    ],
+    "ignore": {
+      "lines": ".*\"fileHash\".*"
+    },
+    "sizeOnly": ".vcl-plan"
+  },
+  {
+    "name": "DL2Loss-recordField",
+    "run": "vehicle compile loss -s recordField.vcl -l DL2Loss -o DL2Loss-recordField.vcl",
+    "needs": [
+      "recordField.vcl"
+    ],
+    "produces": [
+      "DL2Loss-recordField.vcl"
+    ]
+  },
+  {
+    "name": "Agda-recordField",
+    "run": "vehicle compile itp -s recordField.vcl -t Agda -o Agda-recordField.agda",
+    "needs": [
+      "recordField.vcl"
+    ],
+    "produces": [
+      "Agda-recordField.agda"
+    ]
+  }
+]

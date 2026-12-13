@@ -109,6 +109,7 @@ typeStandardConstructor c = case c of
   VectorLiteral -> typeOfBuiltinConstructor c
   BoolTensorLiteral {} -> typeOfBuiltinConstructor c
   NatTensorLiteral {} -> typeOfBuiltinConstructor c
+  EnumLiteral {} -> typeOfBuiltinConstructor c
 
 typeLossBuiltinConstructor :: LossBuiltinConstructor -> DSLExpr (LossBuiltin mode)
 typeLossBuiltinConstructor = \case
@@ -240,6 +241,8 @@ typeStandardFunction f = case f of
   MapList -> typeOfBuiltinFunction f
   ReverseList -> typeOfBuiltinFunction f
   AppendList -> typeOfBuiltinFunction f
+  EnumToIndex {} -> typeOfBuiltinFunction f
+  EnumFromIndex {} -> typeOfBuiltinFunction f
   where
     removed = developerError $ pretty f <+> "should have been removed prior to loss type-checking"
 
@@ -490,6 +493,8 @@ convertToLossBuiltins decl = do
             FoldList -> sameFunction f
             MapList -> sameFunction f
             ReverseList -> sameFunction f
+            EnumToIndex {} -> sameFunction f
+            EnumFromIndex {} -> sameFunction f
             AppendList -> sameFunction f
             Iterate -> sameFunction f
             Transpose -> sameFunction f

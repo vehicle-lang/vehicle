@@ -48,6 +48,8 @@ instance Delaborate (V.Decl V.Builtin) B.Decl where
       constructor (delabIdentifier n) <$> delabM t
     V.DefRecord _ n _ t f _ -> do
       B.DefRecord (delabIdentifier n) <$> traverse delabM t <*> traverse delabM f
+    V.DefEnum _ n cs ->
+      return $ B.DefEnum (delabIdentifier n) (fmap (delabSymbol . snd) cs)
 
 instance Delaborate V.DefAbstractSort (B.NameToken -> B.Expr -> B.Decl) where
   delabM sort = return $ case sort of

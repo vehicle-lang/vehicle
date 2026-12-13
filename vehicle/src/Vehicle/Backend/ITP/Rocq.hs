@@ -304,8 +304,10 @@ compileDecl opts = \case
     FunctionDecl _ (Just AnnProperty) -> Just <$> compileProperty opts n e
     FunctionDecl _ (Just AnnInstance {}) -> throwError [UnimplementedFeature p "Compiling instances to Rocq"]
     ProjectionDecl {} -> return Nothing
+    EnumConstructorDecl -> throwError [UnimplementedFeature p "Compiling enums to Rocq"]
   DefRecord p n _ telescope fields _supports ->
     Just <$> compileRecordDecl p n telescope fields
+  DefEnum p _ _ -> throwError [UnimplementedFeature p "Compiling enums to Rocq"]
 
 compileFunctionDecl ::
   (MonadRocqCompile m) =>
@@ -529,6 +531,7 @@ compileBuiltin p b args = case b of
     NatTensorLiteral t -> return $ compileTensorLiteral compileNatLiteral t
     BoolTensorLiteral t -> return $ compileTensorLiteral compileBoolLiteral t
     RatTensorLiteral t -> return $ compileTensorLiteral compileRealLiteral t
+    EnumLiteral {} -> unsupportedError
     VectorLiteral -> compileVecLiteral args
   StandardBuiltinFunction f -> case f of
     And -> compileNotationAndArgs [] LeftAssociative (Just 40) "$0 && $1" (Just "andb") args
@@ -582,6 +585,8 @@ compileBuiltin p b args = case b of
     QuantifyRecord q -> compileQuantifierFunction p q args
     SearchRatTensor {} -> unsupportedError
     WhereTensor {} -> unsupportedError
+    EnumToIndex {} -> unsupportedError
+    EnumFromIndex {} -> unsupportedError
     Iterate -> unsupportedError
     Pow {} -> unsupportedError
     Log {} -> unsupportedError

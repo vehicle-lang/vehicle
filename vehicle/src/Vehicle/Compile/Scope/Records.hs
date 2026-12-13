@@ -39,7 +39,8 @@ generateBuiltinAuxiliaryRecordDefinitions p ident sort telescope fields derivedO
         | isStdlibIdent ident = []
         | otherwise =
             [ createRecordHasValidIOTypeInstance p ident telescope fields,
-              createRecordComparisonInstance p ident telescope fields
+              createRecordComparisonInstance hasEqIdent [Eq, Ne] p ident telescope fields,
+              createRecordComparisonInstance hasOrderIdent [Le, Lt, Ge, Gt] p ident telescope fields
             ]
 
   -- Generate the instances for `@tensor` records
@@ -179,13 +180,17 @@ createRecordHasValidIOTypeInstance p recordIdent telescope fields = do
 
   DefFunction p instanceIdent functionSort functionType functionBody
 
+-- | Creates the instance of the given comparison type-class (i.e. `HasEq` or
+-- `HasOrder`), whose methods are the given comparison operations, for a record.
 createRecordComparisonInstance ::
+  Identifier ->
+  [ComparisonOp] ->
   Provenance ->
   Identifier ->
   Telescope Builtin ->
   RecordFields Builtin ->
   Decl Builtin
-createRecordComparisonInstance p recordIdent telescope fields = do
+createRecordComparisonInstance classIdent ops p recordIdent telescope fields = do
   --
   -- For a record like:
   --
@@ -197,26 +202,26 @@ createRecordComparisonInstance p recordIdent telescope fields = do
   -- We need to generate methods of the form:
   --
   --    @instance
-  --    recordPairHasComparisonInstance :
+  --    recordPairHasEq :
   --      T1 ->
   --      T2 ->
-  --      HasComparisonInstance T1 T1 ->
-  --      HasComparisonInstance T2 T2 ->
-  --      HasComparison (Pair T1 T2) (Pair T2 T1)
-  --    recordPairHasComparisonInstance T1 T2 compT1 compT2 =
+  --      HasEq T1 T1 ->
+  --      HasEq T2 T2 ->
+  --      HasEq (Pair T1 T2) (Pair T2 T1)
+  --    recordPairHasEq T1 T2 compT1 compT2 =
   --      { method = \r1 r2 -> (compT1.method r1.f1 r2.f1) and (compT2.method r1.f2 r2.f2)
   --      , ...
   --      }
   --
-  -- ... with methods for each comparison op (<, <=, >, >=, ==, !=)
+  -- ... with methods for each of the comparison ops of the type-class.
   --
 
-  let instanceName = Text.pack "record" <> nameOf recordIdent <> "HasComparison"
+  let instanceName = Text.pack "record" <> nameOf recordIdent <> nameOf classIdent
   let instanceIdent = Identifier (modulePath recordIdent) instanceName
 
   let mkConstraint (FieldName pf n, fieldType) k = flip mkInstanceBinder (Just (pf, n)) $ normAppList target [argument, argument]
         where
-          target = FreeVar mempty hasComparisonIdent
+          target = FreeVar mempty classIdent
           argument = explicit (liftDBIndices (Lv k) fieldType)
 
   let implicitTelescope = fmap (flip setBinderVisibility $ Implicit True) telescope
@@ -228,13 +233,13 @@ createRecordComparisonInstance p recordIdent telescope fields = do
   let args = fmap mkArg (zip telescope binderIndices)
 
   let parameterisedRecordType = toDSL $ normAppList (FreeVar p recordIdent) args
-  let resultType = fromDSL mempty $ freeVar hasComparisonIdent @@ [parameterisedRecordType, parameterisedRecordType]
+  let resultType = fromDSL mempty $ freeVar classIdent @@ [parameterisedRecordType, parameterisedRecordType]
 
   let for = flip map
   let for2 a b f = zipWith f a b
   let finalRecordType = fromDSL mempty parameterisedRecordType
 
-  let instanceMethods = for comparisonOps $ \op -> do
+  let instanceMethods = for ops $ \op -> do
         let methodName = stdlibTypeClassOpName (ComparisonTC op)
         -- Create two new binders, for the records that we are testing and use them to recalculate our indices:
         --    \(r1 : Pair T1 T2) (r2 : Pair T1 T2) -> <body>
@@ -251,7 +256,7 @@ createRecordComparisonInstance p recordIdent telescope fields = do
         let individualComparisons = for2 fields comparisonIndicies $ \(fieldName, fieldTy) ix -> do
               -- Project out the comparison method from the instance
               let liftedFieldType = liftDBIndices (Lv $ length newBinderList - length telescope) fieldTy
-              let comparisonInstanceType = normAppList (FreeVar mempty hasComparisonIdent) [explicit liftedFieldType, explicit liftedFieldType]
+              let comparisonInstanceType = normAppList (FreeVar mempty classIdent) [explicit liftedFieldType, explicit liftedFieldType]
               let comparisonMethod = RecordProj mempty comparisonInstanceType (BoundVar mempty ix) (FieldName mempty methodName)
 
               -- Project out the fields from the records

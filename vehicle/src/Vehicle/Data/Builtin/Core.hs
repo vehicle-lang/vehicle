@@ -9,6 +9,7 @@ import Data.Hashable (Hashable (..))
 import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..))
+import Vehicle.Data.AST.Name (HasName (..), Identifier, Name)
 import Vehicle.Data.Builtin.Core.BasicOperations as X
 import Vehicle.Data.Builtin.Core.Derived as X
 import Vehicle.Data.Builtin.Core.TypeClass as X
@@ -47,6 +48,24 @@ instance Pretty BuiltinType where
     TensorType -> "Tensor"
 
 --------------------------------------------------------------------------------
+-- Enumerations
+
+-- | An enumerated type declared by the user, e.g. `enum Colour = Red | Green`.
+-- The builtins that operate on enums carry it, so that they can be typed,
+-- normalised and printed without reference to the declaration.
+data Enumeration = Enumeration
+  { enumIdentifier :: Identifier,
+    -- | The names of the constructors, in order.
+    enumConstructors :: [Name]
+  }
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData, Hashable, Serialize)
+
+-- | The number of constructors of the enum.
+enumSize :: Enumeration -> Int
+enumSize = length . enumConstructors
+
+--------------------------------------------------------------------------------
 -- Constructors
 
 -- | Constructors for types in the language. The types and type-classes
@@ -61,6 +80,7 @@ data BuiltinConstructor
   | BoolTensorLiteral (Tensor Bool)
   | NatTensorLiteral (Tensor Int)
   | RatTensorLiteral (Tensor ExtendedRational)
+  | EnumLiteral Enumeration Int
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (NFData, Hashable, Serialize)
 
@@ -75,6 +95,7 @@ instance Pretty BuiltinConstructor where
     BoolTensorLiteral x -> pretty x
     NatTensorLiteral x -> pretty x
     RatTensorLiteral x -> pretty x
+    EnumLiteral e i -> pretty (enumConstructors e !! i)
 
 --------------------------------------------------------------------------------
 -- Builtin
@@ -125,6 +146,9 @@ data BuiltinFunction
   | MapList
   | ReverseList
   | AppendList
+  | -- Enum operations
+    EnumToIndex Enumeration
+  | EnumFromIndex Enumeration
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (NFData, Hashable, Serialize)
 
@@ -172,6 +196,8 @@ instance Pretty BuiltinFunction where
     Transpose -> "transpose"
     SearchRatTensor -> "search"
     WhereTensor -> "where"
+    EnumToIndex e -> "toIndex" <> pretty (nameOf (enumIdentifier e))
+    EnumFromIndex e -> "fromIndex" <> pretty (nameOf (enumIdentifier e))
 
 data BuiltinCast
   = -- Cast operations

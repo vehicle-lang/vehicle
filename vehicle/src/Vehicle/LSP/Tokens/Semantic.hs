@@ -129,6 +129,7 @@ collectDeclTokens decl = do
             binderToks <- collectBinderTokens binder
             restToks <- addBinderToContext binder $ go binders
             return $ binderToks ++ restToks
+      DefEnum {} -> return []
 
 collectBinderTokens :: (MonadCollectTokens m) => GenericBinder (Expr Builtin) -> m [IntermediateSemTok]
 collectBinderTokens binder
@@ -228,6 +229,7 @@ classifyTokenOfType depth = \case
       DefAbstract {} -> return $ Just (SemanticTokenTypes_Variable, [])
       DefFunction _ _ _ _ e -> classifyTokenOfType depth e
       DefRecord {} -> return $ Just (SemanticTokenTypes_Variable, [])
+      DefEnum {} -> return $ Just (SemanticTokenTypes_Variable, [])
   Hole _ _name -> return $ Just (SemanticTokenTypes_Macro, [])
   Meta _ _metaId -> return $ Just (SemanticTokenTypes_Macro, [])
   App f _args -> classifyTokenOfType depth f
@@ -243,9 +245,11 @@ classifyDeclHead = \case
     -- Record accesses (e.g. `pair.left`) should render the `.left` part as a Method, not a Function
     let fixProjectionTokenType tok@(_typ, mods) = case s of
           ProjectionDecl {} -> (Lsp.SemanticTokenTypes_Method, mods)
+          EnumConstructorDecl -> (Lsp.SemanticTokenTypes_EnumMember, mods)
           _ -> tok
     classifyTokenOfType 0 t <&> fmap fixProjectionTokenType
   DefRecord {} -> return $ Just (SemanticTokenTypes_Type, [])
+  DefEnum {} -> return $ Just (SemanticTokenTypes_Enum, [])
 
 classifyBinderName :: (MonadCollectTokens m) => BinderDepth -> GenericBinder (Expr Builtin) -> m (Maybe TokenClass)
 classifyBinderName depth b = classifyTokenOfType depth (typeOf b)

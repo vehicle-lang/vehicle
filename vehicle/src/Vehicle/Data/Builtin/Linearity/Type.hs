@@ -96,6 +96,8 @@ typeOfBuiltinFunction p = \case
   Transpose -> typeOfOp1
   SearchRatTensor {} -> developerError "SearchRatTensor should not appear in linearity typing"
   WhereTensor {} -> developerError "WhereTensor should not appear in linearity typing"
+  EnumToIndex {} -> typeOfOp1
+  EnumFromIndex {} -> typeOfOp1
 
 typeOfConstructor :: BuiltinConstructor -> LinearityDSLExpr
 typeOfConstructor = \case
@@ -108,6 +110,7 @@ typeOfConstructor = \case
   NatTensorLiteral {} -> constant
   BoolTensorLiteral {} -> constant
   RatTensorLiteral {} -> constant
+  EnumLiteral {} -> constant
 
 typeOfLinearityRelation :: LinearityRelation -> LinearityDSLExpr
 typeOfLinearityRelation = \case

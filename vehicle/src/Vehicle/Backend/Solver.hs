@@ -16,6 +16,7 @@ import Vehicle.Backend.Solver.QueryCompilation (compilePartitionsToQueries)
 import Vehicle.Backend.Solver.UserVariableElimination (eliminateExistless, eliminateExists)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Backend.Solver.UserVariableElimination.Error
+import Vehicle.Compile.Erase.Enums (eraseEnums)
 import Vehicle.Compile.Erase.Records (RecordCtx, eraseRecordQuantifier, eraseTensorRecords)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources, resourceErrors)
@@ -83,7 +84,8 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
   -- Replace the `@tensor` records in the specification with their underlying
   -- tensors. Note that this must happen after the resources are expanded, as
   -- the types of the networks are calculated from the original records.
-  (tensorRecordFreeProg, recordCtx) <- eraseTensorRecords expandedProg
+  enumFreeProg <- eraseEnums expandedProg
+  (tensorRecordFreeProg, recordCtx) <- eraseTensorRecords enumFreeProg
 
   -- Create the global settings object
   let settings =
