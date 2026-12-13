@@ -1,7 +1,8 @@
 {-# OPTIONS_GHC -Wno-orphans #-}
 
 module Vehicle.Backend.Loss.LogicCompilation
-  ( findLogicDeclaration,
+  ( findAvailableLogics,
+    findLogicDeclaration,
     findAndLiftLogic,
   )
 where
@@ -38,18 +39,24 @@ import Vehicle.Data.Variable.Free.Context
 -- before the program is specialised, as the logic is one of its roots.
 findLogicDeclaration :: (MonadFrontend m) => DifferentiableLogicID -> Prog Builtin -> m Identifier
 findLogicDeclaration logicID prog = do
-  availableLogics <- execWriterT $ traverseProgDecls prog $ \d -> case d of
-    DefFunction _ i _ t _ -> do
-      whenM (isLogicDecl t) $ do
-        lift $ tell [i]
-      return $ Just d
-    _ -> return $ Just d
+  availableLogics <- fmap fst <$> findAvailableLogics prog
   let ident = logicIdentifier logicID
   if ident `elem` availableLogics
     then return ident
     else case logicID of
       BuiltinLogic name -> developerError $ "No logic record found for builtin logic" <+> quotePretty name
       CustomLogic name -> throwError [UnknownDifferentiableLogic name (fmap nameOf availableLogics)]
+
+-- | Finds the declarations of all the differentiable logics in the program,
+-- in the order in which they are declared.
+findAvailableLogics :: (MonadLogger m) => Prog Builtin -> m [DeclProvenance]
+findAvailableLogics prog =
+  execWriterT $ traverseProgDecls prog $ \d -> case d of
+    DefFunction p i _ t _ -> do
+      whenM (isLogicDecl t) $ do
+        lift $ tell [(i, p)]
+      return $ Just d
+    _ -> return $ Just d
 
 -- | Locates the requested differentiable logic and lifts it, and all its
 -- dependencies, to the top of the program. The lifting is required because the
