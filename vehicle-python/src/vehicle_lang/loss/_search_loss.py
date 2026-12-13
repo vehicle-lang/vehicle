@@ -10,6 +10,7 @@ from .._ast._nodes import (
     Main,
     SearchRatTensor,
 )
+from ..error import VehicleUserError
 from ..typing import DeclarationName
 
 Quantifiers = List[SearchRatTensor]
@@ -40,6 +41,12 @@ def restructure_search_loss(
             if sort == "Dataset":
                 declaration_context[name] = datasets[name]
             if sort == "Parameter":
+                if name not in parameters:
+                    raise VehicleUserError(
+                        provenance=None,
+                        problem=f"No value was provided for the parameter '{name}', which is required when searching",
+                        fix="provide it via `parameters`, or when creating the logic if it is one of the logic's parameters",
+                    )
                 declaration_context[name] = parameters[name]
 
         elif isinstance(decl, DefFunction):

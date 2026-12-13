@@ -16,7 +16,10 @@
         ]
       },
       "name": "p",
-      "dimensions": []
+      "dimensions": [],
+      "dependencies": [
+        "f"
+      ]
     },
     {
       "typeText": "Bool",
@@ -31,7 +34,10 @@
         ]
       },
       "name": "q",
-      "dimensions": []
+      "dimensions": [],
+      "dependencies": [
+        "f"
+      ]
     }
   ],
   "parameters": [],
@@ -97,13 +103,32 @@
     {
       "tag": "LogicSummary",
       "provenance": null,
+      "parameters": [],
       "name": "VehicleLoss",
       "builtin": true
     },
     {
       "tag": "LogicSummary",
       "provenance": null,
+      "parameters": [],
       "name": "DL2Loss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [
+        {
+          "typeText": "Real",
+          "tag": "LogicParameterSummary",
+          "parameterType": {
+            "tag": "ParameterRealType"
+          },
+          "name": "qllTemperature",
+          "builtin": true
+        }
+      ],
+      "name": "QLLAdditive",
       "builtin": true
     },
     {
@@ -117,6 +142,7 @@
           11
         ]
       },
+      "parameters": [],
       "name": "CustomLoss",
       "builtin": false
     }

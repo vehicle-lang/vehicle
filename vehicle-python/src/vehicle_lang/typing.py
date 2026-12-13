@@ -1,5 +1,6 @@
 from abc import ABCMeta, abstractmethod
 from enum import Enum
+from typing import Any, Mapping, Optional
 
 from typing_extensions import Protocol, TypeAlias
 
@@ -42,6 +43,13 @@ class DifferentiableLogic(metaclass=ABCMeta):
     @abstractmethod
     def _vehicle_option_name(self) -> str: ...
 
+    def _vehicle_parameters(self) -> Mapping[DeclarationName, Any]:
+        """
+        The values of the parameters of the logic that were provided when it was
+        created. These are inlined into the loss functions when they are compiled.
+        """
+        return {}
+
 
 class VehicleDifferentiableLogic(DifferentiableLogic):
 
@@ -55,13 +63,48 @@ class DL2DifferentiableLogic(DifferentiableLogic):
         return "DL2Loss"
 
 
-class CustomDifferentiableLogic(DifferentiableLogic):
+class QLLAdditiveDifferentiableLogic(DifferentiableLogic):
+    """
+    A logic whose conjunction and disjunction are smooth approximations of `max`
+    and `min`, whose sharpness is controlled by the parameter `qllTemperature`.
 
-    def __init__(self, name: str) -> None:
+    If `qllTemperature` is provided, then its value is inlined into the loss
+    functions when they are compiled. Otherwise, the loss functions take it as
+    an argument instead, which allows its value to be changed during training.
+    """
+
+    def __init__(self, *, qllTemperature: Optional[Any] = None) -> None:
+        self._parameters = (
+            {} if qllTemperature is None else {"qllTemperature": qllTemperature}
+        )
+
+    def _vehicle_option_name(self) -> str:
+        return "QLLAdditive"
+
+    def _vehicle_parameters(self) -> Mapping[DeclarationName, Any]:
+        return self._parameters
+
+
+class CustomDifferentiableLogic(DifferentiableLogic):
+    """
+    A differentiable logic referred to by name: either one declared in the
+    specification, or one of the logics built in to Vehicle.
+
+    The values of any of the parameters that the logic depends on can be
+    provided as keyword arguments, in which case they are inlined into the loss
+    functions when they are compiled. The loss functions take any other
+    parameters as arguments instead.
+    """
+
+    def __init__(self, name: str, /, **parameters: Any) -> None:
         self._name = name
+        self._parameters = parameters
 
     def _vehicle_option_name(self) -> str:
         return self._name
+
+    def _vehicle_parameters(self) -> Mapping[DeclarationName, Any]:
+        return self._parameters
 
 
 class LossBackend(Enum):

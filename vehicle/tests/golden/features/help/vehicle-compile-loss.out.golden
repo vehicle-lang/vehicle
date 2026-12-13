@@ -1,6 +1,6 @@
 Usage: vehicle compile loss [-m|--lossMode MODE] (-l|--logic LOGIC)
                             (-s|--specification FILE) [-e|--declaration NAME] 
-                            [-o|--output FILE]
+                            [-p|--parameter NAME:VALUE] [-o|--output FILE]
 
   Compile a specification to a loss function.
 
@@ -11,11 +11,18 @@ Available options:
   -l,--logic LOGIC         The differentiable logic to export to. Supported options: 
                              * VehicleLoss
                              * DL2Loss
+                             * QLLAdditive
   -s,--specification FILE  The .vcl file containing the specification.
   -e,--declaration NAME    Declarations in the specification to include during
                            compilation. Can be provided multiple times. If not
                            provided then all declarations in the specification
                            will be compiled.
+  -p,--parameter NAME:VALUE
+                           Provide a value for a parameter referenced in the
+                           specification. Its value should consist of a
+                           colon-separated pair of the name of the parameter in
+                           the specification and its value. Can be provided
+                           multiple times.
   -o,--output FILE         Output location for compiled file(s). Defaults to
                            `stdout` if not provided.
   -h,--help                Show this help text

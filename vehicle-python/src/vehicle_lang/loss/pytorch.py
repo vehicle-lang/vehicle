@@ -37,8 +37,20 @@ def load_specification(
     samplers: Mapping[str, Any] | None = None,
     declarations: Iterable[DeclarationName] = (),
     declaration_context: dict[str, Any] | None = None,
+    parameters: Mapping[DeclarationName, Any] = {},
 ) -> dict[str, Any]:
-    """Load a loss function compiled for PyTorch."""
+    """
+    Load the loss functions of a specification, compiled for PyTorch.
+
+    :param parameters: The values of parameters in the specification. Each
+        value is inlined into the loss functions when they are compiled, and so
+        is fixed for as long as they are used; it must be a boolean or a number.
+        The values of the parameters of the logic can also be provided when
+        creating it, e.g. `QLLAdditiveDifferentiableLogic(qllTemperature=1)`.
+        Parameters whose values are not provided are instead added as arguments
+        to the generated loss function instead, which allows their values to be
+        changed between calls during training.
+    """
 
     return load_training_loss(
         path,
@@ -46,6 +58,7 @@ def load_specification(
         samplers=samplers,
         declarations=declarations,
         declaration_context=declaration_context,
+        parameters=parameters,
         translation_factory=PyTorchTranslation,
         default_sampler_factory=DefaultPyTorchSampler,
     )

@@ -59,7 +59,10 @@
         ]
       },
       "name": "property1",
-      "dimensions": []
+      "dimensions": [],
+      "dependencies": [
+        "acasXu"
+      ]
     },
     {
       "typeText": "Bool",
@@ -74,7 +77,10 @@
         ]
       },
       "name": "property2",
-      "dimensions": []
+      "dimensions": [],
+      "dependencies": [
+        "acasXu"
+      ]
     },
     {
       "typeText": "Bool",
@@ -89,7 +95,10 @@
         ]
       },
       "name": "property3",
-      "dimensions": []
+      "dimensions": [],
+      "dependencies": [
+        "acasXu"
+      ]
     },
     {
       "typeText": "Bool",
@@ -104,7 +113,10 @@
         ]
       },
       "name": "property4",
-      "dimensions": []
+      "dimensions": [],
+      "dependencies": [
+        "acasXu"
+      ]
     },
     {
       "typeText": "Bool",
@@ -119,7 +131,10 @@
         ]
       },
       "name": "property5",
-      "dimensions": []
+      "dimensions": [],
+      "dependencies": [
+        "acasXu"
+      ]
     },
     {
       "typeText": "Bool",
@@ -134,7 +149,10 @@
         ]
       },
       "name": "property6",
-      "dimensions": []
+      "dimensions": [],
+      "dependencies": [
+        "acasXu"
+      ]
     },
     {
       "typeText": "Bool",
@@ -149,7 +167,10 @@
         ]
       },
       "name": "property7",
-      "dimensions": []
+      "dimensions": [],
+      "dependencies": [
+        "acasXu"
+      ]
     },
     {
       "typeText": "Bool",
@@ -164,7 +185,10 @@
         ]
       },
       "name": "property8",
-      "dimensions": []
+      "dimensions": [],
+      "dependencies": [
+        "acasXu"
+      ]
     },
     {
       "typeText": "Bool",
@@ -179,7 +203,10 @@
         ]
       },
       "name": "property9",
-      "dimensions": []
+      "dimensions": [],
+      "dependencies": [
+        "acasXu"
+      ]
     },
     {
       "typeText": "Bool",
@@ -194,7 +221,10 @@
         ]
       },
       "name": "property10",
-      "dimensions": []
+      "dimensions": [],
+      "dependencies": [
+        "acasXu"
+      ]
     }
   ],
   "parameters": [],
@@ -260,13 +290,32 @@
     {
       "tag": "LogicSummary",
       "provenance": null,
+      "parameters": [],
       "name": "VehicleLoss",
       "builtin": true
     },
     {
       "tag": "LogicSummary",
       "provenance": null,
+      "parameters": [],
       "name": "DL2Loss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [
+        {
+          "typeText": "Real",
+          "tag": "LogicParameterSummary",
+          "parameterType": {
+            "tag": "ParameterRealType"
+          },
+          "name": "qllTemperature",
+          "builtin": true
+        }
+      ],
+      "name": "QLLAdditive",
       "builtin": true
     }
   ],

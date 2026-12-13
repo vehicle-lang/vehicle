@@ -2,4 +2,5 @@ Error: Unable to find a differentiable logic named 'CustomLoss'
 Fix: use one of the following available logics:
   * VehicleLoss
   * DL2Loss
+  * QLLAdditive
 or declare your own logic called 'CustomLoss'.

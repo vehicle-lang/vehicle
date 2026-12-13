@@ -14,9 +14,22 @@ Vehicle's loss function backend allows you to translate logical specifications i
 differentiable loss functions that can be used to train neural networks.
 This is achieved by using a *Differentiable Logic* which maps the Boolean operations such as ``and``, ``or``, ``not`` in the specification to real-valued operations.
 
-Vehicle comes with two built-in differentiable logics: ``VehicleLoss``, and
-``DL2Loss``, which is based on the logic from the
-`DL2 <https://proceedings.mlr.press/v97/fischer19a.html>`_ paper.
+Vehicle comes with three built-in differentiable logics:
+
+* ``VehicleLoss``.
+* ``DL2Loss``, which is based on the logic from the
+  `DL2 <https://proceedings.mlr.press/v97/fischer19a.html>`_ paper.
+* ``QLLAdditive``, from the `Adequate Losses via Quantitative Linear Logic <https://arxiv.org/abs/2605.13348>`_ paper,
+  whose conjunction and disjunction are smooth approximations
+  of ``max`` and ``min``. Its sharpness is controlled by the parameter
+  ``qllTemperature``: the larger its value, the closer the approximation.
+  As with any other parameter, its value can either be fixed when the
+  specification is loaded, e.g. with
+  ``vehicle_lang.QLLAdditiveDifferentiableLogic(qllTemperature=1)``, or passed
+  to the loss functions when they are called, e.g.
+  ``loss_fn(qllTemperature=1, ...)``, which allows it to change during training
+  (see :ref:`parameters <loss-parameters>`). It only needs to be provided when
+  ``QLLAdditive`` is the selected logic.
 
 Every differentiable logic is a value of the following record type:
 

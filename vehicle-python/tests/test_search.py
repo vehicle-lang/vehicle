@@ -4,7 +4,12 @@ from pathlib import Path
 from typing import Any, Tuple
 
 import pytest
-from vehicle_lang.typing import DL2DifferentiableLogic, VehicleDifferentiableLogic
+from vehicle_lang.error import VehicleUserError
+from vehicle_lang.typing import (
+    DL2DifferentiableLogic,
+    QLLAdditiveDifferentiableLogic,
+    VehicleDifferentiableLogic,
+)
 
 from .config import HASKELL_GOLDEN_TESTS_PATH
 
@@ -287,3 +292,35 @@ def test_tensorflow_search_increasing() -> None:
                 # Check that the counter-example actually violates the property
                 assert 0 < x < 1
                 assert not (x <= output)
+
+
+def test_pytorch_search_logic_parameter() -> None:
+    """
+    Tests that searching requires the values of the parameters of the logic,
+    which can be provided when creating the logic or via `parameters`.
+    """
+    torch, loss_pt = require_pytorch()
+
+    spec_path = Path(__file__).parent / "data" / "test_bounded.vcl"
+    model = torch.nn.Linear(1, 1, bias=False)
+    networks = {"network": model}
+
+    with pytest.raises(VehicleUserError, match="qllTemperature"):
+        loss_pt.search(
+            spec_path,
+            logic=QLLAdditiveDifferentiableLogic(),
+            networks=networks,
+        )
+
+    for logic, parameters in [
+        (QLLAdditiveDifferentiableLogic(qllTemperature=1), {}),
+        # Values passed via `parameters` are used as they are, and so must be tensors.
+        (QLLAdditiveDifferentiableLogic(), {"qllTemperature": torch.tensor(1.0)}),
+    ]:
+        search_results = loss_pt.search(
+            spec_path,
+            logic=logic,
+            networks=networks,
+            parameters=parameters,
+        )
+        assert set(search_results.keys()) == {"bounded"}
