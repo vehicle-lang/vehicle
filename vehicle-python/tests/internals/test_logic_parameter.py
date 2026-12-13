@@ -17,7 +17,7 @@ tf = pytest.importorskip(
 from typing import Any, cast
 
 import vehicle_lang.loss.tensorflow as vcl_tf
-from vehicle_lang import DL2DifferentiableLogic
+from vehicle_lang import DL2DifferentiableLogic, QLLAdditiveDifferentiableLogic
 from vehicle_lang.loss._tensorflow.samplers import ConstantTensorFlowSampler
 
 from ..config import PYTHON_TEST_SPECS_PATH
@@ -38,3 +38,108 @@ def test_loss_parameter() -> None:
         f=lambda x: x,
     )
     print(loss)
+
+
+def test_loss_parameter_inlined() -> None:
+    """
+    Tests that the values of parameters passed to `load_specification` are
+    inlined, and so are no longer arguments of the loss functions.
+    """
+    loss_fn = vcl_tf.load_specification(
+        path=PYTHON_TEST_SPECS_PATH / "test_logic_parameters.vcl",
+        logic=CustomDifferentiableLogic("capucciAdditive"),
+        parameters={"p": 1},
+    )["property"]
+
+    loss = loss_fn(f=lambda x: x)
+    assert bool(tf.math.is_finite(loss))
+
+
+def test_custom_logic_parameter_inlined() -> None:
+    """
+    Tests that the values of parameters provided when creating a custom logic
+    are inlined, and so are no longer arguments of the loss functions.
+    """
+    loss_fn = vcl_tf.load_specification(
+        path=PYTHON_TEST_SPECS_PATH / "test_logic_parameters.vcl",
+        logic=CustomDifferentiableLogic("capucciAdditive", p=1),
+    )["property"]
+
+    loss = loss_fn(f=lambda x: x)
+    assert bool(tf.math.is_finite(loss))
+
+
+def test_builtin_logic_parameter_as_argument() -> None:
+    """
+    Tests that if no value is provided for the parameter of the builtin
+    `QLLAdditive` logic, it is an argument of the loss functions.
+    """
+    loss_fn = vcl_tf.load_specification(
+        path=PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl",
+        logic=QLLAdditiveDifferentiableLogic(),
+    )["property"]
+
+    loss = loss_fn(qllTemperature=1, f=lambda x: x)
+    assert bool(tf.math.is_finite(loss))
+
+
+def test_builtin_logic_parameter_inlined() -> None:
+    """
+    Tests that the value of the parameter of the builtin `QLLAdditive` logic is
+    inlined if it is provided when creating the logic, which gives the same
+    loss as passing it as an argument.
+    """
+    spec = PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl"
+    inlined_loss_fn = vcl_tf.load_specification(
+        path=spec,
+        logic=QLLAdditiveDifferentiableLogic(qllTemperature=2),
+    )["property"]
+    argument_loss_fn = vcl_tf.load_specification(
+        path=spec,
+        logic=QLLAdditiveDifferentiableLogic(),
+    )["property"]
+
+    def network(x: Any) -> Any:
+        return 2 * x
+
+    inlined_loss = inlined_loss_fn(f=network)
+    argument_loss = argument_loss_fn(qllTemperature=2, f=network)
+    assert float(inlined_loss) == pytest.approx(float(argument_loss))
+
+
+def test_builtin_logic_parameter_not_needed_by_other_logics() -> None:
+    """
+    Tests that the parameter of the builtin `QLLAdditive` logic is not needed
+    when another logic is used.
+    """
+    loss_fn = vcl_tf.load_specification(
+        path=PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl",
+        logic=DL2DifferentiableLogic(),
+    )["property"]
+
+    loss_fn(f=lambda x: x)
+
+
+def test_contradictory_parameter_values() -> None:
+    """
+    Tests that providing different values for a parameter via `parameters` and
+    when creating the logic is an error.
+    """
+    with pytest.raises(ValueError, match="qllTemperature"):
+        vcl_tf.load_specification(
+            path=PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl",
+            logic=QLLAdditiveDifferentiableLogic(qllTemperature=1),
+            parameters={"qllTemperature": 2},
+        )
+
+
+def test_non_constant_parameter_value() -> None:
+    """
+    Tests that providing a value for a parameter that cannot be inlined is an
+    error, as it should be passed to the loss functions instead.
+    """
+    with pytest.raises(TypeError, match="qllTemperature"):
+        vcl_tf.load_specification(
+            path=PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl",
+            logic=QLLAdditiveDifferentiableLogic(qllTemperature=tf.constant([1.0])),
+        )

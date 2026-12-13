@@ -13,6 +13,7 @@ import Data.List (partition)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
+import Data.Maybe (isJust, mapMaybe)
 import Data.Proxy (Proxy (..))
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -20,6 +21,7 @@ import Data.Text (Text, pack)
 import Data.Text qualified as Text
 import GHC.Generics
 import Vehicle.Backend.Loss.LogicCompilation (findAvailableLogics)
+import Vehicle.Compile.Dependency (createAdjacencyGraph, topologicalSort)
 import Vehicle.Compile.Error (BackendError (MultiPropertyTraveralError), MultiPropertyTraveralError (..), ResourceError (NetworkTypeHasImplicitSizeTensor), VehicleError)
 import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources)
 import Vehicle.Compile.Normalise.Builtin
@@ -81,8 +83,9 @@ list loggingSettings outputAsJSON ListOptions {..} = do
     -- wherever possible.
     let statuses = resourceStatuses expandedResources
     let unknown = unknownResourceSummaries unusedResources
-    entities <- searchProg statuses unknown typedProg expandedProg
-    logics <- logicSummaries typedProg
+    let env = ListEnv statuses (resourceDependencies typedProg)
+    (entities, parameterSummaries) <- searchProg env unknown typedProg expandedProg
+    logics <- logicSummaries env parameterSummaries typedProg
 
     -- Produce the output (at the moment only support JSON)
     programOutput $ prettyAsJSON $ entities {logics = logics}
@@ -144,7 +147,10 @@ data PropertySummary = PropertySummary
   { provenance :: Provenance,
     name :: Text,
     typeText :: Text,
-    dimensions :: Maybe TensorShape
+    dimensions :: Maybe TensorShape,
+    -- | The names of the resources that the declaration depends on, directly
+    -- or via the declarations that it refers to.
+    dependencies :: [Text]
   }
   deriving stock (Generic)
 
@@ -156,7 +162,22 @@ data LogicSummary = LogicSummary
     builtin :: Bool,
     -- | The location of the logic's declaration, if it is defined in the
     -- specification.
-    provenance :: Maybe Provenance
+    provenance :: Maybe Provenance,
+    -- | The parameters that the logic depends on, directly or via the
+    -- declarations that it refers to, in the order in which they are declared.
+    parameters :: [LogicParameterSummary]
+  }
+  deriving stock (Generic)
+
+-- | A parameter that a differentiable logic depends on.
+data LogicParameterSummary = LogicParameterSummary
+  { name :: Text,
+    typeText :: Text,
+    parameterType :: ParameterType SizeSummary,
+    -- | Whether the parameter is declared in the standard library, rather
+    -- than in the specification. Only the parameters declared in the
+    -- specification are also listed in its `parameters`.
+    builtin :: Bool
   }
   deriving stock (Generic)
 
@@ -186,6 +207,9 @@ instance ToJSON ParameterSummary where
   toJSON = genericToJSON jsonOptions
 
 instance ToJSON PropertySummary where
+  toJSON = genericToJSON jsonOptions
+
+instance ToJSON LogicParameterSummary where
   toJSON = genericToJSON jsonOptions
 
 instance ToJSON LogicSummary where
@@ -247,6 +271,20 @@ unknownResourceSummaries (Resources _ unknownNetworks unknownDatasets unknownPar
   networkSummaries <> datasetSummaries <> parameterSummaries
 
 --------------------------------------------------------------------------------
+-- Resource dependencies
+
+-- | Computes the resources that a declaration in the program depends on,
+-- directly or indirectly, in the order in which they are declared. The program
+-- must be closed, i.e. contain every declaration that its declarations refer to.
+resourceDependencies :: Prog Builtin -> Identifier -> [Identifier]
+resourceDependencies (Main decls) ident = do
+  let reachable = Set.fromList $ topologicalSort ident graph
+  [i | i <- resources, i `Set.member` reachable]
+  where
+    graph = createAdjacencyGraph decls
+    resources = [i | DefAbstract _ i sort _ <- decls, isJust (resourceTypeOf sort)]
+
+--------------------------------------------------------------------------------
 -- Differentiable logics
 
 -- | The declarations of all the differentiable logics in the program.
@@ -257,53 +295,73 @@ findLogicDeclarations prog = Set.fromList . fmap fst <$> findAvailableLogics pro
 -- the specification to a loss function: those built in to Vehicle (i.e.
 -- declared in the standard library), followed by those declared in the
 -- specification itself.
-logicSummaries :: (MonadLogger m) => Prog Builtin -> m [LogicSummary]
-logicSummaries prog = do
+logicSummaries ::
+  (MonadLogger m) =>
+  ListEnv ->
+  Map Identifier LogicParameterSummary ->
+  Prog Builtin ->
+  m [LogicSummary]
+logicSummaries ListEnv {..} parameterSummaries prog = do
   logics <- findAvailableLogics prog
   let (builtinLogics, customLogics) = partition (isStdlibIdent . fst) logics
-  let builtinSummaries = [LogicSummary (nameOf ident) True Nothing | (ident, _) <- builtinLogics]
-  let customSummaries = [LogicSummary (nameOf ident) False (Just p) | (ident, p) <- customLogics]
+  let builtinSummaries = [LogicSummary (nameOf ident) True Nothing (parametersOf ident) | (ident, _) <- builtinLogics]
+  let customSummaries = [LogicSummary (nameOf ident) False (Just p) (parametersOf ident) | (ident, p) <- customLogics]
   return $ builtinSummaries <> customSummaries
+  where
+    -- Only parameters have summaries, so any other resources are omitted.
+    parametersOf ident = mapMaybe (`Map.lookup` parameterSummaries) (dependenciesOf ident)
 
 --------------------------------------------------------------------------------
 -- Utility methods
 
+-- | The information about the program needed to summarise its entities.
+data ListEnv = ListEnv
+  { statuses :: ResourceStatuses,
+    dependenciesOf :: Identifier -> [Identifier]
+  }
+
+-- | The entities found so far.
+data ListState = ListState
+  { listSummary :: SpecificationSummary,
+    -- | The summaries of all the parameters in the program, including those
+    -- in the standard library, for listing the parameters of the logics.
+    listParameterSummaries :: Map Identifier LogicParameterSummary
+  }
+
 type MonadList m =
   ( MonadLogger m,
     MonadStdIO m,
-    MonadReader ResourceStatuses m,
-    MonadState SpecificationSummary m,
+    MonadReader ListEnv m,
+    MonadState ListState m,
     MonadFreeContext Builtin m
   )
 
--- | Print all the listable entities in the program, given the program before
--- and after the expansion of resources.
+modifySummary :: (MonadList m) => (SpecificationSummary -> SpecificationSummary) -> m ()
+modifySummary f = modify $ \s -> s {listSummary = f (listSummary s)}
+
+-- | Finds all the listable entities in the program, given the program before
+-- and after the expansion of resources, along with the summaries of all the
+-- parameters in the program.
 searchProg ::
   (MonadLogger m, MonadStdIO m) =>
-  ResourceStatuses ->
+  ListEnv ->
   [UnknownResourceSummary] ->
   Prog Builtin ->
   Prog Builtin ->
-  m SpecificationSummary
-searchProg statuses unknown (Main decls) (Main expandedDecls) = do
+  m (SpecificationSummary, Map Identifier LogicParameterSummary)
+searchProg env unknown (Main decls) (Main expandedDecls) = do
   let initialSummary = SpecificationSummary mempty mempty mempty mempty mempty mempty unknown
   unless (length decls == length expandedDecls) $
     developerError "Expected the expansion of resources to preserve the number of declarations"
   let declPairs = zip decls expandedDecls
-  summary <-
+  ListState summary parameterSummaries <-
     runFreshFreeContextT (Proxy @Builtin) $
-      flip runReaderT statuses $
-        execStateT (searchDecls declPairs) initialSummary
-  return $
-    SpecificationSummary
-      { types = reverse $ types summary,
-        networks = reverse $ networks summary,
-        datasets = reverse $ datasets summary,
-        parameters = reverse $ parameters summary,
-        properties = reverse $ properties summary,
-        logics = logics summary,
-        unknownResources = unknownResources summary
-      }
+      flip runReaderT env $
+        execStateT (searchDecls declPairs) (ListState initialSummary mempty)
+  -- The entities are found in reverse order.
+  let SpecificationSummary ts ns ds ps prs ls us = summary
+  let orderedSummary = SpecificationSummary (reverse ts) (reverse ns) (reverse ds) (reverse ps) (reverse prs) ls us
+  return (orderedSummary, parameterSummaries)
 
 -- | Searches each declaration of the original program, adding the
 -- corresponding expanded declaration to the context afterwards.
@@ -339,7 +397,7 @@ addEnum p ident constructors = do
             name = nameOf ident,
             typeText = Text.intercalate " | " constructors
           }
-  modify $ \s -> s {types = summary : types s}
+  modifySummary $ \s -> s {types = summary : types s}
 
 addType :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
 addType p ident body = do
@@ -349,12 +407,12 @@ addType p ident body = do
             name = nameOf ident,
             typeText = entityTypeText body
           }
-  modify $ \s -> s {types = summary : types s}
+  modifySummary $ \s -> s {types = summary : types s}
 
 addNetwork :: (MonadList m) => Provenance -> Identifier -> Type Builtin -> m ()
 addNetwork p ident typ = do
   structuredType <- summariseNetworkType typ
-  status <- asks $ \statuses -> lookupResourceStatus statuses ident Provided
+  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident Provided
   let summary =
         NetworkSummary
           { provenance = p,
@@ -363,12 +421,12 @@ addNetwork p ident typ = do
             networkType = structuredType,
             status = status
           }
-  modify $ \s -> s {networks = summary : networks s}
+  modifySummary $ \s -> s {networks = summary : networks s}
 
 addDataset :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
 addDataset p ident typ = do
   structuredType <- traverseDatasetType summariseSize summariseDims =<< getDatasetType typ
-  status <- asks $ \statuses -> lookupResourceStatus statuses ident Provided
+  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident Provided
   let summary =
         DatasetSummary
           { provenance = p,
@@ -377,35 +435,51 @@ addDataset p ident typ = do
             datasetType = structuredType,
             status = status
           }
-  modify $ \s -> s {datasets = summary : datasets s}
+  modifySummary $ \s -> s {datasets = summary : datasets s}
 
 addParameter :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> ParameterSort -> m ()
 addParameter p ident typ sort = do
   structuredType <- traverse summariseSize =<< getParameterType typ
   let defaultStatus = if isInferable sort then Inferred else Provided
-  status <- asks $ \statuses -> lookupResourceStatus statuses ident defaultStatus
-  let summary =
-        ParameterSummary
-          { provenance = p,
-            name = nameOf ident,
+  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident defaultStatus
+  let builtin = isStdlibIdent ident
+  let logicParameterSummary =
+        LogicParameterSummary
+          { name = nameOf ident,
             typeText = entityTypeText typ,
             parameterType = structuredType,
-            inferable = isInferable sort,
-            status = status
+            builtin = builtin
           }
-  modify $ \s -> s {parameters = summary : parameters s}
+  modify $ \s -> s {listParameterSummaries = Map.insert ident logicParameterSummary (listParameterSummaries s)}
+
+  -- The parameters in the standard library are not part of the specification,
+  -- and so are only listed as parameters of the logics that depend on them.
+  unless builtin $ do
+    let summary =
+          ParameterSummary
+            { provenance = p,
+              name = nameOf ident,
+              typeText = entityTypeText typ,
+              parameterType = structuredType,
+              inferable = isInferable sort,
+              status = status
+            }
+    modifySummary $ \(SpecificationSummary ts ns ds ps prs ls us) ->
+      SpecificationSummary ts ns ds (summary : ps) prs ls us
 
 addProperty :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
 addProperty p ident typ = do
   dimensions <- searchPropertyDecl (ident, p) typ
+  dependencies <- asks $ \ListEnv {..} -> nameOf <$> dependenciesOf ident
   let summary =
         PropertySummary
           { provenance = p,
             name = nameOf ident,
             typeText = entityTypeText typ,
-            dimensions = dimensions
+            dimensions = dimensions,
+            dependencies = dependencies
           }
-  modify $ \s -> s {properties = summary : properties s}
+  modifySummary $ \s -> s {properties = summary : properties s}
 
 searchPropertyDecl :: (MonadList m) => DeclProvenance -> UnforcedType Builtin -> m (Maybe TensorShape)
 searchPropertyDecl prov declType = do

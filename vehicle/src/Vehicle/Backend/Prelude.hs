@@ -26,6 +26,7 @@ instance Pretty LossFunctionMode where
 data BuiltinDifferentiableLogicID
   = VehicleLoss
   | DL2Loss
+  | QLLAdditive
   deriving stock (Eq, Show, Read, Enum, Bounded)
 
 instance Pretty BuiltinDifferentiableLogicID where

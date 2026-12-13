@@ -79,7 +79,52 @@ TensorFlow works the same way—load the declarations through ``vehicle_lang.los
 
 By combining your usual task loss with the constraint losses returned by Vehicle, you ensure the optimiser simultaneously keeps the model on task and enforces the specification.
 
-Note that calling ``constraint_loss_fn()`` will require passing the relevant parameters, datasets, and networks that are mentioned in the specification. This includes inferred parameters. For example, the size of a dataset can be inferred by the specification at compile time, and therefore may be tagged with ``infer=True``. However, since the dataset is passed to the loss backend at runtime, this value cannot currently be inferred. Therefore, it must still be passed explicitly as a parameter.
+Note that calling ``constraint_loss_fn()`` will require passing the relevant parameters, datasets, and networks that are mentioned in the specification, other than any parameters whose values were provided when loading it (see :ref:`below <loss-parameters>`). This includes inferred parameters. For example, the size of a dataset can be inferred by the specification at compile time, and therefore may be tagged with ``infer=True``. However, since the dataset is passed to the loss backend at runtime, this value cannot currently be inferred. Therefore, it must still be passed explicitly as a parameter.
+
+.. _loss-parameters:
+
+Parameters
+----------
+
+There are two ways of giving a value to a ``@parameter`` used by a property,
+depending on whether the value needs to change while the loss functions are used.
+
+**Fixed values.** If the value of a parameter will not change, pass it to
+``load_specification`` via ``parameters``:
+
+.. code-block:: python
+
+   declarations = loss_pt.load_specification(
+       "spec.vcl",
+       parameters={"epsilon": 0.1},
+   )
+   constraint_loss_fn = declarations["output_bounded"]
+   loss = constraint_loss_fn(model)  # no `epsilon` argument
+
+The value is inlined into the loss functions when the specification is compiled,
+which allows Vehicle to simplify them, and so the loss functions no longer take
+the parameter as an argument. As the value is passed to the compiler, it must be
+a boolean or a number (e.g. an ``int``, ``float`` or ``fractions.Fraction``), and
+not, for example, a tensor. To use a different value, load the specification again.
+
+**Changing values.** If the value of a parameter needs to change while the loss
+functions are used, e.g. to follow a schedule during training, or if it is a
+tensor, do not pass it to ``load_specification``. The loss functions then take the
+parameter as an argument, and so its value can be different in every call:
+
+.. code-block:: python
+
+   declarations = loss_pt.load_specification("spec.vcl")
+   constraint_loss_fn = declarations["output_bounded"]
+   for epoch in range(num_epochs):
+       loss = constraint_loss_fn(model, epsilon=schedule(epoch))
+
+The parameters of a differentiable logic, such as ``qllTemperature`` of the
+``QLLAdditive`` logic, work in the same way. Their fixed values can also be
+provided when creating the logic, e.g.
+``vcl.QLLAdditiveDifferentiableLogic(qllTemperature=1)``, instead of via
+``parameters``. It is an error to provide different values for the same parameter
+in both places.
 
 Logic selection
 ---------------
@@ -88,8 +133,16 @@ By default, Vehicle compiles properties into loss functions using the ``DL2`` di
 
 - ``vehicle_lang.DL2DifferentiableLogic()`` (default)
 - ``vehicle_lang.VehicleDifferentiableLogic()``
-- ``vehicle_lang.CustomDifferentiableLogic(name)``, where ``name`` is the name of a
-  differentiable logic declared in the specification (see :doc:`language/differentiable-logics`).
+- ``vehicle_lang.QLLAdditiveDifferentiableLogic(qllTemperature=...)``, where the value
+  of ``qllTemperature`` is optional (see :ref:`parameters <loss-parameters>`).
+- ``vehicle_lang.CustomDifferentiableLogic(name, **parameters)``, where ``name`` is the
+  name of a differentiable logic, either declared in the specification or one of the
+  builtin ones, and ``parameters`` are optional fixed values for the parameters it
+  depends on, e.g. ``CustomDifferentiableLogic("QLLAdditive", qllTemperature=1)``
+  (see :doc:`language/differentiable-logics`).
+
+The ``logics`` field of the output of ``vehicle list`` (or ``vehicle_lang.list_entities``)
+lists all the logics that can be selected, along with the parameters each depends on.
 
 
 Custom samplers and declaration context
@@ -158,6 +211,12 @@ a ``samplers`` dictionary.
 By default, each variable is optimised along a single trajectory of 10 steps.
 
 The TensorFlow backend provides the same function as ``vehicle_lang.loss.tensorflow.search``.
+
+Unlike when training, every parameter used by the properties must be given a value
+when searching. The values of the parameters of the logic can be provided when
+creating it, e.g. ``vcl.QLLAdditiveDifferentiableLogic(qllTemperature=1)``, in which
+case they are inlined, or via ``parameters``, in which case they are used as they are,
+and so must be tensors.
 
 Records
 -------

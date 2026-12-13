@@ -214,6 +214,7 @@ data ResourceError
   | ParameterValueTooLarge DeclProvenance Integer
   | InferableParameterContradictory Identifier (DeclProvenance, ExternalResource, Int) (DeclProvenance, ExternalResource, Int)
   | InferableParametersUninferrable (NonEmpty UninferableParameter)
+  | DuplicateResourceNames (DeclProvenance, ExternalResource) (DeclProvenance, ExternalResource)
   deriving stock (Show)
 
 -- | Errors thrown by the back end of the compiler.

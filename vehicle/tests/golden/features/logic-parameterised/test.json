@@ -4,5 +4,10 @@
     "run": "vehicle compile loss -s spec.vcl -l CustomLogic -o DL2Loss.vcl",
     "needs": ["spec.vcl"],
     "produces": ["DL2Loss.vcl"]
+  },
+  {
+    "name": "List",
+    "run": "vehicle list -s spec.vcl -j",
+    "needs": ["spec.vcl"]
   }
 ]

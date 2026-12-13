@@ -88,13 +88,32 @@
     {
       "tag": "LogicSummary",
       "provenance": null,
+      "parameters": [],
       "name": "VehicleLoss",
       "builtin": true
     },
     {
       "tag": "LogicSummary",
       "provenance": null,
+      "parameters": [],
       "name": "DL2Loss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [
+        {
+          "typeText": "Real",
+          "tag": "LogicParameterSummary",
+          "parameterType": {
+            "tag": "ParameterRealType"
+          },
+          "name": "qllTemperature",
+          "builtin": true
+        }
+      ],
+      "name": "QLLAdditive",
       "builtin": true
     }
   ],

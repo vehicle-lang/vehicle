@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 2, Columns 1-15: The parameter 'qllTemperature' has the same name as the parameter 'qllTemperature' in the standard library, and so their values cannot be provided separately.
+Fix: rename the parameter 'qllTemperature' in the specification.

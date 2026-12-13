@@ -18,7 +18,7 @@ from typing import (
 )
 
 from .._ast._nodes import BooleanTree, Program, SearchMain
-from ..loss import load_ast
+from ..loss import _merge_parameters, load_ast
 from ..loss._python._translation import PythonTranslation
 from ..typing import DeclarationName, DifferentiableLogic, LossMode
 from ._search_loss import Quantifiers, restructure_search_loss
@@ -52,14 +52,19 @@ def load_loss_ast(
     mode: LossMode,
     logic: DifferentiableLogic,
     declarations: Iterable[DeclarationName],
+    parameters: Mapping[DeclarationName, Any],
 ) -> Program:
-    """Load a loss AST for training or search."""
+    """
+    Load a loss AST for training or search, inlining the values of the provided
+    parameters and of the parameters provided when creating the logic.
+    """
 
     return load_ast(
         path,
         mode=mode,
         target=logic,
         declarations=declarations,
+        parameters=parameters,
     )
 
 
@@ -123,6 +128,7 @@ def load_training_loss(
     samplers: Mapping[str, Any] | None,
     declarations: Iterable[DeclarationName],
     declaration_context: dict[str, Any] | None,
+    parameters: Mapping[DeclarationName, Any],
     translation_factory: TranslationFactory,
     default_sampler_factory: SamplerFactory,
 ) -> dict[str, Any]:
@@ -138,7 +144,11 @@ def load_training_loss(
         samplers = {k: s.get_loss for k, s in samplers.items()}
 
     program = load_loss_ast(
-        path, mode=LossMode.Training, logic=logic, declarations=declarations
+        path,
+        mode=LossMode.Training,
+        logic=logic,
+        declarations=declarations,
+        parameters=parameters,
     )
 
     translator = translation_factory()
@@ -169,8 +179,16 @@ def load_search_loss(
     if declaration_context is None:
         declaration_context = {}
 
+    # The values of the parameters of the logic are inlined, whereas the values
+    # of the other parameters are added to the declaration context, so that
+    # their values do not need to be numbers. They must not contradict each other.
+    _merge_parameters(logic, parameters)
     search_program = load_loss_ast(
-        path, mode=LossMode.Search, logic=logic, declarations=declarations
+        path,
+        mode=LossMode.Search,
+        logic=logic,
+        declarations=declarations,
+        parameters={},
     )
     search_program = cast(SearchMain, search_program)
 

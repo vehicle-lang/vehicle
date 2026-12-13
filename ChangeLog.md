@@ -89,6 +89,16 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
 
 * Fixed a bug where compiling with a user-defined logic and `--declaration` reported that the logic did not exist unless it was one of the requested declarations.
 
+* Added a new builtin differentiable logic `QLLAdditive`, whose conjunction and disjunction are smooth approximations of `max` and `min`.
+  It depends on the parameter `qllTemperature`, whose value only needs to be provided when `QLLAdditive` is the selected logic.
+  Its value can be fixed when creating the logic in Python, e.g. `QLLAdditiveDifferentiableLogic(qllTemperature=1)`, or otherwise passed to the loss functions when they are called, e.g. `loss_fn(qllTemperature=1, ...)`.
+
+* `load_specification` in `vehicle_lang.loss.pytorch` and `vehicle_lang.loss.tensorflow` now accepts the values of parameters via `parameters`, which are inlined into the loss functions so that they are no longer arguments of them.
+  The values of the parameters of a logic can also be provided when creating it, e.g. `CustomDifferentiableLogic("myLogic", p=1)`.
+  Parameters whose values need to change during training should not be provided, and instead passed to the loss functions when they are called.
+
+* `search` now gives a clear error if no value is provided for a parameter, rather than a `KeyError`.
+
 ### Solver backend
 
 * Networks with multiple inputs and/or outputs are now supported when compiling to VNNLIB queries. Such networks are declared by using a record as the input or output type, with a field for each input or output of the network, e.g.

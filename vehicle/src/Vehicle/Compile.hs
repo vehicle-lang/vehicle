@@ -11,6 +11,8 @@ import Control.Monad.Except (MonadError (..))
 import Control.Monad.IO.Class (MonadIO, liftIO)
 import Control.Monad.Writer.Strict (MonadWriter (..), WriterT (..))
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Map (Map)
+import Data.Map qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
 import System.Directory (makeAbsolute)
@@ -54,6 +56,7 @@ data LossOptions = LossOptions
     differentiableLogicID :: DifferentiableLogicID,
     specification :: FilePath,
     declarationsToCompile :: DeclarationNames,
+    parameterValues :: ParameterValues,
     outputFile :: Maybe FilePath
   }
   deriving stock (Show, Eq)
@@ -107,14 +110,13 @@ compile loggingSettings outputAsJSON options = do
             declarationsToCompile = declarationsOf options
           }
 
-  runCompileMonad loggingSettings outputAsJSON $
+  runCompileMonad loggingSettings outputAsJSON $ do
+    checkResourceNamesAreUnique prog
     case options of
       LossTarget lossOptions -> compileToLossFunction roots lossOptions prog outputAsJSON
       QueryTarget queryOptions -> compileToQueryFormat queryOptions prog
       ITPTarget itpOptions -> compileToITP roots itpOptions prog
 
--- | The declarations that the backend refers to by name, rather than via the
--- user's declarations.
 -- | The declarations that the backend refers to by name, which are therefore
 -- roots of the program.
 backendDeclarationsOf :: (MonadFrontend m) => CompileOptions -> Prog Builtin -> m (Set Identifier)
@@ -122,6 +124,25 @@ backendDeclarationsOf options prog = case options of
   LossTarget LossOptions {..} -> Set.singleton <$> findLogicDeclaration differentiableLogicID prog
   QueryTarget {} -> return mempty
   ITPTarget {} -> return mempty
+
+-- | The values of resources are provided by name, so no two resources that
+-- remain in the specialised program may share a name. As the stdlib resources
+-- that are not used are removed during specialisation, this only fails if a
+-- resource in the specification has the same name as one used by the selected
+-- differentiable logic.
+checkResourceNamesAreUnique :: (MonadBackend m) => Prog Builtin -> m ()
+checkResourceNamesAreUnique (Main decls) = go mempty decls
+  where
+    go :: (MonadBackend m) => Map Name (DeclProvenance, ExternalResource) -> [Decl Builtin] -> m ()
+    go seen = \case
+      [] -> return ()
+      DefAbstract p ident sort _ : ds
+        | Just resourceType <- resourceTypeOf sort -> do
+            let resource = ((ident, p), resourceType)
+            case Map.lookup (nameOf ident) seen of
+              Just existing -> throwError [ResourceError $ DuplicateResourceNames existing resource]
+              Nothing -> go (Map.insert (nameOf ident) resource seen) ds
+      _ : ds -> go seen ds
 
 --------------------------------------------------------------------------------
 -- Backend-specific compilation functions
@@ -189,11 +210,21 @@ compileToLossFunction ::
   OutputAsJSON ->
   m ()
 compileToLossFunction roots LossOptions {..} typedProg outputAsJSON = do
+  -- Inline the values of any parameters that were provided. Unlike the solver
+  -- backend, the loss backend does not require all the resources to be
+  -- provided, as the remaining ones become arguments of the loss functions,
+  -- but any parameters that are provided must have valid values.
+  resources <- mkExternalResources specification mempty mempty parameterValues
+  expandedResources@ExpandedResourcesResult {expandedProg = expandedProg} <- expandResources resources typedProg
+  case resourceErrors expandedResources of
+    err : errs -> throwError $ fmap ResourceError (err :| errs)
+    [] -> return ()
+
   -- Replace the `@tensor` records in the specification with their underlying
   -- tensors. The loss functions do not need to describe the quantified
   -- variables in terms of the original records, so the information about the
   -- fields of the remaining records is not needed.
-  enumFreeProg <- eraseEnums typedProg
+  enumFreeProg <- eraseEnums expandedProg
   (tensorRecordFreeProg, _) <- eraseTensorRecords enumFreeProg
   if lossFunctionMode == Training
     then compileToTrainingLoss roots differentiableLogicID outputFile tensorRecordFreeProg outputAsJSON

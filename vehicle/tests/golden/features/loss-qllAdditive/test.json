@@ -1,0 +1,25 @@
+[
+  {
+    "name": "Loss",
+    "run": "vehicle compile loss -s spec.vcl -l QLLAdditive -o Loss.vcl",
+    "needs": ["spec.vcl"],
+    "produces": ["Loss.vcl"]
+  },
+  {
+    "name": "LossInlined",
+    "run": "vehicle compile loss -s spec.vcl -l QLLAdditive --parameter qllTemperature:2 -o LossInlined.vcl",
+    "needs": ["spec.vcl"],
+    "produces": ["LossInlined.vcl"]
+  },
+  {
+    "name": "SearchInlined",
+    "run": "vehicle compile loss -s spec.vcl -l QLLAdditive -m Search --parameter qllTemperature:2 -o SearchInlined.vcl",
+    "needs": ["spec.vcl"],
+    "produces": ["SearchInlined.vcl"]
+  },
+  {
+    "name": "List",
+    "run": "vehicle list -s spec.vcl -j",
+    "needs": ["spec.vcl"]
+  }
+]

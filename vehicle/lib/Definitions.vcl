@@ -462,3 +462,25 @@ DL2Loss =
   , reduceConjunction          = \xs -> reduceAdd xs
   , reduceDisjunction          = \xs -> reduceMul xs
   }
+
+-- | The temperature of the `QLLAdditive` logic. The larger its value, the more
+-- closely the logic's conjunction and disjunction approximate `max` and `min`.
+@parameter
+qllTemperature : Real
+
+QLLAdditive : DifferentiableTensorLogic
+QLLAdditive =
+  { trueElement                = -infinity
+  , falseElement               = infinity
+  , pointwiseNegation          = \x -> -x
+  , pointwiseConjunction       = \{dims} x y -> (const (1 / qllTemperature) dims) * log (exp (const qllTemperature dims * x) + exp (const qllTemperature dims * y))
+  , pointwiseDisjunction       = \{dims} x y -> -(const (1 / qllTemperature) dims) * log (exp (const (-qllTemperature) dims * x) + exp (const (-qllTemperature) dims * y))
+  , pointwiseLessThan          = \x y -> x - y
+  , pointwiseLessEqualThan     = \x y -> x - y
+  , pointwiseGreaterThan       = \x y -> y - x
+  , pointwiseGreaterEqualThan  = \x y -> y - x
+  , pointwiseEqual             = \x y -> max (x - y) (y - x)
+  , pointwiseNotEqual          = \x y -> - max (x - y) (y - x)
+  , reduceConjunction          = \{dims} xs -> (1 / qllTemperature) * log (reduceAdd (exp (const qllTemperature dims * xs)))
+  , reduceDisjunction          = \{dims} xs -> -(1 / qllTemperature) * log (reduceAdd (exp (const (-qllTemperature) dims * xs)))
+  }

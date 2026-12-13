@@ -427,6 +427,27 @@ resourceErrorDetails = \case
             <> ".",
         fix = Just "make sure the provided resources are consistent with each other."
       }
+  DuplicateResourceNames ((ident1, p1), r1) ((ident2, p2), r2) ->
+    VehicleUserError
+      { provenance = Just p2,
+        problem =
+          "The"
+            <+> prettyResource r2 ident2
+            <+> "has the same name as the"
+            <+> prettyResource r1 ident1
+            <+> describeLocation ident1 p1
+            <> ","
+              <+> "and so their values cannot be provided separately.",
+        fix =
+          Just $
+            if isStdlibIdent ident1
+              then "rename the" <+> prettyResource r2 ident2 <+> "in the specification."
+              else "rename one of them."
+      }
+    where
+      describeLocation ident p
+        | isStdlibIdent ident = "in the standard library"
+        | otherwise = "declared at" <+> pretty p
   InferableParametersUninferrable ((ident, p) :| _) ->
     VehicleUserError
       { provenance = Just p,
