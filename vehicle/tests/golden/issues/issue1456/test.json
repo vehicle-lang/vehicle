@@ -1,0 +1,17 @@
+[
+  {
+    "name": "TypeCheck",
+    "run": "vehicle typecheck -s spec.vcl",
+    "needs": ["spec.vcl"]
+  },
+  {
+    "name": "RequestUnused",
+    "run": "vehicle typecheck -s spec.vcl -e g",
+    "needs": ["spec.vcl"]
+  },
+  {
+    "name": "RequestUsed",
+    "run": "vehicle typecheck -s used.vcl -e f -e p",
+    "needs": ["used.vcl"]
+  }
+]

@@ -12,6 +12,7 @@ module Vehicle.Compile.Dependency
     allUserDeclarations,
     requestedUserDeclarations,
     withBackendDeclarations,
+    requestsAllUserDeclarations,
     isRequestedDecl,
     isBackendDecl,
     isRoot,
@@ -25,6 +26,7 @@ import Data.Foldable (traverse_)
 import Data.Graph (Graph, Vertex, dfs, graphFromEdges, indegree, vertices)
 import Data.Map (Map)
 import Data.Map qualified as Map
+import Data.Maybe (isNothing)
 import Data.Set (Set)
 import Data.Set qualified as Set (difference, fromList, member, notMember, toList)
 import Data.Tree qualified as Tree
@@ -153,6 +155,11 @@ allUserDeclarations = ProgramRoots Nothing mempty
 -- | Compile only the provided user declarations.
 requestedUserDeclarations :: Set Identifier -> ProgramRoots
 requestedUserDeclarations idents = ProgramRoots (Just idents) mempty
+
+-- | Whether every user declaration is to be compiled, rather than only those
+-- that the user requested explicitly.
+requestsAllUserDeclarations :: ProgramRoots -> Bool
+requestsAllUserDeclarations roots = isNothing (requestedDecls roots)
 
 -- | Adds declarations that the backend refers to by name.
 withBackendDeclarations :: Set Identifier -> ProgramRoots -> ProgramRoots

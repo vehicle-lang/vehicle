@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 7, Columns 1-2: Requested to compile the declaration 'g' but it is polymorphic and isn't used by any of the other declarations being compiled, and so the values of its implicit and instance arguments can't be determined.
+Fix: also compile a declaration that uses 'g', or give 'g' a type without implicit or instance arguments.

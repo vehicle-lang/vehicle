@@ -79,6 +79,15 @@ instance Pretty SummarisedCompileWarning where
         <+> "is not related to a"
         <+> pretty NetworkDef
         <+> "declaration in any way."
+    UnusedPolymorphicDeclarationsSummary names ->
+      "The polymorphic"
+        <+> prettyObjects True "declaration" "declarations" names
+        <+> (if length names == 1 then "is" else "are")
+        <+> "not used by any declaration being compiled, and so"
+        <+> (if length names == 1 then "has" else "have")
+        <+> "been omitted."
+        <+> "Polymorphic declarations are only compiled where they are used, as that is what determines"
+        <+> "the values of their implicit and instance arguments."
 
 prettyObjects :: (Ord a, Pretty a) => Bool -> Doc b -> Doc b -> NonEmpty a -> Doc b
 prettyObjects shouldQuote single plural ids =

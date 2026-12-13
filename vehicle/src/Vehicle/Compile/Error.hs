@@ -167,6 +167,7 @@ data FrontendError
     TypeError (TypingError builtin)
   | -- Declaration filtering errors
     MissingRequestedDeclarations (NonEmpty Name)
+  | RequestedPolymorphicDeclaration Provenance Name
   | UnknownDifferentiableLogic Name [Name]
 
 deriving stock instance Show FrontendError
