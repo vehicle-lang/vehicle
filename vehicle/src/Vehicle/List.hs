@@ -9,12 +9,16 @@ import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.Reader (MonadReader, asks, runReaderT)
 import Control.Monad.State (MonadState, execStateT, modify)
 import Data.Aeson (ToJSON (..), genericToJSON)
+import Data.List (partition)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Proxy (Proxy (..))
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text, pack)
 import GHC.Generics
+import Vehicle.Backend.Loss.LogicCompilation (findAvailableLogics)
 import Vehicle.Compile.Error (BackendError (MultiPropertyTraveralError), MultiPropertyTraveralError (..), ResourceError (NetworkTypeHasImplicitSizeTensor), VehicleError)
 import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources)
 import Vehicle.Compile.Normalise.Builtin
@@ -51,7 +55,9 @@ list loggingSettings outputAsJSON ListOptions {..} = do
   typedProg <-
     runCompileMonad loggingSettings outputAsJSON $
       fmap snd $
-        typeCheckUserProg (const $ return mempty) $
+        -- The differentiable logics are roots of the program, so that those in
+        -- the standard library are not removed and can therefore be listed.
+        typeCheckUserProg findLogicDeclarations $
           TypeCheckOptions
             { specification = specification,
               secondaryTypeSystem = Nothing,
@@ -75,9 +81,10 @@ list loggingSettings outputAsJSON ListOptions {..} = do
     let statuses = resourceStatuses expandedResources
     let unknown = unknownResourceSummaries unusedResources
     entities <- searchProg statuses unknown typedProg expandedProg
+    logics <- logicSummaries typedProg
 
     -- Produce the output (at the moment only support JSON)
-    programOutput $ prettyAsJSON entities
+    programOutput $ prettyAsJSON $ entities {logics = logics}
 
 --------------------------------------------------------------------------------
 -- Output format
@@ -89,6 +96,9 @@ data SpecificationSummary = SpecificationSummary
     datasets :: [DatasetSummary],
     parameters :: [ParameterSummary],
     properties :: [PropertySummary],
+    -- | The differentiable logics that can be used when compiling the
+    -- specification to a loss function.
+    logics :: [LogicSummary],
     -- | The provided resources that do not correspond to any declaration in
     -- the specification.
     unknownResources :: [UnknownResourceSummary]
@@ -137,6 +147,18 @@ data PropertySummary = PropertySummary
   }
   deriving stock (Generic)
 
+data LogicSummary = LogicSummary
+  { -- | The name used to refer to the logic on the command line.
+    name :: Text,
+    -- | Whether the logic is built in to Vehicle, rather than defined in the
+    -- specification.
+    builtin :: Bool,
+    -- | The location of the logic's declaration, if it is defined in the
+    -- specification.
+    provenance :: Maybe Provenance
+  }
+  deriving stock (Generic)
+
 data TypeSummary = TypeSummary
   { provenance :: Provenance,
     name :: Text,
@@ -163,6 +185,9 @@ instance ToJSON ParameterSummary where
   toJSON = genericToJSON jsonOptions
 
 instance ToJSON PropertySummary where
+  toJSON = genericToJSON jsonOptions
+
+instance ToJSON LogicSummary where
   toJSON = genericToJSON jsonOptions
 
 instance ToJSON TypeSummary where
@@ -221,6 +246,25 @@ unknownResourceSummaries (Resources _ unknownNetworks unknownDatasets unknownPar
   networkSummaries <> datasetSummaries <> parameterSummaries
 
 --------------------------------------------------------------------------------
+-- Differentiable logics
+
+-- | The declarations of all the differentiable logics in the program.
+findLogicDeclarations :: (MonadLogger m) => Prog Builtin -> m (Set Identifier)
+findLogicDeclarations prog = Set.fromList . fmap fst <$> findAvailableLogics prog
+
+-- | Summarises the differentiable logics that can be selected when compiling
+-- the specification to a loss function: those built in to Vehicle (i.e.
+-- declared in the standard library), followed by those declared in the
+-- specification itself.
+logicSummaries :: (MonadLogger m) => Prog Builtin -> m [LogicSummary]
+logicSummaries prog = do
+  logics <- findAvailableLogics prog
+  let (builtinLogics, customLogics) = partition (isStdlibIdent . fst) logics
+  let builtinSummaries = [LogicSummary (nameOf ident) True Nothing | (ident, _) <- builtinLogics]
+  let customSummaries = [LogicSummary (nameOf ident) False (Just p) | (ident, p) <- customLogics]
+  return $ builtinSummaries <> customSummaries
+
+--------------------------------------------------------------------------------
 -- Utility methods
 
 type MonadList m =
@@ -241,7 +285,7 @@ searchProg ::
   Prog Builtin ->
   m SpecificationSummary
 searchProg statuses unknown (Main decls) (Main expandedDecls) = do
-  let initialSummary = SpecificationSummary mempty mempty mempty mempty mempty unknown
+  let initialSummary = SpecificationSummary mempty mempty mempty mempty mempty mempty unknown
   unless (length decls == length expandedDecls) $
     developerError "Expected the expansion of resources to preserve the number of declarations"
   let declPairs = zip decls expandedDecls
@@ -256,6 +300,7 @@ searchProg statuses unknown (Main decls) (Main expandedDecls) = do
         datasets = reverse $ datasets summary,
         parameters = reverse $ parameters summary,
         properties = reverse $ properties summary,
+        logics = logics summary,
         unknownResources = unknownResources summary
       }
 

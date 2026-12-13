@@ -156,6 +156,20 @@
       "name": "classifier"
     }
   ],
+  "logics": [
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "name": "VehicleLoss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "name": "DL2Loss",
+      "builtin": true
+    }
+  ],
   "datasets": [
     {
       "typeText": "Vector Image n",

@@ -256,5 +256,19 @@
       "name": "acasXu"
     }
   ],
+  "logics": [
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "name": "VehicleLoss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "name": "DL2Loss",
+      "builtin": true
+    }
+  ],
   "datasets": []
 }

@@ -161,6 +161,18 @@ class PropertySummary:
 
 
 @dataclass(frozen=True)
+class LogicSummary:
+    """A differentiable logic that can be used to compile the specification to a loss function."""
+
+    # The name used to refer to the logic when compiling.
+    name: str
+    # Whether the logic is built in to Vehicle, rather than defined in the specification.
+    builtin: bool
+    # The location of the logic's declaration, if it is defined in the specification.
+    provenance: Optional[Provenance]
+
+
+@dataclass(frozen=True)
 class UnknownResourceSummary:
     """A provided resource that does not correspond to any declaration."""
 
@@ -176,6 +188,7 @@ class SpecificationSummary:
     datasets: List[DatasetSummary]
     parameters: List[ParameterSummary]
     properties: List[PropertySummary]
+    logics: List[LogicSummary]
     unknownResources: List[UnknownResourceSummary]
 
 
@@ -186,7 +199,8 @@ def list_entities(
     parameters: Mapping[DeclarationName, Any] = {},
 ) -> SpecificationSummary:
     """
-    List all networks, datasets, parameters, and properties in the specification.
+    List all networks, datasets, parameters, properties, and differentiable
+    logics in the specification.
 
     Not all resources need to be provided. Those that are provided are used to
     determine anything that depends on them, e.g. the dimensions of a property
@@ -230,6 +244,7 @@ __all__ = [
     "DatasetSummary",
     "ParameterSummary",
     "PropertySummary",
+    "LogicSummary",
     "UnknownResourceSummary",
     "list_entities",
     # Resource statuses

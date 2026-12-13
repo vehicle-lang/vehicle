@@ -17,6 +17,7 @@ from vehicle_lang.list import (
     Invalid,
     KnownDims,
     KnownSize,
+    LogicSummary,
     MultiModal,
     NetworkType,
     NotProvided,
@@ -223,3 +224,19 @@ def test_list_resource_statuses() -> None:
     assert "1.5abc" in statuses["epsilon"].errors[0].problem
     assert statuses["k"].errors == ()
     assert summary.unknownResources == [UnknownResourceSummary("Parameter", "typo")]
+
+
+def test_list_logics() -> None:
+    """
+    Tests that both the builtin differentiable logics and those declared in
+    the specification are listed.
+    """
+    folder = HASKELL_GOLDEN_TESTS_PATH / "features/loss-customLogicDeclaration"
+    summary = vcl.list_entities(folder / "spec.vcl")
+    assert [(logic.name, logic.builtin) for logic in summary.logics] == [
+        ("VehicleLoss", True),
+        ("DL2Loss", True),
+        ("CustomLoss", False),
+    ]
+    assert all(isinstance(logic, LogicSummary) for logic in summary.logics)
+    assert all((logic.provenance is None) == logic.builtin for logic in summary.logics)

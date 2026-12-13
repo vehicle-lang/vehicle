@@ -1,0 +1,125 @@
+{
+  "unknownResources": [],
+  "types": [],
+  "tag": "SpecificationSummary",
+  "properties": [
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          25,
+          1,
+          25,
+          2
+        ]
+      },
+      "name": "p",
+      "dimensions": []
+    },
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          29,
+          1,
+          29,
+          2
+        ]
+      },
+      "name": "q",
+      "dimensions": []
+    }
+  ],
+  "parameters": [],
+  "networks": [
+    {
+      "typeText": "Tensor Real [1] -> Tensor Real [1]",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          5,
+          1,
+          5,
+          2
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 1
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "name": "f"
+    }
+  ],
+  "logics": [
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "name": "VehicleLoss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "name": "DL2Loss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          7,
+          1,
+          7,
+          11
+        ]
+      },
+      "name": "CustomLoss",
+      "builtin": false
+    }
+  ],
+  "datasets": []
+}
