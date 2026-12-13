@@ -284,6 +284,8 @@ convertToDecidabilityBuiltins p b args = return $
         Transpose -> sameFunction f
         StackTensor -> sameFunction f
         ConstTensor -> sameFunction f
+        EnumToIndex {} -> sameFunction f
+        EnumFromIndex {} -> sameFunction f
         SearchRatTensor {} -> developerError "Should not encounter SearchRatTensor as only created internally"
         WhereTensor {} -> developerError "Should not encounter WhereTensor as only created internally"
     BuiltinConstructor c -> do

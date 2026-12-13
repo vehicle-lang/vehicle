@@ -93,6 +93,7 @@ convertDecl decl = case decl of
           return (Just booleanTreeNames, Just boolDecls, Just domainExtractedDecls)
     | otherwise -> return (Nothing, Nothing, Just [decl])
   DefRecord {} -> return (Nothing, Nothing, Just [decl])
+  DefEnum {} -> return (Nothing, Nothing, Just [decl])
 
 reconstructProperty ::
   (MonadSearch m) =>

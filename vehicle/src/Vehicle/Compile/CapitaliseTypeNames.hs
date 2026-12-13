@@ -96,6 +96,7 @@ isTypeDef :: (MonadCapitalise m) => Decl DecidabilityBuiltin -> m Bool
 isTypeDef decl = case decl of
   DefAbstract {} -> return False
   DefRecord {} -> return False
+  DefEnum {} -> return False
   DefFunction _ _ _ t _ -> runFreshNameBoundContextT $ do
     forcedType <- forceThunk $ Unforced emptyBoundEnv t
     case forcedType of

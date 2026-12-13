@@ -25,6 +25,7 @@ import Vehicle.Backend.LossTraining (convertToLossTensors)
 import Vehicle.Backend.Prelude
 import Vehicle.Backend.Solver
 import Vehicle.Compile.Dependency (ProgramRoots)
+import Vehicle.Compile.Erase.Enums (eraseEnums)
 import Vehicle.Compile.Erase.Records (eraseTensorRecords)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources, resourceErrors)
@@ -192,7 +193,8 @@ compileToLossFunction roots LossOptions {..} typedProg outputAsJSON = do
   -- tensors. The loss functions do not need to describe the quantified
   -- variables in terms of the original records, so the information about the
   -- fields of the remaining records is not needed.
-  (tensorRecordFreeProg, _) <- eraseTensorRecords typedProg
+  enumFreeProg <- eraseEnums typedProg
+  (tensorRecordFreeProg, _) <- eraseTensorRecords enumFreeProg
   if lossFunctionMode == Training
     then compileToTrainingLoss roots differentiableLogicID outputFile tensorRecordFreeProg outputAsJSON
     else compileToSearchLoss roots differentiableLogicID outputFile tensorRecordFreeProg outputAsJSON

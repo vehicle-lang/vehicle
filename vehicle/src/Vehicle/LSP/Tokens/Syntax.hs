@@ -276,6 +276,12 @@ collectSyntaxTokensFromDecl = \case
       <++> collectMany fields
       <++> supportsToks
       <++> collect name
+  DefEnum tkEnum name constructors -> do
+    tellDeclHeadToken name
+    let constructorToks = map (\(EnumCon c) -> mkTokFrom c (SemanticTokenTypes_EnumMember, [])) constructors
+    mkKeywordTok tkEnum
+      <:> collect name
+      <++> return constructorToks
 
 collectSyntaxTokensFromRecordFieldDef :: (MonadTokenCollection m) => RecordFieldDef -> m [IntermediateSemTok]
 collectSyntaxTokensFromRecordFieldDef (FieldDef name tk expr) =

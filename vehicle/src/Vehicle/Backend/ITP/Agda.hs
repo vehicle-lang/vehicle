@@ -373,8 +373,63 @@ compileDecl opts = \case
     FunctionDecl _ (Just AnnProperty) -> Just <$> compileProperty opts n e
     FunctionDecl binderCount (Just AnnInstance {}) -> Just <$> compileFunctionDecl n binderCount t e
     ProjectionDecl _ -> return Nothing
+    EnumConstructorDecl -> return Nothing
   DefRecord p n _sort telescope fields _supports ->
     Just <$> compileRecordDecl p n telescope fields
+  DefEnum _ n constructors ->
+    return $ Just $ compileEnumDecl (Enumeration n (fmap snd constructors))
+
+-- | Compiles an enum to a data type, along with the functions that convert
+-- its constructors to and from their indices, e.g.
+--
+--    data Colour : Set where
+--      Red : Colour
+--      Green : Colour
+--
+--    toIndexColour : Colour → Fin 2
+--    toIndexColour Red = # 0
+--    toIndexColour Green = # 1
+--
+--    fromIndexColour : Fin 2 → Colour
+--    fromIndexColour Fin.zero = Red
+--    fromIndexColour (Fin.suc Fin.zero) = Green
+compileEnumDecl :: Enumeration -> Code
+compileEnumDecl enum = do
+  let enumName = compileIdentifier (enumIdentifier enum)
+  let constructors = zip (enumConstructors enum) [0 :: Int ..]
+  let finType = annotateConstant [DataFin] ("Fin" <+> pretty (enumSize enum))
+  let toIndexName = compileEnumToIndexName enum
+  let fromIndexName = compileEnumFromIndexName enum
+
+  let dataDecl =
+        "data"
+          <+> enumName
+          <+> ":"
+          <+> compileType 0
+          <+> "where"
+          <> line
+          <> indent 2 (vsep [pretty c <+> ":" <+> enumName | (c, _) <- constructors])
+
+  let toIndexDecl =
+        vsep $
+          (toIndexName <+> ":" <+> enumName <+> "→" <+> finType)
+            : [toIndexName <+> pretty c <+> "=" <+> compileIndexLiteral i | (c, i) <- constructors]
+
+  let finPattern i
+        | i == 0 = annotateConstant [DataFin] "Fin.zero"
+        | otherwise = parens ("Fin.suc" <+> finPattern (i - 1))
+  let fromIndexDecl =
+        vsep $
+          (fromIndexName <+> ":" <+> finType <+> "→" <+> enumName)
+            : [fromIndexName <+> finPattern i <+> "=" <+> pretty c | (c, i) <- constructors]
+
+  vsep2 ([dataDecl, toIndexDecl, fromIndexDecl] :: [Code])
+
+compileEnumToIndexName :: Enumeration -> Code
+compileEnumToIndexName enum = "toIndex" <> compileIdentifier (enumIdentifier enum)
+
+compileEnumFromIndexName :: Enumeration -> Code
+compileEnumFromIndexName enum = "fromIndex" <> compileIdentifier (enumIdentifier enum)
 
 compileRecordDecl ::
   (MonadAgdaCompile m) =>
@@ -610,6 +665,7 @@ compileBuiltinConstructor c args = case c of
   NatTensorLiteral t -> return $ compileTensorLiteral compileNatLiteral t
   BoolTensorLiteral t -> return $ compileTensorLiteral compileBoolLiteral t
   RatTensorLiteral t -> return $ compileTensorLiteral compileRealLiteral t
+  EnumLiteral e i -> return $ annotateConstant [] (pretty (enumConstructors e !! i))
 
 compileBuiltinFunction ::
   forall m.
@@ -649,6 +705,8 @@ compileBuiltinFunction p f args = case f of
   ReduceMaxRatTensor -> annotateApp [DataTensor] Nothing "reduceMax" args
   ReduceMulRatTensor -> annotateApp [DataTensor] Nothing "reduceMul" args
   ConstTensor -> annotateApp [DataTensor] Nothing "constTensor" args
+  EnumToIndex e -> annotateApp [] Nothing (compileEnumToIndexName e) args
+  EnumFromIndex e -> annotateApp [] Nothing (compileEnumFromIndexName e) args
   QuantifyRatTensor q _ -> compileQuantifierFunction p q args
   QuantifyRecord q -> compileQuantifierFunction p q args
   AtTensor -> annotateInfixAppWithResultPrecedence [DataTensor] 6 (-1) Nothing "_!_" args

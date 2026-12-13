@@ -448,7 +448,9 @@ compileDecl _opts localeAssms = \case
     FunctionDecl _ (Just AnnProperty) -> developerError "Properties should have been filtered out"
     FunctionDecl _ (Just AnnInstance {}) -> throwError [UnimplementedFeature p "Compiling instances to Isabelle"]
     ProjectionDecl {} -> developerError "ProjectionDecl should have been filtered out"
+    EnumConstructorDecl -> throwError [UnimplementedFeature p "Compiling enums to Isabelle"]
   DefRecord p n _ telescope fields _supports -> compileRecordDecl localeAssms p n telescope fields
+  DefEnum p _ _ -> throwError [UnimplementedFeature p "Compiling enums to Isabelle"]
 
 filterRelevantDecls :: Set Identifier -> Decl DecidabilityBuiltin -> Bool
 filterRelevantDecls typedefDeps = \case
@@ -458,6 +460,7 @@ filterRelevantDecls typedefDeps = \case
     FunctionDecl _ Nothing -> n `Set.member` typedefDeps
     _ -> False
   DefRecord {} -> True
+  DefEnum {} -> True
 
 compileFunctionDecl ::
   (MonadIsabelleCompile m) =>
@@ -820,6 +823,7 @@ compileBuiltin isOutType localeAssms p b args = case b of
     NatTensorLiteral t -> return $ compileTensorLiteral compileNatLiteral t
     BoolTensorLiteral t -> return $ compileTensorLiteral compileBoolLiteral t
     RatTensorLiteral t -> return $ compileTensorLiteral compileRealLiteral t
+    EnumLiteral {} -> unsupportedError
     VectorLiteral -> compileVecLiteral localeAssms args
   StandardBuiltinFunction f -> case f of
     And -> annotateNotation localeAssms [] 40 "($0 \\<and> $1)" (Just "andb") args
@@ -876,6 +880,8 @@ compileBuiltin isOutType localeAssms p b args = case b of
     ForeachVector -> idxBasedOp localeAssms p "foreachTuple" args
     SearchRatTensor {} -> unsupportedError
     WhereTensor {} -> unsupportedError
+    EnumToIndex {} -> unsupportedError
+    EnumFromIndex {} -> unsupportedError
     Iterate -> unsupportedError
     Pow {} -> unsupportedError
     Log {} -> unsupportedError

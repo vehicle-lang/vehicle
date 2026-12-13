@@ -80,6 +80,7 @@ data ParseError
     UnannotatedAbstractDef Provenance Identifier
   | MultiplyAnnotatedDef Provenance Identifier (Doc Void) (Doc Void)
   | TypeDefWithAnnotation Provenance Identifier (Doc Void)
+  | EnumDefWithAnnotation Provenance Identifier (Doc Void)
   | FunctionDefWithRecordAnnotation Provenance Identifier (Doc Void)
   | RecordDefWithFunctionAnnotation Provenance Identifier (Doc Void)
   | AbstractDefWithNonAbstractAnnotation Provenance Identifier (Doc Void)

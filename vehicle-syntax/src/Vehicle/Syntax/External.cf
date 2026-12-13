@@ -26,6 +26,7 @@ position token TokAnnotation ({"@"}
 
 position token TokTypeDef   {"type"};
 position token TokRecord    {"record"};
+position token TokEnum      {"enum"};
 position token TokWhere     {"where"};
 position token TokSupports  {"supports"};
 position token TokImport    {"import"};
@@ -476,6 +477,12 @@ DefType.      Decl ::= TokTypeDef Name [NameBinder] "=" Expr;
 DefFunType.   Decl ::= Name TokElemOf Expr;
 DefFunExpr.   Decl ::= Name [NameBinder] "=" Expr;
 DefRecord.    Decl ::= TokRecord Name [NameBinder] TokWhere "{" [RecordFieldDef] "}" RecordSupports;
+
+DefEnum.      Decl ::= TokEnum Name "=" [EnumConstructor];
+
+-- The constructors of an enum, e.g. `Red | Green | Blue`.
+EnumCon. EnumConstructor ::= Name;
+separator nonempty EnumConstructor "|";
 
 -- The type classes to derive for a record, e.g. `supports Addition, Multiplication`.
 DerivedClass. DerivedClass ::= Name;

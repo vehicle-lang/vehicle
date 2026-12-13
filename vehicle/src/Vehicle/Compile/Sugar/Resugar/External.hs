@@ -76,8 +76,12 @@ instance Delaborate (V.Decl V.Builtin) [B.Decl] where
       V.TypeDecl binderCount -> delabTypeDecl n binderCount e
       V.FunctionDecl binderCount ann -> delabFunctionDecl n binderCount ann t e
       V.ProjectionDecl binderCount -> delabFunctionDecl n binderCount Nothing t e
+      V.EnumConstructorDecl -> delabFunctionDecl n 0 Nothing t e
     V.DefRecord _ n sort t e s -> do
       delabRecordDecl n sort t e s
+    V.DefEnum _ n cs -> do
+      let constructors = fmap (B.EnumCon . mkToken B.Name . snd) cs
+      return [B.DefEnum (mkToken B.TokEnum "enum") (delabIdentifier n) constructors]
 
 instance Delaborate (V.Expr V.Builtin) B.Expr where
   delabM expr = case expr of
@@ -296,6 +300,8 @@ delabBuiltinFunction fun args = case fun of
   V.SearchRatTensor {} -> rawDelab
   V.WhereTensor {} -> rawDelab
   V.ReverseList -> rawDelab
+  V.EnumToIndex {} -> rawDelab
+  V.EnumFromIndex {} -> rawDelab
   where
     rawDelab = cheatDelabPretty fun args
 
@@ -327,6 +333,7 @@ delabConstructor fun args = case fun of
   V.NatTensorLiteral t -> return $ delabTensor t
   V.RatTensorLiteral t -> return $ delabTensor t
   V.BoolTensorLiteral t -> return $ delabTensor t
+  V.EnumLiteral {} -> cheatDelabPretty fun args
 
 delabTensor :: (Pretty a) => Tensor a -> B.Expr
 delabTensor t = case t of

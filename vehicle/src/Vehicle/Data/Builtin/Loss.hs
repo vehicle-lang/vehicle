@@ -509,6 +509,9 @@ instance NormalisableBuiltin (LossBuiltin mode) where
       S.Iterate -> Eval evalIterate
       S.WhereTensor -> None
       S.SearchRatTensor -> None
+      -- Enums are erased before the loss backends.
+      S.EnumToIndex {} -> None
+      S.EnumFromIndex {} -> None
     LossBuiltinTypeClassOp {} -> TypeClassOperation
     _ -> None
 

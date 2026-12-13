@@ -57,6 +57,9 @@ scopeDecl decl =
           _ : _ -> do tell errs; return []
         let defFun = DefRecord p ident sort telescope' fields' supports
         return $ defFun : auxiliaryDeclarations
+      DefEnum p ident constructors -> do
+        auxiliaryDeclarations <- generateAuxiliaryEnumDefinitions p ident constructors
+        return $ DefEnum p ident constructors : auxiliaryDeclarations
 
     traverse_ addNewDecl scopedDecls
     traverse_ (logCompilerPassOutput . prettyExternal) scopedDecls

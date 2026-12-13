@@ -76,6 +76,7 @@ processDecl decl =
     case decl of
       DefAbstract {} -> return decl
       DefRecord {} -> return decl
+      DefEnum {} -> return decl
       DefFunction p n b t e -> do
         e' <- runFreshTensorBoundContextT $ runReaderT (processExpr e) (n, p)
         return $ DefFunction p n b t e'

@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 1, Columns 21-24: multiple declarations with the name 'Red'. It was previously declared at Line 1, Columns 15-18.
+Fix: remove or rename one of the duplicate definitions.

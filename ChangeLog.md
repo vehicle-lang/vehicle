@@ -47,6 +47,10 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
 
 * Quantification over `Bool` is now allowed.
 
+* Added finite enumeration types, e.g. `enum Colour = Red | Green | Blue`. Values of an enum can be
+  compared with `==` and `!=`, quantified over, and used as record fields. Enums are not yet supported
+  by the Rocq, Isabelle and Imandra backends.
+
 * Rational literals can now be written in scientific notation, e.g. `1e-3`. Previously `1e-3` was silently parsed as `1 e - 3`.
 
 * Record literals can now be passed directly as function arguments without surrounding

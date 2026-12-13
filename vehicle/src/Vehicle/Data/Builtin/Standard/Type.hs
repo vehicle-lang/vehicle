@@ -9,6 +9,7 @@ import Data.Map qualified as Map
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Scope.Core
+import Vehicle.Compile.Scope.Enums
 import Vehicle.Compile.Scope.Records
 import Vehicle.Compile.Sugar.Core
 import Vehicle.Compile.Type.Constraint.InstanceDefaultSolver
@@ -46,6 +47,7 @@ instance DesugarableBuiltin Builtin where
 
 instance ScopableBuiltin Builtin where
   generateAuxiliaryRecordDefinitions = generateBuiltinAuxiliaryRecordDefinitions
+  generateAuxiliaryEnumDefinitions = generateBuiltinAuxiliaryEnumDefinitions
   builtinForDeclaration ident = Map.lookup ident derivedFunctionsByIdentifier
 
 -- | References to the stdlib declarations that define the derived builtins
