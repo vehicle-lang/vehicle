@@ -740,6 +740,22 @@ frontendErrorDetails = \case
           Just
             "check the spelling of the names and that the correct specification is being used."
       }
+  RequestedPolymorphicDeclaration p name ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "Requested to compile the declaration"
+            <+> quotePretty name
+            <+> "but it is polymorphic and isn't used by any of the other declarations being compiled,"
+            <+> "and so the values of its implicit and instance arguments can't be determined.",
+        fix =
+          Just $
+            "also compile a declaration that uses"
+              <+> quotePretty name
+              <> ", or give"
+                <+> quotePretty name
+                <+> "a type without implicit or instance arguments."
+      }
   UnknownDifferentiableLogic name possibleNames ->
     VehicleUserError
       { provenance = Nothing,

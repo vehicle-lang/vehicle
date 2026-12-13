@@ -17,6 +17,7 @@ import Control.Monad.IO.Class (MonadIO)
 import Control.Monad.Reader (MonadReader (..), ReaderT (..), asks)
 import Control.Monad.State.Strict (MonadState, StateT (..), gets, modify')
 import Control.Monad.Trans.Class (MonadTrans (..))
+import Data.List (partition)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
 import Data.Map qualified as Map
@@ -24,7 +25,7 @@ import Data.Maybe (mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Vehicle.Backend.Prelude
-import Vehicle.Compile.Dependency (AdjacencyGraph, ProgramRoots, allUserDeclarations, emptyAdjacencyGraph, insertEdge, insertNode, isRoot, pruneUnusedDeclarations, requestedUserDeclarations, topologicalSort, withBackendDeclarations)
+import Vehicle.Compile.Dependency (AdjacencyGraph, ProgramRoots, allUserDeclarations, emptyAdjacencyGraph, insertEdge, insertNode, isRequestedDecl, isRoot, pruneUnusedDeclarations, requestedUserDeclarations, requestsAllUserDeclarations, topologicalSort, withBackendDeclarations)
 import Vehicle.Compile.Erase.Instances (eraseInstancesAndCasts)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Monomorphisation (monomorphiseKeepingOpaque)
@@ -49,6 +50,7 @@ import Vehicle.Libraries (ensureLatestVersionOfLibraryInstalled, resolveLibrary)
 import Vehicle.Libraries.Core (ResolvedLibrary (..))
 import Vehicle.Libraries.Stdlib (getStdlib, isCompilerReferenced, stdlibContent, stdlibDependenciesOfBuiltin, stdlibName)
 import Vehicle.Prelude.Logging.Instance
+import Vehicle.Prelude.Warning (CompileWarning (..))
 import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification, readSpecification)
 
 data TypeCheckOptions = TypeCheckOptions
@@ -131,12 +133,32 @@ checkDeclarationNamesPresent (Main decls) requestedDeclNames = do
 -- The declarations of the standard library that the compiler itself refers to
 -- by name (see `stdlibCompilerReferencedDecls`) are never specialised. They are
 -- kept if they are used, including by builtins (see `stdlibDependenciesOfBuiltin`).
-specialiseProgram :: (MonadLogger m) => ProgramRoots -> Prog Builtin -> m (Prog Builtin)
+--
+-- A polymorphic root that isn't used by any other declaration being compiled
+-- can't be specialised. If the user requested it explicitly then an error is
+-- thrown, and otherwise it is omitted with a warning.
+specialiseProgram :: (MonadFrontend m) => ProgramRoots -> Prog Builtin -> m (Prog Builtin)
 specialiseProgram roots prog =
   logCompilerSection2 MinDetail "specialisation of the program" $ do
-    monoProg <- monomorphiseKeepingOpaque prog stdlibDependenciesOfBuiltin (isCompilerReferenced . identifierOf) (isRoot roots)
+    (monoProg, unspecialisable) <- monomorphiseKeepingOpaque prog stdlibDependenciesOfBuiltin (isCompilerReferenced . identifierOf) (isRoot roots)
+    handleUnspecialisableRoots roots unspecialisable
     resolvedProg <- eraseInstancesAndCasts monoProg
     pruneUnusedDeclarations (isRoot roots) resolvedProg
+
+handleUnspecialisableRoots :: (MonadFrontend m) => ProgramRoots -> [Decl Builtin] -> m ()
+handleUnspecialisableRoots roots decls = do
+  let (requestedDecls, backendDecls) = partition (isRequestedDecl roots) decls
+  case backendDecls of
+    [] -> return ()
+    _ ->
+      developerError $
+        "Unable to specialise the polymorphic declarations referred to by the backend:"
+          <+> prettyList (fmap (pretty . identifierOf) backendDecls)
+  case requestedDecls of
+    [] -> return ()
+    d : ds
+      | requestsAllUserDeclarations roots -> logWarning $ UnusedPolymorphicDeclarations (nameOf <$> d :| ds)
+      | otherwise -> throwError $ fmap (\d' -> RequestedPolymorphicDeclaration (provenanceOf d') (nameOf d')) (d :| ds)
 
 printPropertyTypes ::
   (MonadStdIO m, MonadFrontend m, PrintableBuiltin builtin) =>

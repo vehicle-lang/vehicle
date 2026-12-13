@@ -11,9 +11,9 @@ import Control.Monad (forM_)
 import Control.Monad.Reader (MonadReader (..), ReaderT (..), asks)
 import Control.Monad.State
   ( MonadState (..),
-    evalStateT,
     gets,
     modify,
+    runStateT,
   )
 import Control.Monad.Writer.Strict (MonadWriter (..), runWriterT)
 import Data.Bifunctor (Bifunctor (..))
@@ -60,12 +60,26 @@ monomorphise ::
   Prog builtin ->
   DeclarationFilter builtin ->
   m (Prog builtin)
-monomorphise prog = monomorphiseKeepingOpaque prog (const []) (const False)
+monomorphise prog rootDecls = do
+  (result, unspecialisable) <- monomorphiseKeepingOpaque prog (const []) (const False) rootDecls
+  -- The type-checker doesn't generalise unused declarations, and so every
+  -- polymorphic declaration is expected to have been specialised already.
+  case unspecialisable of
+    [] -> return result
+    decls ->
+      developerError $
+        "Unexpected unused polymorphic declarations:"
+          <> lineIndent (vsep (fmap prettyExternal decls))
 
 -- | Monomorphises the program, except for the opaque declarations which are
 -- never specialised, and are kept unchanged if they are used or are roots.
 -- Opaque declarations may also be used by builtins, as given by the provided
 -- function.
+--
+-- A polymorphic root can only be specialised via its applications, as they
+-- determine the values of its implicit and instance arguments. The roots that
+-- have no applications are therefore removed from the program, and are
+-- returned alongside it, in the order they appear in the program.
 monomorphiseKeepingOpaque ::
   forall m builtin.
   (MonadLogger m, Hashable builtin, PrintableBuiltin builtin) =>
@@ -73,14 +87,15 @@ monomorphiseKeepingOpaque ::
   (builtin -> [Identifier]) ->
   DeclarationFilter builtin ->
   DeclarationFilter builtin ->
-  m (Prog builtin)
+  m (Prog builtin, [Decl builtin])
 monomorphiseKeepingOpaque prog builtinReferences opaqueDecls rootDecls =
   logCompilerSection2 MinDetail "monomorphisation" $ do
-    let initialState = CollectState mempty mempty
-    (prog2, substitutions) <- evalStateT (runReaderT (runWriterT (monomorphiseProg opaqueDecls rootDecls prog)) builtinReferences) initialState
+    let initialState = CollectState mempty mempty []
+    let collect = runReaderT (runWriterT (monomorphiseProg opaqueDecls rootDecls prog)) builtinReferences
+    ((prog2, substitutions), finalState) <- runStateT collect initialState
     result <- runReaderT (replacePreviousApplications prog2) substitutions
     logCompilerPassOutput $ prettyExternal result
-    return result
+    return (result, unspecialisableRoots finalState)
 
 --------------------------------------------------------------------------------
 -- Backward pass - collects the sites for monomorphisation
@@ -99,7 +114,11 @@ data CollectState builtin = CollectState
   { -- | The applications of the declarations found so far.
     candidateApplications :: CandidateApplications builtin,
     -- | The declarations referred to by the builtins found so far.
-    builtinReferenced :: Set Identifier
+    builtinReferenced :: Set Identifier,
+    -- | The polymorphic roots found so far that have no applications, and so
+    -- can't be specialised. As the declarations are traversed in reverse,
+    -- these are in the order they appear in the program.
+    unspecialisableRoots :: [Decl builtin]
   }
 
 type MonadCollect builtin m =
@@ -208,19 +227,12 @@ handleUnusedDecl keepDecl decl = do
   logDebug MaxDetail $ "No applications of declaration" <+> quotePretty (identifierOf decl) <+> "found."
 
   if keepDecl decl
-    then do
-      -- Work out if the unused declaration needs to be monomorphised
-      let fakeArgs = explicit (Hole mempty "fakeArg") : fakeArgs
-      let argsToMono = case decl of
-            DefFunction _ _ _ t _ -> fst $ obtainArgsToMonomorphise t fakeArgs
-            _ -> mempty
-      let needsToBeMonomorphised = not (null argsToMono)
-
-      if needsToBeMonomorphised
+    then
+      if isPolymorphicDecl decl
         then do
-          -- All unused declarations shouldn't have any implicit type-parameters as they
-          -- should have been resolved by generalisation at type-checking time (special case).
-          developerError $ "Unexpected unused non-monomorphisable decl:" <> lineIndent (prettyExternal decl)
+          logDebug MaxDetail "Unable to specialise polymorphic root"
+          modify (\st -> st {unspecialisableRoots = decl : unspecialisableRoots st})
+          return []
         else do
           logDebug MaxDetail "Keeping declaration"
           return [decl]
@@ -390,6 +402,15 @@ toIdentifierPart =
 
 --------------------------------------------------------------------------------
 -- Utilities
+
+-- | Whether the declaration takes implicit or instance arguments, and so can
+-- only be specialised via the applications of it elsewhere in the program.
+isPolymorphicDecl :: Decl builtin -> Bool
+isPolymorphicDecl = \case
+  DefFunction _ _ _ typ _ -> not $ null $ fst $ obtainArgsToMonomorphise typ fakeArgs
+  _ -> False
+  where
+    fakeArgs = explicit (Hole mempty "fakeArg") : fakeArgs
 
 -- | Whether the expression contains no variables bound outside of it.
 isClosed :: Expr builtin -> Bool

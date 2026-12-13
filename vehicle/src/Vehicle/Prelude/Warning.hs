@@ -26,6 +26,7 @@ data CompileWarning
   | UnsoundStrictOrderConversion QueryFormatID QueryAddress
   | AllConstantNetworkInputVars QueryFormatID PropertyAddress
   | BoundsOnlyQuantifier PropertyName Name
+  | UnusedPolymorphicDeclarations (NonEmpty Name)
 
 data SummarisedCompileWarning
   = UnusedResourcesSummary ExternalResource (Set Name)
@@ -34,6 +35,7 @@ data SummarisedCompileWarning
   | UnsoundStrictOrderConversionsSummary QueryFormatID PropertyName Int
   | AllConstantNetworkInputVariablesSummary QueryFormatID PropertyName (NonEmpty TensorIndices)
   | BoundsOnlyQuantifierSummary PropertyName Name
+  | UnusedPolymorphicDeclarationsSummary (NonEmpty Name)
 
 --------------------------------------------------------------------------------
 -- Combinable compile warnings
@@ -82,6 +84,11 @@ addWarningToState CombiningState {..} = \case
     CombiningState
       { allConstantNetworkInputVars =
           orderedInsertWith (<>) ((queryFormat, propertyName), [propertyIndices]) allConstantNetworkInputVars,
+        ..
+      }
+  UnusedPolymorphicDeclarations names ->
+    CombiningState
+      { uniqueWarnings = UnusedPolymorphicDeclarationsSummary names : uniqueWarnings,
         ..
       }
   BoundsOnlyQuantifier ident varName ->
