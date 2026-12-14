@@ -81,7 +81,7 @@ jobs:
 
       - name: Build wheel
         if: ${{ !inputs.deps-only }}
-        uses: pypa/cibuildwheel@v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
         with:
           package-dir: "./vehicle-python"
           output-dir: "./vehicle-python/wheelhouse"
