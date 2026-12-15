@@ -46,6 +46,17 @@ import Vehicle.Prelude.Prettyprinter
 --------------------------------------------------------------------------------
 -- Streams
 
+-- | In the Python bindings, output is written by calling Python, 
+-- which is only safe from a thread that holds Python's global interpreter lock 
+-- (GIL). The thread that runs the command does, as Python holds the GIL while 
+-- it calls the compiler.
+--
+-- WARNING: the compiler uses the threaded Haskell runtime, so a thread started with
+-- `forkIO`, e.g. by `vehicle lsp`, may run on an OS thread that does not
+-- hold the GIL. Such a thread must not use these functions, as calling Python
+-- without the GIL can corrupt memory. Nor can it take the GIL, as Python holds
+-- it until the command finishes, so it would deadlock. Write from the
+-- command's own thread instead, or to a Haskell `Handle`.
 class (MonadIO m) => MonadStdIO m where
   writeStdout :: Text -> m ()
   writeStderr :: Text -> m ()

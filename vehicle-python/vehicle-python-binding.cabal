@@ -32,12 +32,18 @@ foreign-library _binding
   import:             warnings
   type:               native-shared
 
+  -- The threaded runtime lets other Haskell threads run while one is blocked
+  -- in a foreign call, e.g. while `vehicle lsp` waits for a file lock held by
+  -- another of its threads. See the warning on `MonadStdIO` in
+  -- `Vehicle.Prelude.IO`.
+  --
   -- 10-01-2024:
   -- Add RTS options for compilation to dynamic library.
   -- 11-11-2025:
-  -- These have no effect and should be manually passed
+  -- These `-with-rtsopts` have no effect and should be manually passed
   -- in the call to `hs_init_ghc()`.
   ghc-options:
+    -threaded
     -with-rtsopts="--install-signal-handlers=no"
     -with-rtsopts="--install-seh-handlers=no" -with-rtsopts="-V0"
 
