@@ -1,19 +1,13 @@
-from pathlib import Path
+from ..verify._integrity import AlteredResourcesError as AlteredResourcesError
+from ..verify._integrity import MissingResourcesError as MissingResourcesError
+from ..verify._integrity import ResourceIntegrityError as ResourceIntegrityError
+from ..verify._plan import VerificationCacheError as VerificationCacheError
+from ._validate import validate as validate
 
-from .. import session
-
-
-def validate(cache: str | Path) -> str:
-    """
-    Validate a verification result to check whether it still holds.
-
-    :param cache: The path to the proof cache used by Vehicle.
-    """
-    args = ["validate", "--cache", str(cache), "--json"]
-
-    # Call Vehicle
-    out = session.execute_command(args)
-    if not out:
-        return ""
-
-    return out
+__all__ = [
+    "validate",
+    "ResourceIntegrityError",
+    "MissingResourcesError",
+    "AlteredResourcesError",
+    "VerificationCacheError",
+]

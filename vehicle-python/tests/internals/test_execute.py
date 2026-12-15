@@ -10,6 +10,7 @@ from typing import Collection, Dict, List, Optional, Union
 
 import pytest
 from vehicle_lang import session
+from vehicle_lang.validate import validate
 from vehicle_lang.verify._address import (
     PropertyAddress,
     QueryAddress,
@@ -192,11 +193,10 @@ def test_events(tmp_path: Path) -> None:
     ]
     # The second query of `p!0` is not needed.
     assert solver.queries == ["p-0-query1.txt", "p-1-query1.txt"]
-    # Written as Haskell's `show` of a `Bool`, as `vehicle validate` reads it.
+    # Written as `True` or `False`, as `vehicle validate` reads it.
     assert _result(cache, P0) == "True"
     assert _result(cache, P1) == "True"
-    output = session.execute_command(["validate", "--cache", str(cache)])
-    assert output is not None and "Status: verified" in output
+    assert validate(cache)
 
 
 def test_unsatisfiable_query_does_not_stop_query_set(tmp_path: Path) -> None:

@@ -65,15 +65,5 @@
     "needs": ["spec.vcl", "Marabou.queries/.vcl-cache-index"],
     "produces": ["RocqCache.v"],
     "ignore": {"lines": ".*vehicle_validate.*"}
-  },
-  {
-    "name": "ValidateVerified",
-    "run": "vehicle validate --cache=Marabou.queries",
-    "needs": ["spec.vcl", "fake.onnx", "Marabou.queries/.vcl-cache-index", "Marabou.queries/andGateCorrect.vcl-result"]
-  },
-  {
-    "name": "ValidateUnverified",
-    "run": "vehicle validate --cache=Unverified.queries",
-    "needs": ["spec.vcl", "fake.onnx", "Unverified.queries/.vcl-cache-index", "Unverified.queries/andGateCorrect.vcl-result"]
   }
 ]

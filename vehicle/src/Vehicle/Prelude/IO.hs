@@ -1,7 +1,6 @@
 module Vehicle.Prelude.IO
   ( specificationFileExtension,
     specificationCacheIndexFileExtension,
-    propertyVerificationResultFileExtension,
     propertyVerificationPlanFileExtension,
     vehicleObjectFileExtension,
     vehicleLibraryExtension,
@@ -118,9 +117,6 @@ specificationCacheIndexFileExtension = baseFileExtension <> "-cache-index"
 
 propertyVerificationPlanFileExtension :: String
 propertyVerificationPlanFileExtension = baseFileExtension <> "-plan"
-
-propertyVerificationResultFileExtension :: String
-propertyVerificationResultFileExtension = baseFileExtension <> "-result"
 
 vehicleObjectFileExtension :: String
 vehicleObjectFileExtension = baseFileExtension <> "o"

@@ -2,8 +2,6 @@
 The `vehicle verify` command, which verifies a specification using the
 Python implementation, and reports its progress as text.
 
-It is run by `vehicle_lang.__main__`, and all other commands by the Haskell
-implementation.
 """
 
 import argparse
@@ -194,9 +192,6 @@ def _parser() -> argparse.ArgumentParser:
     # The global options of Vehicle, which may also be given after the command.
     group = parser.add_argument_group("global options")
     group.add_argument(
-        "-V", "--version", action="store_true", help="Show version information."
-    )
-    group.add_argument(
         "--no-warnings", action="store_true", help="Suppress the printing of warnings."
     )
     group.add_argument(
@@ -237,8 +232,6 @@ def main(args: Sequence[str]) -> int:
     itself, and returns the exit code.
     """
     options = _parser().parse_args(args)
-    if options.version:
-        return session.check_call(["--version"])
     try:
         solver_args = shlex.split(options.solver_args or "")
     except ValueError as e:

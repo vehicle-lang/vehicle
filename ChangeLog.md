@@ -95,7 +95,7 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
   It depends on the parameter `qllTemperature`, whose value only needs to be provided when `QLLAdditive` is the selected logic.
   Its value can be fixed when creating the logic in Python, e.g. `QLLAdditiveDifferentiableLogic(qllTemperature=1)`, or otherwise passed to the loss functions when they are called, e.g. `loss_fn(qllTemperature=1, ...)`.
 
-* `load_specification` in `vehicle_lang.loss.pytorch` and `vehicle_lang.loss.tensorflow` now accepts the values of parameters via `parameters`, which are inlined into the loss functions so that they are no longer arguments of them.
+* `load_specification` in `vehicle_lang.loss.pytorch` and `vehicle_lang.loss.tensorflow` now accepts parameter values via a new `parameters` argument, which are inlined into the loss functions so that they are no longer arguments of them.
   The values of the parameters of a logic can also be provided when creating it, e.g. `CustomDifferentiableLogic("myLogic", p=1)`.
   Parameters whose values need to change during training should not be provided, and instead passed to the loss functions when they are called.
 
@@ -123,6 +123,28 @@ The fields are matched with the inputs (or outputs) of the network in the order 
 
 * Fixed a bug where a query was passed to the solver even though the bounds on some of its network input elements were inconsistent (e.g. `0 <= x ! 0 <= 1 and x ! 0 >= 31`). Such queries are now correctly detected as unsatisfiable without calling the solver. Previously, Marabou could incorrectly return a witness or counter-example for them.
 
+
+### All ITP backends
+
+* Using a feature that is not yet supported by a particular ITP backend (e.g. `transpose` in Agda, `exp` in Rocq) now reports a user-facing error pointing to the offending expression, rather than crashing with an internal developer error.
+
+* Fixed an internal error when compiling specifications that use a `Bool` value as a proposition, e.g. `o.flag and (forall x . f x ! 0 > 0)` where `flag` is a record field of type `Bool`. The value is now converted where the backend requires it (e.g. `is_true` in Rocq, `T` in Agda).
+
+#### Agda backend
+
+* Fixed a bug where `not`, `and`, and `or` had the wrong precedences in the generated Agda code.
+
+* Fixed a bug where equality test over indices and tensors inside `if` conditions generated invalid code.
+
+#### Isabelle backend
+
+* Fixed a bug where `not`, `and` and `or` were missing necessary brackets in the generated code, which could change the meaning of a property, e.g. `not (a and b)` was previously output as `\<not> a \<and> b`.
+
+#### Other API changes
+
+* **Breaking:** `vehicle_lang.validate` now returns whether every property in the verification cache has been verified, and raises a `ResourceIntegrityError` (a `MissingResourcesError` or an `AlteredResourcesError`) if the specification, networks or datasets have been moved or altered since, rather than returning the JSON output of `vehicle validate` as a string.
+
+
 * Added `vehicle_lang.verify_iter` and `vehicle_lang.verify_async`, which yield the progress events of a verification as they happen, rather than returning them all at the end as `verify` does. Closing the iterator early cancels the verification and stops the solver.
 
 * `verify`, `verify_iter` and `verify_async` take a new `timeout` argument, the time limit in seconds for each query. The `solver_args` argument is now a sequence of strings that comes after `cache`, so it should be passed by keyword.
@@ -139,23 +161,9 @@ The fields are matched with the inputs (or outputs) of the network in the order 
 
 * Every progress event now has a `timestamp`, the time at which it happened as given by `time.time()`, so that the time spent on a property or query can be measured from its start and finish events.
 
-* Problems that prevent verification from starting are raised as exceptions, including the new `SolverNotFoundError` if the solver cannot be found, and `SolverNotSupportedError` if it does not implement the VNN-LIB 2 solver interface.
+* Problems that prevent verification from starting are raised as exceptions, including the new `SolverNotFoundError` if the solver cannot be found, and `SolverNotSupportedError` if it does not implement the VNN-LIB 2.0 solver interface.
 
-### All ITP backends
-
-* Using a feature that is not yet supported by a particular ITP backend (e.g. `transpose` in Agda, `exp` in Rocq) now reports a user-facing error pointing to the offending expression, rather than crashing with an internal developer error.
-
-* Fixed an internal error when compiling specifications that use a `Bool` value as a proposition, e.g. `o.flag and (forall x . f x ! 0 > 0)` where `flag` is a record field of type `Bool`. The value is now converted where the backend requires it (e.g. `is_true` in Rocq, `T` in Agda).
-
-### Agda backend
-
-* Fixed a bug where `not`, `and`, and `or` had the wrong precedences in the generated Agda code.
-
-* Fixed a bug where equality test over indices and tensors inside `if` conditions generated invalid code.
-
-### Isabelle backend
-
-* Fixed a bug where `not`, `and` and `or` were missing necessary brackets in the generated code, which could change the meaning of a property, e.g. `not (a and b)` was previously output as `\<not> a \<and> b`.
+* `vehicle validate` now reports a property whose queries have not been run as unverified, rather than failing.
 
 ## v0.30.0
 

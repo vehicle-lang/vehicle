@@ -285,5 +285,5 @@ def _verify_query(
 def _write_property_result(
     cache: Path, address: PropertyAddress, verified: bool
 ) -> None:
-    # Written as Haskell's `show` of a `Bool`, which is how it is read back.
+    # Written as `True` or `False`, the format read by `vehicle validate`.
     property_result_path(cache, address).write_text(str(verified), encoding="utf-8")
