@@ -17,6 +17,7 @@ module Vehicle.Data.AST.Expr.Scoped
     pattern TypeUniverse,
     BuiltinUpdate,
     traverseBuiltinsM,
+    traverseBuiltinsUnderBindersM,
     mapBuiltins,
     FreeVarUpdate,
     traverseFreeVarsM,
@@ -228,28 +229,45 @@ traverseBuiltinsM ::
   BuiltinUpdate m builtin1 builtin2 ->
   Expr builtin1 ->
   m (Expr builtin2)
-traverseBuiltinsM f expr = case expr of
-  Builtin p b -> f p b []
-  App (Builtin p b) args -> do
-    args' <- traverse (traverseBuiltinsArg f) args
-    f p b (NonEmpty.toList args')
-  App fun args -> App <$> traverseBuiltinsM f fun <*> traverse (traverseBuiltinsArg f) args
-  Pi p binder res -> Pi p <$> traverseBuiltinsBinder f binder <*> traverseBuiltinsM f res
-  Let p bound binder body -> Let p <$> traverseBuiltinsM f bound <*> traverseBuiltinsBinder f binder <*> traverseBuiltinsM f body
-  Lam p binder body -> Lam p <$> traverseBuiltinsBinder f binder <*> traverseBuiltinsM f body
-  Record p t fs -> Record p <$> traverseBuiltinsM f t <*> traverseRecordFields (traverseBuiltinsM f) fs
-  RecordProj p t r field -> RecordProj p <$> traverseBuiltinsM f t <*> traverseBuiltinsM f r <*> pure field
-  Universe p u -> return $ Universe p u
-  FreeVar p v -> return $ FreeVar p v
-  BoundVar p v -> return $ BoundVar p v
-  Hole p n -> return $ Hole p n
-  Meta p m -> return $ Meta p m
+traverseBuiltinsM = traverseBuiltinsUnderBindersM (const id)
 
-traverseBuiltinsArg :: (Monad m) => BuiltinUpdate m builtin1 builtin2 -> Arg builtin1 -> m (Arg builtin2)
-traverseBuiltinsArg f = traverse (traverseBuiltinsM f)
-
-traverseBuiltinsBinder :: (Monad m) => BuiltinUpdate m builtin1 builtin2 -> Binder builtin1 -> m (Binder builtin2)
-traverseBuiltinsBinder f = traverse (traverseBuiltinsM f)
+-- | As `traverseBuiltinsM`, but the traversal of the scope of each binder
+-- (which is given after it has been traversed) is wrapped in the provided
+-- function, e.g. so that the update function can be run in the context of
+-- the bound variables.
+traverseBuiltinsUnderBindersM ::
+  forall m builtin1 builtin2.
+  (Monad m) =>
+  (forall a. Binder builtin2 -> m a -> m a) ->
+  BuiltinUpdate m builtin1 builtin2 ->
+  Expr builtin1 ->
+  m (Expr builtin2)
+traverseBuiltinsUnderBindersM underBinder f = go
+  where
+    go :: Expr builtin1 -> m (Expr builtin2)
+    go expr = case expr of
+      Builtin p b -> f p b []
+      App (Builtin p b) args -> do
+        args' <- traverse (traverse go) args
+        f p b (NonEmpty.toList args')
+      App fun args -> App <$> go fun <*> traverse (traverse go) args
+      Pi p binder res -> do
+        binder' <- traverse go binder
+        Pi p binder' <$> underBinder binder' (go res)
+      Let p bound binder body -> do
+        bound' <- go bound
+        binder' <- traverse go binder
+        Let p bound' binder' <$> underBinder binder' (go body)
+      Lam p binder body -> do
+        binder' <- traverse go binder
+        Lam p binder' <$> underBinder binder' (go body)
+      Record p t fs -> Record p <$> go t <*> traverseRecordFields go fs
+      RecordProj p t r field -> RecordProj p <$> go t <*> go r <*> pure field
+      Universe p u -> return $ Universe p u
+      FreeVar p v -> return $ FreeVar p v
+      BoundVar p v -> return $ BoundVar p v
+      Hole p n -> return $ Hole p n
+      Meta p m -> return $ Meta p m
 
 mapBuiltins ::
   (Provenance -> builtin1 -> [Arg builtin2] -> Expr builtin2) ->

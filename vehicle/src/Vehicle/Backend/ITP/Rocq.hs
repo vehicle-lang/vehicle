@@ -585,6 +585,7 @@ compileBuiltin p b args = case b of
     QuantifyRecord q -> compileQuantifierFunction p q args
     SearchRatTensor {} -> unsupportedError
     WhereTensor {} -> unsupportedError
+    Case {} -> unsupportedError
     EnumToIndex {} -> unsupportedError
     EnumFromIndex {} -> unsupportedError
     Iterate -> unsupportedError

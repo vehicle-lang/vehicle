@@ -15,7 +15,7 @@ import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Monoid (Endo (..))
 import Data.Text (Text, pack)
 import Data.Text qualified as Text
-import Data.Void (Void)
+import Data.Void (Void, absurd)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Normalise.Quote (unnormalise)
@@ -148,6 +148,49 @@ typingErrorDetails = \case
         problem = "cannot currently use quantifiers in `if` conditions.",
         fix = Just $ implementationLimitation Nothing
       }
+  InvalidCaseExpression p err -> invalidCaseExpressionError p err
+
+invalidCaseExpressionError :: Provenance -> CaseExpressionError -> VehicleError
+invalidCaseExpressionError p err =
+  VehicleUserError
+    { provenance = Just p,
+      problem = fmap absurd problemDoc,
+      fix = fmap (fmap absurd) fixDoc
+    }
+  where
+    (problemDoc, fixDoc) = case err of
+      CaseOnTypeOfUnknownSize typ ->
+        ( "Cannot use 'case' on a value of type"
+            <+> squotes typ
+            <+> "as its number of values is not a constant.",
+          Just "give the value a type whose size is known, e.g. 'Index 3' rather than 'Index n'."
+        )
+      CasePatternNotConstructor pat typ ->
+        ( squotes pat <+> "is not a constructor of type" <+> squotes typ <> ".",
+          Just "each pattern of a 'case' must be a constructor of the type of the value being matched, or '_'."
+        )
+      CaseRedundantPattern pat ->
+        ( "The pattern" <+> squotes pat <+> "is redundant, as it is already matched by an earlier alternative.",
+          Just "remove the alternative."
+        )
+      CaseWildcardNotLast ->
+        ( "The wildcard pattern '_' is followed by other alternatives, which can therefore never be reached.",
+          Just "make the wildcard the last alternative."
+        )
+      CaseUnreachableWildcard ->
+        ( "The wildcard pattern '_' can never be reached, as every constructor is matched by an earlier alternative.",
+          Just "remove the wildcard alternative."
+        )
+      CaseNonExhaustive missing ->
+        ( "The alternatives of the 'case' do not match"
+            <+> prettyMissing (NonEmpty.toList missing)
+            <> ".",
+          Just "add alternatives for them, or a wildcard alternative '_ -> ...'."
+        )
+
+    prettyMissing = \case
+      [c] -> "the constructor" <+> squotes c
+      cs -> "the constructors" <+> concatWith (\a b -> a <> "," <+> b) (fmap squotes cs)
 
 implementationLimitation :: Maybe Int -> Doc a
 implementationLimitation issue =

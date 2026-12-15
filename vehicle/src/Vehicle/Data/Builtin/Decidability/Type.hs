@@ -194,6 +194,7 @@ instance HasTypeSystem DecidabilityBuiltin where
   restrictRecordAnnotatedAsTensor = restrictDecidabilityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Just decidabilitySubtyping
+  additionalChecksAfterTyping = return
   auxiliaryConstraints = Nothing
 
 -- | In the decidability type system a decidable Boolean can be used wherever a
@@ -284,6 +285,7 @@ convertToDecidabilityBuiltins p b args = return $
         Transpose -> sameFunction f
         StackTensor -> sameFunction f
         ConstTensor -> sameFunction f
+        Case {} -> sameFunction f
         EnumToIndex {} -> sameFunction f
         EnumFromIndex {} -> sameFunction f
         SearchRatTensor {} -> developerError "Should not encounter SearchRatTensor as only created internally"

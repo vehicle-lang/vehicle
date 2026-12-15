@@ -10,6 +10,7 @@ where
 import Control.Monad.Except (MonadError (..))
 import Control.Monad.IO.Class (MonadIO, liftIO)
 import Control.Monad.Writer.Strict (MonadWriter (..), WriterT (..))
+import Data.Foldable (traverse_)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
 import Data.Map qualified as Map
@@ -17,6 +18,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import System.Directory (makeAbsolute)
 import Vehicle.Backend.ITP.Agda
+import Vehicle.Backend.ITP.Core (unsupportedBuiltinFeature)
 import Vehicle.Backend.ITP.Imandra
 import Vehicle.Backend.ITP.Isabelle
 import Vehicle.Backend.ITP.Rocq
@@ -174,6 +176,8 @@ compileToITP roots ITPOptions {..} typedProg = do
     err : errs -> throwError $ fmap ResourceError (err :| errs)
     [] -> return ()
 
+  checkNoCaseExpressions itp expandedProg
+
   -- Analyse the program to find out which `Bool`s are decidable and which aren't.
   decProg <- decidabilityTypeCheck roots expandedProg
 
@@ -200,6 +204,17 @@ compileToITP roots ITPOptions {..} typedProg = do
         let imandraOptions = ImandraOptions outputFile moduleName
         imandraCode <- compileProgToImandra decProg imandraOptions
         writeImandraFile outputFile imandraCode
+
+-- | The ITP backends do not yet support case expressions. They are rejected
+-- before compilation, as otherwise the first error would be about the
+-- `IsFinite` record in the standard library that the case expression refers
+-- to, rather than about the case expression itself.
+checkNoCaseExpressions :: (MonadBackend m) => InteractiveTheoremProverID -> Prog Builtin -> m ()
+checkNoCaseExpressions itp = traverse_ (traverseBuiltinsM checkBuiltin)
+  where
+    checkBuiltin p b args = case b of
+      BuiltinFunction Case {} -> throwError (UnimplementedFeature p (unsupportedBuiltinFeature b (pretty itp)) :| [])
+      _ -> return $ normAppList (Builtin p b) args
 
 compileToLossFunction ::
   forall m.
