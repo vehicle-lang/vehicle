@@ -1,10 +1,11 @@
 module Vehicle.Compile.Type
   ( typeCheckModuleDecls,
+    defaultArguments,
   )
 where
 
 import Control.Monad (forM, when)
-import Control.Monad.Except (MonadError (..))
+import Control.Monad.Except (MonadError (..), runExceptT)
 import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
 import Data.List.NonEmpty (NonEmpty (..))
@@ -13,7 +14,7 @@ import Data.Proxy (Proxy (..))
 import Data.Sequence qualified as Seq
 import Data.Set (Set)
 import Data.Set qualified as Set
-import Vehicle.Compile.Dependency (completelyUnusedDeclarations, declDependencies)
+import Vehicle.Compile.Dependency (declDependencies)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Prelude
@@ -38,22 +39,25 @@ import Vehicle.Data.Code.ModuleInterface
 -------------------------------------------------------------------------------
 -- Interface
 
+-- | Type-checks the declarations of a module.
+--
+-- The meta-variables left unsolved in the type of a declaration are
+-- generalised over, so that the declaration can be used at different types,
+-- which are only fixed when the program is monomorphised (see
+-- `Vehicle.Compile.Monomorphisation`). The exception is properties, which are
+-- what is verified and so must have a single type: their meta-variables are
+-- given default solutions instead.
 typeCheckModuleDecls ::
   (MonadFrontend m, HasTypeSystem builtin) =>
-  ModulePath ->
   InstanceDatabase builtin ->
   ImportedModuleContext builtin ->
   [ScopedDecl Builtin] ->
   m ([Decl builtin], ModuleTypingInterface builtin, FreeCtx builtin)
-typeCheckModuleDecls modulePath instances importedCtx decls = do
+typeCheckModuleDecls instances importedCtx decls = do
   logCompilerPass Typing $ do
-    let unusedDecls
-          | modulePath == userModulePath = completelyUnusedDeclarations decls
-          | otherwise = mempty
-
     ((typedDecls, errs), typingInterface, freeCtx) <-
       runTypeCheckerTInitially instances importedCtx $
-        typeCheckDecls unusedDecls mempty decls
+        typeCheckDecls mempty decls
 
     case errs of
       [] -> return (typedDecls, typingInterface, freeCtx)
@@ -67,18 +71,16 @@ typeCheckModuleDecls modulePath instances importedCtx decls = do
 typeCheckDecls ::
   forall builtin m.
   (TCM builtin m) =>
-  -- | Declarations that are never used.
-  Set Identifier ->
   -- | Declarations that failed to type-check or were skipped.
   Set Identifier ->
   [ScopedDecl Builtin] ->
   m ([Decl builtin], [TypingError builtin])
-typeCheckDecls unusedDecls failedDecls = \case
+typeCheckDecls failedDecls = \case
   [] -> return ([], [])
   d : ds -> do
     let ident = identifierOf d
     let failedDependencies = declDependencies d `Set.intersection` failedDecls
-    let skipAndCheckRemainder = typeCheckDecls unusedDecls (Set.insert ident failedDecls) ds
+    let skipAndCheckRemainder = typeCheckDecls (Set.insert ident failedDecls) ds
     if not (Set.null failedDependencies)
       then do
         logDebug MinDetail $
@@ -89,8 +91,7 @@ typeCheckDecls unusedDecls failedDecls = \case
             <> line
         skipAndCheckRemainder
       else do
-        let isUnused = ident `Set.member` unusedDecls
-        result <- recoverDecl (typeCheckDecl d isUnused)
+        result <- recoverDecl (typeCheckDecl d)
         case result of
           Left declErrs -> do
             (checkedDecls, errs) <- skipAndCheckRemainder
@@ -101,14 +102,14 @@ typeCheckDecls unusedDecls failedDecls = \case
             let remainingDecls = auxiliaryDeclarations (Proxy @builtin) d <> ds
             (checkedDecls, errs) <-
               addTypedDeclToContext typedDecl $
-                typeCheckDecls unusedDecls failedDecls remainingDecls
+                typeCheckDecls failedDecls remainingDecls
             return (typedDecl : checkedDecls, errs)
 
 -------------------------------------------------------------------------------
 -- Type-class for things that can be type-checked
 
-typeCheckDecl :: forall builtin m. (TCM builtin m) => ScopedDecl Builtin -> DeclIsUnused -> m (Decl builtin)
-typeCheckDecl uncheckedDecl isUnused =
+typeCheckDecl :: forall builtin m. (TCM builtin m) => ScopedDecl Builtin -> m (Decl builtin)
+typeCheckDecl uncheckedDecl =
   logCompileDecl "typing" uncheckedDecl $ do
     logDebug MidDetail $ prettyExternal uncheckedDecl <> line
 
@@ -118,9 +119,9 @@ typeCheckDecl uncheckedDecl isUnused =
       return result
 
     decl <- case convertedDecl of
-      DefAbstract p n s t -> typeCheckAbstractDef p n s t isUnused
-      DefFunction p n s t e -> typeCheckFunctionDef p n s t e isUnused
-      DefRecord p n s t f o -> typeCheckRecordDef p n s t f o isUnused
+      DefAbstract p n s t -> typeCheckAbstractDef p n s t
+      DefFunction p n s t e -> typeCheckFunctionDef p n s t e
+      DefRecord p n s t f o -> typeCheckRecordDef p n s t f o
       DefEnum p n cs -> return $ DefEnum p n cs
     checkAllUnknownsSolved (Proxy @builtin)
     substDecl <- substMetaVariables decl
@@ -141,12 +142,11 @@ typeCheckAbstractDef ::
   Identifier ->
   DefAbstractSort ->
   UncheckedType builtin ->
-  DeclIsUnused ->
   m (CheckingDecl builtin)
-typeCheckAbstractDef p ident defSort uncheckedType isUnused = do
+typeCheckAbstractDef p ident defSort uncheckedType = do
   checkedType <- checkDeclType ident uncheckedType
   finalCheckedType <- restrictAbstractDefType defSort (ident, p) checkedType
-  setCurrentDecl $ Just (DefAbstract p ident defSort finalCheckedType, isUnused)
+  setCurrentDecl $ Just (DefAbstract p ident defSort finalCheckedType)
 
   solveConstraints (Proxy @builtin)
   let substDecl = DefAbstract p ident defSort finalCheckedType
@@ -168,9 +168,8 @@ typeCheckFunctionDef ::
   DefFunctionSort ->
   UncheckedType builtin ->
   UncheckedExpr builtin ->
-  DeclIsUnused ->
   m (CheckingDecl builtin)
-typeCheckFunctionDef p ident anns typ body isUnused = do
+typeCheckFunctionDef p ident anns typ body = do
   checkedType <- checkDeclType ident typ
   finalCheckedType <-
     if isAnnotatedAsProperty anns
@@ -188,7 +187,7 @@ typeCheckFunctionDef p ident anns typ body isUnused = do
   let checkedDecl = DefFunction p ident anns finalCheckedType checkedBody
 
   -- Solve constraints and substitute through.
-  setCurrentDecl $ Just (checkedDecl, isUnused)
+  setCurrentDecl $ Just checkedDecl
   solveConstraints (Proxy @builtin)
   substDecl <- substMetaVariables checkedDecl
 
@@ -206,13 +205,7 @@ typeCheckFunctionDef p ident anns typ body isUnused = do
           else return substDecl
 
       logUnsolvedUnknowns (Proxy @builtin)
-
-      -- Unused declarations should not be generalised, as there are no
-      -- applications from which monomorphisation could later work out the
-      -- values of the generalised arguments.
-      if isUnused
-        then return checkedDecl1
-        else generaliseOverUnsolvedMetasAndConstraints checkedDecl1
+      generaliseOverUnsolvedMetasAndConstraints checkedDecl1
 
 typeCheckRecordDef ::
   forall builtin m.
@@ -223,9 +216,8 @@ typeCheckRecordDef ::
   UncheckedTelescope builtin ->
   UncheckedRecordFields builtin ->
   [DerivableRecordOperation] ->
-  DeclIsUnused ->
   m (CheckingDecl builtin)
-typeCheckRecordDef p ident anns uncheckedTelescope uncheckedFields operations isUnused = do
+typeCheckRecordDef p ident anns uncheckedTelescope uncheckedFields operations = do
   -- Type check the body.
   let pass = bidirectionalPassDoc <+> "fields of" <+> quotePretty ident
   (checkedTelescope, checkedFields) <-
@@ -240,7 +232,7 @@ typeCheckRecordDef p ident anns uncheckedTelescope uncheckedFields operations is
   let checkedDecl = DefRecord p ident anns checkedTelescope checkedFields operations
 
   -- Solve constraints and substitute through.
-  setCurrentDecl $ Just (checkedDecl, isUnused)
+  setCurrentDecl $ Just checkedDecl
   solveConstraints (Proxy @builtin)
   substDecl <- substMetaVariables checkedDecl
 
@@ -317,6 +309,43 @@ recoverDecl action = do
       resetDeclState (Proxy @builtin)
       return $ Left (e :| es)
     (Left _, []) -> developerError "Unreachable: a thrown error is always collected"
+
+-- | Finds default values for the implicit and instance arguments of a
+-- polymorphic declaration, as the type-checker would for a use of the
+-- declaration that doesn't determine them, e.g. the arguments of
+-- `x : {{HasNatLits t}} -> t` default to `Nat` and its instance. This is
+-- used to specialise the declarations that nothing uses, as there are no
+-- applications of them from which to work out these arguments.
+--
+-- The declaration is applied to fresh meta-variables for its implicit and
+-- instance arguments, which are then solved. This is done outside of any
+-- declaration, and so every constraint may be solved using defaults. Returns
+-- `Nothing` if the arguments can't all be determined (e.g. `f x = 0`, where
+-- nothing determines the type of `x`).
+defaultArguments ::
+  forall builtin m.
+  (MonadLogger m, HasTypeSystem builtin) =>
+  -- | The context of the declaration, including the declaration itself.
+  ImportedModuleContext builtin ->
+  Decl builtin ->
+  m (Maybe [Arg builtin])
+defaultArguments ctx decl = do
+  let ident = identifierOf decl
+  logCompilerSection2 MaxDetail ("finding the default arguments of" <+> quotePretty ident) $ do
+    result <- runExceptT $ runTypeCheckerTInitially emptyInstanceDatabase ctx $ do
+      (application, _) <- inferImplicitApplication (FreeVar (provenanceOf decl) ident)
+      solveConstraints (Proxy @builtin)
+      checkAllUnknownsSolved (Proxy @builtin)
+      haltIfTypingErrorsRecorded @builtin
+      substMetaVariablesAt mempty application
+    case result of
+      Left _ -> do
+        logDebug MaxDetail "Unable to find default arguments"
+        return Nothing
+      Right (application, _, _) -> case removeMetas application of
+        Left meta -> developerError $ "Unsolved meta-variable" <+> pretty meta <+> "remains after defaulting the arguments of" <+> quotePretty ident
+        Right (App _ args) -> return $ Just (NonEmpty.toList args)
+        Right _ -> return $ Just []
 
 -- | Removes the meta-variables from a declaration that has been fully
 -- type-checked. This should never fail, as `checkAllUnknownsSolved` reports

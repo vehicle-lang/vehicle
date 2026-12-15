@@ -17,20 +17,18 @@ module Vehicle.Compile.Dependency
     isBackendDecl,
     isRoot,
     pruneUnusedDeclarations,
-    completelyUnusedDeclarations,
   )
 where
 
 import Control.Monad.Writer.Strict (MonadWriter (..), execWriter)
 import Data.Foldable (traverse_)
-import Data.Graph (Graph, Vertex, dfs, graphFromEdges, indegree, vertices)
+import Data.Graph (Graph, Vertex, dfs, graphFromEdges, vertices)
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Maybe (isNothing)
 import Data.Set (Set)
 import Data.Set qualified as Set (difference, fromList, member, notMember, toList)
 import Data.Tree qualified as Tree
-import GHC.Arr ((!))
 import Vehicle.Compile.Prelude
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Libraries.Stdlib (stdlibDependenciesOfBuiltin)
@@ -133,16 +131,6 @@ declDependencies d = execWriter (traverse_ go d)
       Let _ bound binder body -> do go bound; traverse_ go binder; go body
       Record _ recordType fields -> do go recordType; traverse_ (go . snd) fields
       RecordProj _ recordType record _ -> do go recordType; go record
-
---------------------------------------------------------------------------------
--- Completely unused declarations
-
-completelyUnusedDeclarations :: [GenericDecl (GenericExpr hole meta Builtin)] -> Set Identifier
-completelyUnusedDeclarations decls = do
-  let DependencyGraph {..} = createDependencyGraph decls
-  let indegrees = indegree graph
-  let unusedVertices = filter (\v -> indegrees ! v == 0) (vertices graph)
-  Set.fromList $ fmap identFromVertex unusedVertices
 
 --------------------------------------------------------------------------------
 -- Roots

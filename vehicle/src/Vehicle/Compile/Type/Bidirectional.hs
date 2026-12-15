@@ -3,6 +3,7 @@ module Vehicle.Compile.Type.Bidirectional
     checkTelescope,
     checkRecordDefinition,
     inferExprType,
+    inferImplicitApplication,
   )
 where
 
@@ -144,6 +145,18 @@ checkExpr expectedType expr = do
 
   showCheckExit res
   return res
+
+-- | Infers the type of the expression, applied to any implicit and instance
+-- arguments that its type starts with, e.g. a declaration `f` becomes
+-- `f {?1} {{?2}}`.
+inferImplicitApplication ::
+  (TCM builtin m) =>
+  UncheckedExpr builtin ->
+  m (CheckingExpr builtin, CheckingType builtin)
+inferImplicitApplication expr =
+  runMonadBidirectional mempty Relevant $ do
+    (checkedExpr, actualType) <- inferExpr expr
+    inferApp checkedExpr actualType []
 
 viaInfer ::
   forall builtin m.

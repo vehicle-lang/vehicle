@@ -275,7 +275,7 @@ prependBinderAndSolve decl (meta, binder) =
       DefEnum {} -> developerError "Enum declarations should not contain meta-variables"
 
     -- Substitute the new meta solution through.
-    setCurrentDecl $ Just (finalDecl, False)
+    setCurrentDecl $ Just finalDecl
 
     logDebug MaxDetail $ "Result:" <+> lineIndent (prettyExternal finalDecl)
     return finalDecl

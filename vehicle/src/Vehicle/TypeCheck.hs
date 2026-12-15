@@ -91,14 +91,14 @@ typeCheckUserProg findBackendDecls TypeCheckOptions {..} = do
   ensureLatestVersionOfLibraryInstalled stdlib stdlibContent
 
   -- Load builtins and definitions
-  (userProg, importedModules, moduleGraph) <- loadUserSpecification specification
+  (userProg, importedModules, moduleGraph, programCtx) <- loadUserSpecification specification
 
   -- Find the roots and specialise the whole program
   requestedRoots <- checkDeclarationNamesPresent userProg declarationsToCompile
   prog <- flattenProgram userProg importedModules moduleGraph
   backendDecls <- findBackendDecls prog
   let roots = withBackendDeclarations backendDecls requestedRoots
-  specialisedProg <- specialiseProgram roots prog
+  specialisedProg <- specialiseProgram programCtx roots prog
   return (roots, specialisedProg)
 
 checkDeclarationNamesPresent ::
@@ -137,12 +137,15 @@ checkDeclarationNamesPresent (Main decls) requestedDeclNames = do
 -- kept if they are used, including by builtins (see `stdlibDependenciesOfBuiltin`).
 --
 -- A polymorphic root that isn't used by any other declaration being compiled
--- can't be specialised. If the user requested it explicitly then an error is
--- thrown, and otherwise it is omitted with a warning.
-specialiseProgram :: (MonadFrontend m) => ProgramRoots -> Prog Builtin -> m (Prog Builtin)
-specialiseProgram roots prog =
+-- has no applications from which to work out the values of its implicit and
+-- instance arguments, and so they are given default values instead (see
+-- `defaultArguments`). If that isn't possible then the root can't be
+-- specialised: if the user requested it explicitly then an error is thrown,
+-- and otherwise it is omitted with a warning.
+specialiseProgram :: (MonadFrontend m) => ImportedModuleContext Builtin -> ProgramRoots -> Prog Builtin -> m (Prog Builtin)
+specialiseProgram programCtx roots prog =
   logCompilerSection2 MinDetail "specialisation of the program" $ do
-    (monoProg, unspecialisable) <- monomorphiseKeepingOpaque prog stdlibDependenciesOfBuiltin (isCompilerReferenced . identifierOf) (isRoot roots)
+    (monoProg, unspecialisable) <- monomorphiseKeepingOpaque prog stdlibDependenciesOfBuiltin (defaultArguments programCtx) (isCompilerReferenced . identifierOf) (isRoot roots)
     handleUnspecialisableRoots roots unspecialisable
     resolvedProg <- eraseInstancesAndCasts monoProg
     pruneUnusedDeclarations (isRoot roots) resolvedProg
@@ -349,10 +352,14 @@ storeModule modulePath moduleInfo =
 --------------------------------------------------------------------------------
 -- Algorithm
 
+-- | Loads the user's specification, returning the user's program, the
+-- declarations of each module it imports, the graph of the imports between
+-- the modules, and the context in which a declaration can refer to any
+-- declaration of the program.
 loadUserSpecification ::
   (MonadReadSpecification m, MonadFrontend m, MonadIO m) =>
   FilePath ->
-  m (Prog Builtin, Map ModulePath [Decl Builtin], AdjacencyGraph ModulePath)
+  m (Prog Builtin, Map ModulePath [Decl Builtin], AdjacencyGraph ModulePath, ImportedModuleContext Builtin)
 loadUserSpecification specificationFile = do
   let initialContext = initialProgramContext
   availableModules <- loadLibraries specificationFile
@@ -369,7 +376,8 @@ loadUserSpecification specificationFile = do
   let declsMap = fmap (moduleDeclarations . typedModule . moduleInterface) (loadedModules programCtx)
   let (maybeUserModule, builtinModules) = Map.updateLookupWithKey (\_ _ -> Nothing) userModulePath declsMap
   let userModule = maybe (developerError "missing user module") Main maybeUserModule
-  return (userModule, builtinModules, moduleGraph programCtx)
+  let wholeProgramCtx = [(path, moduleInterface, moduleFreeCtx) | (path, ModuleInfo {..}) <- Map.toList (loadedModules programCtx)]
+  return (userModule, builtinModules, moduleGraph programCtx, wholeProgramCtx)
 
 loadLibraries ::
   (MonadFrontend m, MonadIO m) =>
@@ -480,7 +488,7 @@ parseAndTypeCheckModule moduleFile implicitImports moduleText = do
     [] -> return ()
     e : es -> throwError $ fmap ScopeError (e :| es)
 
-  (typedDecls, typingInterface, moduleEnv) <- lift $ typeCheckModuleDecls modulePath instances importedCtx scopedDecls
+  (typedDecls, typingInterface, moduleEnv) <- lift $ typeCheckModuleDecls instances importedCtx scopedDecls
   let typedModule = Module finalImports typedDecls
 
   let moduleInterface =
