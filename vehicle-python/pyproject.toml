@@ -15,7 +15,7 @@ readme = 'README.md'
 license = 'MIT'
 license-files = [ "LICENSE" ]
 dynamic = ["version"]
-requires-python = ">=3.11,<3.15"
+requires-python = ">=3.11,<3.14"
 dependencies = [
     "typing-extensions>=4.6,<5",
     "jaxtyping>=0.2, <0.4",
@@ -44,13 +44,11 @@ wheel = [
   "auditwheel; sys_platform == 'linux'",
   "delocate; sys_platform == 'darwin'",
 ]
-# TensorFlow and PyTorch no longer publish wheels for macOS on x86_64, and the
-# last versions that did only support Python 3.12 and earlier.
 tensorflow = [
-  "tensorflow>=2,<3; (sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'darwin' and (platform_machine == 'arm64' or (platform_machine == 'x86_64' and python_version < '3.13'))) or (sys_platform == 'win32' and platform_machine == 'AMD64')",
+  "tensorflow>=2,<3; (python_version >= '3.11' and python_version < '3.13') and ((sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'aarch64')) or (sys_platform == 'darwin' and platform_machine == 'x86_64') or (sys_platform == 'win32' and platform_machine == 'AMD64'))",
 ]
 pytorch = [
-  "torch>=2,<3; sys_platform != 'darwin' or platform_machine != 'x86_64' or python_version < '3.13'",
+  "torch>=2,<3; python_version >= '3.11' and python_version < '3.13'",
 ]
 
 [project.scripts]
@@ -88,15 +86,6 @@ manylinux-x86_64-image = "wenkokke/manylinux_2_28_ghc965_x86_64"
 # musllinux_1_2 rather than musllinux_1_1, as vnnlib and NumPy only publish
 # musllinux_1_2 wheels, which cannot be installed on musllinux_1_1.
 musllinux-x86_64-image = "wenkokke/musllinux_1_2_ghc965_x86_64"
-
-[tool.uv]
-# The TensorFlow 2.22 wheels for Python 3.14 require a newer h5py than its other
-# wheels, but uv assumes that all wheels of a release have the same requirements,
-# and so locks a version of h5py that has no wheels for Python 3.14.
-override-dependencies = [
-  "h5py>=3.11,<3.15; python_version < '3.14'",
-  "h5py~=3.15.1; python_version >= '3.14'",
-]
 
 [tool.mypy]
 mypy_path = "src"
