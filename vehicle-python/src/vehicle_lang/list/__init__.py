@@ -143,6 +143,8 @@ class PropertySummary:
     name: str
     typeText: str
     dimensions: Optional[List[int]]
+    # The resources the property depends on, in the order they are declared.
+    dependencies: List[str]
 
     def addresses(self) -> List[PropertyAddress]:
         """
@@ -161,6 +163,19 @@ class PropertySummary:
 
 
 @dataclass(frozen=True)
+class LogicParameterSummary:
+    """A parameter that a differentiable logic depends on."""
+
+    name: str
+    typeText: str
+    parameterType: ParameterType
+    # Whether the parameter is declared in the standard library, rather than in
+    # the specification. Only the parameters declared in the specification are
+    # also listed in `SpecificationSummary.parameters`.
+    builtin: bool
+
+
+@dataclass(frozen=True)
 class LogicSummary:
     """A differentiable logic that can be used to compile the specification to a loss function."""
 
@@ -170,6 +185,8 @@ class LogicSummary:
     builtin: bool
     # The location of the logic's declaration, if it is defined in the specification.
     provenance: Optional[Provenance]
+    # The parameters the logic depends on, in the order they are declared.
+    parameters: List[LogicParameterSummary]
 
 
 @dataclass(frozen=True)
@@ -245,6 +262,7 @@ __all__ = [
     "ParameterSummary",
     "PropertySummary",
     "LogicSummary",
+    "LogicParameterSummary",
     "UnknownResourceSummary",
     "list_entities",
     # Resource statuses

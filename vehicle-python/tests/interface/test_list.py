@@ -236,7 +236,46 @@ def test_list_logics() -> None:
     assert [(logic.name, logic.builtin) for logic in summary.logics] == [
         ("VehicleLoss", True),
         ("DL2Loss", True),
+        ("QLLAdditive", True),
         ("CustomLoss", False),
     ]
     assert all(isinstance(logic, LogicSummary) for logic in summary.logics)
     assert all((logic.provenance is None) == logic.builtin for logic in summary.logics)
+
+
+def test_list_dependencies() -> None:
+    """
+    Tests that the resources that properties depend on, and the parameters that
+    logics depend on, directly or indirectly, are listed in the order in which
+    they are declared.
+    """
+    folder = HASKELL_GOLDEN_TESTS_PATH / "specifications/mnist-robustness"
+    summary = vcl.list_entities(folder / "spec.vcl")
+    [robust] = summary.properties
+    assert robust.dependencies == [
+        "classifier",
+        "epsilon",
+        # Only referred to in the types of the datasets.
+        "n",
+        "trainingImages",
+        "trainingLabels",
+    ]
+
+    folder = HASKELL_GOLDEN_TESTS_PATH / "features/logic-parameterised"
+    summary = vcl.list_entities(folder / "spec.vcl")
+    logic_parameters = {
+        logic.name: [
+            (parameter.name, parameter.builtin) for parameter in logic.parameters
+        ]
+        for logic in summary.logics
+    }
+    assert logic_parameters == {
+        "VehicleLoss": [],
+        "DL2Loss": [],
+        "QLLAdditive": [("qllTemperature", True)],
+        "CustomLogic": [("p", False)],
+    }
+
+    # Only the parameters declared in the specification are listed as its
+    # parameters, rather than those of the builtin logics.
+    assert [parameter.name for parameter in summary.parameters] == ["p"]

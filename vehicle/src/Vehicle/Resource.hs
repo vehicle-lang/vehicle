@@ -16,6 +16,7 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import GHC.Generics (Generic)
 import System.Directory (makeAbsolute)
+import Vehicle.Data.AST.Decl (DefAbstractSort (..))
 import Vehicle.Prelude (Name, jsonOptions)
 import Vehicle.Prelude.IO (MonadStdIO, fatalError)
 import Vehicle.Prelude.Prettyprinter
@@ -37,6 +38,14 @@ instance Pretty ExternalResource where
     Network -> "network"
     Dataset -> "dataset"
     Parameter -> "parameter"
+
+-- | The type of resource introduced by an abstract declaration, if any.
+resourceTypeOf :: DefAbstractSort -> Maybe ExternalResource
+resourceTypeOf = \case
+  NetworkDef -> Just Network
+  DatasetDef -> Just Dataset
+  ParameterDef {} -> Just Parameter
+  BuiltinDef -> Nothing
 
 supportedFileFormats :: ExternalResource -> [String]
 supportedFileFormats Network = [".onnx"]
