@@ -46,9 +46,9 @@ import Vehicle.Prelude.Prettyprinter
 --------------------------------------------------------------------------------
 -- Streams
 
--- | In the Python bindings, output is written by calling Python, 
--- which is only safe from a thread that holds Python's global interpreter lock 
--- (GIL). The thread that runs the command does, as Python holds the GIL while 
+-- | In the Python bindings, output is written by calling Python,
+-- which is only safe from a thread that holds Python's global interpreter lock
+-- (GIL). The thread that runs the command does, as Python holds the GIL while
 -- it calls the compiler.
 --
 -- WARNING: the compiler uses the threaded Haskell runtime, so a thread started with
