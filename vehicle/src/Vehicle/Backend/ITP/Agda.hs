@@ -32,6 +32,7 @@ import Vehicle.Data.AST.Expr.Scoped ()
 import Vehicle.Data.Builtin.Decidability
 import Vehicle.Data.Builtin.Standard (BuiltinType (..))
 import Vehicle.Data.Builtin.Standard hiding (TensorType)
+import Vehicle.Data.Code.Interface (pattern IDimNil)
 import Vehicle.Data.Real
 import Vehicle.Data.Tensor (Tensor, TensorShape, foldMapTensor)
 import Vehicle.Data.Universe (UniverseLevel (..))
@@ -172,7 +173,7 @@ instance Pretty Dependency where
     DataIntegerDivMod -> "Data.Int.DivMod as" <+> intQualifier
     DataRat -> "Data.Rational as" <+> ratQualifier <+> "using" <+> parens "ℚ"
     DataRatInstances -> "Data.Rational.Instances"
-    DataBool -> "Data.Bool as" <+> boolQualifier <+> "using" <+> parens "Bool; true; false; if_then_else_"
+    DataBool -> "Data.Bool as" <+> boolQualifier <+> "using" <+> parens "Bool; true; false; if_then_else_; not; _∧_; _∨_"
     DataBoolInstances -> "Data.Bool.Instances"
     DataFin -> "Data.Fin as" <+> finQualifier <+> "using" <+> parens "Fin; #_"
     DataFinBase -> "Data.Fin.Base as" <+> finBaseQualifier <+> "using" <+> parens "toℕ"
@@ -688,8 +689,14 @@ compileBuiltinFunction p f args = case f of
   Neg NegRatTensor -> annotateInfixApp [DataTensor] 8 (Just tensorQualifier) "-_" args
   Min MinRatTensor -> annotateInfixApp [DataTensor] 6 (Just tensorQualifier) "_⊓_" args
   Max MaxRatTensor -> annotateInfixApp [DataTensor] 7 (Just tensorQualifier) "_⊔_" args
-  CompareIndex op -> annotateInfixApp [VehicleUtils, DataFin] 4 Nothing (boolComparisonOperator op) args
-  CompareNat op -> annotateInfixApp [VehicleUtils, DataNat] 4 Nothing (boolComparisonOperator op) args
+  CompareIndex op -> compileNatBoolComparison op =<< traverse compileIndexAsNat args
+  CompareNat op -> compileNatBoolComparison op =<< compileArgs 4 args
+  -- Scalar Booleans are represented by `Bool` rather than `Tensor Bool []`, so
+  -- a comparison without pointwise dimensions uses the whole tensor operation,
+  -- which returns a `Bool`.
+  CompareRatTensor op
+    | (argExpr -> IDimNil) : _reducedDims : as <- args ->
+        annotateInfixApp [DataTensor] 4 Nothing ("_" <> boolComparisonOperatorBase op <> "_") as
   CompareRatTensor op -> do
     case decideIfPointwiseOrReductionComparison args of
       Pointwise as -> annotateInfixApp [VehicleUtils, DataTensor] 4 Nothing ("_" <> boolComparisonOperatorBase op <> "∙_") as
@@ -718,6 +725,7 @@ compileBuiltinFunction p f args = case f of
   Transpose -> unsupportedError
   SearchRatTensor {} -> unsupportedError
   WhereTensor {} -> unsupportedError
+  Case {} -> unsupportedError
   Iterate -> unsupportedError
   Pow {} -> unsupportedError
   Log {} -> unsupportedError
@@ -775,9 +783,39 @@ compileIndexPropComparison :: (MonadAgdaCompile m) => ComparisonOp -> [Arg Decid
 compileIndexPropComparison op args =
   compileComparison (propComparison NatPropComparison op) =<< traverse compileIndexAsNat args
 
+-- | Compiles an index as the natural number it represents. Literals are
+-- compiled directly to natural numbers, as the size of their type is not
+-- compiled, and Agda cannot always infer it in `toℕ (# i)`.
 compileIndexAsNat :: (MonadAgdaCompile m) => Arg DecidabilityBuiltin -> m Code
-compileIndexAsNat arg =
-  annotateApp [DataFinBase] (Just finBaseQualifier) "toℕ" [arg]
+compileIndexAsNat arg = case getIndexLiteral (argExpr arg) of
+  Just i -> return $ compileNatLiteral i
+  Nothing -> annotateApp [DataFinBase] (Just finBaseQualifier) "toℕ" [arg]
+  where
+    getIndexLiteral :: Expr DecidabilityBuiltin -> Maybe Int
+    getIndexLiteral = \case
+      Builtin _ (StandardBuiltinConstructor (IndexLiteral i)) -> Just i
+      App (Builtin _ (StandardBuiltinConstructor (IndexLiteral i))) _ -> Just i
+      _ -> Nothing
+
+-- | Compiles a boolean comparison between natural numbers using the
+-- operators in `Data.Nat`, which only provides `_≡ᵇ_`, `_≤ᵇ_` and `_<ᵇ_`.
+compileNatBoolComparison :: (MonadAgdaCompile m) => ComparisonOp -> [Code] -> m Code
+compileNatBoolComparison op args = case (op, args) of
+  (Eq, [x, y]) -> direct "_≡ᵇ_" x y
+  (Le, [x, y]) -> direct "_≤ᵇ_" x y
+  (Lt, [x, y]) -> direct "_<ᵇ_" x y
+  (Ge, [x, y]) -> direct "_≤ᵇ_" y x
+  (Gt, [x, y]) -> direct "_<ᵇ_" y x
+  (Ne, [x, y]) -> do
+    body <- direct "_≡ᵇ_" x y
+    return $ annotate (Set.singleton DataBool, 20) ("not" <+> parens body)
+  _ ->
+    developerError $
+      "expected two arguments to boolean comparison" <+> pretty op <+> "but found" <+> list args
+  where
+    direct operator x y = do
+      body <- insertInfixArgs (Just natQualifier) operator [x, y]
+      return $ annotate (Set.singleton DataNat, 4) body
 
 compilePropComparison ::
   (MonadAgdaCompile m) =>
@@ -880,9 +918,6 @@ boolComparisonOperatorBase = \case
   Gt -> ">ᵇ"
   Eq -> "≡ᵇ"
   Ne -> "≢ᵇ"
-
-boolComparisonOperator :: ComparisonOp -> Text
-boolComparisonOperator op = "_" <> boolComparisonOperatorBase op <> "_"
 
 compileFunDef :: Code -> Code -> [Code] -> Code -> Code
 compileFunDef n t ns e =

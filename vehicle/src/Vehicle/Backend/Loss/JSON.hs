@@ -492,6 +492,7 @@ convertBuiltin b spine = case b of
     B.Implies -> convertTensorOp2 b BoolImplies spine
     B.QuantifyRatTensor {} -> developerError "QuantifyRatTensor should not have reached JSON conversion"
     B.QuantifyRecord {} -> developerError "QuantifyRecord should not have reached JSON conversion"
+    B.Case {} -> developerError "Case expressions are not yet supported after type checking"
     B.EnumToIndex {} -> developerError "Enums should have been erased before JSON conversion"
     B.EnumFromIndex {} -> developerError "Enums should have been erased before JSON conversion"
     B.If -> convertIf spine

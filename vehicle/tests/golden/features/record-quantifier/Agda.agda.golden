@@ -39,4 +39,4 @@ Bounded q = ((natScalar 0) ≤ x q × x q ≤ (natScalar 1)) × ((natScalar 0) �
 
 postulate p : ∀ (q : Point) → Bounded q → (f (stack (x q ∷ᵥ y q ∷ᵥ []ᵥ)) ! # 0) > (natScalar 0)
 
-postulate r : ∃ λ (w : Wrapper) → FinBase.toℕ (i w) ≡ FinBase.toℕ (# 1) × (Bounded (pt w) × (f (stack (x (pt w) ∷ᵥ y (pt w) ∷ᵥ []ᵥ)) ! # 0) > (natScalar 0))
+postulate r : ∃ λ (w : Wrapper) → FinBase.toℕ (i w) ≡ 1 × (Bounded (pt w) × (f (stack (x (pt w) ∷ᵥ y (pt w) ∷ᵥ []ᵥ)) ! # 0) > (natScalar 0))

@@ -260,6 +260,7 @@ delabBuiltinFunction fun args = case fun of
   V.Or -> delabInfixOp2 B.Or tokOr args
   V.Implies -> delabInfixOp2 B.Impl tokImpl args
   V.If -> delabIf args
+  V.Case patterns -> delabCase patterns args
   V.Add _dom -> delabInfixOp2 B.Add tokAdd args
   V.Mul _dom -> delabInfixOp2 B.Mul tokMul args
   V.Neg _dom -> delabOp1 B.Neg tokSub args
@@ -409,6 +410,28 @@ delabIf args@[arg1, arg2, arg3]
       e3 <- delabM (argExpr arg3)
       return $ B.If tokIf e1 tokThen e2 tokElse e3
 delabIf args = cheatDelabPretty V.If args
+
+-- | Converts an application of the `Case` builtin back into a case
+-- expression. Its implicit and instance arguments are not printed.
+delabCase :: (MonadDelab m) => [V.CasePattern] -> [V.Arg V.Builtin] -> m B.Expr
+delabCase patterns args = do
+  explicitArgs <- traverse (delabM . argExpr) (filter V.isExplicit args)
+  case explicitArgs of
+    scrutinee : rest | Just alts <- delabAlternatives patterns rest -> do
+      return $ B.Case tokCase scrutinee alts
+    _ -> cheatDelabPretty (V.Case patterns) args
+  where
+    delabAlternatives = \cases
+      [] [] -> Just []
+      (V.CasePatternWildcard _ : ps) (body : es) ->
+        (B.CaseAlt (B.CasePatternWildcard tokWildcard) tokArrow body :) <$> delabAlternatives ps es
+      (V.CasePatternExpr : ps) (pat : body : es) -> do
+        pat' <- case pat of
+          B.Var n -> Just (B.CasePatternName n)
+          B.Literal l -> Just (B.CasePatternLiteral l)
+          _ -> Nothing
+        (B.CaseAlt pat' tokArrow body :) <$> delabAlternatives ps es
+      _ _ -> Nothing
 
 delabPi :: (MonadDelab m) => V.Binder V.Builtin -> V.Expr V.Builtin -> m B.Expr
 delabPi binder body = do

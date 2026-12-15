@@ -10,7 +10,7 @@ import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Builtin.Standard.Print ()
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Real (ExtendedRational (..))
-import Vehicle.Prelude (HasIdentifier (identifierOf))
+import Vehicle.Prelude (HasIdentifier (identifierOf), Pretty (..), developerError, (<+>))
 
 ---------------------------------------------------------------------------------
 --- Forced normalisation
@@ -60,6 +60,7 @@ instance NormalisableBuiltin Builtin where
       WhereTensor {} -> None
       QuantifyRatTensor {} -> None
       QuantifyRecord {} -> None
+      Case patterns -> Eval (evalCase patterns)
       EnumToIndex e -> Eval (evalEnumToIndex e)
       EnumFromIndex e -> Eval (evalEnumFromIndex e)
     BuiltinCast c -> case c of
@@ -128,6 +129,45 @@ forcedEvalVectorToList (VectorToListArgs t d xs) = do
   return $ case d' of
     INatLiteral n | n == length xs -> Evaluated $ exprToThunk $ mkListExpr t xs
     _ -> Unevaluable [d']
+
+-- | Evaluates a case expression whose scrutinee is a constructor, by finding
+-- the alternative whose pattern matches it (or the wildcard if there is none).
+-- Once the patterns have been checked they are constructor values, and so
+-- forcing them is cheap. Before then (i.e. during type-checking, e.g. of a
+-- case expression in a type) a pattern may need evaluating to find out which
+-- constructor it is.
+evalCase ::
+  forall m expr thunk.
+  (MonadNormBuiltin m, HasBuiltinConstructor expr thunk) =>
+  [CasePattern] ->
+  EvalSimple expr thunk CaseArgs Builtin m
+evalCase patterns (CaseArgs _ scrutinee alternativeArgs) = do
+  forcedScrutinee <- force @expr scrutinee
+  case constructorIndex forcedScrutinee of
+    Nothing -> return $ Unevaluable [forcedScrutinee]
+    Just index -> findAlternative index patterns alternativeArgs
+  where
+    findAlternative :: Int -> [CasePattern] -> [thunk Builtin] -> m (BuiltinEvaluationResult expr thunk Builtin)
+    findAlternative index = \cases
+      (CasePatternExpr : ps) (pat : body : args) -> do
+        forcedPat <- force @expr pat
+        case constructorIndex forcedPat of
+          Nothing -> return $ Unevaluable [forcedPat]
+          Just patIndex
+            | patIndex == index -> return $ Evaluated body
+            | otherwise -> findAlternative index ps args
+      (CasePatternWildcard {} : _) (body : _) -> return $ Evaluated body
+      ps args -> developerError $ "Mismatched patterns and arguments of case:" <+> pretty (length ps) <+> pretty (length args)
+
+-- | The index of the value if it is a constructor of a finite type. This must
+-- agree with the `IsFinite` instances of the types in the standard library
+-- and of enums.
+constructorIndex :: (HasBuiltinConstructor expr thunk) => expr Builtin -> Maybe Int
+constructorIndex = \case
+  IIndexLiteral i _ -> Just i
+  IBoolLiteral b -> Just (fromEnum b)
+  (getExpr accessBuiltinC -> Just (BuiltinConstructor (EnumLiteral _ i), [])) -> Just i
+  _ -> Nothing
 
 -- | Converts a constructor of an enum to its index.
 evalEnumToIndex ::
