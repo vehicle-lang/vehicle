@@ -21,13 +21,15 @@ data ComparisonType expr
   | Reduced [GenericArg expr]
 
 decideIfPointwiseOrReductionComparison ::
-  ( HasListExpr Expr Expr builtin,
+  ( HasListExpr (GenericExpr hole meta) (GenericExpr hole meta) builtin,
     BuiltinHasNatType builtin,
     PrintableBuiltin builtin,
+    Pretty hole,
+    Pretty meta,
     HasCallStack
   ) =>
-  [GenericArg (Expr builtin)] ->
-  ComparisonType (Expr builtin)
+  [GenericArg (GenericExpr hole meta builtin)] ->
+  ComparisonType (GenericExpr hole meta builtin)
 decideIfPointwiseOrReductionComparison = \case
   _ds : (argExpr -> IDimNil) : as -> Pointwise as
   (argExpr -> IDimNil) : _ds : as -> Reduced as

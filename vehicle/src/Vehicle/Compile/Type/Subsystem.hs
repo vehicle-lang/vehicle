@@ -139,7 +139,9 @@ typeCheckWithSubsystem typingSystem instanceCandidates prog = do
   logCompilerSection2 MinDetail ("typing using" <+> quotePretty typingSystem <+> "type subsystem") $ do
     logCompilerPass TypingSubsystem $ do
       builtinModuleCtx <- loadTypeSystemBuiltins typingSystem instanceCandidates
-      errorsOrResult <- runExceptT $ typeCheckModuleDecls userModulePath instanceCandidates builtinModuleCtx (programDeclarations prog)
+      -- The program has already been type-checked, and so contains no holes.
+      let scopedDecls = fmap (fmap weakenHoles) (programDeclarations prog)
+      errorsOrResult <- runExceptT $ typeCheckModuleDecls userModulePath instanceCandidates builtinModuleCtx scopedDecls
       -- Need to reset the call depth explicitly as type-checking may have errored.
       setCallDepth (callDepth + 1)
       return $ case errorsOrResult of

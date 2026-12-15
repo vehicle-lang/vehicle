@@ -257,8 +257,6 @@ eliminateInExpr table = go
       Universe {} -> expr
       Builtin {} -> expr
       BoundVar {} -> expr
-      Hole {} -> expr
-      Meta {} -> expr
 
     goApp :: Expr Builtin -> NonEmpty (Arg Builtin) -> Expr Builtin
     goApp fun args = case (fun, args) of

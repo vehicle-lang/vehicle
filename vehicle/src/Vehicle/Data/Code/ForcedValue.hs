@@ -11,7 +11,7 @@ import Data.Set qualified as Set
 import Data.Vector.Internal.Check (HasCallStack)
 import Data.Void (Void)
 import GHC.Generics
-import Vehicle.Data.AST.Expr.Scoped (Expr (..), traverseBoundVariables_)
+import Vehicle.Data.AST.Expr.Scoped (GenericExpr (..), traverseBoundVariables_)
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Universe (UniverseLevel)
@@ -61,10 +61,15 @@ data GenericForcedValue meta builtin
       !(GenericUnforcedRecordFields meta builtin)
   deriving stock (Show, Generic, Eq, Ord)
 
+-- | The type of the unevaluated expressions stored in values. They have been
+-- elaborated by the type-checker, so contain no holes, and contain the same
+-- type of meta-variables as the values themselves.
+type UnevaluatedExpr meta builtin = GenericExpr Void meta builtin
+
 -- | A thunk represents an expression that may not yet have been evaluated.
 data GenericThunk meta builtin
   = Forced (GenericForcedValue meta builtin)
-  | Unforced (GenericBoundEnv meta builtin) (Expr builtin)
+  | Unforced (GenericBoundEnv meta builtin) (UnevaluatedExpr meta builtin)
   deriving stock (Show, Generic, Eq, Ord)
 
 -- | The information stored for each variable in the environment. We choose
@@ -79,7 +84,7 @@ newtype GenericBoundEnv meta builtin = BoundEnv
 -- (e.g. lambda, pi, foreach, forall). A value for the bound variable
 -- needs to be added to the contained environment in order to form an
 -- evaluable `Thunk`.
-data GenericClosure meta builtin = Closure (GenericBoundEnv meta builtin) (Expr builtin)
+data GenericClosure meta builtin = Closure (GenericBoundEnv meta builtin) (UnevaluatedExpr meta builtin)
   deriving stock (Show, Generic, Eq, Ord)
 
 type GenericUnforcedArg meta builtin = GenericArg (GenericThunk meta builtin)
@@ -214,7 +219,7 @@ boundVariablesIn ctxSize = execWriter . goThunk ctxSize
     goSpine :: (MonadWriter (Set Lv) m) => Lv -> GenericUnforcedSpine meta builtin -> m ()
     goSpine depth = traverse_ (traverse (goThunk depth))
 
-    goEnvAndExpr :: (MonadWriter (Set Lv) m) => Lv -> GenericBoundEnv meta builtin -> Expr builtin -> m ()
+    goEnvAndExpr :: (MonadWriter (Set Lv) m) => Lv -> GenericBoundEnv meta builtin -> UnevaluatedExpr meta builtin -> m ()
     goEnvAndExpr depth env = traverseBoundVariables_ goLv depth
       where
         goLv newDepth ix = goThunk newDepth (lookupIxInEnv env ix)
@@ -224,7 +229,7 @@ boundVariablesIn ctxSize = execWriter . goThunk ctxSize
 
 -- | A pair of an unnormalised and normalised expression.
 data GenericGluedExpr meta builtin = Glued
-  { unnormalised :: Expr builtin,
+  { unnormalised :: UnevaluatedExpr meta builtin,
     normalised :: GenericThunk meta builtin
   }
   deriving stock (Show, Generic)

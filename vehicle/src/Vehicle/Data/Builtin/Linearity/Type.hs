@@ -191,12 +191,13 @@ typeOfStack = typeOfVectorLiteral
 --------------------------------------------------------------------------------
 
 instance HasTypeSystem LinearityBuiltin where
-  convertFromStandardBuiltins = traverse $ traverseBuiltinsM convertToLinearityTypes
+  convertFromStandardBuiltins = traverse $ traverseBuiltinsM convertToLinearityTypes . weakenMetas
   restrictDeclType = restrictLinearityDeclType
   restrictRecordAnnotatedAsTensor = restrictLinearityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
   additionalChecksAfterTyping = return
+  auxiliaryDeclarations _ _ = []
   auxiliaryConstraints = Just linearityAuxiliaryConstraints
 
 linearityAuxiliaryConstraints :: AuxiliaryConstraints LinearityBuiltin
@@ -208,16 +209,16 @@ linearityAuxiliaryConstraints =
       addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (LinearityRelation . FunctionLinearity)
     }
 
-pattern LinearityExpr :: Provenance -> Linearity -> Expr LinearityBuiltin
+pattern LinearityExpr :: Provenance -> Linearity -> GenericExpr hole meta LinearityBuiltin
 pattern LinearityExpr p lin = Builtin p (Linearity lin)
 
-freshLinearityMeta :: (MonadTypeChecker LinearityBuiltin m) => Provenance -> m (Expr LinearityBuiltin)
+freshLinearityMeta :: (MonadTypeChecker LinearityBuiltin m) => Provenance -> m (CheckingExpr LinearityBuiltin)
 freshLinearityMeta p = freshMetaExpr p (TypeUniverse p 0) Relevant mempty
 
 convertToLinearityTypes ::
   forall m.
   (MonadTypeChecker LinearityBuiltin m) =>
-  BuiltinUpdate m Builtin LinearityBuiltin
+  BuiltinUpdate m Name MetaID Builtin LinearityBuiltin
 convertToLinearityTypes p b args = case b of
   BuiltinFunction f -> do
     let args' = case f of
@@ -228,10 +229,10 @@ convertToLinearityTypes p b args = case b of
     return $ normAppList (Builtin p (LinearityConstructor c)) args
   BuiltinType s -> case s of
     UnitType -> return $ Builtin p $ Linearity Constant
-    BoolType {} -> freshLinearityMeta p
-    RatType {} -> freshLinearityMeta p
-    IndexType -> freshLinearityMeta p
-    NatType -> freshLinearityMeta p
+    BoolType {} -> weakenHoles <$> freshLinearityMeta p
+    RatType {} -> weakenHoles <$> freshLinearityMeta p
+    IndexType -> weakenHoles <$> freshLinearityMeta p
+    NatType -> weakenHoles <$> freshLinearityMeta p
     ListType -> return $ extractElementType b args
     VectorType -> return $ extractElementType b args
     TensorType -> return $ extractElementType b args
@@ -246,8 +247,8 @@ restrictLinearityDeclType ::
   (MonadTypeChecker LinearityBuiltin m) =>
   RestrictedDecl ->
   DeclProvenance ->
-  Type LinearityBuiltin ->
-  m (Type LinearityBuiltin)
+  CheckingType LinearityBuiltin ->
+  m (CheckingType LinearityBuiltin)
 restrictLinearityDeclType rDecl declProv declType = do
   freeEnv <- getFreeCtx (Proxy @LinearityBuiltin)
   let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv (Left rDecl) declType
@@ -262,8 +263,8 @@ restrictLinearityNetworkType ::
   (MonadTypeChecker LinearityBuiltin m) =>
   InstanceConstraintOrigin LinearityBuiltin ->
   DeclProvenance ->
-  Type LinearityBuiltin ->
-  m (Type LinearityBuiltin)
+  CheckingType LinearityBuiltin ->
+  m (CheckingType LinearityBuiltin)
 restrictLinearityNetworkType origin (ident, p) networkType = do
   inputLin <- freshLinearityMeta p
   outputLin <- freshLinearityMeta p
@@ -287,8 +288,8 @@ assertConstantLinearity ::
   (MonadTypeChecker LinearityBuiltin m) =>
   InstanceConstraintOrigin LinearityBuiltin ->
   DeclProvenance ->
-  Type LinearityBuiltin ->
-  m (Type LinearityBuiltin)
+  CheckingType LinearityBuiltin ->
+  m (CheckingType LinearityBuiltin)
 assertConstantLinearity origin (_, p) t = do
   createFreshUnificationConstraint p mempty (CheckingInstanceType origin) (LinearityExpr p Constant) t
   return t
@@ -297,7 +298,7 @@ restrictLinearityRecordAnnotatedAsTensor ::
   forall m.
   (MonadTypeChecker LinearityBuiltin m) =>
   DeclProvenance ->
-  [GenericRecordField (Type LinearityBuiltin)] ->
+  [GenericRecordField (CheckingType LinearityBuiltin)] ->
   m ()
 restrictLinearityRecordAnnotatedAsTensor (_ident, _p) _fields =
   return ()

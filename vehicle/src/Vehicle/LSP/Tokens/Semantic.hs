@@ -152,8 +152,6 @@ collectExprTokens = \case
   Builtin _p _builtin -> handledBySyntaxPass
   BoundVar p ix -> singleton <$> (emitAt p =<< classifyBoundVar 0 ix)
   FreeVar p ident -> singleton <$> (emitAt p =<< classifyFreeVar ident)
-  Hole _p _name -> handledBySyntaxPass
-  Meta _p _metaId -> handledBySyntaxPass
   App f args -> do
     fnToks <- collectExprTokens f
     argsToks <- concat <$> traverse collectArgTokens (filter (not . wasInsertedByCompiler) (NonEmpty.toList args))
@@ -230,8 +228,6 @@ classifyTokenOfType depth = \case
       DefFunction _ _ _ _ e -> classifyTokenOfType depth e
       DefRecord {} -> return $ Just (SemanticTokenTypes_Variable, [])
       DefEnum {} -> return $ Just (SemanticTokenTypes_Variable, [])
-  Hole _ _name -> return $ Just (SemanticTokenTypes_Macro, [])
-  Meta _ _metaId -> return $ Just (SemanticTokenTypes_Macro, [])
   App f _args -> classifyTokenOfType depth f
   Let _ _bound bodyBinder bodyExpr -> addBinderToContext bodyBinder $ classifyTokenOfType depth bodyExpr
   Lam _ binder body -> addBinderToContext binder $ classifyTokenOfType depth body

@@ -46,7 +46,7 @@ type FreshNameState = Int
 type DeclIsUnused = Bool
 
 data TypeCheckerDeclState builtin = TypeCheckerDeclState
-  { currentDecl :: !(Maybe (Decl builtin, DeclIsUnused)),
+  { currentDecl :: !(Maybe (CheckingDecl builtin, DeclIsUnused)),
     -- | The origin and type of each meta variable.
     -- NB: these are stored in *reverse* order from which they were created.
     metaVariableCtx :: !(MetaVariableContext builtin),
@@ -125,7 +125,7 @@ instance (MonadTypeChecker builtin m) => MonadTypeChecker builtin (StateT s m) w
   getTypeCheckerState = lift getTypeCheckerState
   modifyTypeCheckerState = lift . modifyTypeCheckerState
 
-instance (MonadTypeChecker builtin m) => MonadTypeChecker builtin (BoundContextT (Type builtin) m) where
+instance (MonadTypeChecker builtin m) => MonadTypeChecker builtin (BoundContextT (CheckingType builtin) m) where
   getTypeCheckerState = lift getTypeCheckerState
   modifyTypeCheckerState = lift . modifyTypeCheckerState
 
@@ -157,7 +157,7 @@ modifyTypeCheckerDeclState f = modifyTypeCheckerState $ \state ->
 --------------------------------------------------------------------------------
 -- Operations
 
-getFreshName :: forall builtin m. (MonadTypeChecker builtin m) => Type builtin -> m Name
+getFreshName :: forall builtin m. (MonadTypeChecker builtin m) => CheckingType builtin -> m Name
 getFreshName _typ = do
   nameID <- getsTypeCheckerDeclState @builtin freshNameState
   modifyTypeCheckerDeclState @builtin (\state -> state {freshNameState = nameID + 1})
@@ -172,7 +172,7 @@ getNumberOfMetasCreated _ = getsTypeCheckerDeclState @builtin (numberOfMetas . m
 getInstanceCandidatesFromFreeCtx ::
   (MonadTypeChecker builtin m) =>
   InstanceGoal builtin ->
-  m [InstanceCandidate builtin]
+  m [InstanceCandidate MetaID builtin]
 getInstanceCandidatesFromFreeCtx goal = do
   imports <- getsTypeCheckerState importedModules
   current <- getsTypeCheckerState currentModuleInterface
@@ -182,14 +182,14 @@ getInstanceCandidatesFromFreeCtx goal = do
 getBuiltinTypeFromDatabase ::
   (MonadTypeChecker builtin m) =>
   builtin ->
-  m (Type builtin)
+  m (CheckingType builtin)
 getBuiltinTypeFromDatabase builtin = do
   imports <- getsTypeCheckerState importedModules
   current <- getsTypeCheckerState currentModuleInterface
   let maybeType = lookupInCombinedContext typingInterface (Map.lookup builtin . builtinDatabase) current imports
   case maybeType of
     Nothing -> developerError $ "unexpectedly no type found for builtin" <+> quotePretty builtin
-    Just typ -> return typ
+    Just typ -> return $ weaken typ
 
 addBuiltinTypeToDatabase ::
   (MonadTypeChecker builtin m) =>
@@ -280,10 +280,10 @@ forceApplicationWithMetas ctx value spine = do
 freshMeta ::
   (MonadTypeChecker builtin m) =>
   Provenance ->
-  Type builtin ->
+  CheckingType builtin ->
   Relevance ->
-  BoundCtx (Type builtin) ->
-  m (MetaID, Expr builtin)
+  BoundCtx (CheckingType builtin) ->
+  m (MetaID, CheckingExpr builtin)
 freshMeta p metaType relevance boundCtx = do
   -- Construct the information about the meta-variable
   let info = MetaInfo p metaType relevance boundCtx
@@ -327,11 +327,11 @@ getMetaIndex metaInfo (MetaID m) = length metaInfo - m - 1
 getMetaProvenance :: forall builtin m. (MonadTypeChecker builtin m) => Proxy builtin -> MetaID -> m Provenance
 getMetaProvenance _ m = metaProvenance <$> getMetaInfo @builtin m
 
-getMetaType :: (MonadTypeChecker builtin m) => MetaID -> m (Type builtin)
+getMetaType :: (MonadTypeChecker builtin m) => MetaID -> m (CheckingType builtin)
 getMetaType m = metaType <$> getMetaInfo m
 
 -- | Get the bound context the meta-variable was created in.
-getMetaCtx :: (MonadTypeChecker builtin m) => Proxy builtin -> MetaID -> m (BoundCtx (Type builtin))
+getMetaCtx :: (MonadTypeChecker builtin m) => Proxy builtin -> MetaID -> m (BoundCtx (CheckingType builtin))
 getMetaCtx _ m = metaCtx <$> getMetaInfo m
 
 getDecl ::
@@ -348,12 +348,12 @@ getRecordDefinition ::
   (MonadTypeChecker builtin m) =>
   Proxy builtin ->
   Identifier ->
-  m (Telescope builtin, RecordFields builtin)
+  m (GenericTelescope (GenericExpr hole meta builtin), GenericRecordFields (GenericExpr hole meta builtin))
 getRecordDefinition proxy ident = do
   decl <- getDecl proxy ident
   case decl of
     DefRecord _ _ _ telescope fields _ ->
-      return (telescope, fields)
+      return (fmap (fmap weaken) telescope, mapRecordFields weaken fields)
     _ ->
       developerError $
         pretty ident <+> "is unexpectedly not a record"
@@ -362,10 +362,10 @@ getDeclType ::
   (MonadTypeChecker builtin m, HasCallStack) =>
   Proxy builtin ->
   Identifier ->
-  m (Type builtin)
+  m (GenericExpr hole meta builtin)
 getDeclType proxy ident = do
   decl <- getDecl proxy ident
-  return $ case decl of
+  return $ weaken $ case decl of
     DefAbstract _ _ _ t -> t
     DefFunction _ _ _ t _ -> t
     DefRecord p _ _ telescope _ _ -> foldr (Pi p) (Universe p 0) telescope
@@ -390,7 +390,7 @@ getMetasLinkedToMetasIn ::
   forall builtin m.
   (MonadTypeChecker builtin m) =>
   Seq (WithContext (Constraint builtin)) ->
-  Type builtin ->
+  CheckingType builtin ->
   m MetaSet
 getMetasLinkedToMetasIn allConstraints typeOfInterest = do
   metasInType <- metasIn (Proxy @builtin) typeOfInterest
@@ -415,8 +415,8 @@ makeMetaExpr ::
   (Monad m) =>
   Provenance ->
   MetaID ->
-  BoundCtx (Type builtin) ->
-  m (Expr builtin)
+  BoundCtx (CheckingType builtin) ->
+  m (CheckingExpr builtin)
 makeMetaExpr p metaID boundCtx = do
   -- Create bound variables for everything in the context
   let dependencyLevels = [0 .. (length boundCtx - 1)]
@@ -425,7 +425,7 @@ makeMetaExpr p metaID boundCtx = do
   -- Returns a meta applied to every bound variable in the context
   return $ normAppList (Meta p metaID) unnormBoundEnv
 
-abstractOverCtx :: BoundCtx (Type builtin) -> Expr builtin -> Expr builtin
+abstractOverCtx :: BoundCtx (CheckingType builtin) -> CheckingExpr builtin -> CheckingExpr builtin
 abstractOverCtx ctx body = do
   let p = mempty
   let lamBinderForm n = BinderDisplayForm (OnlyName (fromMaybe "_" n) p) True
@@ -444,7 +444,7 @@ prettyMetas _ metas = do
 prettyMeta :: forall builtin m a. (MonadTypeChecker builtin m) => Proxy builtin -> MetaID -> m (Doc a)
 prettyMeta _ meta = fill 3 . prettyMetaInternal meta <$> getMetaType @builtin meta
 
-prettyMetaInternal :: (PrintableBuiltin builtin) => MetaID -> Type builtin -> Doc a
+prettyMetaInternal :: (PrintableBuiltin builtin) => MetaID -> CheckingType builtin -> Doc a
 prettyMetaInternal m t = pretty m <+> ":" <+> prettyVerbose t
 
 -- | Records an error in the current declaration without halting
@@ -484,12 +484,12 @@ resetDeclState _ = do
       { currentDeclState = emptyTypeCheckerDeclState
       }
 
-getSubstMetaType :: forall builtin m. (MonadTypeChecker builtin m, NormalisableBuiltin builtin) => MetaID -> m (Type builtin)
+getSubstMetaType :: forall builtin m. (MonadTypeChecker builtin m, NormalisableBuiltin builtin) => MetaID -> m (CheckingType builtin)
 getSubstMetaType m = do
   MetaInfo {..} <- getMetaInfo m
   substMetaVariablesAt (toNamedBoundCtx metaCtx) metaType
 
-updateMetaType :: forall builtin m. (MonadTypeChecker builtin m) => MetaID -> Type builtin -> m ()
+updateMetaType :: forall builtin m. (MonadTypeChecker builtin m) => MetaID -> CheckingType builtin -> m ()
 updateMetaType m typ = do
   modifyTypeCheckerDeclState $ \state ->
     state
@@ -510,7 +510,7 @@ createFreshConstraintCtx ::
   forall builtin m.
   (MonadTypeChecker builtin m) =>
   Provenance ->
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   m (ConstraintContext builtin)
 createFreshConstraintCtx creationProvenance ctx = do
   cid <- generateFreshConstraintID (Proxy @builtin)
@@ -629,7 +629,7 @@ copyContext ::
   forall builtin m.
   (MonadTypeChecker builtin m) =>
   ConstraintContext builtin ->
-  Maybe (BoundCtx (Type builtin)) ->
+  Maybe (BoundCtx (CheckingType builtin)) ->
   m (ConstraintContext builtin)
 copyContext (ConstraintContext _ creationProv _ ctx) maybeNewCtx = do
   newID <- generateFreshConstraintID (Proxy @builtin)
@@ -640,11 +640,11 @@ copyContext (ConstraintContext _ creationProv _ ctx) maybeNewCtx = do
 -- Constraints
 --------------------------------------------------------------------------------
 
-setCurrentDecl :: forall builtin m. (MonadTypeChecker builtin m) => Maybe (Decl builtin, DeclIsUnused) -> m ()
+setCurrentDecl :: forall builtin m. (MonadTypeChecker builtin m) => Maybe (CheckingDecl builtin, DeclIsUnused) -> m ()
 setCurrentDecl maybeDecl = modifyTypeCheckerDeclState $ \state ->
   state {currentDecl = maybeDecl}
 
-getCurrentDeclAndUnused :: forall builtin m. (MonadTypeChecker builtin m, NormalisableBuiltin builtin) => m (Maybe (Decl builtin, DeclIsUnused))
+getCurrentDeclAndUnused :: forall builtin m. (MonadTypeChecker builtin m, NormalisableBuiltin builtin) => m (Maybe (CheckingDecl builtin, DeclIsUnused))
 getCurrentDeclAndUnused = do
   maybeDecl <- currentDecl <$> getTypeCheckerDeclState @builtin
   case maybeDecl of
@@ -655,7 +655,7 @@ getCurrentDeclAndUnused = do
       setCurrentDecl result
       return result
 
-getCurrentDecl :: forall builtin m. (MonadTypeChecker builtin m, NormalisableBuiltin builtin) => m (Maybe (Decl builtin))
+getCurrentDecl :: forall builtin m. (MonadTypeChecker builtin m, NormalisableBuiltin builtin) => m (Maybe (CheckingDecl builtin))
 getCurrentDecl = (fst <$>) <$> getCurrentDeclAndUnused @builtin
 
 --------------------------------------------------------------------------------
@@ -667,11 +667,11 @@ getCurrentDecl = (fst <$>) <$> getCurrentDeclAndUnused @builtin
 prependMissingFreeVarImplicitArgs ::
   forall m builtin.
   (MonadTypeChecker builtin m) =>
-  Decl builtin ->
-  m (Decl builtin)
+  UncheckedDecl builtin ->
+  m (UncheckedDecl builtin)
 prependMissingFreeVarImplicitArgs = traverse (traverseFreeVarsM (const id) processFreeVar)
   where
-    processFreeVar :: FreeVarUpdate m builtin
+    processFreeVar :: FreeVarUpdate m Name MetaID builtin
     processFreeVar f p ident args = do
       declType <- getDeclType (Proxy @builtin) ident
       args' <- traverseArgs f args
@@ -680,7 +680,7 @@ prependMissingFreeVarImplicitArgs = traverse (traverseFreeVarsM (const id) proce
 
     -- For each leading auto-generalised implicit Pi binder, consume the
     -- matching implicit from the spine.
-    insertNewArgs :: [Arg builtin] -> Type builtin -> m [Arg builtin]
+    insertNewArgs :: [UncheckedArg builtin] -> CheckingType builtin -> m [UncheckedArg builtin]
     insertNewArgs as = \case
       Pi _ binder result | wasInsertedByCompiler binder && isImplicit binder ->
         case as of

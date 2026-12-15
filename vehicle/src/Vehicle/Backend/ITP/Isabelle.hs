@@ -525,15 +525,11 @@ compileExprUnfoldings expr = case expr of
   FreeVar _ n -> ["unfolding " <> pretty (nameOf n) <> "_def"]
   BoundVar _ _ -> []
   Universe _ _ -> []
-  Meta _ _ -> []
-  Hole _ _ -> []
 
 compileExpr :: (MonadIsabelleCompile m) => Bool -> [LocaleDef] -> Expr DecidabilityBuiltin -> m Code
 compileExpr isOutType localeAssms expr = do
   logEntry expr
   result <- case expr of
-    Hole {} -> resolutionError currentPhase "Hole"
-    Meta {} -> resolutionError currentPhase "Meta"
     Universe p _ -> throwError [UnimplementedFeature p "Compiling types as values to Isabelle"]
     FreeVar _ n -> return $ annotateConstant [] (pretty (nameOf n))
     BoundVar p ix -> do

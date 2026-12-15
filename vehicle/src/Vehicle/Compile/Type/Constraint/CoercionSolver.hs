@@ -49,7 +49,7 @@ solveCoercionConstraint sub constraint@(WithContext Coerce {..} ctx) = do
 applyCoercionDecision ::
   (TCM builtin m) =>
   WithContext (CoercionConstraint builtin) ->
-  Type builtin ->
+  CheckingType builtin ->
   CoercionDecision builtin ->
   m ()
 applyCoercionDecision (WithContext Coerce {..} ctx) targetType decision = do
@@ -74,14 +74,14 @@ applyCoercionDecision (WithContext Coerce {..} ctx) targetType decision = do
 checkCoercion ::
   (TCM builtin m) =>
   Subtyping builtin ->
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   Relevance ->
   Provenance ->
-  Expr builtin ->
-  Expr builtin ->
-  Type builtin ->
-  Type builtin ->
-  m (Expr builtin)
+  UncheckedExpr builtin ->
+  CheckingExpr builtin ->
+  CheckingType builtin ->
+  CheckingType builtin ->
+  m (CheckingExpr builtin)
 checkCoercion sub ctx relevance p originalExpr checkedExpr actualType expectedType = do
   decision <- decideCoercionInCtx sub ctx actualType expectedType
   case decision of
@@ -115,9 +115,9 @@ checkCoercion sub ctx relevance p originalExpr checkedExpr actualType expectedTy
 decideCoercionInCtx ::
   (TCM builtin m) =>
   Subtyping builtin ->
-  BoundCtx (Type builtin) ->
-  Type builtin ->
-  Type builtin ->
+  BoundCtx (CheckingType builtin) ->
+  CheckingType builtin ->
+  CheckingType builtin ->
   m (CoercionDecision builtin)
 decideCoercionInCtx sub ctx actualType expectedType = case expectedType of
   Universe {} -> return NoCoercion
@@ -133,10 +133,10 @@ decideCoercionInCtx sub ctx actualType expectedType = case expectedType of
 unifyCoercionTypes ::
   (TCM builtin m) =>
   Provenance ->
-  BoundCtx (Type builtin) ->
-  Expr builtin ->
-  Type builtin ->
-  Type builtin ->
+  BoundCtx (CheckingType builtin) ->
+  UncheckedExpr builtin ->
+  CheckingType builtin ->
+  CheckingType builtin ->
   m ()
 unifyCoercionTypes p ctx originalExpr targetType actualType = do
   let origin =

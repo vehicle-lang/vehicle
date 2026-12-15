@@ -9,8 +9,9 @@ module Vehicle.Data.Builtin.Decidability.Instances
 where
 
 import Data.List.NonEmpty (NonEmpty)
+import Data.Void (Void)
 import Vehicle.Compile.Type.Constraint.Core
-import Vehicle.Compile.Type.Core (InstanceCandidate (..), InstanceDatabase (..))
+import Vehicle.Compile.Type.Core (InstanceCandidate, InstanceDatabase (..))
 import Vehicle.Data.AST.Decl (InstancePriority)
 import Vehicle.Data.Builtin.Core (BuiltinFunction (..), DerivedFunction (..))
 import Vehicle.Data.Builtin.Decidability
@@ -26,7 +27,7 @@ decidabilityBuiltinInstances = makeInstanceDatabase allInstances
 -- Also note that annoyingly because of a lack of first class records we have
 -- to duplicate the context for both the candidate and the candidate's solution.
 
-allInstances :: [InstanceCandidate DecidabilityBuiltin]
+allInstances :: [InstanceCandidate Void DecidabilityBuiltin]
 allInstances =
   mkCandidate
     <$>

@@ -159,11 +159,11 @@ getCandidatesInBoundCtx ::
   forall builtin.
   (Eq builtin) =>
   InstanceGoal builtin ->
-  BoundCtx (Type builtin) ->
-  [WithContext (InstanceCandidate builtin)]
+  BoundCtx (CheckingType builtin) ->
+  [WithContext (InstanceCandidate MetaID builtin)]
 getCandidatesInBoundCtx goal ctx = go ctx
   where
-    go :: BoundCtx (Type builtin) -> [WithContext (InstanceCandidate builtin)]
+    go :: BoundCtx (CheckingType builtin) -> [WithContext (InstanceCandidate MetaID builtin)]
     go = \case
       [] -> []
       (binder : localCtx) -> do
@@ -181,7 +181,7 @@ getCandidatesInBoundCtx goal ctx = go ctx
           _ -> candidates
 
 data SuccessfulInstanceCandidate builtin = SuccessfulInstanceCandidate
-  { successfulCandidate :: WithContext (InstanceCandidate builtin),
+  { successfulCandidate :: WithContext (InstanceCandidate MetaID builtin),
     successfulState :: TypeCheckerState builtin,
     successfulSolution :: ThunkWithMetas builtin
   }
@@ -194,7 +194,7 @@ checkCandidate ::
   (MonadInstance builtin m) =>
   WithContext (InstanceConstraint builtin) ->
   InstanceGoal builtin ->
-  WithContext (InstanceCandidate builtin) ->
+  WithContext (InstanceCandidate MetaID builtin) ->
   m (Either (FailedInstanceCandidate builtin) (SuccessfulInstanceCandidate builtin))
 checkCandidate constraint goal candidate = do
   let candidateDoc = squotes (prettyExternal candidate)
@@ -221,7 +221,7 @@ acceptCandidate ::
   (MonadInstance builtin m) =>
   WithContext (InstanceConstraint builtin) ->
   InstanceGoal builtin ->
-  WithContext (InstanceCandidate builtin) ->
+  WithContext (InstanceCandidate MetaID builtin) ->
   m (ThunkWithMetas builtin)
 acceptCandidate (WithContext Resolve {..} constraintCtx) goal candidate = do
   -- Allow the candidate to access all the arguments in the goal telescope.
@@ -249,10 +249,10 @@ acceptCandidate (WithContext Resolve {..} constraintCtx) goal candidate = do
 instantiateCandidateTelescope ::
   forall builtin m.
   (MonadInstance builtin m) =>
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   InstanceConstraintInfo builtin ->
-  WithContext (InstanceCandidate builtin) ->
-  m (ThunkWithMetas builtin, Expr builtin)
+  WithContext (InstanceCandidate MetaID builtin) ->
+  m (ThunkWithMetas builtin, CheckingExpr builtin)
 instantiateCandidateTelescope goalCtxExtension (constraintCtx, constraintOrigin) candidate = do
   let WithContext InstanceCandidate {..} candidateCtx = candidate
   logCompilerSection MaxDetail "instantiating candidate telescope" $ do
@@ -277,8 +277,8 @@ instantiateCandidateTelescope goalCtxExtension (constraintCtx, constraintOrigin)
 findRecordFieldDerivation ::
   forall builtin m.
   (MonadInstance builtin m) =>
-  Type builtin ->
-  Binder builtin ->
+  CheckingType builtin ->
+  CheckingBinder builtin ->
   m (Maybe RecordFieldDerivation)
 findRecordFieldDerivation candidateType binder = runMaybeT $ do
   fieldName <- MaybeT $ return $ nameOf binder

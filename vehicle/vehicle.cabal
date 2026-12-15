@@ -217,15 +217,15 @@ library
     Vehicle.Compile.Print.Warning
     Vehicle.Compile.Property
     Vehicle.Compile.Scope.Core
-    Vehicle.Compile.Scope.Enums
     Vehicle.Compile.Scope.Generalise
-    Vehicle.Compile.Scope.Records
     Vehicle.Compile.Serialise
     Vehicle.Compile.Sugar.Binders
     Vehicle.Compile.Sugar.Core
     Vehicle.Compile.Sugar.Desugar
     Vehicle.Compile.Sugar.Resugar.External
     Vehicle.Compile.Sugar.Resugar.Internal
+    Vehicle.Compile.Type.Auxiliary.Enums
+    Vehicle.Compile.Type.Auxiliary.Records
     Vehicle.Compile.Type.Bidirectional
     Vehicle.Compile.Type.Case
     Vehicle.Compile.Type.Constraint.ApplicationSolver

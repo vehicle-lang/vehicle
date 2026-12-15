@@ -23,20 +23,20 @@ type TCM builtin m =
 class (TypableBuiltin builtin) => HasTypeSystem builtin where
   convertFromStandardBuiltins ::
     (MonadTypeChecker builtin m) =>
-    Decl Builtin ->
-    m (Decl builtin)
+    ScopedDecl Builtin ->
+    m (UncheckedDecl builtin)
 
   restrictDeclType ::
     (MonadTypeChecker builtin m) =>
     RestrictedDecl ->
     DeclProvenance ->
-    Type builtin ->
-    m (Type builtin)
+    CheckingType builtin ->
+    m (CheckingType builtin)
 
   restrictRecordAnnotatedAsTensor ::
     (MonadTypeChecker builtin m) =>
     DeclProvenance ->
-    [GenericRecordField (Type builtin)] ->
+    [GenericRecordField (CheckingType builtin)] ->
     m ()
 
   -- | The auxiliary instance constraints of the type system, if it has any.
@@ -63,8 +63,15 @@ class (TypableBuiltin builtin) => HasTypeSystem builtin where
   -- declaration further (e.g. normalising the patterns of case expressions).
   additionalChecksAfterTyping ::
     (MonadTypeChecker builtin m) =>
-    Decl builtin ->
-    m (Decl builtin)
+    CheckingDecl builtin ->
+    m (CheckingDecl builtin)
+
+  -- | The auxiliary declarations of a declaration, e.g. the projection
+  -- functions of a record, which are type-checked immediately after it once
+  -- it has been type-checked. Only the standard type system generates them, as
+  -- the other type systems check programs that have already been checked by
+  -- the standard type system, and that therefore already contain them.
+  auxiliaryDeclarations :: Proxy builtin -> ScopedDecl Builtin -> [ScopedDecl Builtin]
 
 -- | A subtyping relation, along with the coercions between the types that are
 -- related by it. The relation should form a join-semilattice, and the
@@ -82,15 +89,15 @@ data Subtyping builtin = Subtyping
     decideCoercion ::
       forall m.
       (MonadTypeChecker builtin m) =>
-      BoundCtx (Type builtin) ->
-      (Type builtin, MetaSet) ->
-      (Type builtin, MetaSet) ->
+      BoundCtx (CheckingType builtin) ->
+      (CheckingType builtin, MetaSet) ->
+      (CheckingType builtin, MetaSet) ->
       m (CoercionDecision builtin),
     -- | The join (i.e. the least upper bound) of the provided types, if it
     -- exists. This is used to decide what a type should be when the only
     -- remaining information about it is that several known types must be
     -- coerced to it.
-    joinTypes :: NonEmpty (Type builtin) -> Maybe (Type builtin)
+    joinTypes :: NonEmpty (CheckingType builtin) -> Maybe (CheckingType builtin)
   }
 
 -- | The outcome of deciding whether an expression of one type needs to be
@@ -100,7 +107,7 @@ data CoercionDecision builtin
     NoCoercion
   | -- | The actual type is a strict subtype of the expected type, and the
     -- expression should be wrapped by the provided coercion.
-    CoerceWith (Expr builtin -> Expr builtin)
+    CoerceWith (CheckingExpr builtin -> CheckingExpr builtin)
   | -- | The decision cannot be made until the meta-variables are solved.
     CoercionBlocked MetaSet
 
@@ -109,7 +116,7 @@ data CoercionDecision builtin
 -- constraint resolution mechanisms but by a solver specific to the type system.
 data AuxiliaryConstraints builtin = AuxiliaryConstraints
   { -- | Whether an instance constraint with the provided goal is auxiliary.
-    isAuxiliaryConstraint :: Expr builtin -> Bool,
+    isAuxiliaryConstraint :: CheckingExpr builtin -> Bool,
     -- | Solves an auxiliary instance constraint.
     solveAuxiliaryInstanceConstraint ::
       forall m.
@@ -127,16 +134,16 @@ data AuxiliaryConstraints builtin = AuxiliaryConstraints
     addAuxiliaryInputOutputConstraints ::
       forall m.
       (MonadTypeChecker builtin m) =>
-      Decl builtin ->
-      m (Decl builtin)
+      CheckingDecl builtin ->
+      m (CheckingDecl builtin)
   }
 
-extractElementType :: (PrintableBuiltin builtin1, PrintableBuiltin builtin2) => builtin1 -> [Arg builtin2] -> Expr builtin2
+extractElementType :: (PrintableBuiltin builtin1, PrintableBuiltin builtin2) => builtin1 -> [UncheckedArg builtin2] -> UncheckedExpr builtin2
 extractElementType b args = case args of
   [tElem] -> argExpr tElem
   _ -> monomorphisationError b args
 
-monomorphisationError :: (PrintableBuiltin builtin1, PrintableBuiltin builtin2) => builtin1 -> [Arg builtin2] -> a
+monomorphisationError :: (PrintableBuiltin builtin1, PrintableBuiltin builtin2) => builtin1 -> [UncheckedArg builtin2] -> a
 monomorphisationError b args = do
   let exprDoc = prettyVerbose args
   developerError $

@@ -31,8 +31,8 @@ type MonadIOInsertion builtin m =
 addFunctionAuxiliaryInputOutputConstraints ::
   (MonadIOInsertion builtin m) =>
   (FunctionPosition -> builtin) ->
-  Decl builtin ->
-  m (Decl builtin)
+  CheckingDecl builtin ->
+  m (CheckingDecl builtin)
 addFunctionAuxiliaryInputOutputConstraints mkConstraint = \case
   DefFunction p ident anns t e
     | not (isTypeSynonym t) -> do
@@ -42,12 +42,12 @@ addFunctionAuxiliaryInputOutputConstraints mkConstraint = \case
   d -> return d
 
 decomposePiType ::
-  (MonadIOInsertion builtin m, MonadState (MetaMap (Expr builtin)) m) =>
+  (MonadIOInsertion builtin m, MonadState (MetaMap (CheckingExpr builtin)) m) =>
   (FunctionPosition -> builtin) ->
   DeclProvenance ->
   Int ->
-  Type builtin ->
-  m (Type builtin)
+  CheckingType builtin ->
+  m (CheckingType builtin)
 decomposePiType mkConstraint declProv@(ident, _) inputNumber = \case
   Pi p' binder res
     | isExplicit binder -> do
@@ -66,12 +66,12 @@ decomposePiType mkConstraint declProv@(ident, _) inputNumber = \case
 
 addFunctionConstraint ::
   forall builtin m.
-  (MonadIOInsertion builtin m, MonadState (MetaMap (Expr builtin)) m) =>
+  (MonadIOInsertion builtin m, MonadState (MetaMap (CheckingExpr builtin)) m) =>
   builtin ->
   DeclProvenance ->
   FunctionPosition ->
-  Expr builtin ->
-  m (Expr builtin)
+  CheckingExpr builtin ->
+  m (CheckingExpr builtin)
 addFunctionConstraint constraint declProv@(_, declP) position existingExpr = do
   let p = provenanceOf existingExpr
   newExpr <- case existingExpr of

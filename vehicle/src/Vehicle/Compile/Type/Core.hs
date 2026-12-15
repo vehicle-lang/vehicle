@@ -65,7 +65,7 @@ data ConstraintContext builtin = ConstraintContext
     -- If |Nothing| then the set is unknown.
     blockedBy :: BlockingStatus,
     -- | The set of bound variables in scope at the point the constraint was generated.
-    boundContext :: BoundCtx (Type builtin)
+    boundContext :: BoundCtx (CheckingType builtin)
   }
   deriving stock (Show)
 
@@ -77,7 +77,7 @@ instance Pretty (ConstraintContext builtin) where
 instance HasProvenance (ConstraintContext builtin) where
   provenanceOf (ConstraintContext _ creationProvenance _ _) = creationProvenance
 
-instance HasBoundCtx (ConstraintContext builtin) (Type builtin) where
+instance HasBoundCtx (ConstraintContext builtin) (CheckingType builtin) where
   boundContextOf = boundContext
 
 blockCtxOn :: MetaSet -> ConstraintContext builtin -> ConstraintContext builtin
@@ -87,14 +87,14 @@ blockCtxOn metas (ConstraintContext cid creationProv _ ctx) =
 
 updateConstraintBoundCtx ::
   ConstraintContext builtin ->
-  (BoundCtx (Type builtin) -> BoundCtx (Type builtin)) ->
+  (BoundCtx (CheckingType builtin) -> BoundCtx (CheckingType builtin)) ->
   ConstraintContext builtin
 updateConstraintBoundCtx ConstraintContext {..} updateFn =
   ConstraintContext {boundContext = updateFn boundContext, ..}
 
 setConstraintBoundCtx ::
   ConstraintContext builtin ->
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   ConstraintContext builtin
 setConstraintBoundCtx ctx v = updateConstraintBoundCtx ctx (const v)
 
@@ -108,12 +108,12 @@ contextDBLevel = boundCtxLv . boundContext
 -- augmented with the suitable missing implicits and instance arguments, then it has
 -- the current expected type.
 data ArgInsertionProblem builtin = ArgInsertionProblem
-  { originalFun :: Expr builtin,
-    originalArgs :: [Arg builtin],
-    originalType :: Type builtin,
-    checkedArgs :: [Arg builtin],
-    currentExpectedType :: Type builtin,
-    uncheckedArgs :: [Arg builtin],
+  { originalFun :: CheckingExpr builtin,
+    originalArgs :: [UncheckedArg builtin],
+    originalType :: CheckingType builtin,
+    checkedArgs :: [CheckingArg builtin],
+    currentExpectedType :: CheckingType builtin,
+    uncheckedArgs :: [UncheckedArg builtin],
     contextRelevance :: Relevance
   }
   deriving stock (Show)
@@ -125,7 +125,7 @@ data ApplicationConstraint builtin = InferArgs
   }
   deriving stock (Show)
 
-solutionSoFar :: ArgInsertionProblem builtin -> Expr builtin
+solutionSoFar :: ArgInsertionProblem builtin -> CheckingExpr builtin
 solutionSoFar ArgInsertionProblem {..} = normAppList originalFun (reverse checkedArgs)
 
 type instance
@@ -136,10 +136,10 @@ type instance
 -- Instance constraints
 
 data InstanceArgOrigin builtin = ArgOrigin
-  { checkedInstanceOp :: Expr builtin,
-    checkedInstanceOpArgs :: [Arg builtin],
-    checkedInstanceOpType :: Type builtin,
-    checkedInstanceType :: Type builtin,
+  { checkedInstanceOp :: CheckingExpr builtin,
+    checkedInstanceOpArgs :: [UncheckedArg builtin],
+    checkedInstanceOpType :: CheckingType builtin,
+    checkedInstanceType :: CheckingType builtin,
     -- | If the constraint was derived from the constraints of the instance
     -- used to solve `checkedInstanceType`, then the record fields that led
     -- to it, outermost first. See `RecordFieldDerivation`.
@@ -168,7 +168,7 @@ data InstanceTypeRestrictionOrigin builtin = TypeRestrictionOrigin
   { freeEnv :: FreeCtx builtin,
     restrictedDeclProv :: DeclProvenance,
     restrictedDeclSort :: Either RestrictedDecl RestrictedRecordField,
-    restrictedDeclType :: Type builtin
+    restrictedDeclType :: CheckingType builtin
   }
   deriving stock (Show)
 
@@ -180,7 +180,7 @@ data InstanceConstraintOrigin builtin
 type InstanceHead builtin = Either Identifier builtin
 
 data InstanceGoal builtin = InstanceGoal
-  { goalTelescope :: Telescope builtin,
+  { goalTelescope :: CheckingTelescope builtin,
     goalHead :: InstanceHead builtin,
     goalSpine :: UnforcedSpineWithMetas builtin
   }
@@ -192,15 +192,26 @@ goalExpr InstanceGoal {..} =
     Left ident -> VFreeVar ident goalSpine
     Right builtin -> VBuiltin builtin goalSpine
 
-data InstanceCandidate builtin = InstanceCandidate
-  { candidateExpr :: Expr builtin,
-    candidateSolution :: Expr builtin,
+-- | A candidate for solving an instance constraint. Candidates stored in the
+-- instance database contain no meta-variables, but those from the bound context
+-- during type-checking may contain meta-variables.
+data InstanceCandidate meta builtin = InstanceCandidate
+  { candidateExpr :: GenericExpr Void meta builtin,
+    candidateSolution :: GenericExpr Void meta builtin,
     candidatePriority :: Maybe InstancePriority
   }
   deriving stock (Generic, Show)
   deriving anyclass (Serialize, ProvenanceTraversable)
 
-findInstanceGoalHead :: Expr builtin -> Either (Expr builtin) (InstanceHead builtin)
+weakenInstanceCandidate :: InstanceCandidate Void builtin -> InstanceCandidate MetaID builtin
+weakenInstanceCandidate InstanceCandidate {..} =
+  InstanceCandidate
+    { candidateExpr = weakenMetas candidateExpr,
+      candidateSolution = weakenMetas candidateSolution,
+      ..
+    }
+
+findInstanceGoalHead :: GenericExpr hole meta builtin -> Either (GenericExpr hole meta builtin) (InstanceHead builtin)
 findInstanceGoalHead = \case
   Pi _ binder body
     | not (isExplicit binder) -> findInstanceGoalHead body
@@ -211,13 +222,13 @@ findInstanceGoalHead = \case
   expr -> Left expr
 
 type instance
-  WithContext (InstanceCandidate builtin) =
-    Contextualised (InstanceCandidate builtin) (BoundCtx (Type builtin))
+  WithContext (InstanceCandidate MetaID builtin) =
+    Contextualised (InstanceCandidate MetaID builtin) (BoundCtx (CheckingType builtin))
 
 -- | A candidate that was rejected, along with the error that caused it to be rejected.
-type FailedInstanceCandidate builtin = (WithContext (InstanceCandidate builtin), TypingError builtin)
+type FailedInstanceCandidate builtin = (WithContext (InstanceCandidate MetaID builtin), TypingError builtin)
 
-type PossibleInstanceCandidate builtin = WithContext (InstanceCandidate builtin)
+type PossibleInstanceCandidate builtin = WithContext (InstanceCandidate MetaID builtin)
 
 type InstanceCandidateState builtin =
   ( [PossibleInstanceCandidate builtin],
@@ -246,7 +257,7 @@ type InstanceConstraintInfo builtin =
 -- We use a HashMap rather than an ordinary Map as not all builtins may be
 -- totally ordered (e.g. PolarityBuiltin and LinearityBuiltin)
 newtype InstanceDatabase builtin = InstanceDatabase
-  { instances :: Map (InstanceHead builtin) [InstanceCandidate builtin]
+  { instances :: Map (InstanceHead builtin) [InstanceCandidate Void builtin]
   }
   deriving stock (Generic)
   deriving anyclass (Serialize, ProvenanceTraversable)
@@ -254,13 +265,13 @@ newtype InstanceDatabase builtin = InstanceDatabase
 emptyInstanceDatabase :: (Ord builtin) => InstanceDatabase builtin
 emptyInstanceDatabase = InstanceDatabase mempty
 
-lookupInstances :: (Ord builtin) => InstanceGoal builtin -> InstanceDatabase builtin -> [InstanceCandidate builtin]
-lookupInstances goal database = Map.findWithDefault [] (goalHead goal) (instances database)
+lookupInstances :: (Ord builtin) => InstanceGoal builtin -> InstanceDatabase builtin -> [InstanceCandidate MetaID builtin]
+lookupInstances goal database = weakenInstanceCandidate <$> Map.findWithDefault [] (goalHead goal) (instances database)
 
 insertInstanceIntoDatabase ::
   (Ord builtin) =>
   InstanceHead builtin ->
-  InstanceCandidate builtin ->
+  InstanceCandidate Void builtin ->
   InstanceDatabase builtin ->
   InstanceDatabase builtin
 insertInstanceIntoDatabase instanceHead instanceCandidate InstanceDatabase {..} =
@@ -275,10 +286,10 @@ data CheckingExprType builtin = CheckingExpr
   { -- | The bound context that the expression and both types live in.
     -- This may be smaller than the context of the unification constraint,
     -- as the solver extends the context when it goes under binders.
-    checkedExprCtx :: BoundCtx (Type builtin),
-    checkedExpr :: Either (Maybe Name) (Expr builtin),
-    checkedExprExpectedType :: Type builtin,
-    checkedExprActualType :: Expr builtin
+    checkedExprCtx :: BoundCtx (CheckingType builtin),
+    checkedExpr :: Either (Maybe Name) (UncheckedExpr builtin),
+    checkedExprExpectedType :: CheckingType builtin,
+    checkedExprActualType :: CheckingExpr builtin
   }
   deriving stock (Show)
 
@@ -312,11 +323,11 @@ type instance
 -- `usesCoercions`).
 data CoercionConstraint builtin = Coerce
   { -- | The expression as originally written, used for error messages.
-    coercionOriginalExpr :: Expr builtin,
+    coercionOriginalExpr :: UncheckedExpr builtin,
     -- | The checked expression that may need to be coerced.
-    coercedExpr :: Expr builtin,
-    coercionActualType :: Type builtin,
-    coercionExpectedType :: Type builtin,
+    coercedExpr :: CheckingExpr builtin,
+    coercionActualType :: CheckingType builtin,
+    coercionExpectedType :: CheckingType builtin,
     coercionSolution :: MetaID
   }
   deriving stock (Show)
@@ -361,8 +372,8 @@ constraintIsBlocked isSolved c = isBlocked isSolved (contextOf c)
 
 data MissingExplicitArgError builtin = MissingExplicitArgError
   { _ctx :: NamedBoundCtx,
-    explicitBinder :: Binder builtin,
-    nonExplicitArg :: Arg builtin
+    explicitBinder :: CheckingBinder builtin,
+    nonExplicitArg :: UncheckedArg builtin
   }
   deriving stock (Show)
 
@@ -375,9 +386,9 @@ data RelevantUseOfIrrelevantVariableError builtin = RelevantUseOfIrrelevantVaria
 
 data FunctionTypeMismatchError builtin = FunctionTypeMismatchError
   { _ctx :: NamedBoundCtx,
-    originalFunction :: Expr builtin,
-    nonFunctionType :: Expr builtin,
-    currentUncheckedArgs :: [Arg builtin]
+    originalFunction :: CheckingExpr builtin,
+    nonFunctionType :: CheckingExpr builtin,
+    currentUncheckedArgs :: [UncheckedArg builtin]
   }
   deriving stock (Show)
 
@@ -405,7 +416,7 @@ data TypingError builtin
   | FailedIndexConstraintUnknown (ConstraintContext builtin) (ThunkWithMetas builtin) (UnforcedTypeWithMetas builtin)
   | UnsolvedConstraints (NonEmpty (WithContext (Constraint builtin)))
   | UnsolvedMetas (Proxy builtin) (NonEmpty (MetaID, Provenance))
-  | InvalidInstanceHead DeclProvenance (Expr builtin)
+  | InvalidInstanceHead DeclProvenance (CheckingExpr builtin)
   | NonTypeClassInstanceHead (Proxy builtin) DeclProvenance Identifier
   | QuantifiedIfCondition (ConstraintContext builtin)
   | InvalidCaseExpression Provenance CaseExpressionError

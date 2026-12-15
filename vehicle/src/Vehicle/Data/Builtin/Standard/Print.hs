@@ -4,7 +4,7 @@ module Vehicle.Data.Builtin.Standard.Print () where
 
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Text qualified as Text
-import Vehicle.Data.AST.Expr.Scoped (Expr (..), normAppList, pattern App)
+import Vehicle.Data.AST.Expr.Scoped (CheckingExpr, GenericExpr (..), normAppList, pattern App)
 import Vehicle.Data.Builtin.Interface.Print
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.Interface (pattern ICons, pattern IDimNil, pattern IListType, pattern INatLiteral, pattern INatType, pattern IRatType, pattern ITensorType, pattern IVectorType)
@@ -107,7 +107,7 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
     -- Why the variable cannot be quantified over, along with the part of the
     -- variable that cannot be quantified over (either the variable itself or
     -- one of its fields).
-    unquantifiableReason :: Name -> Expr Builtin -> Maybe (Doc a, Doc a)
+    unquantifiableReason :: Name -> CheckingExpr Builtin -> Maybe (Doc a, Doc a)
     unquantifiableReason variableName failedType = case failedRecordField of
       Nothing ->
         Just
@@ -141,7 +141,7 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
 
     -- A suggestion of how to fix a quantifier over a variable (or a field of a
     -- variable) whose type cannot be quantified over, if there is one.
-    suggestQuantifiableType :: Doc a -> Expr Builtin -> Maybe (Doc a)
+    suggestQuantifiableType :: Doc a -> CheckingExpr Builtin -> Maybe (Doc a)
     suggestQuantifiableType var = \case
       INatType ->
         Just $
@@ -161,7 +161,7 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
             <+> "always has the same length 'n', change its type to 'Tensor Real [n]'."
       _ -> Nothing
 
-    containerDescription :: Expr Builtin -> Maybe (Doc a)
+    containerDescription :: CheckingExpr Builtin -> Maybe (Doc a)
     containerDescription = \case
       IVectorType {} -> Just "a vector"
       ITensorType _ ICons {} -> Just "a tensor"
@@ -169,7 +169,7 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
 
     -- The number of elements that a vector literal must have to have the
     -- type, if it is known.
-    expectedVectorLength :: Expr Builtin -> Maybe Int
+    expectedVectorLength :: CheckingExpr Builtin -> Maybe Int
     expectedVectorLength = \case
       IVectorType _ (INatLiteral n) -> Just n
       ITensorType _ (ICons _ (INatLiteral n) _) -> Just n
@@ -177,7 +177,7 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
 
     -- The type that the elements of a vector literal must have to have the
     -- type, if it is known.
-    requiredElementType :: Expr Builtin -> Maybe (Expr Builtin)
+    requiredElementType :: CheckingExpr Builtin -> Maybe (CheckingExpr Builtin)
     requiredElementType = \case
       IVectorType tElem _ -> Just tElem
       ITensorType tElem (ICons _ _ dims) -> Just (ITensorType tElem dims)
@@ -185,7 +185,7 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
 
     -- Whether the type has been worked out, i.e. is not an unsolved
     -- meta-variable.
-    isKnown :: Expr Builtin -> Bool
+    isKnown :: CheckingExpr Builtin -> Bool
     isKnown = \case
       Meta {} -> False
       App (Meta {}) _ -> False

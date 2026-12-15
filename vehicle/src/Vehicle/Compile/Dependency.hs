@@ -104,25 +104,25 @@ fromEdges (AdjacencyGraph outEdges) = do
 --------------------------------------------------------------------------------
 -- Constructing the dependency graph
 
-createDependencyGraph :: [Decl Builtin] -> DependencyGraph Identifier
+createDependencyGraph :: [GenericDecl (GenericExpr hole meta Builtin)] -> DependencyGraph Identifier
 createDependencyGraph ds = fromEdges $ createAdjacencyGraph ds
 
-createAdjacencyGraph :: [Decl Builtin] -> AdjacencyGraph Identifier
+createAdjacencyGraph :: [GenericDecl (GenericExpr hole meta Builtin)] -> AdjacencyGraph Identifier
 createAdjacencyGraph ds = AdjacencyGraph $ Map.fromList $ fmap goDecl ds
   where
-    goDecl :: Decl Builtin -> (Identifier, Set Identifier)
     goDecl d = (identifierOf d, declDependencies d)
 
 -- | The set of declarations that the provided declaration directly refers to.
-declDependencies :: Decl Builtin -> Set Identifier
+-- This is used both before and after type-checking.
+declDependencies :: forall hole meta. GenericDecl (GenericExpr hole meta Builtin) -> Set Identifier
 declDependencies d = execWriter (traverse_ go d)
   where
-    go :: (MonadWriter (Set Identifier) m) => Expr Builtin -> m ()
+    go :: (MonadWriter (Set Identifier) m) => GenericExpr hole meta Builtin -> m ()
     go = \case
       BoundVar {} -> return ()
       Universe {} -> return ()
-      Meta {} -> return ()
       Hole {} -> return ()
+      Meta {} -> return ()
       Builtin _ b -> tell (Set.fromList (stdlibDependenciesOfBuiltin b))
       FreeVar _ v -> do
         tell [v]
@@ -137,7 +137,7 @@ declDependencies d = execWriter (traverse_ go d)
 --------------------------------------------------------------------------------
 -- Completely unused declarations
 
-completelyUnusedDeclarations :: [Decl Builtin] -> Set Identifier
+completelyUnusedDeclarations :: [GenericDecl (GenericExpr hole meta Builtin)] -> Set Identifier
 completelyUnusedDeclarations decls = do
   let DependencyGraph {..} = createDependencyGraph decls
   let indegrees = indegree graph

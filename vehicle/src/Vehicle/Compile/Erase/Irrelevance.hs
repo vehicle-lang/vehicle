@@ -86,8 +86,6 @@ instance EraseIrrelevantCode builtin m (Expr builtin) where
       Universe {} -> return expr
       FreeVar {} -> return expr
       BoundVar {} -> return expr
-      Hole {} -> return expr
-      Meta {} -> return expr
       Builtin {} -> return expr
 
     -- showRemoveExit result

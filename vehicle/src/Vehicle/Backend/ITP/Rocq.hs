@@ -376,8 +376,6 @@ compileExpr :: (MonadRocqCompile m) => Expr DecidabilityBuiltin -> m Code
 compileExpr expr = do
   logEntry expr
   result <- case expr of
-    Hole {} -> resolutionError currentPhase "Hole"
-    Meta {} -> resolutionError currentPhase "Meta"
     Universe p l
       | l == 0 -> return $ compileType l
       | otherwise -> throwError [UnimplementedFeature p "Compiling higher-level universes to Rocq"]

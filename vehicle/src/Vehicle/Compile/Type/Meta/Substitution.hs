@@ -61,7 +61,7 @@ deepForceWithMetas ::
   NamedBoundCtx ->
   MetaVariableContext builtin ->
   ThunkWithMetas builtin ->
-  m (Expr builtin)
+  m (CheckingExpr builtin)
 deepForceWithMetas ctx metaCtx thunk =
   fst <$> runForceT ctx metaCtx (deepEval thunk)
 
@@ -84,7 +84,7 @@ deepForceWithUnsolvedMetas ::
   (MonadFreeContext builtin m, NormalisableBuiltin builtin) =>
   NamedBoundCtx ->
   ThunkWithMetas builtin ->
-  m (Expr builtin, MetaSet)
+  m (CheckingExpr builtin, MetaSet)
 deepForceWithUnsolvedMetas ctx thunk =
   runForceTWith ctx (const Nothing) (deepEval thunk)
 
@@ -119,11 +119,11 @@ processMeta s m = case lookupMetaSolution s m of
   Nothing -> tell (MetaSet.singleton m)
   Just sol -> findMetas s $ normalised sol
 
-instance HasMetas (Expr builtin) where
+instance HasMetas (GenericExpr hole MetaID builtin) where
   findMetas s expr = case expr of
     Meta _ m -> processMeta s m
-    Universe {} -> return ()
     Hole {} -> return ()
+    Universe {} -> return ()
     Builtin {} -> return ()
     BoundVar {} -> return ()
     FreeVar {} -> return ()
@@ -242,15 +242,17 @@ instance (MetaSubstitutable m builtin a) => MetaSubstitutable m builtin (Generic
 instance (MetaSubstitutable m builtin a) => MetaSubstitutable m builtin (GenericBinder a) where
   substMetasAt ctx s = traverse (substMetasAt ctx s)
 
-instance MetaSubstitutable m builtin (Expr builtin) where
+-- | Expressions both before and after they have been elaborated by the
+-- type-checker may contain meta-variables.
+instance MetaSubstitutable m builtin (GenericExpr hole MetaID builtin) where
   substMetasAt ctx s expr =
     -- logCompilerPass MaxDetail (prettyVerbose ex) $
     case expr of
       Meta p m -> substMeta ctx s (p, m, [])
+      Hole {} -> return expr
       App (Meta p m) args -> substMeta ctx s (p, m, NonEmpty.toList args)
       App fun args -> App <$> substMetasAt ctx s fun <*> substMetasAt ctx s args
       Universe {} -> return expr
-      Hole {} -> return expr
       Builtin {} -> return expr
       FreeVar {} -> return expr
       BoundVar {} -> return expr
@@ -266,18 +268,18 @@ instance MetaSubstitutable m builtin (Expr builtin) where
 -- clogging up our program so this function detects meta applications and normalises
 -- them as it substitutes the meta in.
 substMeta ::
-  forall builtin m.
+  forall hole builtin m.
   (MonadFreeContext builtin m, NormalisableBuiltin builtin) =>
   NamedBoundCtx ->
   MetaSubstitution builtin ->
-  (Provenance, MetaID, [Arg builtin]) ->
-  m (Expr builtin)
+  (Provenance, MetaID, [GenericArg (GenericExpr hole MetaID builtin)]) ->
+  m (GenericExpr hole MetaID builtin)
 substMeta ctx s (p, m, mArgs) = do
   case lookupMetaSolution s m of
     Nothing -> normAppList (Meta p m) <$> substMetasAt ctx s mArgs
     Just value -> do
       let shiftLv = boundCtxLv ctx - boundCtxLv (metaCtx (lookupMetaInfo s m))
-      let liftedValue = liftDBIndices shiftLv (unnormalised value)
+      let liftedValue = liftDBIndices shiftLv (weakenHoles $ unnormalised value)
       substMetasAt ctx s $ substArgs liftedValue mArgs
 
 instance MetaSubstitutable m builtin (ThunkWithMetas builtin) where

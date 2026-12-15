@@ -39,16 +39,16 @@ import Prelude hiding (pi)
 -- type-checking pass.
 type MonadBidirectional builtin m =
   ( TCM builtin m,
-    MonadBoundContext (Type builtin) m,
+    MonadBoundContext (CheckingType builtin) m,
     MonadReader Relevance m
   )
 
 runMonadBidirectional ::
   forall m builtin a.
   (MonadTypeChecker builtin m) =>
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   Relevance ->
-  BoundContextT (Type builtin) (ReaderT Relevance m) a ->
+  BoundContextT (CheckingType builtin) (ReaderT Relevance m) a ->
   m a
 runMonadBidirectional ctx relevance x =
   runReaderT (runBoundContextT ctx x) relevance
@@ -62,11 +62,11 @@ runMonadBidirectional ctx relevance x =
 -- inserted.
 checkExprType ::
   (TCM builtin m) =>
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   Relevance ->
-  Type builtin ->
-  Expr builtin ->
-  m (Expr builtin)
+  CheckingType builtin ->
+  UncheckedExpr builtin ->
+  m (CheckingExpr builtin)
 checkExprType boundCtx relevance expectedType expr = do
   runMonadBidirectional boundCtx relevance $ checkExpr expectedType expr
 
@@ -77,9 +77,9 @@ checkExprType boundCtx relevance expectedType expr = do
 checkExpr ::
   forall builtin m.
   (MonadBidirectional builtin m) =>
-  Type builtin ->
-  Expr builtin ->
-  m (Expr builtin)
+  CheckingType builtin ->
+  UncheckedExpr builtin ->
+  m (CheckingExpr builtin)
 checkExpr expectedType expr = do
   showCheckEntry expectedType expr
   res <- case (expectedType, expr) of
@@ -148,9 +148,9 @@ checkExpr expectedType expr = do
 viaInfer ::
   forall builtin m.
   (MonadBidirectional builtin m) =>
-  Type builtin ->
-  Expr builtin ->
-  m (Expr builtin)
+  CheckingType builtin ->
+  UncheckedExpr builtin ->
+  m (CheckingExpr builtin)
 viaInfer expectedType expr = do
   let p = provenanceOf expr
   -- Switch to inference mode
@@ -160,7 +160,7 @@ viaInfer expectedType expr = do
   case subtyping @builtin of
     -- Check the actual type is a subtype of the expected type
     Just sub -> do
-      ctx <- getBoundCtx (Proxy @(Type builtin))
+      ctx <- getBoundCtx (Proxy @(CheckingType builtin))
       relevance <- getCurrentRelevance (Proxy @builtin)
       checkCoercion sub ctx relevance p expr appliedCheckedExpr resultType expectedType
     -- Check the expected and the actual types are equal
@@ -170,8 +170,8 @@ viaInfer expectedType expr = do
 
 checkBinder ::
   (MonadBidirectional builtin m) =>
-  Binder builtin ->
-  m (Binder builtin)
+  UncheckedBinder builtin ->
+  m (CheckingBinder builtin)
 checkBinder binder = do
   let p = provenanceOf binder
   checkedBinderType <- checkExpr (TypeUniverse p 0) (typeOf binder)
@@ -180,9 +180,9 @@ checkBinder binder = do
 
 checkTelescope ::
   (MonadBidirectional builtin m) =>
-  Telescope builtin ->
+  UncheckedTelescope builtin ->
   m a ->
-  m (Telescope builtin, a)
+  m (CheckingTelescope builtin, a)
 checkTelescope telescope checkBody = case telescope of
   [] -> ([],) <$> checkBody
   binder : binders -> do
@@ -197,10 +197,10 @@ checkTelescope telescope checkBody = case telescope of
 
 inferExprType ::
   (TCM builtin m) =>
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   Relevance ->
-  Expr builtin ->
-  m (Expr builtin, Type builtin)
+  UncheckedExpr builtin ->
+  m (CheckingExpr builtin, CheckingType builtin)
 inferExprType boundCtx relevance expr = do
   runMonadBidirectional boundCtx relevance $ inferExpr expr
 
@@ -209,22 +209,22 @@ inferExprType boundCtx relevance expr = do
 inferExpr ::
   forall builtin m.
   (MonadBidirectional builtin m) =>
-  Expr builtin ->
-  m (Expr builtin, Type builtin)
+  UncheckedExpr builtin ->
+  m (CheckingExpr builtin, CheckingType builtin)
 inferExpr e = do
   showInferEntry e
   res <- case e of
     -- TODO fix once we have a universe solver up and running.
-    Universe p (UniverseLevel l) -> return (e, TypeUniverse p l)
-    Meta _ m -> do
+    Universe p (UniverseLevel l) -> return (Universe p (UniverseLevel l), TypeUniverse p l)
+    Meta p m -> do
       metaType <- getMetaType m
-      return (e, metaType)
+      return (Meta p m, metaType)
     Hole p _name -> do
       -- Replace the hole with meta-variable.
       -- NOTE, different uses of the same hole name will be interpreted
       -- as different meta-variables.
       relevance <- ask
-      boundCtx <- getBoundCtx (Proxy @(Type builtin))
+      boundCtx <- getBoundCtx (Proxy @(CheckingType builtin))
       metaType <- freshMetaExpr p (TypeUniverse p 0) relevance boundCtx
       metaExpr <- freshMetaExpr p metaType relevance boundCtx
       return (metaExpr, metaType)
@@ -236,7 +236,7 @@ inferExpr e = do
       (checkedFun, checkedFunType) <- inferExpr fun
       inferApp checkedFun checkedFunType (NonEmpty.toList args)
     BoundVar p i -> do
-      ctx <- getBoundCtx (Proxy @(Type builtin))
+      ctx <- getBoundCtx (Proxy @(CheckingType builtin))
       let binder = lookupIxInBoundCtx i ctx
       currentRelevance <- getCurrentRelevance (Proxy @builtin)
       when (currentRelevance == Relevant && relevanceOf binder == Irrelevant) $ do
@@ -291,8 +291,8 @@ checkRecordTypeAndCalculateRecordFieldTypes ::
   forall builtin m.
   (MonadBidirectional builtin m) =>
   Provenance ->
-  Type builtin ->
-  m (Type builtin, RecordFields builtin)
+  UncheckedType builtin ->
+  m (CheckingType builtin, CheckingRecordFields builtin)
 checkRecordTypeAndCalculateRecordFieldTypes p uncheckedRecordType = do
   checkedRecordType <- checkExpr (Universe p 0) uncheckedRecordType
 
@@ -313,18 +313,18 @@ checkRecordTypeAndCalculateRecordFieldTypes p uncheckedRecordType = do
 checkRecordDefinition ::
   forall builtin m.
   (MonadTypeChecker builtin m, HasTypeSystem builtin) =>
-  Telescope builtin ->
-  RecordFields builtin ->
-  m (Telescope builtin, RecordFields builtin)
+  UncheckedTelescope builtin ->
+  UncheckedRecordFields builtin ->
+  m (CheckingTelescope builtin, CheckingRecordFields builtin)
 checkRecordDefinition t f =
   runMonadBidirectional @m @builtin emptyBoundCtx Relevant $ checkRecordFieldsDef f t
 
 checkRecordFieldsDef ::
   forall builtin m.
   (MonadBidirectional builtin m) =>
-  RecordFields builtin ->
-  Telescope builtin ->
-  m (Telescope builtin, RecordFields builtin)
+  UncheckedRecordFields builtin ->
+  UncheckedTelescope builtin ->
+  m (CheckingTelescope builtin, CheckingRecordFields builtin)
 checkRecordFieldsDef fields = \case
   [] -> do
     checkedFields <- traverseRecordFields (checkExpr (Universe mempty 0)) fields
@@ -341,13 +341,13 @@ checkRecordFieldsDef fields = \case
 inferApp ::
   forall builtin m.
   (MonadBidirectional builtin m) =>
-  Expr builtin ->
-  Type builtin ->
-  [Arg builtin] ->
-  m (Expr builtin, Type builtin)
+  CheckingExpr builtin ->
+  CheckingType builtin ->
+  [UncheckedArg builtin] ->
+  m (CheckingExpr builtin, CheckingType builtin)
 inferApp fun funType args = do
   relevance <- getCurrentRelevance (Proxy @builtin)
-  ctx <- getBoundCtx (Proxy @(Type builtin))
+  ctx <- getBoundCtx (Proxy @(CheckingType builtin))
   let insertionProblem =
         ArgInsertionProblem
           { originalFun = fun,
@@ -371,12 +371,12 @@ checkExprTypesEqual ::
   forall builtin m.
   (MonadBidirectional builtin m) =>
   Provenance ->
-  Expr builtin ->
-  Type builtin ->
-  Type builtin ->
+  UncheckedExpr builtin ->
+  CheckingType builtin ->
+  CheckingType builtin ->
   m ()
 checkExprTypesEqual p expr expectedType actualType = do
-  ctx <- getBoundCtx (Proxy @(Type builtin))
+  ctx <- getBoundCtx (Proxy @(CheckingType builtin))
   let origin =
         CheckingExprType $
           CheckingExpr
@@ -390,11 +390,11 @@ checkExprTypesEqual p expr expectedType actualType = do
 checkPiBinderMatchesLamBinder ::
   forall builtin m.
   (MonadBidirectional builtin m) =>
-  Binder builtin ->
-  Binder builtin ->
+  CheckingBinder builtin ->
+  CheckingBinder builtin ->
   m ()
 checkPiBinderMatchesLamBinder piBinder lamBinder = do
-  ctx <- getBoundCtx (Proxy @(Type builtin))
+  ctx <- getBoundCtx (Proxy @(CheckingType builtin))
   let expectedType = typeOf piBinder
   let actualType = typeOf lamBinder
   let origin =
@@ -409,9 +409,9 @@ checkPiBinderMatchesLamBinder piBinder lamBinder = do
 
 checkRecordField ::
   (MonadBidirectional builtin m) =>
-  GenericRecordFields (Type builtin) ->
-  RecordField builtin ->
-  m (RecordField builtin)
+  GenericRecordFields (CheckingType builtin) ->
+  UncheckedRecordField builtin ->
+  m (CheckingRecordField builtin)
 checkRecordField declaredFields (field, value) = do
   let fieldType = lookupRecordField declaredFields field
   checkedValue <- checkExpr fieldType value
@@ -423,25 +423,25 @@ getCurrentRelevance _ = ask
 --------------------------------------------------------------------------------
 -- Debug functions
 
-showCheckEntry :: forall builtin m. (MonadBidirectional builtin m) => Type builtin -> Expr builtin -> m ()
+showCheckEntry :: forall builtin m. (MonadBidirectional builtin m) => CheckingType builtin -> UncheckedExpr builtin -> m ()
 showCheckEntry t e = do
   ctx <- getNameContext
   logDebug MaxDetail $ "check-entry" <+> prettyExternal (WithContext e ctx) <+> ":" <+> prettyExternal (WithContext t ctx) -- <+> "::::" <+> pretty (length ctx)
   incrCallDepth
 
-showCheckExit :: forall builtin m. (MonadBidirectional builtin m) => Expr builtin -> m ()
+showCheckExit :: forall builtin m. (MonadBidirectional builtin m) => CheckingExpr builtin -> m ()
 showCheckExit e = do
   decrCallDepth
   ctx <- getNameContext
   logDebug MaxDetail $ "check-exit " <+> prettyExternal (WithContext e ctx)
 
-showInferEntry :: forall builtin m. (MonadBidirectional builtin m) => Expr builtin -> m ()
+showInferEntry :: forall builtin m. (MonadBidirectional builtin m) => UncheckedExpr builtin -> m ()
 showInferEntry e = do
   ctx <- getNameContext
   logDebug MaxDetail $ "infer-entry" <+> prettyExternal (WithContext e ctx)
   incrCallDepth
 
-showInferExit :: forall builtin m. (MonadBidirectional builtin m) => (Expr builtin, Type builtin) -> m ()
+showInferExit :: forall builtin m. (MonadBidirectional builtin m) => (CheckingExpr builtin, CheckingType builtin) -> m ()
 showInferExit (e, t) = do
   decrCallDepth
   ctx <- getNameContext

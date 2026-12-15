@@ -11,7 +11,7 @@ import Control.Monad.Writer
 import Control.Monad.Writer.Strict qualified as Strict
 import Data.Set qualified as Set
 import GHC.Stack (HasCallStack)
-import Vehicle.Data.AST.Expr.Scoped (Expr, boundVariablesIn)
+import Vehicle.Data.AST.Expr.Scoped (GenericExpr, boundVariablesIn)
 import Vehicle.Data.Variable.Bound.Context.Core
 import Vehicle.Data.Variable.Bound.Context.Name.Core
 import Vehicle.Data.Variable.Bound.Index (Ix)
@@ -50,7 +50,7 @@ getBinderDepth = boundCtxLv <$> getNameContext
 
 -- | Whether the expression refers to none of the variables in the current
 -- context, e.g. so that it can be normalised in the empty environment.
-isClosed :: (MonadReadableNameContext m) => Expr builtin -> m Bool
+isClosed :: (MonadReadableNameContext m) => GenericExpr hole meta builtin -> m Bool
 isClosed e = do
   depth <- getBinderDepth
   return $ Set.null (boundVariablesIn depth e)

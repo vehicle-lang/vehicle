@@ -4,7 +4,7 @@ import Data.Proxy (Proxy)
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Type.Core (InstanceHead)
 import Vehicle.Compile.Type.Monad.Class (MonadTypeChecker)
-import Vehicle.Data.AST.Expr.Scoped (Type)
+import Vehicle.Data.AST.Expr.Scoped (CheckingType)
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.DSL
@@ -15,7 +15,7 @@ import Prelude hiding (iterate)
 
 class (NormalisableBuiltin builtin, Ord builtin) => TypableBuiltin builtin where
   -- | Construct a type for the builtin
-  typeBuiltin :: (MonadTypeChecker builtin m) => Provenance -> builtin -> m (Type builtin)
+  typeBuiltin :: (MonadTypeChecker builtin m) => Provenance -> builtin -> m (CheckingType builtin)
 
   -- | Can meta variables depend on other values in the scope?
   -- Efficiency hack for polarity/linearity subsystems.

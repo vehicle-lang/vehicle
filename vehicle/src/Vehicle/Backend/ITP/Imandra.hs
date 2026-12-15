@@ -535,8 +535,6 @@ compileExpr :: (MonadImandraCompile m) => Bool -> [ModuleDef] -> Expr Decidabili
 compileExpr isOutType moduleDefs expr = do
   logEntry expr
   result <- case expr of
-    Hole {} -> resolutionError currentPhase "Hole"
-    Meta {} -> resolutionError currentPhase "Meta"
     Universe p _ -> throwError [UnimplementedFeature p "Compiling types as values to Imandra"]
     FreeVar _ n -> return $ annotateConstant [] (pretty (toSnakeCase (nameOf n)))
     BoundVar p ix -> do

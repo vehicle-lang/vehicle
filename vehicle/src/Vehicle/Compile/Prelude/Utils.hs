@@ -10,14 +10,14 @@ import Vehicle.Prelude
 --------------------------------------------------------------------------------
 -- Utility functions
 
-isTypeUniverse :: Expr builtin -> Bool
+isTypeUniverse :: GenericExpr hole meta builtin -> Bool
 isTypeUniverse TypeUniverse {} = True
 isTypeUniverse _ = False
 
 --------------------------------------------------------------------------------
 -- Enumeration functions
 
-freeNamesIn :: Expr builtin -> [Identifier]
+freeNamesIn :: GenericExpr hole meta builtin -> [Identifier]
 freeNamesIn = \case
   FreeVar _ ident -> [ident]
   BoundVar {} -> []
@@ -35,11 +35,11 @@ freeNamesIn = \case
 --------------------------------------------------------------------------------
 -- Destruction functions
 
-toHead :: Expr builtin -> (Expr builtin, [Arg builtin])
+toHead :: GenericExpr hole meta builtin -> (GenericExpr hole meta builtin, [GenericArg (GenericExpr hole meta builtin)])
 toHead (App fun args) = (fun, NonEmpty.toList args)
 toHead e = (e, [])
 
-exprHead :: Expr builtin -> Expr builtin
+exprHead :: GenericExpr hole meta builtin -> GenericExpr hole meta builtin
 exprHead = fst . toHead
 
 onlyExplicit :: NonEmpty (GenericArg expr) -> [expr]
@@ -48,7 +48,7 @@ onlyExplicit args = argExpr <$> filter isExplicit (NonEmpty.toList args)
 --------------------------------------------------------------------------------
 -- Views
 
-getMetaID :: Expr builtin -> Maybe MetaID
+getMetaID :: GenericExpr hole meta builtin -> Maybe meta
 getMetaID e = case exprHead e of
   Meta _ m -> Just m
   _ -> Nothing
@@ -73,7 +73,7 @@ getExplicitArg arg
   | isExplicit arg = Just (argExpr arg)
   | otherwise = Nothing
 
-getImplicitArg :: Arg builtin -> Maybe (Expr builtin)
+getImplicitArg :: GenericArg (GenericExpr hole meta builtin) -> Maybe (GenericExpr hole meta builtin)
 getImplicitArg arg
   | isImplicit arg = Just (argExpr arg)
   | otherwise = Nothing

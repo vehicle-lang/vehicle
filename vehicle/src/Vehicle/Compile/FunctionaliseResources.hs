@@ -14,6 +14,7 @@ import Data.Map.Ordered qualified as OMap (assocs, empty, filter, member, (>|))
 import Data.Maybe (catMaybes)
 import Data.Set (Set)
 import Data.Set qualified as Set (fromList, member, singleton)
+import Data.Void (Void)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly)
 import Vehicle.Data.Builtin.Interface.Print
@@ -154,7 +155,7 @@ replaceResourceUses (mkBinder, binders, binderNames) initialExpr = do
   processedAppsExpr <- runReaderT (traverseFreeVarsM underBinder updateFn initialExpr) readerState
   return $ foldr mkBinder processedAppsExpr binders
   where
-    updateFn :: FreeVarUpdate (ReaderT (Lv, (FuncState builtin, Map Name Lv)) m) builtin
+    updateFn :: FreeVarUpdate (ReaderT (Lv, (FuncState builtin, Map Name Lv)) m) Void Void builtin
     updateFn recGo p ident args = do
       args' <- traverse (traverse recGo) args
       (currentOldLv, (FuncState {..}, resourceLevels)) <- ask

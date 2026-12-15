@@ -5,6 +5,7 @@ module Vehicle.Data.DSL
   ( DSL (..),
     DSLExpr (..),
     fromDSL,
+    fromDSLAt,
     toDSL,
     type0,
     (~>),
@@ -32,7 +33,6 @@ module Vehicle.Data.DSL
     implTypeTripleLam,
     implTypeDoubleLam,
     builtin,
-    tHole,
     boundVar,
     freeVar,
   )
@@ -53,20 +53,29 @@ import Prelude hiding (pi)
 class DSL expr where
   infixl 4 `app`
 
-  hole :: expr
   app :: expr -> NonEmpty (Visibility, Relevance, expr) -> expr
   pi :: Maybe Name -> Visibility -> Relevance -> expr -> (expr -> expr) -> expr
   lam :: Name -> Visibility -> Relevance -> expr -> (expr -> expr) -> expr
   recordProj :: expr -> expr -> FieldName -> expr
   record :: expr -> [(FieldName, expr)] -> expr
 
+-- | Expressions built using the DSL.
 newtype DSLExpr builtin = DSL
   { unDSL :: Provenance -> Lv -> Expr builtin
   }
 
-fromDSL :: Provenance -> DSLExpr builtin -> Expr builtin
-fromDSL p e = unDSL e p 0
+-- | Builds the expression. As the DSL cannot construct holes or
+-- meta-variables, the result can be used wherever an expression with any type
+-- of holes and meta-variables is expected.
+fromDSL :: Provenance -> DSLExpr builtin -> GenericExpr hole meta builtin
+fromDSL p = fromDSLAt p 0
 
+-- | Builds the expression beneath the provided number of binders, whose
+-- variables the expression can refer to using `boundVar`.
+fromDSLAt :: Provenance -> Lv -> DSLExpr builtin -> GenericExpr hole meta builtin
+fromDSLAt p lv e = weaken $ unDSL e p lv
+
+-- | Embeds a closed expression.
 toDSL :: Expr builtin -> DSLExpr builtin
 toDSL e = DSL $ \_p l ->
   if l > 0
@@ -86,9 +95,6 @@ approxPiForm name = \case
   Instance {} -> BinderDisplayForm OnlyType False
 
 instance DSL (DSLExpr builtin) where
-  hole = DSL $ \p _i ->
-    Hole p "_"
-
   pi name v r binderType bodyFn = DSL $ \p i ->
     let varType = unDSL binderType p i
         var = boundVar i
@@ -246,6 +252,3 @@ forAllTypeTriples f =
 
 builtin :: builtin -> DSLExpr builtin
 builtin b = DSL $ \p _ -> Builtin p b
-
-tHole :: Name -> DSLExpr builtin
-tHole name = DSL $ \p _ -> Hole p name

@@ -8,6 +8,7 @@ import Control.Monad.Trans (lift)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Proxy (Proxy (..))
 import Data.Set qualified as Set
+import Data.Void (Void)
 import Vehicle.Compile.Normalise.Core qualified as Forced
 import Vehicle.Compile.Normalise.Force (findInstanceArg)
 import Vehicle.Compile.Prelude
@@ -44,7 +45,7 @@ eraseInstancesAndCasts (Main decls) =
         ds' <- addDeclToContext decl3 $ resolveDecls ds
         return (decl3 : ds')
 
-    removeBuiltinInstances :: BuiltinUpdate m builtin builtin
+    removeBuiltinInstances :: BuiltinUpdate m Void Void builtin builtin
     removeBuiltinInstances p b args
       | Forced.isTypeClassOp b = do
           (inst, remainingArgs) <- findInstanceArg b args
@@ -59,7 +60,7 @@ eraseInstancesAndCasts (Main decls) =
           Just f -> f args
           Nothing -> return $ normAppList (Builtin p b) args
 
-    removeCasts :: BuiltinUpdate m builtin builtin
+    removeCasts :: BuiltinUpdate m Void Void builtin builtin
     removeCasts p b args = case Forced.isCast p b of
       Just f -> f args
       Nothing -> return $ normAppList (Builtin p b) args
@@ -76,7 +77,7 @@ eraseStdlibInstanceOps ::
 eraseStdlibInstanceOps expr =
   traverseFreeVarsM (\_b r -> r) removeExternalInstances expr >>= removeInstanceProjections
   where
-    removeExternalInstances :: FreeVarUpdate m builtin
+    removeExternalInstances :: FreeVarUpdate m Void Void builtin
     removeExternalInstances recGo p ident args
       | Set.member ident stdlibInstanceOps = do
           args' <- traverseArgs recGo args
@@ -134,8 +135,6 @@ removeInstanceProjections = go
       BoundVar {} -> return expr
       FreeVar {} -> return expr
       Universe {} -> return expr
-      Meta {} -> return expr
-      Hole {} -> return expr
       Builtin {} -> return expr
 
     reduceProjection p t r field args = do

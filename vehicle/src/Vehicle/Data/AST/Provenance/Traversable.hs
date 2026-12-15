@@ -13,6 +13,7 @@ import Data.Map qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
+import Data.Void (Void, absurd)
 import GHC.Generics (Generic (..), K1 (..), M1 (..), U1 (..), V1, (:*:) (..), (:+:) (..))
 import Vehicle.Data.AST.Name (Identifier, ModulePath)
 import Vehicle.Data.AST.Provenance
@@ -54,6 +55,9 @@ instance ProvenanceTraversable ModulePath where
 
 instance ProvenanceTraversable Identifier where
   traverseProvenances _ = pure
+
+instance ProvenanceTraversable Void where
+  traverseProvenances _ = absurd
 
 -- Containers
 

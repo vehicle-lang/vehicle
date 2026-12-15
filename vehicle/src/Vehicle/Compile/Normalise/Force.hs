@@ -39,7 +39,7 @@ import Vehicle.Data.Variable.Free.Context.Class (MonadFreeContext (..))
 -- Evaluation interface
 -----------------------------------------------------------------------------
 
-class (MetaLike meta) => TypedEvalScheme meta builtin m where
+class (Pretty meta) => TypedEvalScheme meta builtin m where
   forceForced ::
     GenericForcedValue meta builtin ->
     m (GenericForcedValue meta builtin)
@@ -135,17 +135,16 @@ eval ::
   forall meta builtin m.
   (MonadNorm builtin m, TypedEvalScheme meta builtin m) =>
   GenericBoundEnv meta builtin ->
-  Expr builtin ->
+  UnevaluatedExpr meta builtin ->
   m (GenericForcedValue meta builtin)
 eval env expr = do
   showEntry env expr
   result <- case expr of
-    Hole {} -> resolutionError currentPass "Hole"
     -- Always handlable
     BoundVar _ v -> forceBoundVar env v
     FreeVar _ v -> forceFreeVar v []
     Builtin _ b -> return $ VBuiltin b []
-    Meta _ m -> forceMeta (fromMetaID m) []
+    Meta _ m -> forceMeta m []
     Let _ bound binder body ->
       forceLet env bound binder body
     RecordProj _ typ record field ->
@@ -172,13 +171,13 @@ deepEval ::
   forall meta builtin m.
   (MonadNorm builtin m, TypedEvalScheme meta builtin m) =>
   GenericThunk meta builtin ->
-  m (Expr builtin)
+  m (UnevaluatedExpr meta builtin)
 deepEval thunk = do
   lv <- boundCtxLv <$> getNameContext
   value <- forceThunk thunk
   case value of
     VUniverse u -> return $ Universe mempty u
-    VMeta m spine -> deepForceApp (Meta mempty (toMetaID m)) spine
+    VMeta m spine -> deepForceApp (Meta mempty m) spine
     VFreeVar v spine -> deepForceApp (FreeVar mempty v) spine
     VBoundVar v spine -> deepForceApp (BoundVar mempty (dbLevelToIndex lv v)) spine
     VBuiltin b spine -> deepForceApp (Builtin mempty b) spine
@@ -241,9 +240,9 @@ forceApplication fun args@(a : as) = do
 forceLet ::
   (TypedEvalScheme meta builtin m, MonadNorm builtin m) =>
   GenericBoundEnv meta builtin ->
-  Expr builtin ->
-  Binder builtin ->
-  Expr builtin ->
+  UnevaluatedExpr meta builtin ->
+  GenericBinder (UnevaluatedExpr meta builtin) ->
+  UnevaluatedExpr meta builtin ->
   m (GenericForcedValue meta builtin)
 forceLet env bound binder body = do
   let boundNormExpr = Unforced env bound
@@ -283,7 +282,7 @@ forceFreeVar ident args = do
   case decl of
     DefFunction _ _ _ _ value -> do
       logDebug MaxDetail $ "substitute" <+> quotePretty (nameOf ident) <+> "for" <+> squotes (prettyFriendlyEmptyCtx value)
-      forceApplication (Unforced emptyBoundEnv value) args
+      forceApplication (Unforced emptyBoundEnv (weakenMetas value)) args
     _ -> return $ VFreeVar ident args
 
 forceBuiltin ::
@@ -332,7 +331,7 @@ forceInEmptyEnv = eval emptyBoundEnv
 currentPass :: Doc ()
 currentPass = "normalisation by evaluation"
 
-showEntry :: (MonadNorm builtin m) => GenericBoundEnv meta builtin -> Expr builtin -> m ()
+showEntry :: (MonadNorm builtin m) => GenericBoundEnv meta builtin -> UnevaluatedExpr meta builtin -> m ()
 showEntry _ _ = return ()
 
 showExit :: (MonadLogger m) => GenericForcedValue meta builtin -> m ()
@@ -367,7 +366,7 @@ showAppExit = id
 -}
 
 visibilityError ::
-  (HasCallStack, MonadNorm builtin m, MetaLike meta) =>
+  (HasCallStack, MonadNorm builtin m, Pretty meta) =>
   GenericThunk meta builtin ->
   GenericArg (GenericThunk meta builtin) ->
   m b

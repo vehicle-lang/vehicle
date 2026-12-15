@@ -87,6 +87,8 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
 
 * Type errors inside a quantifier now point to the quantifier itself, rather than to an unknown location or to an incorrect range.
 
+* Fixed a bug where an undefined variable in the type of an `@property` declaration, e.g. `@property robust : Vector Bool n`, produced an error saying the type was unsupported rather than that the variable was not in scope.
+
 ### Loss backend
 
 * Gradient-based counter-example and witness search via `search` is now available for TensorFlow in `vehicle_lang.loss.tensorflow`, as well as the existing PyTorch implementation in `vehicle_lang.loss.pytorch`.

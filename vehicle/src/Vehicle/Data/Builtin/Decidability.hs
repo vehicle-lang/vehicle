@@ -8,7 +8,7 @@ import Data.Hashable (Hashable)
 import GHC.Generics (Generic)
 import Vehicle.Compile.Normalise.Builtin
 import Vehicle.Compile.Normalise.Core
-import Vehicle.Compile.Prelude (Expr (..), normAppList)
+import Vehicle.Compile.Prelude (Expr, GenericExpr (..), normAppList)
 import Vehicle.Data.Builtin.Core.BasicOperations
 import Vehicle.Data.Builtin.Core.Derived (DerivedFunction (..))
 import Vehicle.Data.Builtin.Interface

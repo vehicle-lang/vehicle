@@ -57,7 +57,7 @@ isLossConstructor = \case
   LossBuiltinTypeClassOp {} -> False
   LossBuiltinCast {} -> False
 
-typeLossBuiltin :: (MonadTypeChecker (LossBuiltin mode) m) => Provenance -> LossBuiltin mode -> m (Expr (LossBuiltin mode))
+typeLossBuiltin :: (MonadTypeChecker (LossBuiltin mode) m) => Provenance -> LossBuiltin mode -> m (CheckingType (LossBuiltin mode))
 typeLossBuiltin p = \case
   b -> return $ fromDSL p $ case b of
     StandardBuiltinType t -> typeStandardBuiltinType t
@@ -383,6 +383,7 @@ instance (TypableBuiltin (LossBuiltin mode)) => HasTypeSystem (LossBuiltin mode)
   restrictRecordAnnotatedAsTensor = restrictDecidabilityRecordAnnotatedAsTensor
   subtyping = Nothing
   additionalChecksAfterTyping = return
+  auxiliaryDeclarations _ _ = []
   auxiliaryConstraints = Nothing
 
   -- Every `Real` in a record field becomes `Real ?g` (and every `Bool` a hole),
@@ -393,9 +394,11 @@ instance (TypableBuiltin (LossBuiltin mode)) => HasTypeSystem (LossBuiltin mode)
 convertToLossBuiltins ::
   forall m mode.
   (MonadTypeChecker (LossBuiltin mode) m) =>
-  Decl Builtin ->
-  m (Decl (LossBuiltin mode))
-convertToLossBuiltins decl = do
+  ScopedDecl Builtin ->
+  m (UncheckedDecl (LossBuiltin mode))
+convertToLossBuiltins uncheckedDecl = do
+  let decl = fmap weakenMetas uncheckedDecl
+
   -- General all occurrences of the type `Real` get replaced with `Real ?` with a hole
   -- for the gradient information to be inferred.
   let mkRealTypeArg = (`Hole` "_")
@@ -429,16 +432,16 @@ convertToLossBuiltins decl = do
     _ -> traverse (updateBuiltins mkRealTypeArg mkPropositionType) decl
   where
     updateBuiltins ::
-      (Provenance -> Expr (LossBuiltin mode)) ->
-      (Provenance -> Expr (LossBuiltin mode)) ->
-      Expr Builtin ->
-      m (Expr (LossBuiltin mode))
+      (Provenance -> UncheckedExpr (LossBuiltin mode)) ->
+      (Provenance -> UncheckedExpr (LossBuiltin mode)) ->
+      UncheckedExpr Builtin ->
+      m (UncheckedExpr (LossBuiltin mode))
     updateBuiltins mkRealTypeArg mkBoolTypeExpr = traverseBuiltinsM (updateBuiltin mkRealTypeArg mkBoolTypeExpr)
 
     updateBuiltin ::
-      (Provenance -> Expr (LossBuiltin mode)) ->
-      (Provenance -> Expr (LossBuiltin mode)) ->
-      BuiltinUpdate m Builtin (LossBuiltin mode)
+      (Provenance -> UncheckedExpr (LossBuiltin mode)) ->
+      (Provenance -> UncheckedExpr (LossBuiltin mode)) ->
+      BuiltinUpdate m Name MetaID Builtin (LossBuiltin mode)
     updateBuiltin mkRatTypeArg mkBoolTypeExpr p b args =
       case b of
         BuiltinFunction f -> do
@@ -543,8 +546,8 @@ restrictDecidabilityDeclType ::
   (MonadTypeChecker (LossBuiltin mode) m, TypableBuiltin (LossBuiltin mode)) =>
   RestrictedDecl ->
   DeclProvenance ->
-  Type (LossBuiltin mode) ->
-  m (Type (LossBuiltin mode))
+  CheckingType (LossBuiltin mode) ->
+  m (CheckingType (LossBuiltin mode))
 restrictDecidabilityDeclType declSort (ident, p) declType = do
   maybeTypeClass <- case declSort of
     RestrictedNetwork -> return (Just ValidNetworkType)
@@ -567,7 +570,7 @@ restrictDecidabilityRecordAnnotatedAsTensor ::
   forall m mode.
   (MonadTypeChecker (LossBuiltin mode) m) =>
   DeclProvenance ->
-  [GenericRecordField (Type (LossBuiltin mode))] ->
+  [GenericRecordField (CheckingType (LossBuiltin mode))] ->
   m ()
 restrictDecidabilityRecordAnnotatedAsTensor (_ident, _p) _fields =
   return ()

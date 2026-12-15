@@ -12,6 +12,7 @@ where
 
 import Data.Bifunctor (Bifunctor (..))
 import Data.Map (fromListWith)
+import Data.Void (Void)
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
@@ -44,8 +45,8 @@ createInstanceUnification (ctx, origin) e1 e2 = do
 
 extractHeadFromInstanceCandidate ::
   (PrintableBuiltin builtin) =>
-  InstanceCandidate builtin ->
-  (InstanceHead builtin, InstanceCandidate builtin)
+  InstanceCandidate Void builtin ->
+  (InstanceHead builtin, InstanceCandidate Void builtin)
 extractHeadFromInstanceCandidate candidate@InstanceCandidate {..} = do
   case findInstanceGoalHead candidateExpr of
     Right b -> (b, candidate)
@@ -61,7 +62,7 @@ extractHeadFromInstanceCandidate candidate@InstanceCandidate {..} = do
 
 mkCandidate ::
   (DSLExpr builtin, DSLExpr builtin, Maybe InstancePriority) ->
-  InstanceCandidate builtin
+  InstanceCandidate Void builtin
 mkCandidate (expr, solution, priority) = do
   let p = mempty
   let expr' = fromDSL p expr
@@ -70,7 +71,7 @@ mkCandidate (expr, solution, priority) = do
 
 makeInstanceDatabase ::
   (Ord builtin, PrintableBuiltin builtin) =>
-  [InstanceCandidate builtin] ->
+  [InstanceCandidate Void builtin] ->
   InstanceDatabase builtin
 makeInstanceDatabase allInstances = do
   let tcAndCandidates = fmap (second (: []) . extractHeadFromInstanceCandidate) allInstances
@@ -81,7 +82,7 @@ instantiateInstanceConstraintSolution ::
   forall builtin m.
   (MonadTypeChecker builtin m, NormalisableBuiltin builtin) =>
   WithContext (InstanceConstraint builtin) ->
-  Expr builtin ->
+  CheckingExpr builtin ->
   m ()
 instantiateInstanceConstraintSolution (WithContext (Resolve origin meta _ _ _) ctx) solution = do
   maybeExistingSolution <- getMetaSolution @builtin meta
