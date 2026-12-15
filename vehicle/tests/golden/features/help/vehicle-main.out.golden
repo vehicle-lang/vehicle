@@ -28,8 +28,6 @@ Available options:
 Available commands:
   typecheck                Type-check a .vcl specification file.
   compile                  Compile a .vcl specification file.
-  validate                 Validate a verification result to check whether it
-                           still holds.
   export                   Export a.vcl specification file to an interactive
                            theorem prover.
   list                     List entities for a .vcl specification file.

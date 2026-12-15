@@ -26,8 +26,9 @@ which contains a list of checks with the following fields:
   `vehicle validate`. An object with the fields:
   - `folder`: The name of the cache folder, e.g. `Marabou.queries`.
   - `validate-output`: A golden file in the test folder with the output of
-    `vehicle validate` for the cache, without the `.golden`, e.g. the output
-    of a golden test that runs it.
+    `vehicle validate` for the cache, without the `.golden`. As `vehicle
+    validate` is implemented in Python, the outputs are checked by
+    `test_itp_outputs` in `vehicle-python/tests/interface/test_validate.py`.
   The cache folder is created with the output, the path of the cache in the
   file is replaced with the path of the created folder, and
   `scripts/mock-vehicle` is put on the PATH, so that its `vehicle` gives the

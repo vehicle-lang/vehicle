@@ -14,6 +14,7 @@ from typing import List, Optional, Sequence, Tuple
 import pytest
 from vehicle_lang import session
 from vehicle_lang.__main__ import find_command
+from vehicle_lang.validate import validate
 from vehicle_lang.verify._cli import main
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH
@@ -115,8 +116,7 @@ def test_witness_without_variables(
     exit_code, out, _ = _run(capsys, [*args, "--cache", str(cache)])
     assert exit_code == 0
     assert out.endswith("trivial: verified - vnnlibTestSolver found a witness\n")
-    output = session.execute_command(["validate", "--cache", str(cache)])
-    assert output is not None and "Status: verified" in output
+    assert validate(cache)
 
 
 def test_no_sat_print(
@@ -166,8 +166,7 @@ def test_cache(
     cache = tmp_path / "cache"
     exit_code, out, _ = _run(capsys, _args(test_solver, "--cache", str(cache)))
     assert exit_code == 0
-    output = session.execute_command(["validate", "--cache", str(cache)])
-    assert output is not None and "Status: verified" in output
+    assert validate(cache)
     # The compiled queries can be verified again.
     args = ["-s", str(cache), "-v", test_solver.executable]
     assert _run(capsys, args)[:2] == (0, out)

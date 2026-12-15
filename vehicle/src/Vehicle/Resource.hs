@@ -2,14 +2,13 @@
 
 module Vehicle.Resource where
 
-import Control.Exception (IOException, catch, try)
+import Control.Exception (IOException, try)
 import Control.Monad.IO.Class (MonadIO, liftIO)
 import Data.Aeson (FromJSON, ToJSON (..), genericToJSON)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as ByteString
 import Data.ByteString.Lazy qualified as LazyByteString
 import Data.Digest.Pure.SHA (sha256, showDigest)
-import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Text (Text)
@@ -117,37 +116,6 @@ data ResourcesIntegrityInfo = ResourcesIntegrityInfo
 instance ToJSON ResourcesIntegrityInfo where
   toJSON = genericToJSON jsonOptions
 
-data ResourceIntegrityError
-  = MissingResources (NonEmpty ResourceIntegrityInfo)
-  | AlteredResources (NonEmpty ResourceIntegrityInfo)
-  deriving stock (Show, Generic)
-  deriving anyclass (ToJSON)
-
-instance Pretty ResourceIntegrityError where
-  pretty = \case
-    MissingResources missingResources ->
-      "The following resources cannot not be found:"
-        <> line
-        <> line
-        <> indent 2 (vsep (fmap pretty missingResources))
-        <> line
-        <> line
-        <> "To fix this problem, either move the missing files back to the"
-          <+> locations
-          <+> "above or use Vehicle to re-compile the specification with the new"
-          <+> locations
-        <> "."
-      where
-        locations = "location" <> if length missingResources == 1 then "" else "s"
-    AlteredResources alteredResources ->
-      "The following resources have been altered since verification was last run:"
-        <> line
-        <> line
-        <> indent 2 (vsep (fmap pretty alteredResources))
-        <> line
-        <> line
-        <> "To fix this problem, use Vehicle to re-verify the specification."
-
 --------------------------------------------------------------------------------
 -- Hashing
 
@@ -203,51 +171,6 @@ generateResourcesIntegrityInfo specification networkSummaries datasetSummaries p
         datasetSummaries = datasetSummaries,
         parameterSummaries = parameters
       }
-
-data ResourceIntegrityStatus
-  = ResourceUnchanged
-  | ResourceAltered
-  | ResourceMissing
-
-checkResourceIntegrity :: (MonadIO m) => ResourceIntegrityInfo -> m ResourceIntegrityStatus
-checkResourceIntegrity ResourceIntegrityInfo {..} = do
-  maybeNewHash <-
-    liftIO $
-      catch @IOException
-        (Just . hashFileContents <$> ByteString.readFile filePath)
-        (const $ return Nothing)
-
-  return $ case maybeNewHash of
-    Nothing -> ResourceMissing
-    Just newFileHash
-      | fileHash /= newFileHash -> ResourceAltered
-      | otherwise -> ResourceUnchanged
-
-checkResourcesIntegrity ::
-  (MonadIO m) =>
-  [ResourceIntegrityInfo] ->
-  m ([ResourceIntegrityInfo], [ResourceIntegrityInfo])
-checkResourcesIntegrity = \case
-  [] -> return ([], [])
-  (r : rs) -> do
-    (missing, altered) <- checkResourcesIntegrity rs
-    resourceStatus <- liftIO (checkResourceIntegrity r)
-    return $ case resourceStatus of
-      ResourceUnchanged -> (missing, altered)
-      ResourceAltered -> (missing, r : altered)
-      ResourceMissing -> (r : missing, altered)
-
-checkIntegrityOfResources ::
-  (MonadIO m) =>
-  ResourcesIntegrityInfo ->
-  m (Maybe ResourceIntegrityError)
-checkIntegrityOfResources ResourcesIntegrityInfo {..} = do
-  let resourceSummaries = specificationSummary : networkSummaries <> datasetSummaries
-  (missingResources, alteredResources) <- checkResourcesIntegrity resourceSummaries
-  case (missingResources, alteredResources) of
-    (x : xs, _) -> return $ Just $ MissingResources (x :| xs)
-    (_, x : xs) -> return $ Just $ AlteredResources (x :| xs)
-    _ -> return Nothing
 
 reparseResources :: ResourcesIntegrityInfo -> Resources
 reparseResources ResourcesIntegrityInfo {..} = do

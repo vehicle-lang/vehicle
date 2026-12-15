@@ -418,7 +418,7 @@ Each check has a `prover` field (`agda`, `rocq` or `isabelle`), and passes if th
 - `cache`: For files generated with a verification cache, whose proofs run `vehicle validate`. See below.
 - `enabled`: Whether the check is enabled.
 
-The Agda and Rocq libraries check the proofs in files generated with a verification cache by running `vehicle validate --cache=<folder>`, which passes if its output contains `Status: verified`. To test this without Vehicle, such checks run the theorem prover with a mock `vehicle`, `scripts/mock-vehicle/vehicle`, which prints a given output. Its outputs are the golden outputs of tests that run the real `vehicle validate`, so the two cannot drift apart. For example, `vehicle/tests/golden/specifications/andGate/itp-tests.json` contains:
+The Agda and Rocq libraries check the proofs in files generated with a verification cache by running `vehicle validate --cache=<folder>`, which passes if its output contains `Status: verified`. To test this without Vehicle, such checks run the theorem prover with a mock `vehicle`, `scripts/mock-vehicle/vehicle`, which prints a given output. Its outputs are golden files that a Python test, `test_itp_outputs` in `vehicle-python/tests/interface/test_validate.py`, checks are the output of the real `vehicle validate`, so the two cannot drift apart. For example, `vehicle/tests/golden/specifications/andGate/itp-tests.json` contains:
 
 ```json
 {
@@ -434,7 +434,7 @@ The Agda and Rocq libraries check the proofs in files generated with a verificat
 }
 ```
 
-Here `AgdaCache.agda.golden` and `ValidateUnverified.out.golden` are the golden files of the `AgdaCache` and `ValidateUnverified` tests in the `test.json` of the same folder. The check creates the cache folder containing the output, points the path of the cache in the copied file at it, and puts the mock first on the `PATH`. Agda only runs executables listed in `$AGDA_DIR/executables`, so for Agda the absolute path of the mock must be listed there.
+Here `AgdaCache.agda.golden` is the golden file of the `AgdaCache` test in the `test.json` of the same folder, and `ValidateUnverified.out.golden` is the output of `vehicle validate` for the prepared cache in `Unverified.queries`, as checked by `test_itp_outputs`. The check creates the cache folder containing the output, points the path of the cache in the copied file at it, and puts the mock first on the `PATH`. Agda only runs executables listed in `$AGDA_DIR/executables`, so for Agda the absolute path of the mock must be listed there.
 
 To run the checks for a theorem prover, run the following command from the root of the repository:
 

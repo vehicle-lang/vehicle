@@ -290,10 +290,20 @@ verification cache as follows:
     --cache my/project/robustness-cache
 
 Vehicle will read the verification cache, and use its contents to find and rehash
-the networks and datasets that were used during the original verification
-of the specification.
-If the new hashes match those stored in the verification cache then the check passes,
-otherwise the ``validate`` command will exit with an error.
+the specification, networks and datasets that were used during the original
+verification of the specification. It then prints the status of the cache:
+
+- ``Status: verified`` if the hashes match those stored in the cache and every
+  property in the specification was verified.
+- ``Status: unverified`` if the hashes match but some property was not verified,
+  or its queries have not been run.
+- ``Status: unknown`` if any of the files have been moved or altered.
+
+The same check can be run from Python, where ``vehicle_lang.validate`` returns
+whether every property was verified, and raises a ``ResourceIntegrityError``
+if any of the files have been moved or altered.
+
+.. autofunction:: vehicle_lang.validate
 
 .. note::
 

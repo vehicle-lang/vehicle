@@ -33,7 +33,6 @@ import Vehicle.Prelude
 import Vehicle.Prelude.IO as VIO (MonadStdIO (writeStderrLn), fatalError, programOutput)
 import Vehicle.Prelude.Logging
 import Vehicle.TypeCheck (typeCheck)
-import Vehicle.Validate (validate)
 
 --------------------------------------------------------------------------------
 -- Main command
@@ -71,7 +70,6 @@ runVehicle Options {..} = do
           Just mode -> case mode of
             TypeCheck options -> typeCheck logSettings outputAsJson options
             Compile options -> compile logSettings outputAsJson options
-            Validate options -> validate logSettings outputAsJson options
             Export options -> export logSettings outputAsJson options
             List options -> list logSettings outputAsJson options
             LSP options -> runLSP logSettings options

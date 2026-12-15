@@ -27,7 +27,6 @@ import Vehicle.Prelude
   )
 import Vehicle.Prelude.Logging (LoggingLevel (..))
 import Vehicle.TypeCheck (TypeCheckOptions (..))
-import Vehicle.Validate (ValidateOptions (..))
 
 commandLineParserTests :: TestTree
 commandLineParserTests =
@@ -36,7 +35,6 @@ commandLineParserTests =
     [ noModeTests,
       checkModeTests,
       globalOptionTests,
-      validateModeTests,
       listModeTests,
       exportModeTests
     ]
@@ -107,24 +105,6 @@ listModeTests =
                       networkLocations = mempty,
                       datasetLocations = mempty,
                       parameterValues = mempty
-                    }
-          }
-    ]
-
-validateModeTests :: TestTree
-validateModeTests =
-  testGroup
-    "validateMode"
-    [ parserTest
-        "basic"
-        "vehicle validate --cache local/outputFolder"
-        $ Options
-          { globalOptions = defaultGlobalOptions,
-            modeOptions =
-              Just $
-                Validate $
-                  ValidateOptions
-                    { verificationCache = "local/outputFolder"
                     }
           }
     ]

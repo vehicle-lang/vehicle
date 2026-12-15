@@ -16,6 +16,7 @@ import pytest
 from vehicle_lang import session
 from vehicle_lang._ast.common import DenseTensor
 from vehicle_lang.error import VehicleUserError
+from vehicle_lang.validate import validate
 from vehicle_lang.verify import (
     AlteredResourcesError,
     InvalidSpecificationError,
@@ -115,9 +116,8 @@ def test_verify(test_solver: TestSolver, tmp_path: Path) -> None:
     cache = tmp_path / "cache"
     events = verify(SPEC, test_solver.executable, networks=NETWORKS, cache=cache)
     assert events == EVENTS
-    # The cache can be validated by Vehicle.
-    output = session.execute_command(["validate", "--cache", str(cache)])
-    assert output is not None and "Status: verified" in output
+    # The cache can be validated.
+    assert validate(cache)
 
 
 def test_verify_iter(test_solver: TestSolver) -> None:

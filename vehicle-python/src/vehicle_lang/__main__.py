@@ -27,13 +27,19 @@ def find_command(args: Sequence[str]) -> Optional[int]:
 
 def main() -> None:
     args = sys.argv[1:]
-    # `vehicle verify` is implemented in Python, and every other command by
-    # the Haskell implementation.
+    # `vehicle verify` and `vehicle validate` are implemented in Python, and
+    # every other command by the Haskell implementation.
     command = find_command(args)
-    if command is not None and args[command] == "verify":
-        from vehicle_lang.verify._cli import main as verify_main
+    if command is not None:
+        rest = [*args[:command], *args[command + 1 :]]
+        if args[command] == "verify":
+            from vehicle_lang.verify._cli import main as verify_main
 
-        exit(verify_main([*args[:command], *args[command + 1 :]]))
+            exit(verify_main(rest))
+        if args[command] == "validate":
+            from vehicle_lang.validate._cli import main as validate_main
+
+            exit(validate_main(rest))
     exit(vehicle_lang.session.check_call(args))
 
 

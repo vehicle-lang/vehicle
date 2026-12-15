@@ -37,7 +37,6 @@ import Vehicle.Prelude
   )
 import Vehicle.Prelude.Logging
 import Vehicle.TypeCheck (TypeCheckOptions (..))
-import Vehicle.Validate (ValidateOptions (..))
 import Vehicle.Verify.QueryFormat
 
 --------------------------------------------------------------------------------
@@ -74,7 +73,6 @@ defaultGlobalOptions =
 data ModeOptions
   = TypeCheck TypeCheckOptions
   | Compile CompileOptions
-  | Validate ValidateOptions
   | Export ExportOptions
   | List ListOptions
   | LSP LSPOptions
@@ -158,7 +156,6 @@ modeOptionsParser =
     hsubparser $
       command "typecheck" typeCheckParserInfo
         <> command "compile" compileParserInfo
-        <> command "validate" validateParserInfo
         <> command "export" exportParserInfo
         <> command "list" listParserInfo
         <> command "lsp" lspParserInfo
@@ -321,22 +318,6 @@ compileITPParser =
     <*> modulePrefixOption
     <*> compileCacheParser
     <*> compileConstReals
-
---------------------------------------------------------------------------------
--- Check mode
-
-validateDescription :: InfoMod ModeOptions
-validateDescription =
-  progDesc
-    "Validate a verification result to check whether it still holds."
-
-validateParser :: Parser ValidateOptions
-validateParser =
-  ValidateOptions
-    <$> validateCacheParser
-
-validateParserInfo :: ParserInfo ModeOptions
-validateParserInfo = info (Validate <$> validateParser) validateDescription
 
 --------------------------------------------------------------------------------
 -- Export mode
@@ -624,14 +605,6 @@ cacheOption helpField =
       <> metavar "DIRECTORY"
       <> action "directory"
       <> helpField
-
-validateCacheParser :: Parser FilePath
-validateCacheParser =
-  cacheOption $
-    help $
-      "The location of the verification cache to validate. "
-        <> " This is the folder generated via the "
-        <> " `vehicle verify` command."
 
 exportCacheParser :: Parser FilePath
 exportCacheParser =
