@@ -1,10 +1,11 @@
 module Vehicle.LSP.Common
   ( ModuleResult,
     safeLoadModule,
+    safeRunAction,
   )
 where
 
-import Control.Exception (try)
+import Control.Exception (Exception, evaluate, try)
 import Control.Monad.IO.Unlift (MonadUnliftIO (..))
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map (Map)
@@ -27,14 +28,19 @@ type ModuleResult =
       [CompileWarning]
     )
 
+safeRunAction :: (MonadUnliftIO m, Exception e) => m a -> m (Either e a)
+safeRunAction action =
+  withRunInIO $ \runInIO -> try $ do
+    result <- runInIO $ action
+    evaluate result
+
 safeLoadModule ::
   (MonadReadSpecification m, MonadUnliftIO m) =>
   FilePath ->
   m ModuleResult
 safeLoadModule filePath =
-  withRunInIO $ \runInIO ->
-    try $ runInIO $ do
-      runSilentLoggerT $
-        logCompileErrors $ do
-          (prog, importedModules, moduleGraph, _) <- loadUserSpecification filePath
-          return (prog, importedModules, moduleGraph)
+  safeRunAction $
+    runSilentLoggerT $
+      logCompileErrors $ do
+        (prog, importedModules, moduleGraph, _) <- loadUserSpecification filePath
+        return (prog, importedModules, moduleGraph)
