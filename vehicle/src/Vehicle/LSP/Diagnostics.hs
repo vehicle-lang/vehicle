@@ -27,7 +27,7 @@ import Vehicle.Compile.Error
 import Vehicle.Compile.Print.Error
 import Vehicle.Data.AST.Provenance
 import Vehicle.LSP.Common
-import Vehicle.Prelude (DeveloperError (..), userModulePath)
+import Vehicle.Prelude (userModulePath)
 import Vehicle.Prelude.Prettyprinter
 import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
 
@@ -46,7 +46,7 @@ generateDiagnostics uri = do
       -- TODO: Also return warnings as diagnostics
       -- (Can't do that currently because they do not carry provenance)
       case moduleResult of
-        Left (DeveloperError err) -> mkDiagnostics [] err
+        Left err -> mkDiagnostics [] (T.pack $ displayException err)
         Right (result, _warnings) -> case result of
           Left errs -> concat <$> mapM (errorDiagnostics filePath . formatError) (NonEmpty.toList errs)
           Right _ -> return []

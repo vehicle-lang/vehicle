@@ -5,7 +5,7 @@ module Vehicle.LSP.Common
   )
 where
 
-import Control.Exception (Exception, evaluate, try)
+import Control.Exception (Exception, SomeException, evaluate, try)
 import Control.Monad.IO.Unlift (MonadUnliftIO (..))
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map (Map)
@@ -21,7 +21,7 @@ import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
 
 type ModuleResult =
   Either
-    DeveloperError
+    SomeException
     ( Either
         (NonEmpty FrontendError)
         (Prog Builtin, Map ModulePath [Decl Builtin], AdjacencyGraph ModulePath),
