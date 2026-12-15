@@ -3,9 +3,10 @@ module Vehicle.Data.Builtin.Loss.Instances
   )
 where
 
+import Data.Void (Void)
 import Vehicle.Compile.Prelude (HasName (..), Identifier, Relevance (Irrelevant))
 import Vehicle.Compile.Type.Constraint.Core
-import Vehicle.Compile.Type.Core (InstanceCandidate (..), InstanceDatabase (..))
+import Vehicle.Compile.Type.Core (InstanceCandidate, InstanceDatabase (..))
 import Vehicle.Data.AST.Decl (InstancePriority)
 import Vehicle.Data.AST.Record (FieldName (..))
 import Vehicle.Data.Builtin.Core (BuiltinFunction (..))
@@ -29,7 +30,7 @@ type TempCandidate mode =
 
 -- | Manually declared here as we currently have no way of declaring them in the language
 -- itself.
-allInstances :: LossMode -> Identifier -> [InstanceCandidate (LossBuiltin mode)]
+allInstances :: LossMode -> Identifier -> [InstanceCandidate Void (LossBuiltin mode)]
 allInstances mode dl =
   mkCandidate
     <$>

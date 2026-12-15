@@ -189,12 +189,13 @@ typeOp2 t = t ~> t ~> t
 --------------------------------------------------------------------------------
 
 instance HasTypeSystem DecidabilityBuiltin where
-  convertFromStandardBuiltins decl = prependMissingFreeVarImplicitArgs =<< traverse (traverseBuiltinsM convertToDecidabilityBuiltins) decl
+  convertFromStandardBuiltins decl = prependMissingFreeVarImplicitArgs =<< traverse (traverseBuiltinsM convertToDecidabilityBuiltins . weakenMetas) decl
   restrictDeclType = restrictDecidabilityDeclType
   restrictRecordAnnotatedAsTensor = restrictDecidabilityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Just decidabilitySubtyping
   additionalChecksAfterTyping = return
+  auxiliaryDeclarations _ _ = []
   auxiliaryConstraints = Nothing
 
 -- | In the decidability type system a decidable Boolean can be used wherever a
@@ -213,9 +214,9 @@ decidabilitySubtyping =
 -- If the expected type is not yet known then the decision is blocked on it.
 decideDecidabilityCoercion ::
   (Monad m) =>
-  BoundCtx (Type DecidabilityBuiltin) ->
-  (Type DecidabilityBuiltin, MetaSet) ->
-  (Type DecidabilityBuiltin, MetaSet) ->
+  BoundCtx (CheckingType DecidabilityBuiltin) ->
+  (CheckingType DecidabilityBuiltin, MetaSet) ->
+  (CheckingType DecidabilityBuiltin, MetaSet) ->
   m (CoercionDecision DecidabilityBuiltin)
 decideDecidabilityCoercion _ctx (actualType, _) (expectedType, expectedBlockingMetas) =
   return $ case actualType of
@@ -229,18 +230,18 @@ decideDecidabilityCoercion _ctx (actualType, _) (expectedType, expectedBlockingM
 
 -- | The join of any set of types containing `Prop` is `Prop`, and otherwise
 -- the types must all be equal, in which case no coercion is needed.
-joinDecidabilityTypes :: NonEmpty (Type DecidabilityBuiltin) -> Maybe (Type DecidabilityBuiltin)
+joinDecidabilityTypes :: NonEmpty (CheckingType DecidabilityBuiltin) -> Maybe (CheckingType DecidabilityBuiltin)
 joinDecidabilityTypes types = case [p | IPropType p <- toList types] of
   p : _ -> Just (IPropType p)
   [] -> Nothing
 
-pattern IPropType :: Provenance -> Expr DecidabilityBuiltin
+pattern IPropType :: Provenance -> GenericExpr hole meta DecidabilityBuiltin
 pattern IPropType p = Builtin p (DecidabilityBuiltinFunction PropType)
 
 convertToDecidabilityBuiltins ::
   forall m.
   (MonadTypeChecker DecidabilityBuiltin m) =>
-  BuiltinUpdate m Builtin DecidabilityBuiltin
+  BuiltinUpdate m Name MetaID Builtin DecidabilityBuiltin
 convertToDecidabilityBuiltins p b args = return $
   case b of
     BuiltinFunction f -> do
@@ -345,8 +346,8 @@ restrictDecidabilityDeclType ::
   (MonadTypeChecker DecidabilityBuiltin m) =>
   RestrictedDecl ->
   DeclProvenance ->
-  Type DecidabilityBuiltin ->
-  m (Type DecidabilityBuiltin)
+  CheckingType DecidabilityBuiltin ->
+  m (CheckingType DecidabilityBuiltin)
 restrictDecidabilityDeclType declSort (ident, p) declType = do
   let maybeTypeClass = case declSort of
         RestrictedProperty -> Just ValidPropertyType
@@ -367,7 +368,7 @@ restrictDecidabilityRecordAnnotatedAsTensor ::
   forall m.
   (MonadTypeChecker DecidabilityBuiltin m) =>
   DeclProvenance ->
-  [GenericRecordField (Type DecidabilityBuiltin)] ->
+  [GenericRecordField (CheckingType DecidabilityBuiltin)] ->
   m ()
 restrictDecidabilityRecordAnnotatedAsTensor (_ident, _p) _fields =
   return ()

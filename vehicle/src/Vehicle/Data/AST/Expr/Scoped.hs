@@ -1,8 +1,40 @@
 {-# OPTIONS_GHC -Wno-orphans #-}
 
 module Vehicle.Data.AST.Expr.Scoped
-  ( Expr (Universe, Pi, Builtin, BoundVar, FreeVar, Hole, Meta, Let, Lam, Record, RecordProj, App),
+  ( GenericExpr (Universe, Pi, Builtin, BoundVar, FreeVar, Hole, Meta, Let, Lam, Record, RecordProj, App),
+    ScopedExpr,
+    ScopedType,
+    ScopedBinder,
+    ScopedArg,
+    ScopedTelescope,
+    ScopedRecordField,
+    ScopedRecordFields,
+    ScopedDecl,
+    ScopedModule,
+    UncheckedExpr,
+    UncheckedType,
+    UncheckedBinder,
+    UncheckedArg,
+    UncheckedTelescope,
+    UncheckedRecordField,
+    UncheckedRecordFields,
+    UncheckedDecl,
+    Expr,
     Type,
+    CheckingExpr,
+    CheckingType,
+    CheckingBinder,
+    CheckingArg,
+    CheckingTelescope,
+    CheckingRecordField,
+    CheckingRecordFields,
+    CheckingDecl,
+    weakenMetas,
+    weakenHoles,
+    weaken,
+    removeMetas,
+    removeHoles,
+    traverseMetas,
     Binder,
     Arg,
     Telescope,
@@ -45,10 +77,12 @@ import Data.Bifunctor (Bifunctor (..))
 import Data.Foldable (traverse_)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
-import Data.Serialize (Serialize)
+import Data.Serialize (Serialize (..))
 import Data.Set (Set)
 import Data.Set qualified as Set
+import Data.Void (Void, absurd)
 import GHC.Generics (Generic)
+import Unsafe.Coerce (unsafeCoerce)
 import Vehicle.Compile.Sugar.Binders (HasBasicBinders (..), HasBuiltinBinders (..))
 import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Data.Builtin.Interface
@@ -62,27 +96,27 @@ import Vehicle.Prelude
 --------------------------------------------------------------------------------
 -- Expressions
 
--- | Type of Vehicle internal expressions.
+-- | Type of Vehicle internal expressions, in which variables are represented
+-- by de Bruijn indices (if bound locally) or identifiers (if they refer to
+-- other declarations).
 --
--- Annotations are parameterised over so that they can
--- store arbitrary information used in e.g. type-checking.
---
--- Names are parameterised over so that they can store
--- either the user assigned names or deBruijn indices.
-data Expr builtin
+-- The expression is parameterised by the contents of its holes and of its
+-- meta-variables, so that each phase of the compiler can rule out those that
+-- cannot occur in it by instantiating them with `Void`.
+data GenericExpr hole meta builtin
   = -- | A universe, used to type types.
     Universe
       Provenance
       UniverseLevel
   | -- | Application of one term to another. Doesn't have provenance as it has no syntax in the grammar.
     UnsafeApp
-      (Expr builtin) -- Function.
-      (NonEmpty (Arg builtin)) -- Arguments.
+      (GenericExpr hole meta builtin) -- Function.
+      (NonEmpty (GenericArg (GenericExpr hole meta builtin))) -- Arguments.
   | -- | Dependent product (subsumes both functions and universal quantification).
     Pi
       Provenance
-      (Binder builtin) -- The bound name
-      (Expr builtin) -- (Dependent) result type.
+      (GenericBinder (GenericExpr hole meta builtin)) -- The bound name
+      (GenericExpr hole meta builtin) -- (Dependent) result type.
   | -- | Terms consisting of constants that are built into the language.
     Builtin
       Provenance
@@ -98,11 +132,11 @@ data Expr builtin
   | -- | A hole in the program.
     Hole
       Provenance
-      Name -- Hole name.
+      !hole -- Hole name.
   | -- | Unsolved meta variables.
     Meta
       Provenance
-      MetaID -- Meta variable number.
+      !meta -- Meta variable number.
   | -- | Let expressions. We have these in the core syntax because we want to
     -- cross compile them to various backends.
     --
@@ -111,24 +145,24 @@ data Expr builtin
     -- operations concisely much easier.
     Let
       Provenance
-      (Expr builtin) -- Bound expression body.
-      (Binder builtin) -- Bound expression name.
-      (Expr builtin) -- Expression body.
+      (GenericExpr hole meta builtin) -- Bound expression body.
+      (GenericBinder (GenericExpr hole meta builtin)) -- Bound expression name.
+      (GenericExpr hole meta builtin) -- Expression body.
   | -- | Lambda expressions (i.e. anonymous functions).
     Lam
       Provenance
-      (Binder builtin) -- Bound expression name.
-      (Expr builtin) -- Expression body.
+      (GenericBinder (GenericExpr hole meta builtin)) -- Bound expression name.
+      (GenericExpr hole meta builtin) -- Expression body.
   | -- | Records
     Record
       Provenance
-      (Type builtin) -- Type of the record, e.g. `Pair Int Int`
-      (RecordFields builtin)
+      (GenericExpr hole meta builtin) -- Type of the record, e.g. `Pair Int Int`
+      (GenericRecordFields (GenericExpr hole meta builtin))
   | -- | Records accessors
     RecordProj
       Provenance
-      (Type builtin) -- Type of the record, e.g. `Pair Int Int`
-      (Expr builtin) -- The actual record, e.g. `{a = 1, b = 1}`
+      (GenericExpr hole meta builtin) -- Type of the record, e.g. `Pair Int Int`
+      (GenericExpr hole meta builtin) -- The actual record, e.g. `{a = 1, b = 1}`
       FieldName -- The field to access, e.g. `a`
   deriving stock (Eq, Ord, Show, Functor, Foldable, Traversable, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)
@@ -137,12 +171,12 @@ data Expr builtin
 -- Safe applications
 
 -- | Smart constructor for applications.
-normApp :: Expr builtin -> NonEmpty (Arg builtin) -> Expr builtin
+normApp :: GenericExpr hole meta builtin -> NonEmpty (GenericArg (GenericExpr hole meta builtin)) -> GenericExpr hole meta builtin
 normApp (UnsafeApp f xs) ys = UnsafeApp f (xs <> ys)
 normApp f xs = UnsafeApp f xs
 
 -- | Safe pattern synonym for applications.
-pattern App :: Expr builtin -> NonEmpty (Arg builtin) -> Expr builtin
+pattern App :: GenericExpr hole meta builtin -> NonEmpty (GenericArg (GenericExpr hole meta builtin)) -> GenericExpr hole meta builtin
 pattern App f xs <- UnsafeApp f xs
   where
     App f xs = normApp f xs
@@ -150,12 +184,96 @@ pattern App f xs <- UnsafeApp f xs
 {-# COMPLETE Universe, App, Pi, Builtin, BoundVar, FreeVar, Hole, Meta, Let, Lam, Record, RecordProj #-}
 
 -- | Smart constructor for applications with possibly no arguments.
-normAppList :: Expr builtin -> [Arg builtin] -> Expr builtin
+normAppList :: GenericExpr hole meta builtin -> [GenericArg (GenericExpr hole meta builtin)] -> GenericExpr hole meta builtin
 normAppList f [] = f
 normAppList f (x : xs) = App f (x :| xs)
 
 --------------------------------------------------------------------------------
--- The AST datatypes specialised to the Expr type
+-- Phase-specific expressions
+--
+-- An expression's `hole` and `meta` parameters record which phase of the
+-- compiler it belongs to. Setting either to `Void` means that the
+-- corresponding constructor can't occur.
+--
+--   Phase                           | hole | meta
+--   --------------------------------+------+-------
+--   Output of the scope-checker     | Name | Void
+--   Input to the type-checker       | Name | MetaID
+--   Elaborated during type-checking | Void | MetaID
+--   Output of the type-checker      | Void | Void
+
+--------------------------------------------------------------------------------
+-- Scoped expressions
+
+-- | Expressions output by the scope-checker. They may contain holes, but not
+-- meta-variables.
+type ScopedExpr = GenericExpr Name Void
+
+type ScopedType builtin = ScopedExpr builtin
+
+type ScopedBinder builtin = GenericBinder (ScopedExpr builtin)
+
+type ScopedArg builtin = GenericArg (ScopedExpr builtin)
+
+type ScopedTelescope builtin = GenericTelescope (ScopedExpr builtin)
+
+type ScopedRecordField builtin = GenericRecordField (ScopedExpr builtin)
+
+type ScopedRecordFields builtin = GenericRecordFields (ScopedExpr builtin)
+
+type ScopedDecl builtin = GenericDecl (ScopedExpr builtin)
+
+type ScopedModule builtin = GenericModule (ScopedExpr builtin)
+
+--------------------------------------------------------------------------------
+-- Unchecked expressions
+
+-- | Expressions input to the type-checker. They may contain holes and, as
+-- type-checkers for the alternative type systems insert some themselves,
+-- meta-variables.
+type UncheckedExpr = GenericExpr Name MetaID
+
+type UncheckedType builtin = UncheckedExpr builtin
+
+type UncheckedBinder builtin = GenericBinder (UncheckedExpr builtin)
+
+type UncheckedArg builtin = GenericArg (UncheckedExpr builtin)
+
+type UncheckedTelescope builtin = GenericTelescope (UncheckedExpr builtin)
+
+type UncheckedRecordField builtin = GenericRecordField (UncheckedExpr builtin)
+
+type UncheckedRecordFields builtin = GenericRecordFields (UncheckedExpr builtin)
+
+type UncheckedDecl builtin = GenericDecl (UncheckedExpr builtin)
+
+--------------------------------------------------------------------------------
+-- Checking expressions
+
+-- | Expressions that have been elaborated by the type-checker, in which all
+-- holes have been replaced by meta-variables.
+type CheckingExpr = GenericExpr Void MetaID
+
+type CheckingType builtin = CheckingExpr builtin
+
+type CheckingBinder builtin = GenericBinder (CheckingExpr builtin)
+
+type CheckingArg builtin = GenericArg (CheckingExpr builtin)
+
+type CheckingTelescope builtin = GenericTelescope (CheckingExpr builtin)
+
+type CheckingRecordField builtin = GenericRecordField (CheckingExpr builtin)
+
+type CheckingRecordFields builtin = GenericRecordFields (CheckingExpr builtin)
+
+type CheckingDecl builtin = GenericDecl (CheckingExpr builtin)
+
+--------------------------------------------------------------------------------
+-- Checked expressions
+
+-- | Expressions output by the type-checker, which contain neither holes nor
+-- meta-variables.
+type Expr = GenericExpr Void Void
 
 type Type builtin = Expr builtin
 
@@ -174,9 +292,98 @@ type Decl builtin = GenericDecl (Expr builtin)
 type Module builtin = GenericModule (Expr builtin)
 
 --------------------------------------------------------------------------------
+-- Moving between phases
+
+-- The following functions take constant time, as the representation of an
+-- expression doesn't depend on the types of its holes and meta-variables, and
+-- an expression contains no values of type `Void`.
+
+-- | Allows an expression without meta-variables to be used where one that may
+-- contain them is expected.
+weakenMetas :: GenericExpr hole Void builtin -> GenericExpr hole meta builtin
+weakenMetas = unsafeCoerce
+
+-- | Allows an expression without holes to be used where one that may contain
+-- them is expected.
+weakenHoles :: GenericExpr Void meta builtin -> GenericExpr hole meta builtin
+weakenHoles = unsafeCoerce
+
+-- | Allows an expression without holes or meta-variables to be used where one
+-- that may contain them is expected.
+weaken :: GenericExpr Void Void builtin -> GenericExpr hole meta builtin
+weaken = unsafeCoerce
+
+-- | Removes the meta-variables from an expression, returning the first one
+-- found if the expression contains any.
+removeMetas :: GenericExpr hole meta builtin -> Either meta (GenericExpr hole Void builtin)
+removeMetas = traverseMetas Left
+
+-- | Removes the holes from an expression, returning the first one found if
+-- the expression contains any.
+removeHoles :: GenericExpr hole meta builtin -> Either hole (GenericExpr Void meta builtin)
+removeHoles = traverseHoles Left
+
+-- | Replaces each hole in the expression with the result of the provided
+-- function.
+traverseHoles ::
+  forall f hole1 hole2 meta builtin.
+  (Monad f) =>
+  (hole1 -> f hole2) ->
+  GenericExpr hole1 meta builtin ->
+  f (GenericExpr hole2 meta builtin)
+traverseHoles f = go
+  where
+    go :: GenericExpr hole1 meta builtin -> f (GenericExpr hole2 meta builtin)
+    go = \case
+      Hole p h -> Hole p <$> f h
+      Meta p m -> pure $ Meta p m
+      Universe p u -> pure $ Universe p u
+      Builtin p b -> pure $ Builtin p b
+      FreeVar p v -> pure $ FreeVar p v
+      BoundVar p v -> pure $ BoundVar p v
+      App fun args -> App <$> go fun <*> traverse (traverse go) args
+      Pi p binder res -> Pi p <$> traverse go binder <*> go res
+      Lam p binder body -> Lam p <$> traverse go binder <*> go body
+      Let p bound binder body -> Let p <$> go bound <*> traverse go binder <*> go body
+      Record p t fs -> Record p <$> go t <*> traverseRecordFields go fs
+      RecordProj p t r field -> RecordProj p <$> go t <*> go r <*> pure field
+
+-- | Replaces each meta-variable in the expression with the result of the
+-- provided function.
+traverseMetas ::
+  forall f hole meta1 meta2 builtin.
+  (Monad f) =>
+  (meta1 -> f meta2) ->
+  GenericExpr hole meta1 builtin ->
+  f (GenericExpr hole meta2 builtin)
+traverseMetas f = go
+  where
+    go :: GenericExpr hole meta1 builtin -> f (GenericExpr hole meta2 builtin)
+    go = \case
+      Meta p m -> Meta p <$> f m
+      Universe p u -> pure $ Universe p u
+      Hole p h -> pure $ Hole p h
+      Builtin p b -> pure $ Builtin p b
+      FreeVar p v -> pure $ FreeVar p v
+      BoundVar p v -> pure $ BoundVar p v
+      App fun args -> App <$> go fun <*> traverse (traverse go) args
+      Pi p binder res -> Pi p <$> traverse go binder <*> go res
+      Lam p binder body -> Lam p <$> traverse go binder <*> go body
+      Let p bound binder body -> Let p <$> go bound <*> traverse go binder <*> go body
+      Record p t fs -> Record p <$> go t <*> traverseRecordFields go fs
+      RecordProj p t r field -> RecordProj p <$> go t <*> go r <*> pure field
+
+--------------------------------------------------------------------------------
 -- Instances
 
-instance HasProvenance (Expr builtin) where
+-- | Needed so that expressions without holes or meta-variables can be
+-- serialised. There are no values of type `Void`, so no value is ever written
+-- and reading one always fails.
+instance Serialize Void where
+  put = absurd
+  get = fail "Cannot deserialise a value of type Void"
+
+instance HasProvenance (GenericExpr hole meta builtin) where
   provenanceOf = \case
     Universe p _ -> p
     Hole p _ -> p
@@ -194,21 +401,21 @@ instance HasProvenance (Expr builtin) where
 --------------------------------------------------------------------------------
 -- Utilities
 
-mkHole :: Provenance -> Name -> Expr builtin
+mkHole :: Provenance -> Name -> GenericExpr Name meta builtin
 mkHole p name = Hole p ("_" <> name)
 
 -- | Tests if a definition's type indicates that the definition is a type
 -- synonym.
-isTypeSynonym :: Type builtin -> Bool
+isTypeSynonym :: GenericExpr hole meta builtin -> Bool
 isTypeSynonym = \case
   Universe {} -> True
   Pi _ _ res -> isTypeSynonym res
   _ -> False
 
-pattern TypeUniverse :: Provenance -> Int -> Expr builtin
+pattern TypeUniverse :: Provenance -> Int -> GenericExpr hole meta builtin
 pattern TypeUniverse p l = Universe p (UniverseLevel l)
 
-getBuiltinApp :: Expr builtin -> Maybe (builtin, [Arg builtin])
+getBuiltinApp :: GenericExpr hole meta builtin -> Maybe (builtin, [GenericArg (GenericExpr hole meta builtin)])
 getBuiltinApp = \case
   Builtin _ b -> Just (b, [])
   App (Builtin _ b) args -> Just (b, NonEmpty.toList args)
@@ -218,17 +425,17 @@ getBuiltinApp = \case
 -- Traversing builtins
 
 -- | Function for updating a builtin application
-type BuiltinUpdate m builtin1 builtin2 =
-  Provenance -> builtin1 -> [Arg builtin2] -> m (Expr builtin2)
+type BuiltinUpdate m hole meta builtin1 builtin2 =
+  Provenance -> builtin1 -> [GenericArg (GenericExpr hole meta builtin2)] -> m (GenericExpr hole meta builtin2)
 
 -- | Traverses all the auxiliary type arguments in the provided element,
 -- applying the provided update function when it finds them (or a space
 -- where they should be).
 traverseBuiltinsM ::
   (Monad m) =>
-  BuiltinUpdate m builtin1 builtin2 ->
-  Expr builtin1 ->
-  m (Expr builtin2)
+  BuiltinUpdate m hole meta builtin1 builtin2 ->
+  GenericExpr hole meta builtin1 ->
+  m (GenericExpr hole meta builtin2)
 traverseBuiltinsM = traverseBuiltinsUnderBindersM (const id)
 
 -- | As `traverseBuiltinsM`, but the traversal of the scope of each binder
@@ -236,15 +443,15 @@ traverseBuiltinsM = traverseBuiltinsUnderBindersM (const id)
 -- function, e.g. so that the update function can be run in the context of
 -- the bound variables.
 traverseBuiltinsUnderBindersM ::
-  forall m builtin1 builtin2.
+  forall m hole meta builtin1 builtin2.
   (Monad m) =>
-  (forall a. Binder builtin2 -> m a -> m a) ->
-  BuiltinUpdate m builtin1 builtin2 ->
-  Expr builtin1 ->
-  m (Expr builtin2)
+  (forall a. GenericBinder (GenericExpr hole meta builtin2) -> m a -> m a) ->
+  BuiltinUpdate m hole meta builtin1 builtin2 ->
+  GenericExpr hole meta builtin1 ->
+  m (GenericExpr hole meta builtin2)
 traverseBuiltinsUnderBindersM underBinder f = go
   where
-    go :: Expr builtin1 -> m (Expr builtin2)
+    go :: GenericExpr hole meta builtin1 -> m (GenericExpr hole meta builtin2)
     go expr = case expr of
       Builtin p b -> f p b []
       App (Builtin p b) args -> do
@@ -270,35 +477,35 @@ traverseBuiltinsUnderBindersM underBinder f = go
       Meta p m -> return $ Meta p m
 
 mapBuiltins ::
-  (Provenance -> builtin1 -> [Arg builtin2] -> Expr builtin2) ->
-  Expr builtin1 ->
-  Expr builtin2
+  (Provenance -> builtin1 -> [GenericArg (GenericExpr hole meta builtin2)] -> GenericExpr hole meta builtin2) ->
+  GenericExpr hole meta builtin1 ->
+  GenericExpr hole meta builtin2
 mapBuiltins f e = runIdentity (traverseBuiltinsM (\p b args -> return $ f p b args) e)
 
 -----------------------------------------------------------------------------
 -- Traversing free variables
 
 -- | Function for updating a free variable application
-type FreeVarUpdate m builtin =
-  (Expr builtin -> m (Expr builtin)) ->
+type FreeVarUpdate m hole meta builtin =
+  (GenericExpr hole meta builtin -> m (GenericExpr hole meta builtin)) ->
   Provenance ->
   Identifier ->
-  [Arg builtin] ->
-  m (Expr builtin)
+  [GenericArg (GenericExpr hole meta builtin)] ->
+  m (GenericExpr hole meta builtin)
 
 -- | Traverses all the free variables in the provided element,
 -- applying the provided update function when it finds them (or a space
 -- where they should be).
 traverseFreeVarsM ::
-  forall m builtin.
+  forall m hole meta builtin.
   (Monad m) =>
-  (Binder builtin -> m (Expr builtin) -> m (Expr builtin)) ->
-  FreeVarUpdate m builtin ->
-  Expr builtin ->
-  m (Expr builtin)
+  (GenericBinder (GenericExpr hole meta builtin) -> m (GenericExpr hole meta builtin) -> m (GenericExpr hole meta builtin)) ->
+  FreeVarUpdate m hole meta builtin ->
+  GenericExpr hole meta builtin ->
+  m (GenericExpr hole meta builtin)
 traverseFreeVarsM underBinder processFreeVar = go
   where
-    go :: Expr builtin -> m (Expr builtin)
+    go :: GenericExpr hole meta builtin -> m (GenericExpr hole meta builtin)
     go expr = case expr of
       FreeVar p ident -> do
         processFreeVar go p ident mempty
@@ -329,7 +536,7 @@ traverseFreeVarsM underBinder processFreeVar = go
       Record p t fs -> Record p <$> go t <*> traverseRecordFields go fs
       RecordProj p t r field -> RecordProj p <$> go t <*> go r <*> pure field
 
-freeVarsIn :: Expr builtin -> Set Identifier
+freeVarsIn :: GenericExpr hole meta builtin -> Set Identifier
 freeVarsIn =
   execWriter
     . traverseFreeVarsM
@@ -340,15 +547,15 @@ freeVarsIn =
           return $ normAppList (FreeVar p i) args'
       )
 
-boundVariablesIn :: Lv -> Expr builtin -> Set Lv
+boundVariablesIn :: Lv -> GenericExpr hole meta builtin -> Set Lv
 boundVariablesIn ctxSize value = do
   let noteVar depth ix = tell $ Set.singleton (dbIndexToLevel depth ix)
   execWriter (traverseBoundVariables_ noteVar ctxSize value)
 
-traverseBoundVariables_ :: forall builtin m. (Monad m) => (Lv -> Ix -> m ()) -> Lv -> Expr builtin -> m ()
+traverseBoundVariables_ :: forall hole meta builtin m. (Monad m) => (Lv -> Ix -> m ()) -> Lv -> GenericExpr hole meta builtin -> m ()
 traverseBoundVariables_ f ctxSize = go ctxSize
   where
-    go :: Lv -> Expr builtin -> m ()
+    go :: Lv -> GenericExpr hole meta builtin -> m ()
     go depth = \case
       FreeVar {} -> return ()
       Meta {} -> return ()
@@ -375,10 +582,10 @@ traverseBoundVariables_ f ctxSize = go ctxSize
       Record _ i fs -> do go depth i; traverseRecordFields_ (go depth) fs
       RecordProj _ t r _field -> do go depth t; go depth r
 
-replaceProvenance :: Provenance -> Expr builtin -> Expr builtin
+replaceProvenance :: Provenance -> GenericExpr hole meta builtin -> GenericExpr hole meta builtin
 replaceProvenance p = go
   where
-    go :: Expr builtin -> Expr builtin
+    go :: GenericExpr hole meta builtin -> GenericExpr hole meta builtin
     go = \case
       Meta _p m -> Meta p m
       App fun args -> App (go fun) (fmap (fmap go) args)
@@ -396,7 +603,7 @@ replaceProvenance p = go
 -----------------------------------------------------------------------------
 -- Instances
 
-instance HasBasicBinders (Expr builtin) where
+instance HasBasicBinders (GenericExpr hole meta builtin) where
   getPiBinder = \case
     Pi _ binder body -> Just (binder, body)
     _ -> Nothing
@@ -409,7 +616,7 @@ instance HasBasicBinders (Expr builtin) where
     Let _ value binder body -> Just (value, binder, body)
     _ -> Nothing
 
-instance (BuiltinHasBoolLiterals builtin, BuiltinHasForeach builtin) => HasBuiltinBinders (Expr builtin) where
+instance (BuiltinHasBoolLiterals builtin, BuiltinHasForeach builtin) => HasBuiltinBinders (GenericExpr hole meta builtin) where
   getQuantifierBinder q expr =
     case getLastArgLambda expr of
       Just (b, binder, body) ->
@@ -427,7 +634,7 @@ instance (BuiltinHasBoolLiterals builtin, BuiltinHasForeach builtin) => HasBuilt
           _ -> Nothing
     _ -> Nothing
 
-getLastArgLambda :: Expr builtin -> Maybe (builtin, Binder builtin, Expr builtin)
+getLastArgLambda :: GenericExpr hole meta builtin -> Maybe (builtin, GenericBinder (GenericExpr hole meta builtin), GenericExpr hole meta builtin)
 getLastArgLambda = \case
   (getBuiltinApp -> Just (builtin, a : as)) ->
     case argExpr $ NonEmpty.last (a :| as) of
@@ -435,7 +642,7 @@ getLastArgLambda = \case
       _ -> Nothing
   _ -> Nothing
 
-instance HasBuiltinConstructor Expr Expr where
+instance HasBuiltinConstructor (GenericExpr hole meta) (GenericExpr hole meta) where
   accessBuiltinC =
     Access
       { getExpr = getBuiltinApp,
@@ -443,7 +650,7 @@ instance HasBuiltinConstructor Expr Expr where
       }
   exprToThunk = id
 
-instance HasLambdaConstructor Expr Expr Expr where
+instance HasLambdaConstructor (GenericExpr hole meta) (GenericExpr hole meta) (GenericExpr hole meta) where
   accessForcedLamC =
     Access
       { getExpr = \case
@@ -466,7 +673,7 @@ instance (Substitutable expr expr) => Substitutable expr (GenericArg expr) where
 instance (Substitutable expr expr) => Substitutable expr (GenericBinder expr) where
   subst = traverse subst
 
-instance Substitutable (Expr builtin) (Expr builtin) where
+instance Substitutable (GenericExpr hole meta builtin) (GenericExpr hole meta builtin) where
   subst expr = case expr of
     BoundVar p i -> do
       (d, s) <- ask
@@ -496,7 +703,7 @@ shiftDBIndex i l = Ix (unIx i + unLv l)
 underDBBinder :: (MonadReader (Lv, c) m) => m a -> m a
 underDBBinder = local (first (+ 1))
 
-substituteDB :: Lv -> Substitution (Expr builtin) -> Expr builtin -> Expr builtin
+substituteDB :: Lv -> Substitution (GenericExpr hole meta builtin) -> GenericExpr hole meta builtin -> GenericExpr hole meta builtin
 substituteDB depth sub e = runReader (subst e) (depth, sub)
 
 -- | Lift all DeBruijn indices that refer to environment variables by the
@@ -505,25 +712,25 @@ liftDBIndices ::
   -- | number of levels to lift by
   Lv ->
   -- | target term to lift
-  Expr builtin ->
+  GenericExpr hole meta builtin ->
   -- | lifted term
-  Expr builtin
+  GenericExpr hole meta builtin
 liftDBIndices l = substituteDB 0 (\i -> Left (shiftDBIndex i l))
 
 -- | De Bruijn aware substitution of one expression into another
 substDBIntoAtLevel ::
-  forall builtin.
+  forall hole meta builtin.
   -- | The index of the variable of which to substitute
   Ix ->
   -- | expression to substitute
-  Expr builtin ->
+  GenericExpr hole meta builtin ->
   -- | term to substitute into
-  Expr builtin ->
+  GenericExpr hole meta builtin ->
   -- | the result of the substitution
-  Expr builtin
+  GenericExpr hole meta builtin
 substDBIntoAtLevel level value = substituteDB 0 substVar
   where
-    substVar :: Ix -> Either Ix (Expr builtin)
+    substVar :: Ix -> Either Ix (GenericExpr hole meta builtin)
     substVar v
       | v == level = Right value
       | v > level = Left (v - 1)
@@ -532,24 +739,24 @@ substDBIntoAtLevel level value = substituteDB 0 substVar
 -- | De Bruijn aware substitution of one expression into another
 substDBInto ::
   -- | expression to substitute
-  Expr builtin ->
+  GenericExpr hole meta builtin ->
   -- | term to substitute into
-  Expr builtin ->
+  GenericExpr hole meta builtin ->
   -- | the result of the substitution
-  Expr builtin
+  GenericExpr hole meta builtin
 substDBInto = substDBIntoAtLevel 0
 
 substDBAll ::
   Lv ->
   (Ix -> Maybe Ix) ->
-  Expr builtin ->
-  Expr builtin
+  GenericExpr hole meta builtin ->
+  GenericExpr hole meta builtin
 substDBAll depth sub = substituteDB depth (\v -> maybe (Left v) Left (sub v))
 
-substArgs :: Expr builtin -> [Arg builtin] -> Expr builtin
+substArgs :: GenericExpr hole meta builtin -> [GenericArg (GenericExpr hole meta builtin)] -> GenericExpr hole meta builtin
 substArgs (Lam _ _ body) (arg : args) = do
   substArgs (argExpr arg `substDBInto` body) args
 substArgs e args = normAppList e args
 
-calculateRarameterisedRecordFieldType :: Telescope builtin -> [Arg builtin] -> Type builtin -> Type builtin
+calculateRarameterisedRecordFieldType :: GenericTelescope (GenericExpr hole meta builtin) -> [GenericArg (GenericExpr hole meta builtin)] -> GenericExpr hole meta builtin -> GenericExpr hole meta builtin
 calculateRarameterisedRecordFieldType telescope args fieldType = substArgs (foldr (Lam mempty) fieldType telescope) args

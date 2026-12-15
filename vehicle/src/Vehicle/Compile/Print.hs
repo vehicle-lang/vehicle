@@ -33,7 +33,6 @@ import Prettyprinter (fill)
 import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Constants.TensorValue.Core
 import Vehicle.Compile.Descope
-import Vehicle.Compile.Normalise.Core (MetaLike)
 import Vehicle.Compile.Normalise.Quote (unnormalise)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Resource (TensorSlicePath (..))
@@ -49,7 +48,7 @@ import Vehicle.Data.Bound
 import Vehicle.Data.Builtin.Interface.Print
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.BooleanExpr
-import Vehicle.Data.Code.ForcedValue (ForcedValue, ForcedValueWithMetas, GenericBoundEnv (..), GenericForcedValue (..), GenericThunk, GenericUnforcedArg, GenericUnforcedBinder, GluedExprWithMetas, Thunk, ThunkWithMetas, unnormalised)
+import Vehicle.Data.Code.ForcedValue (ForcedValue, ForcedValueWithMetas, GenericBoundEnv (..), GenericForcedValue (..), GenericThunk, GenericUnforcedArg, GenericUnforcedBinder, GluedExprWithMetas, Thunk, ThunkWithMetas, UnevaluatedExpr, unnormalised)
 import Vehicle.Data.Code.LinearExpr
 import Vehicle.Data.MaybeTrivial
 import Vehicle.Data.Real (ExtendedRational (..))
@@ -215,17 +214,17 @@ type family StrategyFor (tags :: Tags) a :: Strategy where
   -----------------
   -- Converting an `Expr` with DeBruijn indices to a named representation requires a named bound context to descope.
   -- Otherwise converting it to an unnamed representation we descope naively by just converting the variables directly
-  StrategyFor ('Named tags) (Expr builtin `In` NamedBoundCtx) = 'DescopeWithNames (StrategyFor tags (D.Expr Builtin))
-  StrategyFor ('Unnamed tags) (Expr builtin `In` ctx) = 'DescopeNaively (StrategyFor tags (D.Expr Builtin))
-  StrategyFor ('Named tags) (Decl builtin `In` NoCtx) = 'DescopeWithNames (StrategyFor tags (D.Decl Builtin))
-  StrategyFor ('Unnamed tags) (Decl builtin `In` ctx) = 'DescopeNaively (StrategyFor tags (D.Decl Builtin))
+  StrategyFor ('Named tags) (GenericExpr hole meta builtin `In` NamedBoundCtx) = 'DescopeWithNames (StrategyFor tags (D.Expr Builtin))
+  StrategyFor ('Unnamed tags) (GenericExpr hole meta builtin `In` ctx) = 'DescopeNaively (StrategyFor tags (D.Expr Builtin))
+  StrategyFor ('Named tags) (GenericDecl (GenericExpr hole meta builtin) `In` NoCtx) = 'DescopeWithNames (StrategyFor tags (D.Decl Builtin))
+  StrategyFor ('Unnamed tags) (GenericDecl (GenericExpr hole meta builtin) `In` ctx) = 'DescopeNaively (StrategyFor tags (D.Decl Builtin))
   ------------
   -- Values --
   ------------
   -- To print a `Value` we need to unnormalise it first. Note that we convert it to a `Builtin` representation immediately
-  StrategyFor ('Named tags) (GenericForcedValue meta builtin `In` NamedBoundCtx) = 'UnnormaliseValue (StrategyFor ('Named tags) (Expr Builtin `In` NamedBoundCtx))
+  StrategyFor ('Named tags) (GenericForcedValue meta builtin `In` NamedBoundCtx) = 'UnnormaliseValue (StrategyFor ('Named tags) (UnevaluatedExpr meta Builtin `In` NamedBoundCtx))
   StrategyFor ('Unnamed tags) (GenericForcedValue meta builtin `In` ctx) = 'DescopeNaively (StrategyFor tags (D.Expr Builtin))
-  StrategyFor ('Named tags) (GenericThunk meta builtin `In` NamedBoundCtx) = 'UnnormaliseValue (StrategyFor ('Named tags) (Expr Builtin `In` NamedBoundCtx))
+  StrategyFor ('Named tags) (GenericThunk meta builtin `In` NamedBoundCtx) = 'UnnormaliseValue (StrategyFor ('Named tags) (UnevaluatedExpr meta Builtin `In` NamedBoundCtx))
   StrategyFor ('Unnamed tags) (GenericThunk meta builtin `In` ctx) = 'DescopeNaively (StrategyFor tags (D.Expr Builtin))
   StrategyFor tags (GenericBoundEnv meta builtin `In` ctx) = StrategyFor tags (ForcedValue builtin `In` ctx)
   StrategyFor tags (TensorConstantValue `In` ctx) = StrategyFor tags (Thunk Builtin `In` ctx)
@@ -233,8 +232,8 @@ type family StrategyFor (tags :: Tags) a :: Strategy where
   -- Context setup --
   -------------------
   StrategyFor tags (GenericProg expr) = 'SetupContext (StrategyFor tags (GenericModule expr))
-  StrategyFor tags (Module builtin) = StrategyFor tags (Decl builtin)
-  StrategyFor tags (Decl builtin) = 'SetupContext (StrategyFor tags (Decl builtin `In` NoCtx))
+  StrategyFor tags (GenericModule (GenericExpr hole meta builtin)) = StrategyFor tags (GenericDecl (GenericExpr hole meta builtin))
+  StrategyFor tags (GenericDecl (GenericExpr hole meta builtin)) = 'SetupContext (StrategyFor tags (GenericDecl (GenericExpr hole meta builtin) `In` NoCtx))
   StrategyFor tags (Contextualised object CompleteNamedBoundCtx) = 'AlterContext (StrategyFor tags (Contextualised object NamedBoundCtx))
   StrategyFor tags (Contextualised object ctx) = 'SetupContext (StrategyFor tags (object `In` ctx))
   StrategyFor tags (Contextualised object ctx `In` NoCtx) = 'SetupContext (StrategyFor tags (object `In` ctx))
@@ -264,13 +263,13 @@ type family StrategyFor (tags :: Tags) a :: Strategy where
   -------------------------------
   -- Type-checking constraints --
   -------------------------------
-  StrategyFor tags (ArgInsertionProblem builtin `In` NamedBoundCtx) = StrategyFor tags (Expr builtin `In` NamedBoundCtx)
+  StrategyFor tags (ArgInsertionProblem builtin `In` NamedBoundCtx) = StrategyFor tags (CheckingExpr builtin `In` NamedBoundCtx)
   StrategyFor tags (InstanceConstraint builtin `In` ConstraintContext builtin) = StrategyFor tags (ThunkWithMetas builtin `In` NamedBoundCtx)
   StrategyFor tags (UnificationConstraint builtin `In` ConstraintContext builtin) = StrategyFor tags (ThunkWithMetas builtin `In` NamedBoundCtx)
   StrategyFor tags (ApplicationConstraint builtin `In` ConstraintContext builtin) = StrategyFor tags (ThunkWithMetas builtin `In` NamedBoundCtx)
   StrategyFor tags (CoercionConstraint builtin `In` ConstraintContext builtin) = StrategyFor tags (ThunkWithMetas builtin `In` NamedBoundCtx)
   StrategyFor tags (Constraint builtin `In` ConstraintContext builtin) = StrategyFor tags (ThunkWithMetas builtin `In` NamedBoundCtx)
-  StrategyFor tags (InstanceCandidate builtin `In` BoundCtx (Type builtin)) = StrategyFor tags (Expr builtin `In` NamedBoundCtx)
+  StrategyFor tags (InstanceCandidate MetaID builtin `In` BoundCtx (CheckingType builtin)) = StrategyFor tags (CheckingExpr builtin `In` NamedBoundCtx)
   StrategyFor tags (MetaInfo builtin `In` NoCtx) = StrategyFor tags (ThunkWithMetas builtin `In` NamedBoundCtx)
   StrategyFor tags (SolvedMetaInfo builtin `In` NoCtx) = StrategyFor tags (ThunkWithMetas builtin `In` NamedBoundCtx)
   --------------------------
@@ -415,14 +414,14 @@ instance
   prettyUsing (Main decls) = prettyUsing @rest (Module mempty decls)
 
 instance
-  (PrettyUsing rest (Module expr `In` NoCtx)) =>
-  PrettyUsing ('SetupContext rest) (Module expr)
+  (PrettyUsing rest (GenericModule (GenericExpr hole meta builtin) `In` NoCtx)) =>
+  PrettyUsing ('SetupContext rest) (GenericModule (GenericExpr hole meta builtin))
   where
   prettyUsing decl = prettyUsing @rest (decl, ())
 
 instance
-  (PrettyUsing rest (Decl expr `In` NoCtx)) =>
-  PrettyUsing ('SetupContext rest) (Decl expr)
+  (PrettyUsing rest (GenericDecl (GenericExpr hole meta builtin) `In` NoCtx)) =>
+  PrettyUsing ('SetupContext rest) (GenericDecl (GenericExpr hole meta builtin))
   where
   prettyUsing decl = prettyUsing @rest (decl, ())
 
@@ -459,30 +458,30 @@ instance
 
 -- Expr
 
-instance (PrettyUsing rest (D.Expr Builtin), PrintableBuiltin builtin) => PrettyUsing ('DescopeNaively rest) (Expr builtin `In` ctx) where
+instance (PrettyUsing rest (D.Expr Builtin), PrintableBuiltin builtin, Pretty hole, Pretty meta) => PrettyUsing ('DescopeNaively rest) (GenericExpr hole meta builtin `In` ctx) where
   prettyUsing (e, _ctx) = prettyUsing @rest $ descopeExprNaively e
 
 instance
-  (PrettyUsing rest (D.Arg Builtin), PrintableBuiltin builtin) =>
-  PrettyUsing ('DescopeNaively rest) (Arg builtin `In` ctx)
+  (PrettyUsing rest (D.Arg Builtin), PrintableBuiltin builtin, Pretty hole, Pretty meta) =>
+  PrettyUsing ('DescopeNaively rest) (GenericArg (GenericExpr hole meta builtin) `In` ctx)
   where
   prettyUsing (e, _ctx) = prettyUsing @rest $ fmap descopeExprNaively e
 
 instance
-  (PrettyUsing rest (D.Binder Builtin), PrintableBuiltin builtin) =>
-  PrettyUsing ('DescopeNaively rest) (Binder builtin `In` ctx)
+  (PrettyUsing rest (D.Binder Builtin), PrintableBuiltin builtin, Pretty hole, Pretty meta) =>
+  PrettyUsing ('DescopeNaively rest) (GenericBinder (GenericExpr hole meta builtin) `In` ctx)
   where
   prettyUsing (e, _ctx) = prettyUsing @rest $ fmap descopeExprNaively e
 
 instance
-  (PrettyUsing rest (D.Decl Builtin), PrintableBuiltin builtin) =>
-  PrettyUsing ('DescopeNaively rest) (Decl builtin `In` ctx)
+  (PrettyUsing rest (D.Decl Builtin), PrintableBuiltin builtin, Pretty hole, Pretty meta) =>
+  PrettyUsing ('DescopeNaively rest) (GenericDecl (GenericExpr hole meta builtin) `In` ctx)
   where
   prettyUsing (e, _ctx) = prettyUsing @rest $ fmap descopeExprNaively e
 
 instance
-  (PrettyUsing rest (D.Module Builtin), PrintableBuiltin builtin) =>
-  PrettyUsing ('DescopeNaively rest) (Module builtin `In` ctx)
+  (PrettyUsing rest (D.Module Builtin), PrintableBuiltin builtin, Pretty hole, Pretty meta) =>
+  PrettyUsing ('DescopeNaively rest) (GenericModule (GenericExpr hole meta builtin) `In` ctx)
   where
   prettyUsing (e, _ctx) = prettyUsing @rest $ fmap descopeExprNaively e
 
@@ -654,32 +653,32 @@ instance
 -- Expr
 
 instance
-  (PrettyUsing rest (D.Expr Builtin), PrintableBuiltin builtin) =>
-  PrettyUsing ('DescopeWithNames rest) (Expr builtin `In` NamedBoundCtx)
+  (PrettyUsing rest (D.Expr Builtin), PrintableBuiltin builtin, Pretty hole, Pretty meta) =>
+  PrettyUsing ('DescopeWithNames rest) (GenericExpr hole meta builtin `In` NamedBoundCtx)
   where
   prettyUsing (e, ctx) = prettyUsing @rest $ descopeExpr ctx e
 
 instance
-  (PrettyUsing rest (D.Arg Builtin), PrintableBuiltin builtin) =>
-  PrettyUsing ('DescopeWithNames rest) (Arg builtin `In` NamedBoundCtx)
+  (PrettyUsing rest (D.Arg Builtin), PrintableBuiltin builtin, Pretty hole, Pretty meta) =>
+  PrettyUsing ('DescopeWithNames rest) (GenericArg (GenericExpr hole meta builtin) `In` NamedBoundCtx)
   where
   prettyUsing (e, ctx) = prettyUsing @rest $ fmap (descopeExpr ctx) e
 
 instance
-  (PrettyUsing rest (D.Binder Builtin), PrintableBuiltin builtin) =>
-  PrettyUsing ('DescopeWithNames rest) (Binder builtin `In` NamedBoundCtx)
+  (PrettyUsing rest (D.Binder Builtin), PrintableBuiltin builtin, Pretty hole, Pretty meta) =>
+  PrettyUsing ('DescopeWithNames rest) (GenericBinder (GenericExpr hole meta builtin) `In` NamedBoundCtx)
   where
   prettyUsing (e, ctx) = prettyUsing @rest $ fmap (descopeExpr ctx) e
 
 instance
-  (PrettyUsing rest (D.Decl Builtin), PrintableBuiltin builtin) =>
-  PrettyUsing ('DescopeWithNames rest) (Decl builtin `In` NoCtx)
+  (PrettyUsing rest (D.Decl Builtin), PrintableBuiltin builtin, Pretty hole, Pretty meta) =>
+  PrettyUsing ('DescopeWithNames rest) (GenericDecl (GenericExpr hole meta builtin) `In` NoCtx)
   where
   prettyUsing (e, ()) = prettyUsing @rest $ descopeDecl e
 
 instance
-  (PrettyUsing rest (D.Module Builtin), PrintableBuiltin builtin) =>
-  PrettyUsing ('DescopeWithNames rest) (Module builtin `In` NoCtx)
+  (PrettyUsing rest (D.Module Builtin), PrintableBuiltin builtin, Pretty hole, Pretty meta) =>
+  PrettyUsing ('DescopeWithNames rest) (GenericModule (GenericExpr hole meta builtin) `In` NoCtx)
   where
   prettyUsing (e, ()) = prettyUsing @rest $ mapModuleDecls descopeDecl e
 
@@ -761,7 +760,7 @@ instance (Pretty a) => PrettyUsing 'Pretty (a `In` ctx) where
 -- Instances for normalised types
 
 instance
-  (PrettyUsing rest (Arg Builtin), ConvertableBuiltin builtin Builtin, MetaLike meta) =>
+  (PrettyUsing rest (GenericArg (UnevaluatedExpr meta Builtin)), ConvertableBuiltin builtin Builtin) =>
   PrettyUsing ('UnnormaliseValue rest) (GenericUnforcedArg meta builtin)
   where
   prettyUsing e =
@@ -769,7 +768,7 @@ instance
       fmap (convertExprBuiltins @builtin @Builtin . unnormalise 0) e
 
 instance
-  (PrettyUsing rest (Binder Builtin), ConvertableBuiltin builtin Builtin, MetaLike meta) =>
+  (PrettyUsing rest (GenericBinder (UnevaluatedExpr meta Builtin)), ConvertableBuiltin builtin Builtin) =>
   PrettyUsing ('UnnormaliseValue rest) (GenericUnforcedBinder meta builtin)
   where
   prettyUsing e =
@@ -777,7 +776,7 @@ instance
       fmap (convertExprBuiltins @builtin @Builtin . unnormalise 0) e
 
 instance
-  (PrettyUsing rest (Expr Builtin `In` NamedBoundCtx), ConvertableBuiltin builtin Builtin, MetaLike meta) =>
+  (PrettyUsing rest (UnevaluatedExpr meta Builtin `In` NamedBoundCtx), ConvertableBuiltin builtin Builtin) =>
   PrettyUsing ('UnnormaliseValue rest) (GenericForcedValue meta builtin `In` NamedBoundCtx)
   where
   prettyUsing (e, ctx) = do
@@ -785,7 +784,7 @@ instance
     prettyUsing @rest (e', ctx)
 
 instance
-  (PrettyUsing rest (Expr Builtin `In` NamedBoundCtx), ConvertableBuiltin builtin Builtin, MetaLike meta) =>
+  (PrettyUsing rest (UnevaluatedExpr meta Builtin `In` NamedBoundCtx), ConvertableBuiltin builtin Builtin) =>
   PrettyUsing ('UnnormaliseValue rest) (GenericThunk meta builtin `In` NamedBoundCtx)
   where
   prettyUsing (e, ctx) = do
@@ -793,14 +792,14 @@ instance
     prettyUsing @rest (e', ctx)
 
 instance
-  (PrettyUsing rest (Arg builtin `In` NamedBoundCtx), ConvertableBuiltin builtin Builtin) =>
-  PrettyUsing ('UnnormaliseValue rest) (Arg builtin `In` NamedBoundCtx)
+  (PrettyUsing rest (GenericArg (GenericExpr hole meta builtin) `In` NamedBoundCtx), ConvertableBuiltin builtin Builtin) =>
+  PrettyUsing ('UnnormaliseValue rest) (GenericArg (GenericExpr hole meta builtin) `In` NamedBoundCtx)
   where
   prettyUsing (e, ctx) = prettyUsing @rest (e, ctx)
 
 instance
-  (PrettyUsing rest (Expr builtin `In` NamedBoundCtx), ConvertableBuiltin builtin Builtin) =>
-  PrettyUsing ('UnnormaliseValue rest) (Expr builtin `In` NamedBoundCtx)
+  (PrettyUsing rest (GenericExpr hole meta builtin `In` NamedBoundCtx), ConvertableBuiltin builtin Builtin) =>
+  PrettyUsing ('UnnormaliseValue rest) (GenericExpr hole meta builtin `In` NamedBoundCtx)
   where
   prettyUsing (e, ctx) = prettyUsing @rest (e, ctx)
 
@@ -811,8 +810,8 @@ instance PrettyUsing rest (GenericBinder ()) where
 -- Instances for constraints
 
 instance
-  ( PrettyUsing rest (Expr builtin `In` NamedBoundCtx),
-    PrettyUsing rest (Arg builtin `In` NamedBoundCtx)
+  ( PrettyUsing rest (CheckingExpr builtin `In` NamedBoundCtx),
+    PrettyUsing rest (UncheckedArg builtin `In` NamedBoundCtx)
   ) =>
   PrettyUsing rest (ArgInsertionProblem builtin `In` NamedBoundCtx)
   where
@@ -844,7 +843,7 @@ instance
 
 instance
   ( PrettyUsing rest (ForcedValueWithMetas builtin `In` NamedBoundCtx),
-    PrettyUsing rest (Expr builtin `In` NamedBoundCtx)
+    PrettyUsing rest (CheckingExpr builtin `In` NamedBoundCtx)
   ) =>
   PrettyUsing rest (InstanceConstraint builtin `In` ConstraintContext builtin)
   where
@@ -855,7 +854,7 @@ instance
     prettyConstraint ctx (solution' <+> "<=" <+> expr')
 
 instance
-  ( PrettyUsing rest (Expr builtin `In` NamedBoundCtx),
+  ( PrettyUsing rest (CheckingExpr builtin `In` NamedBoundCtx),
     PrettyUsing rest (ArgInsertionProblem builtin `In` NamedBoundCtx)
   ) =>
   PrettyUsing rest (ApplicationConstraint builtin `In` ConstraintContext builtin)
@@ -868,7 +867,7 @@ instance
     prettyConstraint ctx (parens (exprDoc <+> "=" <+> problemDoc) <+> ":" <+> typeDoc)
 
 instance
-  (PrettyUsing rest (Expr builtin `In` NamedBoundCtx)) =>
+  (PrettyUsing rest (CheckingExpr builtin `In` NamedBoundCtx)) =>
   PrettyUsing rest (CoercionConstraint builtin `In` ConstraintContext builtin)
   where
   prettyUsing (Coerce {..}, ctx) = do
@@ -894,26 +893,26 @@ instance
     CoercionConstraint cc -> prettyUsing @rest (cc, ctx)
 
 instance
-  (PrettyUsing rest (Expr builtin `In` NamedBoundCtx)) =>
-  PrettyUsing rest (InstanceCandidate builtin `In` BoundCtx (Type builtin))
+  (PrettyUsing rest (CheckingExpr builtin `In` NamedBoundCtx)) =>
+  PrettyUsing rest (InstanceCandidate MetaID builtin `In` BoundCtx (CheckingType builtin))
   where
   prettyUsing (candidate, ctx) = prettyUsing @rest (candidateExpr candidate, toNamedBoundCtx ctx)
 
 instance
-  (PrettyUsing rest (Type builtin `In` NamedBoundCtx)) =>
+  (PrettyUsing rest (CheckingType builtin `In` NamedBoundCtx)) =>
   PrettyUsing rest (MetaInfo builtin `In` NoCtx)
   where
   prettyUsing (info, ()) = prettyMetaInfoWithSolution @rest info Nothing
 
 instance
-  (PrettyUsing rest (Type builtin `In` NamedBoundCtx)) =>
+  (PrettyUsing rest (CheckingType builtin `In` NamedBoundCtx)) =>
   PrettyUsing rest (SolvedMetaInfo builtin `In` NoCtx)
   where
   prettyUsing (SolvedMetaInfo {..}, ()) = prettyMetaInfoWithSolution @rest solvedMetaInfo (Just metaSolution)
 
 prettyMetaInfoWithSolution ::
   forall rest builtin a.
-  (PrettyUsing rest (Type builtin `In` NamedBoundCtx)) =>
+  (PrettyUsing rest (CheckingType builtin `In` NamedBoundCtx)) =>
   MetaInfo builtin ->
   Maybe (GluedExprWithMetas builtin) ->
   Doc a

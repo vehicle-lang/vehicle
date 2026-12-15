@@ -2,7 +2,7 @@ module Vehicle.Data.Builtin.Interface.Print where
 
 import Data.List.NonEmpty (NonEmpty)
 import Data.Maybe (isJust)
-import Vehicle.Data.AST.Expr.Scoped (Arg, Binder, Expr (..), mapBuiltins, normAppList, pattern App)
+import Vehicle.Data.AST.Expr.Scoped (CheckingArg, CheckingExpr, GenericExpr (..), UncheckedBinder, mapBuiltins, normAppList, pattern App)
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Prelude
 
@@ -10,7 +10,7 @@ import Vehicle.Prelude
 -- Conversion
 
 class ConvertableBuiltin builtin1 builtin2 where
-  convertBuiltin :: Provenance -> builtin1 -> Expr builtin2
+  convertBuiltin :: Provenance -> builtin1 -> GenericExpr hole meta builtin2
 
 instance ConvertableBuiltin builtin builtin where
   convertBuiltin = Builtin
@@ -31,10 +31,10 @@ instance ConvertableBuiltin DerivedFunction Builtin where
   convertBuiltin p = Builtin p . DerivedFunction
 
 convertExprBuiltins ::
-  forall builtin1 builtin2.
+  forall builtin1 builtin2 hole meta.
   (ConvertableBuiltin builtin1 builtin2) =>
-  Expr builtin1 ->
-  Expr builtin2
+  GenericExpr hole meta builtin1 ->
+  GenericExpr hole meta builtin2
 convertExprBuiltins = mapBuiltins $ \p b args ->
   normAppList (convertBuiltin p b) args
 
@@ -44,7 +44,7 @@ convertExprBuiltins = mapBuiltins $ \p b args ->
 class (Show builtin, Pretty builtin, ConvertableBuiltin builtin Builtin) => PrintableBuiltin builtin where
   -- | Convert expressions with the builtin back to expressions with the standard
   -- builtin type. Used for printing.
-  coercionArgs :: builtin -> Maybe ([Arg builtin] -> Expr builtin)
+  coercionArgs :: builtin -> Maybe ([GenericArg (GenericExpr hole meta builtin)] -> GenericExpr hole meta builtin)
 
   -- | An explanation, specific to the type class, of why there is no instance
   -- of the type class for the provided arguments, if there is a more helpful
@@ -56,20 +56,20 @@ class (Show builtin, Pretty builtin, ConvertableBuiltin builtin Builtin) => Prin
 -- | A description of an instance constraint that could not be satisfied.
 data InstanceFailure builtin a = InstanceFailure
   { -- | Prints an expression for the user.
-    prettyFailureExpr :: Expr builtin -> Doc a,
+    prettyFailureExpr :: CheckingExpr builtin -> Doc a,
     -- | The overloaded expression, as written by the user.
     failedOpDoc :: Doc a,
     -- | The variable bound by the argument of the overloaded expression, if
     -- the argument is a lambda, e.g. `x` in `forall x . ...`.
-    failedOpBinder :: Maybe (Binder builtin),
+    failedOpBinder :: Maybe (UncheckedBinder builtin),
     -- | The type class.
     failedTypeClass :: Either Identifier builtin,
     -- | The arguments of the type class, which are fully normalised.
-    failedTypeClassArgs :: [Arg builtin],
+    failedTypeClassArgs :: [CheckingArg builtin],
     -- | If the constraint was required by a field of a record (see
     -- `RecordFieldDerivation`), then the arguments of the original constraint
     -- (fully normalised) and the path to the field, e.g. `["inner", "flag"]`.
-    failedRecordField :: Maybe ([Arg builtin], NonEmpty Name)
+    failedRecordField :: Maybe ([CheckingArg builtin], NonEmpty Name)
   }
 
 -- | An explanation of why an instance constraint could not be satisfied.
@@ -81,7 +81,7 @@ data InstanceFailureExplanation a = InstanceFailureExplanation
     explanationFix :: Maybe (Doc a)
   }
 
-isCoercionExpr :: (PrintableBuiltin builtin) => Expr builtin -> Bool
+isCoercionExpr :: (PrintableBuiltin builtin) => GenericExpr hole meta builtin -> Bool
 isCoercionExpr = \case
   Builtin _ b -> isJust $ coercionArgs b
   App (Builtin _ b) _ -> isJust $ coercionArgs b
@@ -89,5 +89,5 @@ isCoercionExpr = \case
 
 -- | Use to convert builtins for printing that have no representation in the
 -- standard `Builtin` type.
-cheatConvertBuiltin :: Provenance -> Doc a -> Expr builtin
+cheatConvertBuiltin :: Provenance -> Doc a -> GenericExpr hole meta builtin
 cheatConvertBuiltin p b = FreeVar p $ stdlibIdentifier $ layoutAsText b

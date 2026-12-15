@@ -91,8 +91,6 @@ type MonadDomain m =
 processExpr :: (MonadDomain m) => Expr Builtin -> m (Expr Builtin)
 processExpr expr = case expr of
   Pi {} -> unexpectedExprError currentPass "Pi"
-  Hole {} -> unexpectedExprError currentPass "Hole"
-  Meta {} -> unexpectedExprError currentPass "Meta"
   Universe {} -> unexpectedExprError currentPass "Universe"
   (getExpr accessQuantifyRatTensor -> Just (q, args)) -> compileTopLevelQuantifier (provenanceOf expr) (q, args)
   (getExpr accessQuantifyRecord -> Just (q, args)) -> compileTopLevelRecordQuantifier (q, args)

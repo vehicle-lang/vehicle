@@ -57,8 +57,6 @@ instance CapitaliseTypes [Decl DecidabilityBuiltin] where
 instance CapitaliseTypes (Expr DecidabilityBuiltin) where
   cap = \case
     Universe p l -> return $ Universe p l
-    Hole p n -> return $ Hole p n
-    Meta p m -> return $ Meta p m
     Builtin p op -> return $ Builtin p op
     App fun args -> App <$> cap fun <*> traverse cap args
     Pi p binder result -> Pi p <$> cap binder <*> cap result

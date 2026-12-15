@@ -11,6 +11,7 @@ module Vehicle.Compile.Descope
 where
 
 import Data.Map.Ordered qualified as OMap
+import Data.Void (Void)
 import Vehicle.Compile.Prelude
 import Vehicle.Data.AST.Expr.Desugared qualified as S
 import Vehicle.Data.Builtin.Interface.Print
@@ -26,7 +27,7 @@ import Vehicle.Data.Variable.Bound.Context.Name.Instance
 --------------------------------------------------------------------------------
 -- Interface
 
-descopeDecl :: (PrintableBuiltin builtin) => Decl builtin -> S.Decl Builtin
+descopeDecl :: (PrintableBuiltin builtin, Pretty hole, Pretty meta) => GenericDecl (GenericExpr hole meta builtin) -> S.Decl Builtin
 descopeDecl decl = do
   let builtinDecl = fmap convertExprBuiltins decl
   case builtinDecl of
@@ -38,14 +39,15 @@ descopeDecl decl = do
     DefEnum p ident cs -> DefEnum p ident cs
 
 descopeRecordTelescope ::
-  (PrintableBuiltin Builtin) =>
-  Telescope Builtin ->
-  RecordFields Builtin ->
+  forall hole meta.
+  (Pretty hole, Pretty meta) =>
+  GenericTelescope (GenericExpr hole meta Builtin) ->
+  GenericRecordFields (GenericExpr hole meta Builtin) ->
   (S.Telescope Builtin, S.RecordFields Builtin)
 descopeRecordTelescope telescope fields =
   runFreshNameBoundContext (go telescope)
   where
-    go :: (MonadNameContext m) => Telescope Builtin -> m (S.Telescope Builtin, S.RecordFields Builtin)
+    go :: (MonadNameContext m) => GenericTelescope (GenericExpr hole meta Builtin) -> m (S.Telescope Builtin, S.RecordFields Builtin)
     go = \case
       [] -> do
         fields' <- traverseRecordFields (genericDescopeExpr (ixToName Named)) fields
@@ -55,15 +57,15 @@ descopeRecordTelescope telescope fields =
         (binders', fields') <- addNameToContext binder $ go binders
         return (binder' : binders', fields')
 
-descopeExpr :: (PrintableBuiltin builtin) => NamedBoundCtx -> Expr builtin -> S.Expr Builtin
+descopeExpr :: (PrintableBuiltin builtin, Pretty hole, Pretty meta) => NamedBoundCtx -> GenericExpr hole meta builtin -> S.Expr Builtin
 descopeExpr ctx e =
   runNameBoundContext ctx $
     genericDescopeExpr (ixToName Named) (convertExprBuiltins e)
 
-descopeExprInEmptyCtx :: (PrintableBuiltin builtin) => Expr builtin -> S.Expr Builtin
+descopeExprInEmptyCtx :: (PrintableBuiltin builtin, Pretty hole, Pretty meta) => GenericExpr hole meta builtin -> S.Expr Builtin
 descopeExprInEmptyCtx = descopeExpr mempty
 
-descopeExprNaively :: (PrintableBuiltin builtin) => Expr builtin -> S.Expr Builtin
+descopeExprNaively :: (PrintableBuiltin builtin, Pretty hole, Pretty meta) => GenericExpr hole meta builtin -> S.Expr Builtin
 descopeExprNaively e = do
   let se = convertExprBuiltins e
   runFreshNameBoundContext (genericDescopeExpr (ixToName Naive) se)
@@ -102,10 +104,10 @@ lvToName s p lv = case s of
 --------------------------------------------------------------------------------
 -- Expr
 
-genericDescopeExpr :: (MonadNameContext m) => VarConversion Ix m -> Expr Builtin -> m (S.Expr Builtin)
+genericDescopeExpr :: (MonadNameContext m, Pretty hole, Pretty meta) => VarConversion Ix m -> GenericExpr hole meta Builtin -> m (S.Expr Builtin)
 genericDescopeExpr f e = showDescopeExit $ case showDescopeEntry e of
   Universe p l -> return $ descopeUniverse p l
-  Hole p name -> return $ S.Hole p name
+  Hole p name -> return $ S.Hole p (layoutAsText $ pretty name)
   Builtin p op -> return $ S.Builtin p op
   Meta p i -> return $ descopeMeta p i
   FreeVar p v -> return $ descopeFreeVar p v
@@ -188,7 +190,7 @@ genericDescopeForcedValue f e = case e of
   F.VFreeVar v spine ->
     S.normAppList (descopeFreeVar p v) <$> traverseArgs (descopeThunk f) spine
   F.VBuiltin b spine -> do
-    fn <- genericDescopeExpr (ixToName f) $ convertBuiltin p b
+    fn <- genericDescopeExpr (ixToName f) (convertBuiltin p b :: GenericExpr Void Void Builtin)
     S.normAppList fn <$> traverseArgs (descopeThunk f) spine
   F.VBoundVar v spine -> do
     var <- S.Var p <$> lvToName f p v
@@ -216,7 +218,7 @@ genericDescopeForcedValue f e = case e of
 --------------------------------------------------------------------------------
 -- Logging and errors
 
-showDescopeEntry :: Expr Builtin -> Expr Builtin
+showDescopeEntry :: GenericExpr hole meta Builtin -> GenericExpr hole meta Builtin
 showDescopeEntry e = e
 
 showDescopeExit :: (Monad m) => m (S.Expr Builtin) -> m (S.Expr Builtin)

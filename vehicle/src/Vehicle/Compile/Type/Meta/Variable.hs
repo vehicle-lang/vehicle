@@ -37,11 +37,11 @@ data MetaInfo builtin = MetaInfo
   { -- | Location in the source file the meta-variable was generated
     metaProvenance :: Provenance,
     -- | The type of the meta-variable
-    metaType :: Type builtin,
+    metaType :: CheckingType builtin,
     -- | The relevance of the meta-variable
     metaRelevance :: Relevance,
     -- | The number of bound variables in scope when the meta-variable was created.
-    metaCtx :: BoundCtx (Expr builtin)
+    metaCtx :: BoundCtx (CheckingExpr builtin)
   }
 
 -- | The information stored about each solved meta-variable.
@@ -52,7 +52,7 @@ data SolvedMetaInfo builtin = SolvedMetaInfo
     metaSolution :: GluedExprWithMetas builtin
   }
 
-extendMetaCtx :: Binder builtin -> MetaInfo builtin -> MetaInfo builtin
+extendMetaCtx :: CheckingBinder builtin -> MetaInfo builtin -> MetaInfo builtin
 extendMetaCtx binder MetaInfo {..} =
   MetaInfo
     { metaCtx = binder : metaCtx,
@@ -61,21 +61,21 @@ extendMetaCtx binder MetaInfo {..} =
 
 -- | Creates a Pi type that abstracts over all bound variables
 makeMetaType ::
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   Provenance ->
-  Type builtin ->
-  Type builtin
+  CheckingType builtin ->
+  CheckingType builtin
 makeMetaType boundCtx p resultType = foldr entryToPi resultType (reverse boundCtx)
   where
     entryToPi ::
-      Binder builtin ->
-      Type builtin ->
-      Type builtin
+      CheckingBinder builtin ->
+      CheckingType builtin ->
+      CheckingType builtin
     entryToPi binder = do
       let n = fromMaybe "_" (nameOf binder)
       Pi p (Binder (BinderDisplayForm (OnlyName n mempty) True) Explicit (relevanceOf binder) (typeOf binder))
 
-getMetaDependencies :: [Arg builtin] -> [Ix]
+getMetaDependencies :: [CheckingArg builtin] -> [Ix]
 getMetaDependencies = \case
   (ExplicitArg _ (BoundVar _ i)) : args -> i : getMetaDependencies args
   _ -> []
@@ -168,7 +168,7 @@ isMetaSolved ctx meta = MetaMap.member meta (solvedMetaMap ctx)
 -- | Replaces the type of an existing meta-variable.
 setMetaType ::
   MetaID ->
-  Type builtin ->
+  CheckingType builtin ->
   MetaVariableContext builtin ->
   MetaVariableContext builtin
 setMetaType meta typ ctx = do
@@ -183,7 +183,7 @@ setMetaType meta typ ctx = do
 -- Each function is also passed the original information about the meta.
 traverseMetaTypesAndSolutions ::
   (Monad m) =>
-  (MetaInfo builtin -> Type builtin -> m (Type builtin)) ->
+  (MetaInfo builtin -> CheckingType builtin -> m (CheckingType builtin)) ->
   (MetaInfo builtin -> GluedExprWithMetas builtin -> m (GluedExprWithMetas builtin)) ->
   MetaVariableContext builtin ->
   m (MetaVariableContext builtin)

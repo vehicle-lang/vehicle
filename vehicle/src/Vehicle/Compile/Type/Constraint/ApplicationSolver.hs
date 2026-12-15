@@ -59,16 +59,16 @@ solveApplicationConstraint checkExpr (WithContext InferArgs {..} ctx) = do
 -- type-checker itself solves argument insertion problems and would otherwise
 -- cause an import cycle.
 type ExprChecker builtin m =
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   Relevance ->
-  Type builtin ->
-  Expr builtin ->
-  m (Expr builtin)
+  CheckingType builtin ->
+  UncheckedExpr builtin ->
+  m (CheckingExpr builtin)
 
 -- | The outcome of an attempt to solve an argument insertion problem.
 data ArgInsertionProblemSolution builtin
   = -- | The fully applied expression and its type.
-    ArgInsertionSolved (Expr builtin) (Type builtin)
+    ArgInsertionSolved (CheckingExpr builtin) (CheckingType builtin)
   | -- | The remaining problem, blocked on the provided meta-variables.
     ArgInsertionBlocked (ArgInsertionProblem builtin) MetaSet
   | -- | The problem as it stood when it was found to be unsolvable.
@@ -78,7 +78,7 @@ data ArgInsertionProblemSolution builtin
 solveArgInsertionProblem ::
   (TCM builtin m) =>
   ExprChecker builtin m ->
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   ArgInsertionProblem builtin ->
   m (ArgInsertionProblemSolution builtin)
 solveArgInsertionProblem checkExpr ctx problem@ArgInsertionProblem {..} = do
@@ -113,10 +113,10 @@ solveArgInsertionProblem checkExpr ctx problem@ArgInsertionProblem {..} = do
 checkArgsAgainstPiType ::
   (TCM builtin m) =>
   ExprChecker builtin m ->
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   ArgInsertionProblem builtin ->
-  Binder builtin ->
-  Type builtin ->
+  CheckingBinder builtin ->
+  CheckingType builtin ->
   m (ArgInsertionProblemSolution builtin)
 checkArgsAgainstPiType checkExpr ctx problem@ArgInsertionProblem {..} binder resultType
   | isExplicit binder && null uncheckedArgs = argInsertionProblemSolved problem
@@ -186,11 +186,11 @@ argInsertionProblemSolved problem@ArgInsertionProblem {..} =
 instantiateArgForNonExplicitBinder ::
   forall builtin m.
   (TCM builtin m) =>
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   Provenance ->
-  (Expr builtin, [Arg builtin], Type builtin) ->
-  Binder builtin ->
-  m (Arg builtin)
+  (CheckingExpr builtin, [UncheckedArg builtin], CheckingType builtin) ->
+  CheckingBinder builtin ->
+  m (CheckingArg builtin)
 instantiateArgForNonExplicitBinder boundCtx p (fun, funArgs, funType) binder = do
   let binderType = typeOf binder
   checkedExpr <- case visibilityOf binder of

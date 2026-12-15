@@ -6,9 +6,8 @@ where
 
 import Data.Map.Ordered qualified as OMap
 import GHC.Stack (HasCallStack)
-import Vehicle.Compile.Normalise.Core (MetaLike (..))
 import Vehicle.Compile.Resource (slicePathToIndices)
-import Vehicle.Data.AST.Expr.Scoped (Arg, Binder, Expr (..), Substitution, normAppList, substituteDB)
+import Vehicle.Data.AST.Expr.Scoped (Expr, GenericExpr (..), Substitution, normAppList, substituteDB)
 import Vehicle.Data.Builtin.Interface (BuiltinHasRatType)
 import Vehicle.Data.Builtin.Interface.Print
 import Vehicle.Data.Code.ForcedValue
@@ -24,7 +23,7 @@ import Vehicle.Prelude
 -- Do not call except for logging and debug purposes, very expensive with nested
 -- lambdas.
 unnormalise ::
-  (HasCallStack, Quote a b builtin) =>
+  (HasCallStack, Quote a b meta builtin) =>
   Lv ->
   a ->
   b
@@ -45,7 +44,7 @@ unnormaliseInTensorCtx value = do
   let lv = boundCtxLv $ originalCtx ctx
   return $ quote (processBoundVar ctx) lv value
   where
-    processBoundVar :: NestedTensorVariableCtx -> BoundVarHandler builtin
+    processBoundVar :: NestedTensorVariableCtx -> BoundVarHandler NoMeta builtin
     processBoundVar ctx lv var = do
       let (originalVar, maybeVars) = findOriginalVariableInCtx ctx var
       let tensorVar = BoundVar mempty (dbLevelToIndex lv originalVar)
@@ -59,30 +58,32 @@ unnormaliseInTensorCtx value = do
 -----------------------------------------------------------------------------
 -- Quoting
 
-type BoundVarHandler builtin = Lv -> Lv -> Expr builtin
+type BoundVarHandler meta builtin = Lv -> Lv -> UnevaluatedExpr meta builtin
 
-class Quote a b builtin | a -> builtin where
-  quote :: (HasCallStack) => BoundVarHandler builtin -> Lv -> a -> b
+-- | Quotes values back into expressions, which contain the same type of
+-- meta-variables as the values.
+class Quote a b meta builtin | a -> b meta builtin where
+  quote :: (HasCallStack) => BoundVarHandler meta builtin -> Lv -> a -> b
 
-instance (MetaLike meta) => Quote (GenericUnforcedBinder meta builtin) (Binder builtin) builtin where
+instance Quote (GenericUnforcedBinder meta builtin) (GenericBinder (UnevaluatedExpr meta builtin)) meta builtin where
   quote handler level = fmap (quote handler level)
 
-instance (MetaLike meta) => Quote (GenericUnforcedArg meta builtin) (Arg builtin) builtin where
+instance Quote (GenericUnforcedArg meta builtin) (GenericArg (UnevaluatedExpr meta builtin)) meta builtin where
   quote handler level = fmap (quote handler level)
 
-instance (MetaLike meta) => Quote (GenericThunk meta builtin) (Expr builtin) builtin where
+instance Quote (GenericThunk meta builtin) (UnevaluatedExpr meta builtin) meta builtin where
   quote handler level = \case
     Forced value -> quote handler level value
     Unforced env expr -> do
       let subst = quoteForcedCtx handler level env
       substituteDB 0 subst expr
 
-instance (MetaLike meta) => Quote (GenericForcedValue meta builtin) (Expr builtin) builtin where
+instance Quote (GenericForcedValue meta builtin) (UnevaluatedExpr meta builtin) meta builtin where
   quote handler level = \case
     VUniverse u ->
       Universe p u
     VMeta m spine ->
-      quoteApp handler level (Meta p (toMetaID m)) spine
+      quoteApp handler level (Meta p m) spine
     VFreeVar v spine ->
       quoteApp handler level (FreeVar p v) spine
     VBoundVar v spine -> do
@@ -111,23 +112,21 @@ instance (MetaLike meta) => Quote (GenericForcedValue meta builtin) (Expr builti
     where
       p = mempty
 
-quoteApp :: (MetaLike meta) => BoundVarHandler builtin -> Lv -> Expr builtin -> GenericUnforcedSpine meta builtin -> Expr builtin
+quoteApp :: BoundVarHandler meta builtin -> Lv -> UnevaluatedExpr meta builtin -> GenericUnforcedSpine meta builtin -> UnevaluatedExpr meta builtin
 quoteApp handler level fn spine = normAppList fn $ fmap (quote handler level) spine
 
 quoteForcedCtx ::
-  (MetaLike meta) =>
-  BoundVarHandler builtin ->
+  BoundVarHandler meta builtin ->
   Lv ->
   GenericBoundEnv meta builtin ->
-  Substitution (Expr builtin)
+  Substitution (UnevaluatedExpr meta builtin)
 quoteForcedCtx handler level env i = Right (quote handler level (lookupIxInEnv env i))
 
 quoteClosure ::
-  (MetaLike meta) =>
-  BoundVarHandler builtin ->
+  BoundVarHandler meta builtin ->
   Lv ->
   (GenericBinder expr, GenericClosure meta builtin) ->
-  Expr builtin
+  UnevaluatedExpr meta builtin
 quoteClosure handler lv (binder, Closure env body) = do
   -- Here we deliberately avoid using the standard `quote . eval` approach below
   -- on the body of the lambda, in order to avoid the dependency cycles that

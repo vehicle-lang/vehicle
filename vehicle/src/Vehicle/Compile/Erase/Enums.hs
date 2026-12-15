@@ -6,6 +6,7 @@ where
 import Control.Monad.Identity (Identity (..))
 import Data.Map (Map)
 import Data.Map qualified as Map
+import Data.Void (Void)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly)
 import Vehicle.Data.Builtin.Standard
@@ -64,7 +65,7 @@ eraseEnums prog@(Main decls)
           =<< traverseFreeVarsM (\_ r -> r) eraseEnumType expr
 
     -- Replaces enum types and references to constructors.
-    eraseEnumType :: FreeVarUpdate Identity Builtin
+    eraseEnumType :: FreeVarUpdate Identity Void Void Builtin
     eraseEnumType recGo p ident args = do
       args' <- traverse (traverse recGo) args
       return $ case (Map.lookup ident enumSizes, Map.lookup ident constructorIndices) of
@@ -72,7 +73,7 @@ eraseEnums prog@(Main decls)
         (_, Just (size, i)) -> normAppList (indexLiteral p size i) args'
         _ -> normAppList (FreeVar p ident) args'
 
-    eraseEnumBuiltin :: BuiltinUpdate Identity Builtin Builtin
+    eraseEnumBuiltin :: BuiltinUpdate Identity Void Void Builtin Builtin
     eraseEnumBuiltin p b args = return $ case b of
       BuiltinConstructor (EnumLiteral e i) ->
         normAppList (indexLiteral p (enumSize e) i) args

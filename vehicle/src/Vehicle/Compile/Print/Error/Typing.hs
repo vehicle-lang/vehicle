@@ -12,8 +12,7 @@ import Data.List (partition)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
-import Data.Monoid (Endo (..))
-import Data.Text (Text, pack)
+import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Void (Void, absurd)
 import Vehicle.Compile.Error
@@ -29,7 +28,6 @@ import Vehicle.Data.Builtin.Core.StdlibTypeClassOp (lookupStdlibTypeClassOp)
 import Vehicle.Data.Builtin.Interface.Print
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.ForcedValue qualified as Forced
-import Vehicle.Data.DSL
 import Vehicle.Data.Variable.Bound.Context.Generic
 import Vehicle.Data.Variable.Free.Context (getInstanceRecordType, runFreeContext)
 import Prelude hiding (pi)
@@ -242,21 +240,13 @@ functionTypeMismatchError (FunctionTypeMismatchError ctx fun nonPiType args) = d
       problem =
         "expected"
           <+> squotes (prettyFriendly $ WithContext fun ctx)
-          <+> "to have something of type"
-          <+> squotes (prettyFriendly $ WithContext expectedType ctx)
+          <+> "to be a function that can be applied to"
+          <+> pluralise args "more argument"
           <+> "but inferred type"
-          <+> squotes (prettyFriendly $ WithContext nonPiType ctx),
+          <+> squotes (prettyFriendly $ WithContext nonPiType ctx)
+          <> ", which is not a function type.",
       fix = Nothing
     }
-  where
-    mkRes :: [Endo (DSLExpr builtin)]
-    mkRes =
-      [ Endo $ \tRes -> pi Nothing (visibilityOf arg) (relevanceOf arg) (tHole ("arg" <> pack (show i))) (const tRes)
-        | (i, arg) <- zip [0 :: Int ..] args
-      ]
-
-    expectedType :: Expr builtin
-    expectedType = fromDSL mempty (appEndo (mconcat mkRes) (tHole "res"))
 
 --------------------------------------------------------------------------------
 -- RelevantUseOfIrrelevantVariableError
@@ -506,7 +496,7 @@ instanceArgOriginError ::
   FreeCtx builtin ->
   ConstraintContext builtin ->
   InstanceArgOrigin builtin ->
-  Type builtin ->
+  CheckingType builtin ->
   [FailedInstanceCandidate builtin] ->
   VehicleError
 instanceArgOriginError freeCtx ctx (ArgOrigin tcOp tcOpArgs tcOpType tc derivation) failedGoal candidates =
@@ -551,13 +541,13 @@ instanceArgOriginError freeCtx ctx (ArgOrigin tcOp tcOpArgs tcOpType tc derivati
 
     namedCtx = toNamedBoundCtx (boundContextOf ctx)
 
-    normaliseExpr :: Expr builtin -> Expr builtin
+    normaliseExpr :: CheckingExpr builtin -> CheckingExpr builtin
     normaliseExpr e =
       fst $
         runFreeContext freeCtx $
           MetaSubstitution.deepForceWithUnsolvedMetas namedCtx (Unforced (boundContextToEnv (boundContextOf ctx)) e)
 
-    prettyExpr :: Expr builtin -> UnAnnDoc
+    prettyExpr :: CheckingExpr builtin -> UnAnnDoc
     prettyExpr e = prettyFriendly (WithContext e namedCtx)
 
     -- The candidates that are instances generated for records are summarised
@@ -637,7 +627,7 @@ instanceArgOriginError freeCtx ctx (ArgOrigin tcOp tcOpArgs tcOpType tc derivati
 
 -- | The arguments of a type class constraint, e.g. `[Nat, Nat, Nat]` for
 -- `HasAdd Nat Nat Nat`.
-typeClassArgsOf :: Type builtin -> [Arg builtin]
+typeClassArgsOf :: CheckingType builtin -> [CheckingArg builtin]
 typeClassArgsOf = \case
   App _ args -> NonEmpty.toList args
   _ -> []
@@ -678,14 +668,14 @@ isOriginOf opProvenance = \case
 calculateInstanceCandidateTypeArgs ::
   forall builtin.
   (PrintableBuiltin builtin) =>
-  WithContext (InstanceCandidate builtin) ->
-  (BoundCtx (Expr builtin), Int, [Arg builtin])
+  WithContext (InstanceCandidate MetaID builtin) ->
+  (BoundCtx (CheckingExpr builtin), Int, [CheckingArg builtin])
 calculateInstanceCandidateTypeArgs (WithContext candidate typingCtx) =
   calculateCandidateType typingCtx 0 (candidateExpr candidate)
   where
     -- Returns the arguments of the head of the candidate, the context they
     -- live in, and the number of pattern variables of the candidate.
-    calculateCandidateType :: BoundCtx (Expr builtin) -> Int -> Expr builtin -> (BoundCtx (Expr builtin), Int, [Arg builtin])
+    calculateCandidateType :: BoundCtx (CheckingExpr builtin) -> Int -> CheckingExpr builtin -> (BoundCtx (CheckingExpr builtin), Int, [CheckingArg builtin])
     calculateCandidateType dbCtx numberOfPatternVars = \case
       Builtin _ _tc -> (dbCtx, numberOfPatternVars, [])
       FreeVar _ _ident -> (dbCtx, numberOfPatternVars, [])
@@ -721,15 +711,15 @@ calculateInstanceDisplayType ::
   -- | Whether the overloaded operation is a coercion.
   Bool ->
   -- | The type of the overloaded operation.
-  Type builtin ->
+  CheckingType builtin ->
   -- | The arguments of the type class, along with the context they live in
   -- and the number of pattern variables of the instance at the head of the
   -- context.
-  (BoundCtx (Type builtin), Int, [Arg builtin]) ->
-  -- | The arguments that the operation is applied to, along with the context
-  -- that they live in. The context of the type class arguments must be an
-  -- extension of this context.
-  (BoundCtx (Type builtin), [Arg builtin]) ->
+  (BoundCtx (CheckingType builtin), Int, [CheckingArg builtin]) ->
+  -- | The arguments that the operation is applied to in the source, before
+  -- they were checked, along with the context that they live in. The context
+  -- of the type class arguments must be an extension of this context.
+  (BoundCtx (CheckingType builtin), [UncheckedArg builtin]) ->
   Doc a
 calculateInstanceDisplayType freeEnv isCoercion opType (argsCtx, numberOfPatternVars, typeClassArgs) (appCtx, appArgs) = do
   let opTypeValue = Unforced (boundContextToEnv argsCtx) opType
@@ -737,20 +727,22 @@ calculateInstanceDisplayType freeEnv isCoercion opType (argsCtx, numberOfPattern
   where
     -- The value to instantiate a parameter with, given the corresponding
     -- arguments of the type class and of the application (if any).
-    parameterValue :: Maybe (Arg builtin) -> Maybe (Arg builtin) -> Maybe (UnforcedTypeWithMetas builtin)
+    --
+    -- An argument of the application is only used if it contains no holes,
+    -- as otherwise it can't be evaluated.
+    parameterValue :: Maybe (CheckingArg builtin) -> Maybe (UncheckedArg builtin) -> Maybe (UnforcedTypeWithMetas builtin)
     parameterValue typeClassArg appArg =
       (typeClassArg >>= informativeTypeClassArgValue)
-        <|> (appArg >>= informativeValue appCtx . argExpr)
+        <|> (appArg >>= either (const Nothing) Just . removeHoles . argExpr >>= informativeValue appCtx)
         <|> fmap (Unforced (boundContextToEnv argsCtx) . argExpr) typeClassArg
 
-    informativeTypeClassArgValue :: Arg builtin -> Maybe (UnforcedTypeWithMetas builtin)
+    informativeTypeClassArgValue :: CheckingArg builtin -> Maybe (UnforcedTypeWithMetas builtin)
     informativeTypeClassArgValue arg = case argExpr arg of
       BoundVar _ ix | unIx ix < numberOfPatternVars -> Nothing
       e -> informativeValue argsCtx e
 
-    informativeValue :: BoundCtx (Type builtin) -> Expr builtin -> Maybe (UnforcedTypeWithMetas builtin)
+    informativeValue :: BoundCtx (CheckingType builtin) -> CheckingExpr builtin -> Maybe (UnforcedTypeWithMetas builtin)
     informativeValue ctx = \case
-      Hole {} -> Nothing
       Meta {} -> Nothing
       App (Meta {}) _ -> Nothing
       e -> Just (Unforced (boundContextToEnv ctx) e)
@@ -759,10 +751,10 @@ calculateInstanceDisplayType freeEnv isCoercion opType (argsCtx, numberOfPattern
     -- value lives in the context it came from, both of which `ctx` extends,
     -- and `ctx` is only extended by the binders that are not instantiated.
     instantiateOpTypeForDisplay ::
-      BoundCtx (Type builtin) ->
+      BoundCtx (CheckingType builtin) ->
       UnforcedTypeWithMetas builtin ->
-      [Maybe (Arg builtin)] ->
-      [Arg builtin] ->
+      [Maybe (CheckingArg builtin)] ->
+      [UncheckedArg builtin] ->
       Doc a
     instantiateOpTypeForDisplay ctx typ typeClassParamArgs remainingAppArgs = do
       let forcedType =
@@ -798,10 +790,10 @@ calculateInstanceDisplayType freeEnv isCoercion opType (argsCtx, numberOfPattern
 -- `{t1 t2 t3} -> {{HasAdd t1 t2 t3}} -> t1 -> t2 -> t3` and the arguments of
 -- the type class are `[Nat, Nat, Nat]` then the parameters `t1`, `t2` and
 -- `t3` are each instantiated with `Nat`.
-typeClassParameterArgs :: forall builtin. Type builtin -> [Arg builtin] -> [Maybe (Arg builtin)]
+typeClassParameterArgs :: forall builtin. CheckingType builtin -> [CheckingArg builtin] -> [Maybe (CheckingArg builtin)]
 typeClassParameterArgs opType typeClassArgs = go 0 opType
   where
-    go :: Int -> Type builtin -> [Maybe (Arg builtin)]
+    go :: Int -> CheckingType builtin -> [Maybe (CheckingArg builtin)]
     go numberOfParameters = \case
       Pi _ binder body
         | isInstance binder -> do
@@ -830,8 +822,8 @@ typeClassParameterArgs opType typeClassArgs = go 0 opType
 prettyTypeClassConstraintOriginExpr ::
   (PrintableBuiltin builtin) =>
   ConstraintContext builtin ->
-  Expr builtin ->
-  [Arg builtin] ->
+  CheckingExpr builtin ->
+  [UncheckedArg builtin] ->
   Doc a
 prettyTypeClassConstraintOriginExpr ctx fun args = case fun of
   -- Overloaded operators are desugared into stdlib type-class operations
@@ -843,10 +835,8 @@ prettyTypeClassConstraintOriginExpr ctx fun args = case fun of
   -- We don't want to print out the actual coercion functions as the user is
   -- oblivious to them. Instead we want to print out what they are applied to.
   Builtin _ b
-    | Just f <- coercionArgs b -> prettyExpr (f args)
-  _ -> prettyExpr fun
-  where
-    prettyExpr expr = prettyFriendly $ WithContext expr (namedBoundCtxOf ctx)
+    | Just f <- coercionArgs b -> prettyFriendly $ WithContext (f args) (namedBoundCtxOf ctx)
+  _ -> prettyFriendly $ WithContext fun (namedBoundCtxOf ctx)
 
 -- | Prints a type for display to the user. Types may contain unevaluated
 -- internal computation (e.g. from the typing rules of the builtins), and
@@ -860,7 +850,7 @@ prettyTypeClassConstraintOriginExpr ctx fun args = case fun of
 prettyDisplayType ::
   (PrintableBuiltin builtin, NormalisableBuiltin builtin) =>
   FreeCtx builtin ->
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   ThunkWithMetas builtin ->
   Doc a
 prettyDisplayType freeCtx ctx typ = do
@@ -881,15 +871,15 @@ abstractUserDefinitions = fmap $ \case
   decl -> decl
 
 unsupportedAnnotationTypeDescription ::
-  forall builtin a.
-  (Eq builtin, PrintableBuiltin builtin) =>
+  forall meta builtin a.
+  (Eq builtin, PrintableBuiltin builtin, Pretty meta) =>
   Doc a ->
   Identifier ->
-  Forced.GluedType builtin ->
+  Forced.GenericGluedExpr meta builtin ->
   Doc a
 unsupportedAnnotationTypeDescription annotation ident resourceType = do
   let unreducedResourceType = Forced.unnormalised resourceType
-  let reducedResourceType = (unnormalise 0 (Forced.normalised resourceType) :: Expr builtin)
+  let reducedResourceType = (unnormalise 0 (Forced.normalised resourceType) :: Forced.UnevaluatedExpr meta builtin)
   let reducedResourceTypeDoc = prettyFriendlyEmptyCtx reducedResourceType
   let unreducedResourceTypeDoc = prettyFriendlyEmptyCtx unreducedResourceType
 

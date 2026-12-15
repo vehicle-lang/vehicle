@@ -43,7 +43,7 @@ typeCheckModuleDecls ::
   ModulePath ->
   InstanceDatabase builtin ->
   ImportedModuleContext builtin ->
-  [Decl Builtin] ->
+  [ScopedDecl Builtin] ->
   m ([Decl builtin], ModuleTypingInterface builtin, FreeCtx builtin)
 typeCheckModuleDecls modulePath instances importedCtx decls = do
   logCompilerPass Typing $ do
@@ -71,7 +71,7 @@ typeCheckDecls ::
   Set Identifier ->
   -- | Declarations that failed to type-check or were skipped.
   Set Identifier ->
-  [Decl Builtin] ->
+  [ScopedDecl Builtin] ->
   m ([Decl builtin], [TypingError builtin])
 typeCheckDecls unusedDecls failedDecls = \case
   [] -> return ([], [])
@@ -96,15 +96,18 @@ typeCheckDecls unusedDecls failedDecls = \case
             (checkedDecls, errs) <- skipAndCheckRemainder
             return (checkedDecls, NonEmpty.toList declErrs <> errs)
           Right typedDecl -> do
+            -- The auxiliary declarations (e.g. the projection functions of a
+            -- record) are checked next, as later declarations may refer to them.
+            let remainingDecls = auxiliaryDeclarations (Proxy @builtin) d <> ds
             (checkedDecls, errs) <-
               addTypedDeclToContext typedDecl $
-                typeCheckDecls unusedDecls failedDecls ds
+                typeCheckDecls unusedDecls failedDecls remainingDecls
             return (typedDecl : checkedDecls, errs)
 
 -------------------------------------------------------------------------------
 -- Type-class for things that can be type-checked
 
-typeCheckDecl :: forall builtin m. (TCM builtin m) => Decl Builtin -> DeclIsUnused -> m (Decl builtin)
+typeCheckDecl :: forall builtin m. (TCM builtin m) => ScopedDecl Builtin -> DeclIsUnused -> m (Decl builtin)
 typeCheckDecl uncheckedDecl isUnused =
   logCompileDecl "typing" uncheckedDecl $ do
     logDebug MidDetail $ prettyExternal uncheckedDecl <> line
@@ -114,8 +117,6 @@ typeCheckDecl uncheckedDecl isUnused =
       logDebug MidDetail $ "Result:" <> lineIndent (prettyExternal result)
       return result
 
-    setCurrentDecl $ Just (convertedDecl, isUnused)
-
     decl <- case convertedDecl of
       DefAbstract p n s t -> typeCheckAbstractDef p n s t isUnused
       DefFunction p n s t e -> typeCheckFunctionDef p n s t e isUnused
@@ -123,7 +124,12 @@ typeCheckDecl uncheckedDecl isUnused =
       DefEnum p n cs -> return $ DefEnum p n cs
     checkAllUnknownsSolved (Proxy @builtin)
     substDecl <- substMetaVariables decl
-    finalDecl <- additionalChecksAfterTyping substDecl
+    checkedDecl <- additionalChecksAfterTyping substDecl
+    let finalDecl = removeDeclMetas checkedDecl
+    case finalDecl of
+      DefFunction _ _ (FunctionDecl _ (Just (AnnInstance isDefault))) _ _ ->
+        addInstanceToInstanceDatabase finalDecl isDefault
+      _ -> return ()
     logCompilerPassOutput $ prettyExternal finalDecl
 
     return finalDecl
@@ -134,9 +140,9 @@ typeCheckAbstractDef ::
   Provenance ->
   Identifier ->
   DefAbstractSort ->
-  Type builtin ->
+  UncheckedType builtin ->
   DeclIsUnused ->
-  m (Decl builtin)
+  m (CheckingDecl builtin)
 typeCheckAbstractDef p ident defSort uncheckedType isUnused = do
   checkedType <- checkDeclType ident uncheckedType
   finalCheckedType <- restrictAbstractDefType defSort (ident, p) checkedType
@@ -160,10 +166,10 @@ typeCheckFunctionDef ::
   Provenance ->
   Identifier ->
   DefFunctionSort ->
-  Type builtin ->
-  Expr builtin ->
+  UncheckedType builtin ->
+  UncheckedExpr builtin ->
   DeclIsUnused ->
-  m (Decl builtin)
+  m (CheckingDecl builtin)
 typeCheckFunctionDef p ident anns typ body isUnused = do
   checkedType <- checkDeclType ident typ
   finalCheckedType <-
@@ -189,8 +195,7 @@ typeCheckFunctionDef p ident anns typ body isUnused = do
   case anns of
     FunctionDecl _ (Just AnnProperty) ->
       return substDecl
-    FunctionDecl _ (Just (AnnInstance isDefault)) -> do
-      addInstanceToInstanceDatabase substDecl isDefault
+    FunctionDecl _ (Just AnnInstance {}) ->
       return substDecl
     _ -> do
       checkedDecl1 <-
@@ -215,11 +220,11 @@ typeCheckRecordDef ::
   Provenance ->
   Identifier ->
   Maybe DefRecordSort ->
-  Telescope builtin ->
-  RecordFields builtin ->
+  UncheckedTelescope builtin ->
+  UncheckedRecordFields builtin ->
   [DerivableRecordOperation] ->
   DeclIsUnused ->
-  m (Decl builtin)
+  m (CheckingDecl builtin)
 typeCheckRecordDef p ident anns uncheckedTelescope uncheckedFields operations isUnused = do
   -- Type check the body.
   let pass = bidirectionalPassDoc <+> "fields of" <+> quotePretty ident
@@ -247,7 +252,7 @@ typeCheckRecordDef p ident anns uncheckedTelescope uncheckedFields operations is
       generaliseOverUnsolvedMetasAndConstraints substDecl
     else return substDecl
 
-checkDeclType :: forall builtin m name. (TCM builtin m, HasName name Name) => name -> Type builtin -> m (Type builtin)
+checkDeclType :: forall builtin m name. (TCM builtin m, HasName name Name) => name -> UncheckedType builtin -> m (CheckingType builtin)
 checkDeclType ident declType = do
   let pass = bidirectionalPassDoc <+> "type of" <+> quotePretty (nameOf ident)
   logDebug MaxDetail ""
@@ -264,8 +269,8 @@ restrictAbstractDefType ::
   (TCM builtin m) =>
   DefAbstractSort ->
   DeclProvenance ->
-  Type builtin ->
-  m (Type builtin)
+  CheckingType builtin ->
+  m (CheckingType builtin)
 restrictAbstractDefType resource decl@(ident, _) defType = do
   let resourceName = pretty resource <+> quotePretty ident
   logCompilerSection2 MaxDetail ("checking suitability of the type of" <+> resourceName) $ do
@@ -282,10 +287,10 @@ restrictAbstractDefType resource decl@(ident, _) defType = do
 -- checked, and the errors are returned. In all cases the declaration state is
 -- reset afterwards.
 recoverDecl ::
-  forall builtin m.
+  forall builtin m a.
   (MonadTypeChecker builtin m) =>
-  m (Decl builtin) ->
-  m (Either (NonEmpty (TypingError builtin)) (Decl builtin))
+  m a ->
+  m (Either (NonEmpty (TypingError builtin)) a)
 recoverDecl action = do
   callDepth <- getCallDepth
   state <- getTypeCheckerState @builtin
@@ -312,6 +317,14 @@ recoverDecl action = do
       resetDeclState (Proxy @builtin)
       return $ Left (e :| es)
     (Left _, []) -> developerError "Unreachable: a thrown error is always collected"
+
+-- | Removes the meta-variables from a declaration that has been fully
+-- type-checked. This should never fail, as `checkAllUnknownsSolved` reports
+-- an error if any meta-variable is left unsolved.
+removeDeclMetas :: CheckingDecl builtin -> Decl builtin
+removeDeclMetas decl = case traverse removeMetas decl of
+  Right result -> result
+  Left meta -> developerError $ "Unsolved meta-variable" <+> pretty meta <+> "remains after type-checking" <+> quotePretty (identifierOf decl)
 
 -------------------------------------------------------------------------------
 -- Constraint solving

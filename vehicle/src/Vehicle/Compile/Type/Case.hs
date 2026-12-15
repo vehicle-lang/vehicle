@@ -42,7 +42,7 @@ type MonadCase m = (MonadTypeChecker Builtin m, MonadNameContext m)
 -- Each pattern is replaced by its normal form (e.g. the constructor of an enum
 -- by the corresponding `EnumLiteral`), so that afterwards the patterns of a
 -- case expression are always distinct constructor values.
-checkCaseExpressions :: (MonadTypeChecker Builtin m) => Decl Builtin -> m (Decl Builtin)
+checkCaseExpressions :: (MonadTypeChecker Builtin m) => CheckingDecl Builtin -> m (CheckingDecl Builtin)
 checkCaseExpressions =
   runFreshNameBoundContextT . traverse (traverseBuiltinsUnderBindersM addNameToContext checkBuiltin)
   where
@@ -59,29 +59,29 @@ data CaseExpr = CaseExpr
   { caseProvenance :: Provenance,
     casePatterns :: [CasePattern],
     -- | The type `t` of the scrutinee.
-    scrutineeTypeArg :: Arg Builtin,
+    scrutineeTypeArg :: CheckingArg Builtin,
     -- | The number `n` of values of the type of the scrutinee.
-    sizeArg :: Arg Builtin,
+    sizeArg :: CheckingArg Builtin,
     -- | The `IsFinite t n` instance.
-    isFiniteInstanceArg :: Arg Builtin,
+    isFiniteInstanceArg :: CheckingArg Builtin,
     -- | The type of the result.
-    resultTypeArg :: Arg Builtin,
-    scrutineeArg :: Arg Builtin,
+    resultTypeArg :: CheckingArg Builtin,
+    scrutineeArg :: CheckingArg Builtin,
     alternatives :: [Alternative]
   }
 
 -- | An alternative of a case expression, i.e. its pattern and its body.
-data Alternative = Alternative AlternativePattern (Arg Builtin)
+data Alternative = Alternative AlternativePattern (CheckingArg Builtin)
 
 data AlternativePattern
   = -- | A wildcard, along with its location.
     WildcardPattern Provenance
   | -- | A pattern that should be a constructor of the type of the scrutinee.
-    ConstructorPattern (Arg Builtin)
+    ConstructorPattern (CheckingArg Builtin)
 
 -- | Checks the alternatives of the case expression, and then replaces each
 -- pattern by its normal form, i.e. a constructor value.
-checkCase :: (MonadCase m) => Provenance -> [CasePattern] -> [Arg Builtin] -> m (Expr Builtin)
+checkCase :: (MonadCase m) => Provenance -> [CasePattern] -> [CheckingArg Builtin] -> m (CheckingExpr Builtin)
 checkCase p patterns args = do
   let caseExpr = decomposeCase p patterns args
   size <- getScrutineeTypeSize caseExpr
@@ -89,7 +89,7 @@ checkCase p patterns args = do
   checkExhaustive caseExpr size matched
   recomposeCase <$> normalisePatterns caseExpr
 
-decomposeCase :: Provenance -> [CasePattern] -> [Arg Builtin] -> CaseExpr
+decomposeCase :: Provenance -> [CasePattern] -> [CheckingArg Builtin] -> CaseExpr
 decomposeCase p patterns = \case
   tArg : nArg : instArg : rArg : scrutinee : altArgs ->
     CaseExpr p patterns tArg nArg instArg rArg scrutinee (splitAlternatives altArgs)
@@ -103,7 +103,7 @@ decomposeCase p patterns = \case
           (CasePatternExpr : ps) (pat : body : args) -> Alternative (ConstructorPattern pat) body : go ps args
           ps args -> developerError $ "Mismatched patterns and arguments of case:" <+> pretty (length ps) <+> pretty (length args)
 
-recomposeCase :: CaseExpr -> Expr Builtin
+recomposeCase :: CaseExpr -> CheckingExpr Builtin
 recomposeCase CaseExpr {..} = do
   let altArgs = concatMap alternativeArgs alternatives
   let args = scrutineeTypeArg : sizeArg : isFiniteInstanceArg : resultTypeArg : scrutineeArg : altArgs
@@ -115,7 +115,7 @@ recomposeCase CaseExpr {..} = do
 
 -- | Applies the method of the `IsFinite` instance of the type of the
 -- scrutinee to the argument.
-applyIsFiniteMethod :: CaseExpr -> StdlibTypeClassOp -> Expr Builtin -> Expr Builtin
+applyIsFiniteMethod :: CaseExpr -> StdlibTypeClassOp -> CheckingExpr Builtin -> CheckingExpr Builtin
 applyIsFiniteMethod CaseExpr {..} op x = do
   let p = caseProvenance
   let isFiniteType = normAppList (FreeVar p isFiniteIdent) [explicit (argExpr scrutineeTypeArg), explicit (argExpr sizeArg)]
@@ -182,7 +182,7 @@ checkExhaustive caseExpr@CaseExpr {..} size matched = do
 
 -- | The index of the constructor that the pattern refers to, according to the
 -- `IsFinite` instance of the type of the scrutinee.
-getConstructorIndex :: (MonadCase m) => CaseExpr -> Expr Builtin -> m Int
+getConstructorIndex :: (MonadCase m) => CaseExpr -> CheckingExpr Builtin -> m Int
 getConstructorIndex caseExpr pat = do
   isConstructor <- isConstructorPattern pat
   value <-
@@ -199,7 +199,7 @@ getConstructorIndex caseExpr pat = do
 -- | Whether the pattern may be a constructor. Names must refer to the
 -- constructors of enums (rather than to arbitrary constants), and literals
 -- must not refer to variables.
-isConstructorPattern :: (MonadCase m) => Expr Builtin -> m Bool
+isConstructorPattern :: (MonadCase m) => CheckingExpr Builtin -> m Bool
 isConstructorPattern = \case
   FreeVar _ ident -> isEnumConstructorDecl <$> getDeclEntry (Proxy @Builtin) ident
   pat -> isClosed pat
@@ -207,7 +207,7 @@ isConstructorPattern = \case
 -- | The location of the pattern. The implicit arguments inserted by the type
 -- checker (e.g. into the cast of a number literal) have no location, and so
 -- for an application the location of its head is used.
-patternProvenance :: Expr Builtin -> Provenance
+patternProvenance :: CheckingExpr Builtin -> Provenance
 patternProvenance = \case
   App fun _ -> provenanceOf fun
   pat -> provenanceOf pat
@@ -231,9 +231,9 @@ normalisePatterns caseExpr = do
 -- | The normal form of the closed expression. The builtins are evaluated,
 -- unlike when normalising after type-checking (see `TypedEvalScheme`), and
 -- there are no meta-variables as they have been substituted.
-evalClosed :: (MonadCase m) => Expr Builtin -> m (Expr Builtin)
+evalClosed :: (MonadCase m) => CheckingExpr Builtin -> m (CheckingExpr Builtin)
 evalClosed e = fst <$> deepForceWithUnsolvedMetas emptyNamedCtx (Unforced emptyBoundEnv e)
 
 -- | The weak head normal form of the closed expression (see `evalClosed`).
-forceClosed :: (MonadCase m) => Expr Builtin -> m (ForcedValueWithMetas Builtin)
+forceClosed :: (MonadCase m) => CheckingExpr Builtin -> m (ForcedValueWithMetas Builtin)
 forceClosed e = forceThunkWithUnsolvedMetas emptyNamedCtx (Unforced emptyBoundEnv e)

@@ -41,8 +41,8 @@ type MonadGeneralise builtin m =
 generaliseOverUnsolvedMetasAndConstraints ::
   forall builtin m.
   (MonadGeneralise builtin m) =>
-  Decl builtin ->
-  m (Decl builtin)
+  CheckingDecl builtin ->
+  m (CheckingDecl builtin)
 generaliseOverUnsolvedMetasAndConstraints decl =
   logCompilerSection2 MaxDetail "generalisation over unsolved metas and constraints" $ do
     let proxy = Proxy @builtin
@@ -67,8 +67,8 @@ generaliseOverUnsolvedMetasAndConstraints decl =
 removeAllDependencies ::
   forall builtin m.
   (MonadGeneralise builtin m) =>
-  Decl builtin ->
-  m (Decl builtin)
+  CheckingDecl builtin ->
+  m (CheckingDecl builtin)
 removeAllDependencies decl = do
   logCompilerSection2 MaxDetail "removing dependencies of unsolved metas" $ do
     -- Remove meta dependencies
@@ -179,8 +179,8 @@ updateSolutionMeta constraint = do
 generaliseOverUnsolvedMetas ::
   forall builtin m.
   (MonadGeneralise builtin m) =>
-  Decl builtin ->
-  m (Decl builtin)
+  CheckingDecl builtin ->
+  m (CheckingDecl builtin)
 generaliseOverUnsolvedMetas decl = do
   metaVariableCtx <- getMetaVariableCtx @builtin
   let unsolvedMetas = unsolvedMetaInfos metaVariableCtx
@@ -224,7 +224,7 @@ createBinderForMeta ::
   MetaMap (InstanceConstraint builtin) ->
   Provenance ->
   (Int, MetaID) ->
-  m (MetaID, Binder builtin)
+  m (MetaID, CheckingBinder builtin)
 createBinderForMeta constraints p (index, meta) = do
   MetaInfo {..} <- getMetaInfo meta
   substMetaType <- substMetaVariablesAt (toNamedBoundCtx metaCtx) metaType
@@ -244,9 +244,9 @@ createBinderForMeta constraints p (index, meta) = do
 prependBinderAndSolve ::
   forall builtin m.
   (MonadGeneralise builtin m) =>
-  Decl builtin ->
-  (MetaID, Binder builtin) ->
-  m (Decl builtin)
+  CheckingDecl builtin ->
+  (MetaID, CheckingBinder builtin) ->
+  m (CheckingDecl builtin)
 prependBinderAndSolve decl (meta, binder) =
   logCompilerSection2 MaxDetail ("generalising" <+> pretty meta <+> ":" <+> prettyVerbose binder) $ do
     let p = provenanceOf decl
@@ -284,7 +284,7 @@ solveInTermsOfNewMetaWithDependencies ::
   (MonadGeneralise builtin m) =>
   MetaID ->
   MetaInfo builtin ->
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   m MetaID
 solveInTermsOfNewMetaWithDependencies meta (MetaInfo p typ relevance oldCtx) newCtx = do
   substType <- substMetaVariablesAt (toNamedBoundCtx oldCtx) typ

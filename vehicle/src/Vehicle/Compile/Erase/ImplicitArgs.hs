@@ -30,8 +30,6 @@ eraseImplicitArgs prog =
       BoundVar {} -> return expr
       FreeVar {} -> return expr
       Universe {} -> return expr
-      Meta {} -> return expr
-      Hole {} -> return expr
       Builtin {} -> return expr
       Pi p binder res -> Pi p <$> traverse go binder <*> go res
       Lam p binder body -> Lam p <$> traverse go binder <*> go body

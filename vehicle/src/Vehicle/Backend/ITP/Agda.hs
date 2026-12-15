@@ -479,8 +479,6 @@ compileExpr :: (MonadAgdaCompile m) => Expr DecidabilityBuiltin -> m Code
 compileExpr expr = do
   logEntry expr
   result <- case expr of
-    Hole {} -> resolutionError currentPhase "Hole"
-    Meta {} -> resolutionError currentPhase "Meta"
     Universe _ l -> return $ compileType l
     FreeVar _ n -> return $ annotateConstant [] (pretty (nameOf n))
     BoundVar p ix -> do

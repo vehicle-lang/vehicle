@@ -9,9 +9,9 @@ import Data.Map qualified as Map
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Scope.Core
-import Vehicle.Compile.Scope.Enums
-import Vehicle.Compile.Scope.Records
 import Vehicle.Compile.Sugar.Core
+import Vehicle.Compile.Type.Auxiliary.Enums (generateAuxiliaryEnumDeclarations)
+import Vehicle.Compile.Type.Auxiliary.Records (generateAuxiliaryRecordDeclarations)
 import Vehicle.Compile.Type.Case (checkCaseExpressions)
 import Vehicle.Compile.Type.Constraint.InstanceDefaultSolver
 import Vehicle.Compile.Type.Constraint.UnificationSolver (createFreshUnificationConstraint)
@@ -47,8 +47,6 @@ instance DesugarableBuiltin Builtin where
     D.normAppList fromRat $ fmap explicit [D.Builtin p $ BuiltinConstructor $ RatTensorLiteral $ ZeroDimTensor r]
 
 instance ScopableBuiltin Builtin where
-  generateAuxiliaryRecordDefinitions = generateBuiltinAuxiliaryRecordDefinitions
-  generateAuxiliaryEnumDefinitions = generateBuiltinAuxiliaryEnumDefinitions
   builtinForDeclaration ident = Map.lookup ident derivedFunctionsByIdentifier
 
 -- | References to the stdlib declarations that define the derived builtins
@@ -85,7 +83,7 @@ isStandardConstructor = \case
   DerivedFunction {} -> False
 
 -- | Return the type of the provided builtin.
-typeStandardBuiltin :: (MonadTypeChecker Builtin m) => Provenance -> Builtin -> m (Type Builtin)
+typeStandardBuiltin :: (MonadTypeChecker Builtin m) => Provenance -> Builtin -> m (CheckingType Builtin)
 typeStandardBuiltin p = \case
   DerivedFunction f -> getDeclType (Proxy @Builtin) (identifierOf f)
   BuiltinType s -> return $ fromDSL p $ typeOfBuiltinType s
@@ -154,13 +152,27 @@ typeOfVectorLiteral =
 --------------------------------------------------------------------------------
 
 instance HasTypeSystem Builtin where
-  convertFromStandardBuiltins = return
+  convertFromStandardBuiltins = return . fmap weakenMetas
   restrictDeclType = restrictStandardDeclType
   restrictRecordAnnotatedAsTensor = restrictStandardRecordAnnotatedAsTensorType
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
   auxiliaryConstraints = Just standardAuxiliaryConstraints
   additionalChecksAfterTyping = checkCaseExpressions
+  auxiliaryDeclarations _ = standardAuxiliaryDeclarations
+
+-- | The auxiliary declarations of a record or enum. They are generated from the
+-- declaration as it was before it was type-checked, as the output of the
+-- type-checker can't necessarily be type-checked again (e.g. the instance
+-- argument of the `Tensor` type is the type itself).
+standardAuxiliaryDeclarations :: ScopedDecl Builtin -> [ScopedDecl Builtin]
+standardAuxiliaryDeclarations = \case
+  DefRecord p ident sort telescope fields operations ->
+    generateAuxiliaryRecordDeclarations p ident sort telescope fields operations
+  DefEnum p ident constructors ->
+    generateAuxiliaryEnumDeclarations p ident constructors
+  DefAbstract {} -> []
+  DefFunction {} -> []
 
 standardAuxiliaryConstraints :: AuxiliaryConstraints Builtin
 standardAuxiliaryConstraints =
@@ -178,8 +190,8 @@ restrictStandardDeclType ::
   (MonadTypeChecker Builtin m) =>
   RestrictedDecl ->
   DeclProvenance ->
-  Type Builtin ->
-  m (Type Builtin)
+  CheckingType Builtin ->
+  m (CheckingType Builtin)
 restrictStandardDeclType declSort (ident, p) typ = do
   env <- getFreeCtx (Proxy @Builtin)
   let tc = case declSort of
@@ -198,7 +210,7 @@ restrictStandardRecordAnnotatedAsTensorType ::
   forall m.
   (MonadTypeChecker Builtin m) =>
   DeclProvenance ->
-  [RecordField Builtin] ->
+  [CheckingRecordField Builtin] ->
   m ()
 restrictStandardRecordAnnotatedAsTensorType (ident, p) fields = case fields of
   [] -> return ()
@@ -216,8 +228,8 @@ checkRecordFieldTypesMatch ::
   forall m.
   (MonadTypeChecker Builtin m) =>
   DeclProvenance ->
-  RecordField Builtin ->
-  RecordField Builtin ->
+  CheckingRecordField Builtin ->
+  CheckingRecordField Builtin ->
   m ()
 checkRecordFieldTypesMatch (ident, p) (firstFieldName, firstFieldType) (currFieldName, currFieldType) = do
   env <- getFreeCtx (Proxy @Builtin)

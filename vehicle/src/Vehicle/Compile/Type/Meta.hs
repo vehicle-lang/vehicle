@@ -36,7 +36,7 @@ findUltimateUnsolvedMeta ctx meta = do
 findMetaInSolution ::
   (MonadLogger m, PrintableBuiltin builtin) =>
   MetaVariableContext builtin ->
-  Expr builtin ->
+  CheckingExpr builtin ->
   m (Maybe MetaID)
 findMetaInSolution ctx = \case
   Lam _ _ body -> findMetaInSolution ctx body

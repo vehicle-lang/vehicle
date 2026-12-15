@@ -44,23 +44,6 @@ import Vehicle.Libraries.Stdlib (isBuiltinModule)
 -- Builtin interface
 
 class (PrintableBuiltin builtin, Ord builtin) => ScopableBuiltin builtin where
-  generateAuxiliaryRecordDefinitions ::
-    (MonadLogger m, MonadWriter [ScopeError] m) =>
-    Provenance ->
-    Identifier ->
-    Maybe DefRecordSort ->
-    Telescope builtin ->
-    RecordFields builtin ->
-    [DerivableRecordOperation] ->
-    m [Decl builtin]
-
-  generateAuxiliaryEnumDefinitions ::
-    (MonadLogger m) =>
-    Provenance ->
-    Identifier ->
-    [(Provenance, Name)] ->
-    m [Decl builtin]
-
   -- | The builtin, if any, that references to the given declaration are
   -- scoped as, e.g. the stdlib declarations that define derived builtins.
   builtinForDeclaration ::
@@ -75,21 +58,21 @@ type MonadScope builtin m =
     MonadWriter [ScopeError] m,
     ScopableBuiltin builtin,
     MonadReader (ModulePath, ImportedModuleContext builtin) m,
-    MonadState (ModuleScopingInterface builtin) m
+    MonadState ModuleScopingInterface m
   )
 
 -- | The concrete monad used for scope checking declarations.
 type ScopeT builtin m =
   ReaderT
     (ModulePath, ImportedModuleContext builtin)
-    (StateT (ModuleScopingInterface builtin) (WriterT [ScopeError] m))
+    (StateT ModuleScopingInterface (WriterT [ScopeError] m))
 
 runMonadScopeT ::
   (Monad m) =>
   ModulePath ->
   ImportedModuleContext builtin ->
   ScopeT builtin m a ->
-  m ((a, ModuleScopingInterface builtin), [ScopeError])
+  m ((a, ModuleScopingInterface), [ScopeError])
 runMonadScopeT modulePath importedCtx action =
   runWriterT $ runStateT (runReaderT action (modulePath, importedCtx)) emptyModuleScopingInterface
 
@@ -100,10 +83,10 @@ runMonadScopeT modulePath importedCtx action =
 addNewRecordDefField ::
   (MonadScopeExpr builtin m) =>
   Identifier ->
-  Telescope builtin ->
+  [RecordParameter] ->
   FieldName ->
   m ()
-addNewRecordDefField ident telescope newField = do
+addNewRecordDefField ident parameters newField = do
   currentCtx <- get
   imports <- asks importedCtx
   case lookupAllInCombinedContext scopingInterface (lookupFieldDeclaration newField) currentCtx imports of
@@ -114,7 +97,7 @@ addNewRecordDefField ident telescope newField = do
   ModuleScopingInterface {..} <- get
   put $
     ModuleScopingInterface
-      { recordIdentifiersByField = Map.insert newField (ident, telescope) recordIdentifiersByField,
+      { recordIdentifiersByField = Map.insert newField (ident, parameters) recordIdentifiersByField,
         ..
       }
 
@@ -122,24 +105,24 @@ addNewRecordDefField ident telescope newField = do
 -- the information necessary to do efficient parsing of instances of that
 -- record.
 addNewRecordDef ::
-  (MonadState (ModuleScopingInterface builtin) m) =>
+  (MonadState ModuleScopingInterface m) =>
   Identifier ->
-  Telescope builtin ->
-  RecordFields builtin ->
+  [RecordParameter] ->
+  [FieldName] ->
   m ()
-addNewRecordDef ident telescope fields = do
+addNewRecordDef ident parameters fields = do
   ModuleScopingInterface {..} <- get
-  let fieldSet = Set.fromList $ fmap fst fields
+  let fieldSet = Set.fromList fields
   put $
     ModuleScopingInterface
-      { recordIdentifiersByFields = Map.insert fieldSet (ident, telescope) recordIdentifiersByFields,
+      { recordIdentifiersByFields = Map.insert fieldSet (ident, parameters) recordIdentifiersByFields,
         fieldsByRecordIdentifier = Map.insert ident fieldSet fieldsByRecordIdentifier,
         ..
       }
 
 -- | The record with the field, along with the location at which the field was
 -- declared, if there is one in the interface.
-lookupFieldDeclaration :: FieldName -> ModuleScopingInterface builtin -> Maybe DeclProvenance
+lookupFieldDeclaration :: FieldName -> ModuleScopingInterface -> Maybe DeclProvenance
 lookupFieldDeclaration field ModuleScopingInterface {..} = do
   index <- Map.lookupIndex field recordIdentifiersByField
   -- Note that we retrieve the key stored in the map, rather than using
@@ -147,22 +130,22 @@ lookupFieldDeclaration field ModuleScopingInterface {..} = do
   let (existingField, (existingIdentifier, _)) = Map.elemAt index recordIdentifiersByField
   return (existingIdentifier, provenanceOf existingField)
 
--- | Adds a declaration to the current module.
-addNewDecl :: (MonadScope builtin m) => Decl builtin -> m ()
-addNewDecl decl = do
+-- | Adds a declaration with the given identifier, declared at the given
+-- location, to the current module.
+addNewDecl :: (MonadScope builtin m) => DeclProvenance -> m ()
+addNewDecl (ident, p) = do
   currentCtx <- get
   (_, imports) <- ask
-  let ident = identifierOf decl
   let name = nameOf ident
   case lookupAllInCombinedContext scopingInterface (Map.lookup name . declsProvenanceByName) currentCtx imports of
     [] -> return ()
     existingDecl : _ ->
-      tell [DeclarationDeclarationShadowing (provenanceOf decl) (Right name) existingDecl]
+      tell [DeclarationDeclarationShadowing p (Right name) existingDecl]
 
   ModuleScopingInterface {..} <- get
   put $
     ModuleScopingInterface
-      { declsProvenanceByName = Map.insert name (ident, provenanceOf decl) declsProvenanceByName,
+      { declsProvenanceByName = Map.insert name (ident, p) declsProvenanceByName,
         ..
       }
 
@@ -172,7 +155,7 @@ addNewDecl decl = do
 data LocalCtx builtin = LocalCtx
   { currentModulePath :: ModulePath,
     importedCtx :: ImportedModuleContext builtin,
-    currentModuleCtx :: ModuleScopingInterface builtin,
+    currentModuleCtx :: ModuleScopingInterface,
     boundCtx :: [Maybe Name]
   }
 
@@ -180,18 +163,18 @@ type MonadScopeExpr builtin m =
   ( MonadLogger m,
     MonadWriter [ScopeError] m,
     ScopableBuiltin builtin,
-    MonadState (ModuleScopingInterface builtin) m,
+    MonadState ModuleScopingInterface m,
     MonadReader (LocalCtx builtin) m
   )
 
 -- | Every match in the current module and the modules it imports. See
 -- `lookupAllInCombinedContext`.
-lookupAllInNonLocalCtx :: (MonadScopeExpr builtin m) => (ModuleScopingInterface builtin -> Maybe a) -> m [a]
+lookupAllInNonLocalCtx :: (MonadScopeExpr builtin m) => (ModuleScopingInterface -> Maybe a) -> m [a]
 lookupAllInNonLocalCtx lookupValue = do
   LocalCtx {..} <- ask
   return $ lookupAllInCombinedContext scopingInterface lookupValue currentModuleCtx importedCtx
 
-concatInNonLocalCtx :: (MonadScopeExpr builtin m, Monoid a) => (ModuleScopingInterface builtin -> a) -> m a
+concatInNonLocalCtx :: (MonadScopeExpr builtin m, Monoid a) => (ModuleScopingInterface -> a) -> m a
 concatInNonLocalCtx lookupValue = do
   LocalCtx {..} <- ask
   return $ concatInCombinedContext scopingInterface lookupValue currentModuleCtx importedCtx
@@ -276,7 +259,7 @@ lookupBoundVariable name = do
   boundCtx <- asks boundCtx
   return (Ix <$> elemIndex (Just name) boundCtx)
 
-lookupRecordDefinitionByField :: (MonadScopeExpr builtin m) => FieldName -> m (Identifier, Telescope builtin)
+lookupRecordDefinitionByField :: (MonadScopeExpr builtin m) => FieldName -> m (Identifier, [RecordParameter])
 lookupRecordDefinitionByField field = do
   results <- lookupAllInNonLocalCtx (Map.lookup field . recordIdentifiersByField)
   case results of
@@ -295,7 +278,7 @@ lookupRecordDefinitionByFields ::
   (MonadScopeExpr builtin m) =>
   Provenance ->
   [FieldName] ->
-  m (Identifier, Telescope builtin)
+  m (Identifier, [RecordParameter])
 lookupRecordDefinitionByFields p fields = do
   let fieldSet = Set.fromList fields
   results <- lookupAllInNonLocalCtx (Map.lookup fieldSet . recordIdentifiersByFields)

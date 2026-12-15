@@ -208,12 +208,13 @@ typeOfStack = typeOfVectorLiteral
 --------------------------------------------------------------------------------
 
 instance HasTypeSystem PolarityBuiltin where
-  convertFromStandardBuiltins = traverse $ traverseBuiltinsM convertToPolarityTypes
+  convertFromStandardBuiltins = traverse $ traverseBuiltinsM convertToPolarityTypes . weakenMetas
   restrictDeclType = restrictDeclPolarityType
   restrictRecordAnnotatedAsTensor = restrictPolarityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
   additionalChecksAfterTyping = return
+  auxiliaryDeclarations _ _ = []
   auxiliaryConstraints = Just polarityAuxiliaryConstraints
 
 polarityAuxiliaryConstraints :: AuxiliaryConstraints PolarityBuiltin
@@ -225,16 +226,16 @@ polarityAuxiliaryConstraints =
       addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (PolarityRelation . FunctionPolarity)
     }
 
-pattern PolarityExpr :: Provenance -> Polarity -> Expr PolarityBuiltin
+pattern PolarityExpr :: Provenance -> Polarity -> GenericExpr hole meta PolarityBuiltin
 pattern PolarityExpr p pol = Builtin p (Polarity pol)
 
-freshPolarityMeta :: (MonadTypeChecker PolarityBuiltin m) => Provenance -> m (Expr PolarityBuiltin)
+freshPolarityMeta :: (MonadTypeChecker PolarityBuiltin m) => Provenance -> m (CheckingExpr PolarityBuiltin)
 freshPolarityMeta p = freshMetaExpr p (TypeUniverse p 0) Relevant mempty
 
 convertToPolarityTypes ::
   forall m.
   (MonadTypeChecker PolarityBuiltin m) =>
-  BuiltinUpdate m Builtin PolarityBuiltin
+  BuiltinUpdate m Name MetaID Builtin PolarityBuiltin
 convertToPolarityTypes p b args = case b of
   BuiltinFunction f -> do
     let args' = case f of
@@ -244,8 +245,8 @@ convertToPolarityTypes p b args = case b of
   BuiltinConstructor c -> return $ normAppList (Builtin p (PolarityConstructor c)) args
   BuiltinType s -> case s of
     UnitType -> return $ PolarityExpr p Unquantified
-    RatType {} -> freshPolarityMeta p
-    BoolType {} -> freshPolarityMeta p
+    RatType {} -> weakenHoles <$> freshPolarityMeta p
+    BoolType {} -> weakenHoles <$> freshPolarityMeta p
     IndexType -> return $ PolarityExpr p Unquantified
     NatType -> return $ PolarityExpr p Unquantified
     ListType -> return $ extractElementType b args
@@ -262,8 +263,8 @@ restrictDeclPolarityType ::
   (MonadTypeChecker PolarityBuiltin m) =>
   RestrictedDecl ->
   DeclProvenance ->
-  Type PolarityBuiltin ->
-  m (Type PolarityBuiltin)
+  CheckingType PolarityBuiltin ->
+  m (CheckingType PolarityBuiltin)
 restrictDeclPolarityType rDecl declProv declType = do
   freeEnv <- getFreeCtx (Proxy @PolarityBuiltin)
   let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv (Left rDecl) declType
@@ -279,8 +280,8 @@ restrictPolarityNetworkType ::
   (MonadTypeChecker PolarityBuiltin m) =>
   InstanceConstraintOrigin PolarityBuiltin ->
   DeclProvenance ->
-  Type PolarityBuiltin ->
-  m (Type PolarityBuiltin)
+  CheckingType PolarityBuiltin ->
+  m (CheckingType PolarityBuiltin)
 restrictPolarityNetworkType origin (_, p) networkType = do
   let inputPol = PolarityExpr p Unquantified
   let outputPol = PolarityExpr p Unquantified
@@ -294,8 +295,8 @@ assertUnquantifiedPolarity ::
   (MonadTypeChecker PolarityBuiltin m) =>
   InstanceConstraintOrigin PolarityBuiltin ->
   DeclProvenance ->
-  Type PolarityBuiltin ->
-  m (Type PolarityBuiltin)
+  CheckingType PolarityBuiltin ->
+  m (CheckingType PolarityBuiltin)
 assertUnquantifiedPolarity origin (_, p) t = do
   createFreshUnificationConstraint p mempty (CheckingInstanceType origin) (PolarityExpr p Unquantified) t
   return t
@@ -304,7 +305,7 @@ restrictPolarityRecordAnnotatedAsTensor ::
   forall m.
   (MonadTypeChecker PolarityBuiltin m) =>
   DeclProvenance ->
-  [GenericRecordField (Type PolarityBuiltin)] ->
+  [GenericRecordField (CheckingType PolarityBuiltin)] ->
   m ()
 restrictPolarityRecordAnnotatedAsTensor (_ident, _p) _fields =
   return ()

@@ -64,7 +64,7 @@ type MonadUnify builtin m =
   )
 
 type UnificationProblem builtin =
-  ( BoundCtx (Type builtin),
+  ( BoundCtx (CheckingType builtin),
     ThunkWithMetas builtin,
     ThunkWithMetas builtin
   )
@@ -74,7 +74,7 @@ type ConstraintInfo builtin =
     MetaSet
   )
 
-infoBoundCtx :: ConstraintInfo builtin -> BoundCtx (Type builtin)
+infoBoundCtx :: ConstraintInfo builtin -> BoundCtx (CheckingType builtin)
 infoBoundCtx ((ctx, _, _), _) = ctx
 
 data UnificationResult builtin
@@ -90,10 +90,10 @@ createFreshUnificationConstraint ::
   forall builtin m.
   (MonadTypeChecker builtin m, TypableBuiltin builtin) =>
   Provenance ->
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   UnificationConstraintOrigin builtin ->
-  Type builtin ->
-  Type builtin ->
+  CheckingType builtin ->
+  CheckingType builtin ->
   m ()
 createFreshUnificationConstraint p ctx origin expectedType actualType = do
   let env = boundContextToEnv ctx
@@ -137,7 +137,7 @@ createNewConstraint constraintCtx origin ((boundCtx, e1, e2), blockingMetas) = d
 unify ::
   forall builtin m.
   (MonadUnify builtin m) =>
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   ThunkWithMetas builtin ->
   ThunkWithMetas builtin ->
   m (UnificationResult builtin)
@@ -385,7 +385,7 @@ solveWithRenaming info metaID renaming solution = do
 invert ::
   forall builtin m.
   (MonadUnify builtin m) =>
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   (MetaID, UnforcedSpineWithMetas builtin) ->
   m (Maybe PartialRenaming)
 invert ctx (metaID, spine) = do
@@ -516,7 +516,7 @@ renameThunk ::
   PruneMode ->
   PartialRenaming ->
   ThunkWithMetas builtin ->
-  RenameT m (Expr builtin)
+  RenameT m (CheckingExpr builtin)
 renameThunk mode renaming thunk = do
   (value, _) <- lift $ forceThunkWithMetas (codCtx renaming) thunk
   renameValue mode renaming value
@@ -527,7 +527,7 @@ renameValue ::
   PruneMode ->
   PartialRenaming ->
   ForcedValueWithMetas builtin ->
-  RenameT m (Expr builtin)
+  RenameT m (CheckingExpr builtin)
 renameValue mode renaming = \case
   VUniverse u -> return $ Universe p u
   VMeta m spine -> renameMetaApp mode renaming m spine
@@ -557,7 +557,7 @@ renameClosure ::
   PartialRenaming ->
   UnforcedBinderWithMetas builtin ->
   ClosureWithMetas builtin ->
-  RenameT m (Expr builtin)
+  RenameT m (CheckingExpr builtin)
 renameClosure mode renaming binder closure = do
   let newRenaming = liftRenaming (nameOf binder) renaming
   let body = extendClosureWithBound closure binder (boundCtxLv (codCtx renaming))
@@ -572,7 +572,7 @@ renameMetaApp ::
   PartialRenaming ->
   MetaID ->
   UnforcedSpineWithMetas builtin ->
-  RenameT m (Expr builtin)
+  RenameT m (CheckingExpr builtin)
 renameMetaApp mode renaming m spine = do
   checkOccurs renaming m
   maybeSolution <- lift $ getMetaSolution m

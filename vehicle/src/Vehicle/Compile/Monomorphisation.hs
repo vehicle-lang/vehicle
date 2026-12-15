@@ -32,6 +32,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set (fromList, member, unions)
 import Data.Text (Text)
 import Data.Text qualified as Text
+import Data.Void (Void)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyExternal, prettyFriendly, prettyFriendlyEmptyCtx, prettyVerbose)
 import Vehicle.Data.Builtin.Interface.Print
@@ -296,13 +297,13 @@ collectReferences decl =
     traverse_ (traverseFreeVarsM (const id) collectReference) decl
     traverse_ (traverseBuiltinsM collectBuiltinReferences) decl
   where
-    collectBuiltinReferences :: BuiltinUpdate m builtin builtin
+    collectBuiltinReferences :: BuiltinUpdate m Void Void builtin builtin
     collectBuiltinReferences p b args = do
       references <- asks ($ b)
       modify (\st -> st {builtinReferenced = builtinReferenced st <> Set.fromList references})
       return $ normAppList (Builtin p b) args
 
-    collectReference :: FreeVarUpdate m builtin
+    collectReference :: FreeVarUpdate m Void Void builtin
     collectReference recGo p ident args = do
       args' <- traverse (traverse recGo) args
       foundApplication ident args'
@@ -348,7 +349,7 @@ replacePreviousApplications prog =
   where
     replaceCandidateApplication ::
       (MonadInsert builtin m) =>
-      FreeVarUpdate m builtin
+      FreeVarUpdate m Void Void builtin
     replaceCandidateApplication recGo p ident args = do
       maybeSolution <- asks (Map.lookup ident)
       case maybeSolution of
@@ -407,10 +408,8 @@ toIdentifierPart =
 -- only be specialised via the applications of it elsewhere in the program.
 isPolymorphicDecl :: Decl builtin -> Bool
 isPolymorphicDecl = \case
-  DefFunction _ _ _ typ _ -> not $ null $ fst $ obtainArgsToMonomorphise typ fakeArgs
+  DefFunction _ _ _ (Pi _ binder _) _ -> not (isExplicit binder)
   _ -> False
-  where
-    fakeArgs = explicit (Hole mempty "fakeArg") : fakeArgs
 
 -- | Whether the expression contains no variables bound outside of it.
 isClosed :: Expr builtin -> Bool

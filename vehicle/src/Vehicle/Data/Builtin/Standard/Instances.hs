@@ -8,8 +8,9 @@ module Vehicle.Data.Builtin.Standard.Instances
   )
 where
 
+import Data.Void (Void)
 import Vehicle.Compile.Type.Constraint.Core
-import Vehicle.Compile.Type.Core (InstanceCandidate (..), InstanceDatabase (..))
+import Vehicle.Compile.Type.Core (InstanceCandidate, InstanceDatabase (..))
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.DSL
 import Vehicle.Data.DSL
@@ -33,7 +34,7 @@ standardBuiltinInstances = makeInstanceDatabase allInstances
 --     standard library declaration of it would itself have to use `Tensor`.
 --     Its solutions are types rather than records of operations, and the
 --     decidability type-system relies on its own builtin version of it.
-allInstances :: [InstanceCandidate Builtin]
+allInstances :: [InstanceCandidate Void Builtin]
 allInstances =
   mkCandidate
     <$> [

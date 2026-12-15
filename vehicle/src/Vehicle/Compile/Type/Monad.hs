@@ -51,6 +51,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.Proxy (Proxy (..))
 import Data.Sequence (Seq, (><), pattern Empty, pattern (:<|))
 import Data.Sequence qualified as Seq
+import Data.Void (Void)
 import Vehicle.Compile.Error (FrontendError (..), MonadFrontend)
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Normalise.Quote (unnormalise)
@@ -118,10 +119,10 @@ freshMetaExpr ::
   forall builtin m.
   (MonadTypeChecker builtin m, TypableBuiltin builtin) =>
   Provenance ->
-  Type builtin ->
+  CheckingType builtin ->
   Relevance ->
-  BoundCtx (Type builtin) ->
-  m (Expr builtin)
+  BoundCtx (CheckingType builtin) ->
+  m (CheckingExpr builtin)
 freshMetaExpr p t relevance boundCtx = do
   let ctx = if useDependentMetas (Proxy @builtin) then boundCtx else mempty
   snd <$> freshMeta p t relevance ctx
@@ -129,19 +130,19 @@ freshMetaExpr p t relevance boundCtx = do
 freshSolutionMeta ::
   (MonadTypeChecker builtin m) =>
   Provenance ->
-  Type builtin ->
+  CheckingType builtin ->
   Relevance ->
-  BoundCtx (Type builtin) ->
-  m (MetaID, Expr builtin)
+  BoundCtx (CheckingType builtin) ->
+  m (MetaID, CheckingExpr builtin)
 freshSolutionMeta = freshMeta
 
 createFreshApplicationConstraint ::
   forall builtin m.
   (MonadTypeChecker builtin m) =>
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   ArgInsertionProblem builtin ->
   MetaSet ->
-  m (Expr builtin, Type builtin)
+  m (CheckingExpr builtin, CheckingType builtin)
 createFreshApplicationConstraint ctx problem blockingMetas = do
   (WithContext constraint context, result) <- newApplicationConstraint ctx problem
   let blockedConstraint = WithContext constraint (blockCtxOn blockingMetas context)
@@ -154,10 +155,10 @@ createFreshApplicationConstraint ctx problem blockingMetas = do
 createFailedApplicationConstraint ::
   forall builtin m.
   (MonadTypeChecker builtin m) =>
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   ArgInsertionProblem builtin ->
   TypingError builtin ->
-  m (Expr builtin, Type builtin)
+  m (CheckingExpr builtin, CheckingType builtin)
 createFailedApplicationConstraint ctx problem err = do
   (_, result) <- newApplicationConstraint ctx problem
   recordTypingError err
@@ -168,9 +169,9 @@ createFailedApplicationConstraint ctx problem err = do
 newApplicationConstraint ::
   forall builtin m.
   (MonadTypeChecker builtin m) =>
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   ArgInsertionProblem builtin ->
-  m (WithContext (ApplicationConstraint builtin), (Expr builtin, Type builtin))
+  m (WithContext (ApplicationConstraint builtin), (CheckingExpr builtin, CheckingType builtin))
 newApplicationConstraint ctx problem = do
   let p = provenanceOf $ originalFun problem
   (finalTypeID, finalType) <- freshSolutionMeta p (TypeUniverse p 0) Relevant ctx
@@ -192,12 +193,12 @@ createFreshInstanceConstraint ::
   forall builtin m.
   (MonadTypeChecker builtin m, NormalisableBuiltin builtin) =>
   Bool ->
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   Provenance ->
   InstanceConstraintOrigin builtin ->
   Relevance ->
-  Type builtin ->
-  m (Expr builtin)
+  CheckingType builtin ->
+  m (CheckingExpr builtin)
 createFreshInstanceConstraint auxiliaryConstraint boundCtx p origin relevance tcExpr = do
   let env = boundContextToEnv boundCtx
   (metaID, metaExpr) <- freshSolutionMeta p tcExpr relevance boundCtx
@@ -220,7 +221,7 @@ createDerivedInstanceConstraint ::
   (ConstraintContext builtin, InstanceConstraintOrigin builtin) ->
   Relevance ->
   ThunkWithMetas builtin ->
-  m (Expr builtin, WithContext (InstanceConstraint builtin))
+  m (CheckingExpr builtin, WithContext (InstanceConstraint builtin))
 createDerivedInstanceConstraint (ctx, origin) relevance t = do
   let p = provenanceOf ctx
   let dbLevel = contextDBLevel ctx
@@ -235,12 +236,12 @@ createDerivedInstanceConstraint (ctx, origin) relevance t = do
 parseInstanceGoal ::
   forall builtin m.
   (MonadTypeChecker builtin m, PrintableBuiltin builtin) =>
-  BoundCtx (Type builtin) ->
+  BoundCtx (CheckingType builtin) ->
   ThunkWithMetas builtin ->
   m (InstanceGoal builtin)
 parseInstanceGoal ctx originalValue = go [] originalValue
   where
-    go :: Telescope builtin -> ThunkWithMetas builtin -> m (InstanceGoal builtin)
+    go :: CheckingTelescope builtin -> ThunkWithMetas builtin -> m (InstanceGoal builtin)
     go telescope value = do
       (forcedValue, _) <- forceThunkWithMetas (toNamedBoundCtx ctx) value
       case forcedValue of
@@ -277,12 +278,12 @@ findValidInstanceHead ::
   forall builtin m.
   (MonadTypeChecker builtin m) =>
   DeclProvenance ->
-  InstanceCandidate builtin ->
+  InstanceCandidate Void builtin ->
   m (InstanceHead builtin)
 findValidInstanceHead declProv candidate = do
   let expr = candidateExpr candidate
   case findInstanceGoalHead expr of
-    Left _err -> throwError $ InvalidInstanceHead declProv expr
+    Left _err -> throwError $ InvalidInstanceHead declProv (weakenMetas expr)
     Right instanceHead -> case instanceHead of
       Left typeClassIdent -> do
         typeClassDecl <- getDecl (Proxy @builtin) typeClassIdent
@@ -295,8 +296,8 @@ solveMeta ::
   forall builtin m.
   (MonadTypeChecker builtin m, NormalisableBuiltin builtin) =>
   MetaID ->
-  Expr builtin ->
-  BoundCtx (Type builtin) ->
+  CheckingExpr builtin ->
+  BoundCtx (CheckingType builtin) ->
   m ()
 solveMeta meta solution solutionCtx = do
   metaInfo <- getMetaInfo meta
@@ -449,10 +450,10 @@ data TelescopeType
 instantiateTelescope ::
   (MonadTypeChecker builtin m, TypableBuiltin builtin) =>
   TelescopeType ->
-  (Binder builtin -> m (Expr builtin)) ->
-  BoundCtx (Type builtin) ->
-  (Type builtin, Expr builtin) ->
-  m (Type builtin, Expr builtin, [Arg builtin])
+  (CheckingBinder builtin -> m (CheckingExpr builtin)) ->
+  BoundCtx (CheckingType builtin) ->
+  (CheckingType builtin, CheckingExpr builtin) ->
+  m (CheckingType builtin, CheckingExpr builtin, [CheckingArg builtin])
 instantiateTelescope telescopeType createFreshInstance boundCtx = \case
   (Pi _ piBinder exprBody, solution) -> do
     let binderProvenance = provenanceOf piBinder
@@ -483,9 +484,9 @@ instantiateTelescope telescopeType createFreshInstance boundCtx = \case
 -- from being forced any further.
 forceApplicationHeadType ::
   (MonadTypeChecker builtin m) =>
-  BoundCtx (Type builtin) ->
-  Type builtin ->
-  m (Type builtin, MetaSet)
+  BoundCtx (CheckingType builtin) ->
+  CheckingType builtin ->
+  m (CheckingType builtin, MetaSet)
 forceApplicationHeadType ctx typ = do
   let normType = Unforced (boundContextToEnv ctx) typ
   (forcedType, blockingMetas) <- forceThunkWithMetas (toNamedBoundCtx ctx) normType

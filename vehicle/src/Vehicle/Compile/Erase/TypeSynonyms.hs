@@ -7,6 +7,7 @@ import Control.Monad.State (MonadState (..), StateT (..), modify)
 import Data.Proxy (Proxy (..))
 import Data.Set (Set)
 import Data.Set qualified as Set
+import Data.Void (Void)
 import Vehicle.Compile.Prelude
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue (isVTypeUniverse)
@@ -50,7 +51,7 @@ eraseTypeSynonyms (Main decls) = do
 
     go ::
       (MonadState (Set Identifier) m, MonadFreeContext Builtin m) =>
-      FreeVarUpdate m Builtin
+      FreeVarUpdate m Void Void Builtin
     go f p ident args = do
       args' <- traverseArgs f args
       identifiersToRemove <- get

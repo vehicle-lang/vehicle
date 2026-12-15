@@ -1,6 +1,5 @@
 module Vehicle.Compile.Normalise.Core where
 
-import Data.Void (absurd)
 import Vehicle.Data.AST.Expr.Scoped
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Builtin.Interface.Print
@@ -11,18 +10,6 @@ import Vehicle.Data.Variable.Bound.Context.Name.Class
 import Vehicle.Data.Variable.Free.Context.Class
 import Vehicle.Prelude
 import Vehicle.Prelude.Logging.Class
-
-class MetaLike meta where
-  toMetaID :: meta -> MetaID
-  fromMetaID :: MetaID -> meta
-
-instance MetaLike NoMeta where
-  toMetaID = absurd
-  fromMetaID = unexpectedExprError "normalisation" "meta"
-
-instance MetaLike MetaID where
-  toMetaID = id
-  fromMetaID = id
 
 type BlockingArgs expr builtin = [expr builtin]
 

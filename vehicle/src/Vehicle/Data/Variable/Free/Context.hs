@@ -50,9 +50,9 @@ getRecordFields proxy ident = do
 -- instance for, e.g. `Point` for `{{HasQuantifier Real}} -> HasQuantifier Point`.
 -- The record is the head of the first explicit argument of the type class.
 getInstanceRecordType ::
-  forall builtin m.
+  forall hole meta builtin m.
   (MonadFreeContext builtin m) =>
-  Type builtin ->
+  GenericExpr hole meta builtin ->
   m (Maybe Identifier)
 getInstanceRecordType = \case
   Pi _ _ body -> getInstanceRecordType body

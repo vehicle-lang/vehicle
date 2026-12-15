@@ -25,7 +25,7 @@ import Vehicle.Backend.LossSearch qualified as L (BooleanTree (..))
 import Vehicle.Compile.Arity
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude (DeclProvenance, HasProvenance (..), Ix (..), LHSBinderCount, getBinderName)
-import Vehicle.Compile.Prelude qualified as S (Arg, Binder, Decl, Expr (..), GenericDecl (..), GenericProg (..), Prog, mapBinderNamingForm, mapBindingNamingFormName)
+import Vehicle.Compile.Prelude qualified as S (Arg, Binder, Decl, Expr, GenericDecl (..), GenericExpr (..), GenericProg (..), Prog, mapBinderNamingForm, mapBindingNamingFormName)
 import Vehicle.Compile.Prelude.Utils (getNamedBinderInfo)
 import Vehicle.Compile.Print
 import Vehicle.Data.AST.Decl
@@ -343,8 +343,6 @@ convertTypeValue expr = do
     S.Universe {} -> resolutionError currentPass "Universe"
     S.Record {} -> resolutionError currentPass "Record"
     S.RecordProj {} -> resolutionError currentPass "RecordProj"
-    S.Hole {} -> resolutionError currentPass "Hole"
-    S.Meta {} -> resolutionError currentPass "Meta"
     S.Let {} -> dependentTypesError ("Let" :: String)
     S.Lam {} -> dependentTypesError ("Lam" :: String)
     S.Pi _ binder body -> do
@@ -431,8 +429,6 @@ convertExpr expr = do
   result <- case expr of
     S.Universe {} -> resolutionError currentPass "Universe"
     S.Pi {} -> resolutionError currentPass "Pi"
-    S.Hole {} -> resolutionError currentPass "Pi"
-    S.Meta {} -> resolutionError currentPass "Pi"
     S.Let _ bound binder body -> do
       bound' <- convertExpr bound
       binder' <- ensureUniqueBinderName binder
