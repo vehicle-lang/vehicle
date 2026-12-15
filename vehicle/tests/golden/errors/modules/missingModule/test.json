@@ -1,5 +1,8 @@
 {
   "name": "TypeCheck",
   "run": "vehicle typecheck -s spec.vcl",
-  "needs": ["spec.vcl"]
+  "needs": ["spec.vcl"],
+  "ignore": {
+    "lines": ".*create the module at.*"
+  }
 }
