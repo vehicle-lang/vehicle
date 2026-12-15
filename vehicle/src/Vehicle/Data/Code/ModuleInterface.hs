@@ -1,6 +1,7 @@
 module Vehicle.Data.Code.ModuleInterface where
 
 import Data.Map (Map)
+import Data.Maybe (mapMaybe)
 import Data.Serialize (Serialize)
 import Data.Set (Set)
 import GHC.Generics (Generic)
@@ -86,6 +87,30 @@ lookupInCombinedContext getInterface lookupValue currentInterface importedCtx =
     Nothing -> do
       let lookupInImport (_, moduleInterface, _) = lookupValue $ getInterface moduleInterface
       firstJust lookupInImport importedCtx
+
+-- | Looks up a value in the current module and the modules it imports,
+-- returning every match. A match in the current module takes precedence, and
+-- so if there is one it is the only match returned. Otherwise there may be a
+-- match in each of the imported modules.
+lookupAllInCombinedContext ::
+  (ModuleInterface builtin -> interface) ->
+  (interface -> Maybe a) ->
+  interface ->
+  ImportedModuleContext builtin ->
+  [a]
+lookupAllInCombinedContext getInterface lookupValue currentInterface importedCtx =
+  case lookupValue currentInterface of
+    Just result -> [result]
+    Nothing -> lookupInImports getInterface lookupValue importedCtx
+
+-- | Looks up a value in each of the imported modules, returning every match.
+lookupInImports ::
+  (ModuleInterface builtin -> interface) ->
+  (interface -> Maybe a) ->
+  ImportedModuleContext builtin ->
+  [a]
+lookupInImports getInterface lookupValue =
+  mapMaybe (\(_, moduleInterface, _) -> lookupValue $ getInterface moduleInterface)
 
 concatInCombinedContext ::
   (Monoid a) =>

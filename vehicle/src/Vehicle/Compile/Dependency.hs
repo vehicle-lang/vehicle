@@ -55,12 +55,22 @@ insertEdge (origin, dest) (AdjacencyGraph adjList) =
   AdjacencyGraph $
     Map.insertWith (<>) origin [dest] adjList
 
+-- | The values reachable from the provided value, ordered so that each value
+-- comes after all the values it has edges to. The graph must be acyclic.
+--
+-- This is the order in which the depth-first search finishes with each value,
+-- i.e. its post-order. Note that the reverse of the pre-order is not enough,
+-- as a value may be reached first via a path that doesn't go through all of
+-- the values that have edges to it.
 topologicalSort :: (Ord value, Pretty value) => value -> AdjacencyGraph value -> [value]
 topologicalSort key adjGraph = do
   let DependencyGraph {..} = fromEdges adjGraph
   case dfs graph [vertexFromIdent key] of
-    [e] -> reverse (identFromVertex <$> Tree.flatten e)
+    [e] -> identFromVertex <$> postOrder e
     _ -> developerError "unexpected result from Graph.dfs"
+  where
+    postOrder :: Tree.Tree a -> [a]
+    postOrder = Tree.foldTree (\x children -> concat children <> [x])
 
 --------------------------------------------------------------------------------
 -- Types
@@ -166,11 +176,12 @@ withBackendDeclarations :: Set Identifier -> ProgramRoots -> ProgramRoots
 withBackendDeclarations idents roots = roots {backendDecls = backendDecls roots <> idents}
 
 -- | Whether the declaration is one of the user declarations to compile.
--- Instances and record projections are never compiled in their own right, as
--- they are inlined wherever they are used.
+-- Only declarations in the specification itself are compiled, rather than
+-- those in the modules it imports. Instances and record projections are never
+-- compiled in their own right, as they are inlined wherever they are used.
 isRequestedDecl :: ProgramRoots -> GenericDecl expr -> Bool
 isRequestedDecl roots d =
-  isUserCode d
+  isSpecificationCode d
     && not (isInstanceDecl d || isProjectionDecl d)
     && maybe True (Set.member (identifierOf d)) (requestedDecls roots)
 

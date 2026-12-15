@@ -85,8 +85,15 @@ stdlibIdentifier = Identifier stdlibDefinitionsModulePath
 isStdlibIdent :: Identifier -> Bool
 isStdlibIdent ident = modulePath ident == stdlibDefinitionsModulePath
 
+-- | Whether the object was written by the user, i.e. it is in either the
+-- specification itself or one of the user's modules that it imports.
 isUserCode :: (HasIdentifier a) => a -> Bool
-isUserCode object = modulePath (identifierOf object) == userModulePath
+isUserCode object = not (isStdlibIdent (identifierOf object))
+
+-- | Whether the object is in the specification itself, rather than in one of
+-- the modules it imports.
+isSpecificationCode :: (HasIdentifier a) => a -> Bool
+isSpecificationCode object = modulePath (identifierOf object) == userModulePath
 
 changeName :: Identifier -> Name -> Identifier
 changeName Identifier {..} newName = Identifier {identifierName = newName, ..}

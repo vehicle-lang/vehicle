@@ -1,0 +1,5 @@
+{
+  "name": "TypeCheck",
+  "run": "vehicle typecheck -s spec.vcl",
+  "needs": ["A.vcl", "B.vcl", "spec.vcl"]
+}

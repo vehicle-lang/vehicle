@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 4, Columns 5-6: multiple record fields with the name 'x'. It was previously declared in the record 'Point' in module 'A' (file 'A.vcl' at Line 2, Columns 5-6).
+Fix: remove or rename one of the duplicate definitions.

@@ -746,6 +746,37 @@ frontendErrorDetails = \case
   ParseError _module parseError -> parseErrorDetails parseError
   ScopeError scopeError -> scopeErrorDetails scopeError
   TypeError typeError -> typingErrorDetails typeError
+  --------------------
+  -- Module loading --
+  --------------------
+  MissingModule p modulePath expectedFile ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "Unable to find the module"
+            <+> quotePretty modulePath
+            <> ".",
+        fix =
+          Just $
+            "check the spelling of the module name, or create the module at"
+              <+> quotePretty expectedFile
+              <> ". Modules are found relative to the directory containing the specification,"
+                <+> "e.g. the module"
+                <+> quotePretty @String "A.B"
+                <+> "is the file"
+                <+> quotePretty ("A" </> "B" <.> specificationFileExtension)
+              <> "."
+      }
+  CyclicModuleImports p modules ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "The module"
+            <+> quotePretty (NonEmpty.head modules)
+            <+> "imports itself:"
+            <> lineIndent (concatWith (\a b -> a <+> "imports" <+> b) (fmap quotePretty (NonEmpty.toList modules))),
+        fix = Just "remove one of the imports in the cycle, e.g. by moving the declarations they share into a separate module."
+      }
   ---------------------------
   -- Declaration filtering --
   ---------------------------
@@ -1114,6 +1145,30 @@ scopeErrorDetails = \case
               then "rename either this variable or the declaration."
               else "rename this variable."
       }
+  AmbiguousName p name candidates ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "the name"
+            <+> quotePretty name
+            <+> "is ambiguous, as it is declared in more than one imported module:"
+            <> lineIndent (starredList (fmap (\candidate -> quotePretty name <> prettyDeclarationLocation p candidate) candidates)),
+        fix = Just "rename the declarations so that they have different names."
+      }
+  AmbiguousRecord p fields candidates ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          fieldsDoc
+            <+> "ambiguous, as more than one imported module declares a record with"
+            <+> (if length fields == 1 then "that field:" else "those fields:")
+            <> lineIndent (starredList (fmap (\ident -> quotePretty (nameOf ident :: Name) <+> "in module" <+> quotePretty (modulePath ident)) candidates)),
+        fix = Just "rename the fields so that the records have different fields."
+      }
+    where
+      fieldsDoc = case fields of
+        [field] -> "the record field" <+> quotePretty field <+> "is"
+        _ -> "the record with the fields" <+> prettyFlatList (fmap pretty fields) <+> "is"
   UnmatchedRecord p fields maybeBestMatch -> case maybeBestMatch of
     Nothing ->
       VehicleUserError

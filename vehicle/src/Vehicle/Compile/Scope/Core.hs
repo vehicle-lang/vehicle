@@ -21,6 +21,7 @@ module Vehicle.Compile.Scope.Core
   )
 where
 
+import Control.Monad (unless)
 import Control.Monad.Reader (MonadReader (..), ReaderT, asks, runReaderT)
 import Control.Monad.State (MonadState (..), StateT (..))
 import Control.Monad.Writer.Strict (MonadWriter (..), WriterT (..))
@@ -93,29 +94,24 @@ runMonadScopeT modulePath importedCtx action =
   runWriterT $ runStateT (runReaderT action (modulePath, importedCtx)) emptyModuleScopingInterface
 
 -- | Called when parsing a record definition field-by-field so that
--- earlier fields are in scope for later fields.
+-- earlier fields are in scope for later fields. A field may not have the same
+-- name as a field of another record in either the current module or the modules
+-- it imports.
 addNewRecordDefField ::
-  (MonadLogger m, MonadState (ModuleScopingInterface builtin) m, MonadWriter [ScopeError] m) =>
+  (MonadScopeExpr builtin m) =>
   Identifier ->
   Telescope builtin ->
   FieldName ->
   m ()
 addNewRecordDefField ident telescope newField = do
-  ModuleScopingInterface {..} <- get
-  case Map.lookupIndex newField recordIdentifiersByField of
-    Nothing -> return ()
-    Just index -> do
-      -- Note that we retrieve the key stored in the map, rather than using
-      -- `newField`, as the former contains the provenance of the original field.
-      let (existingField, (existingIdentifier, _)) = Map.elemAt index recordIdentifiersByField
-      logDebug MidDetail "Hit"
-      tell
-        [ DeclarationDeclarationShadowing
-            (provenanceOf newField)
-            (Left newField)
-            (existingIdentifier, provenanceOf existingField)
-        ]
+  currentCtx <- get
+  imports <- asks importedCtx
+  case lookupAllInCombinedContext scopingInterface (lookupFieldDeclaration newField) currentCtx imports of
+    [] -> return ()
+    existingField : _ ->
+      tell [DeclarationDeclarationShadowing (provenanceOf newField) (Left newField) existingField]
 
+  ModuleScopingInterface {..} <- get
   put $
     ModuleScopingInterface
       { recordIdentifiersByField = Map.insert newField (ident, telescope) recordIdentifiersByField,
@@ -141,18 +137,29 @@ addNewRecordDef ident telescope fields = do
         ..
       }
 
+-- | The record with the field, along with the location at which the field was
+-- declared, if there is one in the interface.
+lookupFieldDeclaration :: FieldName -> ModuleScopingInterface builtin -> Maybe DeclProvenance
+lookupFieldDeclaration field ModuleScopingInterface {..} = do
+  index <- Map.lookupIndex field recordIdentifiersByField
+  -- Note that we retrieve the key stored in the map, rather than using
+  -- `field`, as the former contains the provenance of the original field.
+  let (existingField, (existingIdentifier, _)) = Map.elemAt index recordIdentifiersByField
+  return (existingIdentifier, provenanceOf existingField)
+
+-- | Adds a declaration to the current module.
 addNewDecl :: (MonadScope builtin m) => Decl builtin -> m ()
 addNewDecl decl = do
-  ModuleScopingInterface {..} <- get
+  currentCtx <- get
+  (_, imports) <- ask
   let ident = identifierOf decl
   let name = nameOf ident
-  case Map.lookup name declsProvenanceByName of
-    Nothing -> return ()
-    Just existingDecl -> do
-      logDebug MidDetail "Hit2"
+  case lookupAllInCombinedContext scopingInterface (Map.lookup name . declsProvenanceByName) currentCtx imports of
+    [] -> return ()
+    existingDecl : _ ->
       tell [DeclarationDeclarationShadowing (provenanceOf decl) (Right name) existingDecl]
-      return ()
 
+  ModuleScopingInterface {..} <- get
   put $
     ModuleScopingInterface
       { declsProvenanceByName = Map.insert name (ident, provenanceOf decl) declsProvenanceByName,
@@ -177,10 +184,12 @@ type MonadScopeExpr builtin m =
     MonadReader (LocalCtx builtin) m
   )
 
-lookupInNonLocalCtx :: (MonadScopeExpr builtin m) => (ModuleScopingInterface builtin -> Maybe a) -> m (Maybe a)
-lookupInNonLocalCtx lookupValue = do
+-- | Every match in the current module and the modules it imports. See
+-- `lookupAllInCombinedContext`.
+lookupAllInNonLocalCtx :: (MonadScopeExpr builtin m) => (ModuleScopingInterface builtin -> Maybe a) -> m [a]
+lookupAllInNonLocalCtx lookupValue = do
   LocalCtx {..} <- ask
-  return $ lookupInCombinedContext scopingInterface lookupValue currentModuleCtx importedCtx
+  return $ lookupAllInCombinedContext scopingInterface lookupValue currentModuleCtx importedCtx
 
 concatInNonLocalCtx :: (MonadScopeExpr builtin m, Monoid a) => (ModuleScopingInterface builtin -> a) -> m a
 concatInNonLocalCtx lookupValue = do
@@ -203,15 +212,15 @@ checkShadowing :: (MonadScopeExpr builtin m) => GenericBinder expr -> m ()
 checkShadowing binder = case getMaybeNamedBinderInfo binder of
   Nothing -> return ()
   Just (name, p) -> do
-    maybeFreeVar <- lookupFreeVariable name
-    case maybeFreeVar of
-      Just existingDecl -> do
+    freeVars <- lookupFreeVariables name
+    case freeVars of
+      existingDecl : _ -> do
         -- This restriction is needed so that
         -- `Vehicle.Compile.ResourceFunctionalisation`
         -- doesn't accidentally capture variables.
         tell [DeclarationBoundShadowing p name existingDecl]
         return ()
-      Nothing -> return ()
+      [] -> return ()
 
 addBinder :: (MonadReader (LocalCtx builtin) m) => GenericBinder expr -> m a -> m a
 addBinder binder continuation =
@@ -221,12 +230,22 @@ addBinder binder continuation =
         ..
       }
 
+-- | Finds the variable that the name refers to. Bound variables take precedence
+-- over declarations, as they are in an inner scope. Note that a bound variable
+-- with the same name as a declaration is an error (see `checkShadowing`), and so
+-- this only affects which variable is used after that error has been reported.
 lookupVariable :: (MonadScopeExpr builtin m) => Provenance -> Name -> m (Either Identifier Ix)
 lookupVariable p name = do
-  maybeResult <- lookupMaybeVariable name
-  case maybeResult of
-    Just result -> return result
-    Nothing -> do
+  maybeIx <- lookupBoundVariable name
+  freeVars <- lookupFreeVariables name
+  case (maybeIx, freeVars) of
+    (Just ix, _) -> return $ Right ix
+    (Nothing, (ident, _) : otherFreeVars) -> do
+      -- The name is declared in more than one of the imported modules.
+      unless (null otherFreeVars) $
+        tell [AmbiguousName p name freeVars]
+      return $ Left ident
+    (Nothing, []) -> do
       nonLocalNames <- concatInNonLocalCtx (Map.keys . declsProvenanceByName)
       localNames <- asks (catMaybes . boundCtx)
       let closestMatches = misspellingsSortedByLikelihood name (localNames <> nonLocalNames)
@@ -236,19 +255,21 @@ lookupVariable p name = do
 
 lookupMaybeVariable :: (MonadReader (LocalCtx builtin) m) => Name -> m (Maybe (Either Identifier Ix))
 lookupMaybeVariable name = do
-  maybeFreeVar <- lookupFreeVariable name
-  case maybeFreeVar of
-    Just (ident, _) -> return $ Just $ Left ident
+  maybeIx <- lookupBoundVariable name
+  case maybeIx of
+    Just ix -> return $ Just $ Right ix
     Nothing -> do
-      maybeIx <- lookupBoundVariable name
-      case maybeIx of
-        Just ix -> return $ Just $ Right ix
-        Nothing -> return Nothing
+      freeVars <- lookupFreeVariables name
+      case freeVars of
+        (ident, _) : _ -> return $ Just $ Left ident
+        [] -> return Nothing
 
-lookupFreeVariable :: (MonadReader (LocalCtx builtin) m) => Name -> m (Maybe DeclProvenance)
-lookupFreeVariable name = do
+-- | The declarations with the name. There is more than one only if the name is
+-- declared in more than one of the imported modules.
+lookupFreeVariables :: (MonadReader (LocalCtx builtin) m) => Name -> m [DeclProvenance]
+lookupFreeVariables name = do
   LocalCtx {..} <- ask
-  return $ lookupInCombinedContext scopingInterface (Map.lookup name . declsProvenanceByName) currentModuleCtx importedCtx
+  return $ lookupAllInCombinedContext scopingInterface (Map.lookup name . declsProvenanceByName) currentModuleCtx importedCtx
 
 lookupBoundVariable :: (MonadReader (LocalCtx builtin) m) => Name -> m (Maybe Ix)
 lookupBoundVariable name = do
@@ -257,10 +278,13 @@ lookupBoundVariable name = do
 
 lookupRecordDefinitionByField :: (MonadScopeExpr builtin m) => FieldName -> m (Identifier, Telescope builtin)
 lookupRecordDefinitionByField field = do
-  maybeResult <- lookupInNonLocalCtx (Map.lookup field . recordIdentifiersByField)
-  case maybeResult of
-    Just result -> return result
-    Nothing -> do
+  results <- lookupAllInNonLocalCtx (Map.lookup field . recordIdentifiersByField)
+  case results of
+    result : otherResults -> do
+      unless (null otherResults) $
+        tell [AmbiguousRecord (provenanceOf field) [field] (fmap fst results)]
+      return result
+    [] -> do
       allFieldsInScope <- concatInNonLocalCtx (Map.keys . recordIdentifiersByField)
       let fieldName = nameOf field
       let suggestions = misspellingsSortedByLikelihood fieldName (fmap nameOf allFieldsInScope)
@@ -274,10 +298,13 @@ lookupRecordDefinitionByFields ::
   m (Identifier, Telescope builtin)
 lookupRecordDefinitionByFields p fields = do
   let fieldSet = Set.fromList fields
-  maybeResult <- lookupInNonLocalCtx (Map.lookup fieldSet . recordIdentifiersByFields)
-  case maybeResult of
-    Just result -> return result
-    Nothing -> do
+  results <- lookupAllInNonLocalCtx (Map.lookup fieldSet . recordIdentifiersByFields)
+  case results of
+    result : otherResults -> do
+      unless (null otherResults) $
+        tell [AmbiguousRecord p fields (fmap fst results)]
+      return result
+    [] -> do
       allFieldsByIdentifier <- concatInNonLocalCtx (Map.toList . fieldsByRecordIdentifier)
       let bestMatch = findBestRecordMatch fields allFieldsByIdentifier
       tell [UnmatchedRecord p fields bestMatch]

@@ -1,0 +1,28 @@
+[
+  {
+    "name": "TypeCheck",
+    "run": "vehicle typecheck -s spec.vcl",
+    "needs": ["spec.vcl", "Utils.vcl", "Shapes/Box.vcl"]
+  },
+  {
+    "name": "Marabou",
+    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -o Marabou.queries/ --network f:fake.onnx",
+    "needs": ["spec.vcl", "Utils.vcl", "Shapes/Box.vcl", "fake.onnx"],
+    "produces": ["Marabou.queries/*.txt", "Marabou.queries/*.vcl-plan"],
+    "ignore": {
+      "lines": ".*\"fileHash\".*"
+    },
+    "sizeOnly": ".vcl-plan"
+  },
+  {
+    "name": "Agda",
+    "run": "vehicle compile itp -s spec.vcl -t Agda -o Agda.agda",
+    "needs": ["spec.vcl", "Utils.vcl", "Shapes/Box.vcl"],
+    "produces": ["Agda.agda"]
+  },
+  {
+    "name": "List",
+    "run": "vehicle list -s spec.vcl -j",
+    "needs": ["spec.vcl", "Utils.vcl", "Shapes/Box.vcl"]
+  }
+]

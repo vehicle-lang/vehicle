@@ -261,5 +261,5 @@ def _kill_process_group(process: "subprocess.Popen[bytes]") -> None:
     else:
         try:
             os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
+        except (ProcessLookupError, PermissionError):
             pass

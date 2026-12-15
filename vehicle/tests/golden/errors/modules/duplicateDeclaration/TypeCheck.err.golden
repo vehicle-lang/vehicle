@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 3, Columns 1-6: multiple declarations with the name 'bound'. It was previously declared in module 'Utils' (file 'Utils.vcl' at Line 1, Columns 1-6).
+Fix: remove or rename one of the duplicate definitions.

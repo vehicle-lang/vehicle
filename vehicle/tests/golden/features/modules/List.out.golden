@@ -1,0 +1,126 @@
+{
+  "unknownResources": [],
+  "types": [],
+  "tag": "SpecificationSummary",
+  "properties": [
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          5,
+          1,
+          5,
+          11
+        ]
+      },
+      "name": "staysInBox",
+      "dimensions": [],
+      "dependencies": [
+        "f"
+      ]
+    },
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          9,
+          1,
+          9,
+          18
+        ]
+      },
+      "name": "clampedStaysInBox",
+      "dimensions": [],
+      "dependencies": [
+        "f"
+      ]
+    }
+  ],
+  "parameters": [],
+  "networks": [
+    {
+      "typeText": "Real -> Real",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          4,
+          1,
+          4,
+          2
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": []
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": []
+              }
+            ]
+          }
+        }
+      },
+      "name": "f"
+    }
+  ],
+  "logics": [
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "VehicleLoss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "DL2Loss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [
+        {
+          "typeText": "Real",
+          "tag": "LogicParameterSummary",
+          "parameterType": {
+            "tag": "ParameterRealType"
+          },
+          "name": "qllTemperature",
+          "builtin": true
+        }
+      ],
+      "name": "QLLAdditive",
+      "builtin": true
+    }
+  ],
+  "datasets": []
+}

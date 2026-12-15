@@ -60,14 +60,21 @@ elabModule ::
   B.Module ->
   m (V.Module Builtin)
 elabModule file (B.DefModule imports decls) = flip runReaderT file $ do
-  let imports' = fmap elabImportStatement imports
+  imports' <- traverse elabImportStatement imports
   decls' <- elabDecls decls
   return $ V.Module imports' decls'
 
-elabImportStatement :: B.ImportStatement -> V.ImportStatement
-elabImportStatement (B.Import _ path) = do
-  let fragToString (B.ModulePathFrag frag) = unpack $ tkSymbol frag
-  V.ImportStatement $ V.ModulePath $ fmap fragToString path
+elabImportStatement :: (MonadElab m) => B.ImportStatement -> m V.ImportStatement
+elabImportStatement (B.Import tk firstFrag otherFrags) = do
+  let otherFragTokens = fmap (\(B.ModulePathFrag frag) -> frag) otherFrags
+  importProvenance <- mkProvenance tk
+  firstFragProvenance <- mkProvenance firstFrag
+  otherFragProvenances <- traverse mkProvenance otherFragTokens
+  let p = fillInProvenance (importProvenance :| firstFragProvenance : otherFragProvenances)
+  -- The other fragments are lexed as field accesses, and so start with a `.`.
+  let otherFragStrings = fmap (drop 1 . unpack . tkSymbol) otherFragTokens
+  let modulePath = V.ModulePath $ unpack (tkSymbol firstFrag) : otherFragStrings
+  return $ V.ImportStatement p modulePath
 
 elabDecls :: (MonadElab m, DesugarableBuiltin Builtin) => [B.Decl] -> m [V.Decl Builtin]
 elabDecls = \case

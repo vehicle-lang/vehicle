@@ -21,5 +21,6 @@ of neural networks.
   parameters
   properties
   type-synonyms
+  modules
   differentiable-logics
   tips-and-tricks
