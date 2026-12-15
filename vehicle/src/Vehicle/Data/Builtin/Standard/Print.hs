@@ -8,7 +8,7 @@ import Vehicle.Data.AST.Expr.Scoped (Expr (..), normAppList, pattern App)
 import Vehicle.Data.Builtin.Interface.Print
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.Interface (pattern ICons, pattern IDimNil, pattern IListType, pattern INatLiteral, pattern INatType, pattern IRatType, pattern ITensorType, pattern IVectorType)
-import Vehicle.Libraries.Stdlib (hasQuantifierIdent)
+import Vehicle.Libraries.Stdlib (hasQuantifierIdent, isFiniteIdent)
 import Vehicle.Prelude
 
 instance PrintableBuiltin Builtin where
@@ -84,6 +84,19 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
                   <> indent 2 quantifiableTypes,
               explanationFix = suggestQuantifiableType unquantifiable failedType
             }
+  -- A case expression whose scrutinee is not of a finite type.
+  (Left tc, failedType : _)
+    | tc == isFiniteIdent,
+      isKnown failedType ->
+        problem $
+          failedOpDoc
+            <+> "cannot be used on a value of type"
+            <+> squotes (prettyExpr failedType)
+            <+> "as it is not a finite type."
+            <> line
+            <> "Only values of the following types can be matched by a 'case':"
+            <> line
+            <> indent 2 (vsep (["1. Bool", "2. Index n, where n is a constant", "3. an enum"] :: [Doc a]))
   _ -> Nothing
   where
     prettyExpr = prettyFailureExpr

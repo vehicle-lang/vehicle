@@ -459,6 +459,7 @@ elabExpr expr = case expr of
   B.Or e1 tk e2 -> builtinFunction V.Or tk [e1, e2]
   B.Transpose tk -> builtinFunction V.Transpose tk []
   B.If tk1 e1 _ e2 _ e3 -> builtinFunction V.If tk1 [e1, e2, e3]
+  B.Case tk e alts -> elabCase tk e alts
   B.Eq e1 tk e2 -> stdlibComparison V.Eq tk e1 e2
   B.Ne e1 tk e2 -> stdlibComparison V.Ne tk e1 e2
   B.Le e1 tk e2 -> stdlibComparison V.Le tk e1 e2
@@ -750,6 +751,22 @@ mkBinders elab folded modalities visibility names typ = case names of
 
 elabLetDecl :: (MonadElab m, DesugarableBuiltin Builtin) => B.LetDecl -> m (V.Binder Builtin, V.Expr Builtin)
 elabLetDecl (B.LDecl b e) = bitraverse (elabSingleNameBinder) elabExpr (b, e)
+
+-- | Elaborates a case expression to the `Case` builtin applied to the
+-- scrutinee and then, for each alternative, its pattern (unless it is a
+-- wildcard) followed by its body. Which patterns are valid depends on the
+-- type of the scrutinee, and so is checked after type checking.
+elabCase :: (MonadElab m, DesugarableBuiltin Builtin) => B.TokCase -> B.Expr -> [B.CaseAlternative] -> m (V.Expr Builtin)
+elabCase tk scrutinee alts = do
+  (patterns, args) <- unzip <$> traverse elabAlternative alts
+  builtinFunction (V.Case patterns) tk (scrutinee : concat args)
+  where
+    elabAlternative (B.CaseAlt pat _ body) = case pat of
+      B.CasePatternName n -> return (V.CasePatternExpr, [B.Var n, body])
+      B.CasePatternLiteral l -> return (V.CasePatternExpr, [B.Literal l, body])
+      B.CasePatternWildcard tk' -> do
+        p <- mkProvenance tk'
+        return (V.CasePatternWildcard p, [body])
 
 elabLiteral :: (MonadElab m, DesugarableBuiltin Builtin) => B.Lit -> m (V.Expr Builtin)
 elabLiteral = \case

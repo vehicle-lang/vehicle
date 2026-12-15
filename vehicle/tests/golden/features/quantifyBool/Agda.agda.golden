@@ -11,7 +11,7 @@ open import Vehicle.Data.Tensor as 𝕋
 open import Data.Product
 open import Data.Sum
 open import Data.Rational as ℚ using (ℚ)
-open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_)
+open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_; not; _∧_; _∨_)
 open import Data.Fin as Fin using (Fin; #_)
 open import Data.List.Base
 open import Relation.Nullary

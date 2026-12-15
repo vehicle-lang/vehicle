@@ -2,7 +2,7 @@
 module Vehicle.Data.Tensor where
 
 open import Level using (Level; 0ℓ)
-open import Data.Bool using (Bool; true; false; _∧_; _∨_)
+open import Data.Bool using (Bool; true; false; _∧_; _∨_; not)
 open import Data.Empty.Polymorphic using (⊥)
 open import Data.Nat.Base using (ℕ; zero; suc)
 open import Data.List.Base using (List; []; _∷_; tabulate; concat; foldr; reverse; reverseAcc)
@@ -19,7 +19,7 @@ open import Function.Base using (flip)
 open import Vehicle.Utils
 open import Relation.Binary
 open import Relation.Binary.PropositionalEquality using (_≡_)
-open import Relation.Nullary using (yes; no)
+open import Relation.Nullary using (yes; no; does)
 
 Dimension : Set
 Dimension = ℕ
@@ -145,11 +145,13 @@ _⊔_ = zipWith ℚ._⊔_
 _⊓_ : Tensor ℚ ds → Tensor ℚ ds → Tensor ℚ ds
 _⊓_ = zipWith ℚ._⊓_
 
-reduceAnd : Tensor Bool ds → Tensor Bool []
-reduceAnd = reduce _∧_ true
+-- Scalar Booleans are represented by `Bool` rather than `Tensor Bool []`,
+-- so the Boolean reductions return a `Bool`.
+reduceAnd : Tensor Bool ds → Bool
+reduceAnd (tensor xs) = Vec.foldr _∧_ true xs
 
-reduceOr : Tensor Bool ds → Tensor Bool []
-reduceOr = reduce _∨_ false
+reduceOr : Tensor Bool ds → Bool
+reduceOr (tensor xs) = Vec.foldr _∨_ false xs
 
 -- Vehicle uses infinities for empty extrema, which ℚ cannot represent.
 -- The non-empty case is exact; zero is the current finite-rational fallback.
@@ -185,6 +187,17 @@ xs > ys = Pointwise ℚ._>_ xs ys
 
 -- Boolean pointwise operations
 
+infix 4 _≡ᵇ∙_ _≢ᵇ∙_ _≤ᵇ∙_ _<ᵇ∙_ _≥ᵇ∙_ _>ᵇ∙_
+
+_ℚ≡ᵇ_ : ℚ → ℚ → Bool
+p ℚ≡ᵇ q = does (p ℚ.≟ q)
+
+_≡ᵇ∙_ : Tensor ℚ ds → Tensor ℚ ds → Tensor Bool ds
+xs ≡ᵇ∙ ys = zipWith _ℚ≡ᵇ_ xs ys
+
+_≢ᵇ∙_ : Tensor ℚ ds → Tensor ℚ ds → Tensor Bool ds
+xs ≢ᵇ∙ ys = zipWith (λ p q → not (p ℚ≡ᵇ q)) xs ys
+
 _≤ᵇ∙_ : Tensor ℚ ds → Tensor ℚ ds → Tensor Bool ds
 xs ≤ᵇ∙ ys = zipWith ℚ._≤ᵇ_ xs ys
 
@@ -197,16 +210,26 @@ xs ≥ᵇ∙ ys = zipWith (flip ℚ._≤ᵇ_) xs ys
 _>ᵇ∙_ : Tensor ℚ ds → Tensor ℚ ds → Tensor Bool ds
 xs >ᵇ∙ ys = zipWith (flip _ℚ<ᵇ_) xs ys
 
--- Boolean whole tensor operations
+-- Boolean whole tensor operations, which hold if the comparison holds for
+-- every pair of elements, as in Vehicle (so `_≢ᵇ_` requires every pair of
+-- elements to differ).
 
-_≤ᵇ_ : Tensor ℚ ds → Tensor ℚ ds → Tensor Bool []
+infix 4 _≡ᵇ_ _≢ᵇ_ _≤ᵇ_ _<ᵇ_ _≥ᵇ_ _>ᵇ_
+
+_≡ᵇ_ : Tensor ℚ ds → Tensor ℚ ds → Bool
+xs ≡ᵇ ys = reduceAnd (xs ≡ᵇ∙ ys)
+
+_≢ᵇ_ : Tensor ℚ ds → Tensor ℚ ds → Bool
+xs ≢ᵇ ys = reduceAnd (xs ≢ᵇ∙ ys)
+
+_≤ᵇ_ : Tensor ℚ ds → Tensor ℚ ds → Bool
 xs ≤ᵇ ys = reduceAnd (xs ≤ᵇ∙ ys)
 
-_<ᵇ_ : Tensor ℚ ds → Tensor ℚ ds → Tensor Bool []
+_<ᵇ_ : Tensor ℚ ds → Tensor ℚ ds → Bool
 xs <ᵇ ys = reduceAnd (xs <ᵇ∙ ys)
 
-_≥ᵇ_ : Tensor ℚ ds → Tensor ℚ ds → Tensor Bool []
+_≥ᵇ_ : Tensor ℚ ds → Tensor ℚ ds → Bool
 xs ≥ᵇ ys = reduceAnd (xs ≥ᵇ∙ ys)
 
-_>ᵇ_ : Tensor ℚ ds → Tensor ℚ ds → Tensor Bool []
+_>ᵇ_ : Tensor ℚ ds → Tensor ℚ ds → Bool
 xs >ᵇ ys = reduceAnd (xs >ᵇ∙ ys)

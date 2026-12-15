@@ -22,6 +22,32 @@ begin
 
   locale  Isabelle  = 
 
+    fixes  boolEqIndex  :: " (nat) \<Rightarrow> nat "
+    fixes  boolNeqIndex  :: " (nat) \<Rightarrow> nat "
+    fixes  boolLeqIndex  :: " (nat) \<Rightarrow> (nat) \<Rightarrow> nat "
+    fixes  boolLtIndex  :: " (nat) \<Rightarrow> (nat) \<Rightarrow> nat "
+    fixes  boolGeqIndex  :: " (nat) \<Rightarrow> (nat) \<Rightarrow> nat "
+    fixes  boolGtIndex  :: " (nat) \<Rightarrow> (nat) \<Rightarrow> nat "
+    fixes  boolEqNat  :: " (nat) \<Rightarrow> nat "
+    fixes  boolNeqNat  :: " (nat) \<Rightarrow> nat "
+    fixes  boolLeqNat  :: " (nat) \<Rightarrow> (nat) \<Rightarrow> nat "
+    fixes  boolLtNat  :: " (nat) \<Rightarrow> (nat) \<Rightarrow> nat "
+    fixes  boolGeqNat  :: " (nat) \<Rightarrow> (nat) \<Rightarrow> nat "
+    fixes  boolGtNat  :: " (nat) \<Rightarrow> (nat) \<Rightarrow> nat "
+
+    defines  boolEqIndex_def: " boolEqIndex \<equiv> \<lambda> i . if i = (Abs_FlexIndex 0) then (0 :: nat) else (1 :: nat) "
+    defines  boolNeqIndex_def: " boolNeqIndex \<equiv> \<lambda> i . if i \<noteq> (Abs_FlexIndex 0) then (0 :: nat) else (1 :: nat) "
+    defines  boolLeqIndex_def: " boolLeqIndex \<equiv> \<lambda> i j . if i \<le> j then (0 :: nat) else (1 :: nat) "
+    defines  boolLtIndex_def: " boolLtIndex \<equiv> \<lambda> i j . if i < j then (0 :: nat) else (1 :: nat) "
+    defines  boolGeqIndex_def: " boolGeqIndex \<equiv> \<lambda> i j . if i \<ge> j then (0 :: nat) else (1 :: nat) "
+    defines  boolGtIndex_def: " boolGtIndex \<equiv> \<lambda> i j . if i > j then (0 :: nat) else (1 :: nat) "
+    defines  boolEqNat_def: " boolEqNat \<equiv> \<lambda> n . if n = (0 :: nat) then (0 :: nat) else (1 :: nat) "
+    defines  boolNeqNat_def: " boolNeqNat \<equiv> \<lambda> n . if n \<noteq> (0 :: nat) then (0 :: nat) else (1 :: nat) "
+    defines  boolLeqNat_def: " boolLeqNat \<equiv> \<lambda> n m . if n \<le> m then (0 :: nat) else (1 :: nat) "
+    defines  boolLtNat_def: " boolLtNat \<equiv> \<lambda> n m . if n < m then (0 :: nat) else (1 :: nat) "
+    defines  boolGeqNat_def: " boolGeqNat \<equiv> \<lambda> n m . if n \<ge> m then (0 :: nat) else (1 :: nat) "
+    defines  boolGtNat_def: " boolGtNat \<equiv> \<lambda> n m . if n > m then (0 :: nat) else (1 :: nat) "
+
     assumes  eqIndex :  " ((Abs_FlexIndex 0) :: nat) = ((Abs_FlexIndex 1) :: nat) "
     assumes  neqIndex :  " ((Abs_FlexIndex 0) :: nat) \<noteq> ((Abs_FlexIndex 1) :: nat) "
     assumes  leqIndex :  " ((Abs_FlexIndex 0) :: nat) \<le> ((Abs_FlexIndex 1) :: nat) "

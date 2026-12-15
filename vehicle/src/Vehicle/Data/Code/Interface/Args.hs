@@ -214,6 +214,28 @@ instance IsArgs IfArgs where
         mkExpr = \(IfArgs t c x y) -> [implicit t, explicit c, explicit x, explicit y]
       }
 
+-- | Arguments for case expressions. The implicit and instance arguments
+-- (e.g. the type of the scrutinee) differ between type systems, and so are
+-- kept as they are. The arguments of the alternatives are the patterns and
+-- bodies, and are paired up using the patterns of the `Case` builtin.
+data CaseArgs expr = CaseArgs
+  { caseTypeArgs :: [GenericArg expr],
+    caseScrutinee :: expr,
+    caseAlternativeArgs :: [expr]
+  }
+
+instance IsArgs CaseArgs where
+  accessSpine =
+    Access
+      { getExpr = \args -> case break isExplicit args of
+          (typeArgs, scrutinee : alternatives)
+            | all isExplicit alternatives ->
+                Just $ CaseArgs typeArgs (argExpr scrutinee) (fmap argExpr alternatives)
+          _ -> Nothing,
+        mkExpr = \(CaseArgs typeArgs scrutinee alternatives) ->
+          typeArgs <> (explicit scrutinee : fmap explicit alternatives)
+      }
+
 traverseIfArgBranches :: (Applicative f) => (t -> f t) -> IfArgs t -> f (IfArgs t)
 traverseIfArgBranches f (IfArgs t c x y) = IfArgs t c <$> f x <*> f y
 

@@ -241,6 +241,7 @@ typeStandardFunction f = case f of
   MapList -> typeOfBuiltinFunction f
   ReverseList -> typeOfBuiltinFunction f
   AppendList -> typeOfBuiltinFunction f
+  Case {} -> developerError "Case expressions are not yet supported after type checking"
   EnumToIndex {} -> typeOfBuiltinFunction f
   EnumFromIndex {} -> typeOfBuiltinFunction f
   where
@@ -381,6 +382,7 @@ instance (TypableBuiltin (LossBuiltin mode)) => HasTypeSystem (LossBuiltin mode)
   restrictDeclType = restrictDecidabilityDeclType
   restrictRecordAnnotatedAsTensor = restrictDecidabilityRecordAnnotatedAsTensor
   subtyping = Nothing
+  additionalChecksAfterTyping = return
   auxiliaryConstraints = Nothing
 
   -- Every `Real` in a record field becomes `Real ?g` (and every `Bool` a hole),
@@ -493,6 +495,7 @@ convertToLossBuiltins decl = do
             FoldList -> sameFunction f
             MapList -> sameFunction f
             ReverseList -> sameFunction f
+            Case {} -> developerError "Case expressions are not yet supported after type checking"
             EnumToIndex {} -> sameFunction f
             EnumFromIndex {} -> sameFunction f
             AppendList -> sameFunction f

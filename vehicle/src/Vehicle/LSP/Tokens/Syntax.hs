@@ -201,6 +201,9 @@ instance TokenCollectable TypeBinder where
 instance TokenCollectable LetDecl where
   collect = collectSyntaxTokensFromLetDecl
 
+instance TokenCollectable CaseAlternative where
+  collect = collectSyntaxTokensFromCaseAlternative
+
 instance TokenCollectable Arg where
   collect = collectSyntaxTokensFromArg
 
@@ -302,6 +305,12 @@ collectSyntaxTokensFromExpr = \case
     exprToks <- collect e
     mkSearchToken "in" (SemanticTokenTypes_Keyword, []) (letTok : letDeclToks) exprToks
     return $ letTok : letDeclToks ++ exprToks
+  Case tk scrutinee alts -> do
+    let caseTok = mkKeywordTok tk
+    scrutineeToks <- collect scrutinee
+    altToks <- collectMany alts
+    mkSearchToken "of" (SemanticTokenTypes_Keyword, []) (caseTok : scrutineeToks) altToks
+    return $ caseTok : scrutineeToks ++ altToks
   Lam tkLambda binders tkArrow e ->
     mkKeywordTok tkLambda
       <:> mkOperatorTok tkArrow
@@ -534,6 +543,15 @@ collectSyntaxTokensFromLetDecl :: (MonadTokenCollection m) => LetDecl -> m [Inte
 collectSyntaxTokensFromLetDecl (LDecl binder expr) =
   collect binder
     <++> collect expr
+
+collectSyntaxTokensFromCaseAlternative :: (MonadTokenCollection m) => CaseAlternative -> m [IntermediateSemTok]
+collectSyntaxTokensFromCaseAlternative (CaseAlt pat tkArrow body) =
+  mkOperatorTok tkArrow <:> (patternToks <++> collect body)
+  where
+    patternToks = case pat of
+      CasePatternName name -> collect name
+      CasePatternLiteral lit -> collect lit
+      CasePatternWildcard tk -> return [mkKeywordTok tk]
 
 collectSyntaxTokensFromArg :: (MonadTokenCollection m) => Arg -> m [IntermediateSemTok]
 collectSyntaxTokensFromArg arg = collect expr

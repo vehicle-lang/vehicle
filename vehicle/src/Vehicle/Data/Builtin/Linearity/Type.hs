@@ -96,6 +96,7 @@ typeOfBuiltinFunction p = \case
   Transpose -> typeOfOp1
   SearchRatTensor {} -> developerError "SearchRatTensor should not appear in linearity typing"
   WhereTensor {} -> developerError "WhereTensor should not appear in linearity typing"
+  Case {} -> developerError "Case expressions are not yet supported after type checking"
   EnumToIndex {} -> typeOfOp1
   EnumFromIndex {} -> typeOfOp1
 
@@ -195,6 +196,7 @@ instance HasTypeSystem LinearityBuiltin where
   restrictRecordAnnotatedAsTensor = restrictLinearityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
+  additionalChecksAfterTyping = return
   auxiliaryConstraints = Just linearityAuxiliaryConstraints
 
 linearityAuxiliaryConstraints :: AuxiliaryConstraints LinearityBuiltin

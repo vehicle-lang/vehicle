@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 2, Columns 12-13: Cannot use 'case' on a value of type 'Index n' as its number of values is not a constant.
+Fix: give the value a type whose size is known, e.g. 'Index 3' rather than 'Index n'.

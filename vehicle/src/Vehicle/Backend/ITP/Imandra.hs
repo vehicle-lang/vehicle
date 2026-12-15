@@ -712,6 +712,7 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
     ForeachVector -> idxBasedOp moduleDefs p "foreach_tuple" args
     SearchRatTensor {} -> unsupportedError
     WhereTensor {} -> unsupportedError
+    Case {} -> unsupportedError
     EnumToIndex {} -> unsupportedError
     EnumFromIndex {} -> unsupportedError
     Iterate -> unsupportedError

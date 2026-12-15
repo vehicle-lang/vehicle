@@ -94,6 +94,7 @@ typeOfBuiltinFunction = \case
   Transpose -> forAllPolarities $ \pol -> pol ~> pol
   SearchRatTensor {} -> developerError "SearchRatTensor should not appear in polarity typing"
   WhereTensor {} -> developerError "WhereTensor should not appear in polarity typing"
+  Case {} -> developerError "Case expressions are not yet supported after type checking"
   EnumToIndex {} -> forAllPolarities $ \pol -> pol ~> pol
   EnumFromIndex {} -> forAllPolarities $ \pol -> pol ~> pol
 
@@ -212,6 +213,7 @@ instance HasTypeSystem PolarityBuiltin where
   restrictRecordAnnotatedAsTensor = restrictPolarityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
+  additionalChecksAfterTyping = return
   auxiliaryConstraints = Just polarityAuxiliaryConstraints
 
 polarityAuxiliaryConstraints :: AuxiliaryConstraints PolarityBuiltin

@@ -12,6 +12,7 @@ import Vehicle.Compile.Scope.Core
 import Vehicle.Compile.Scope.Enums
 import Vehicle.Compile.Scope.Records
 import Vehicle.Compile.Sugar.Core
+import Vehicle.Compile.Type.Case (checkCaseExpressions)
 import Vehicle.Compile.Type.Constraint.InstanceDefaultSolver
 import Vehicle.Compile.Type.Constraint.UnificationSolver (createFreshUnificationConstraint)
 import Vehicle.Compile.Type.Core
@@ -159,6 +160,7 @@ instance HasTypeSystem Builtin where
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
   auxiliaryConstraints = Just standardAuxiliaryConstraints
+  additionalChecksAfterTyping = checkCaseExpressions
 
 standardAuxiliaryConstraints :: AuxiliaryConstraints Builtin
 standardAuxiliaryConstraints =

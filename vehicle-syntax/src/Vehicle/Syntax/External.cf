@@ -38,6 +38,8 @@ position token TokElse      {"else"};
 position token TokElemOf    {":"};
 position token TokLambda    {"\\"};
 position token TokLet       {"let"};
+position token TokCase      {"case"};
+position token TokWildcard  {"_"};
 
 position token TokType      {"Type"};
 position token TokUnit      {"Unit"};
@@ -205,6 +207,18 @@ LDecl. LetDecl ::= NameBinder "=" Expr;
 
 separator LetDecl ",";
 
+-- * Alternatives of case expressions
+
+-- The patterns are restricted to the names of constructors, literals and
+-- wildcards. Which patterns are valid depends on the type of the scrutinee,
+-- and so is checked during type checking.
+CaseAlt. CaseAlternative ::= CasePattern TokArrow Expr;
+separator nonempty CaseAlternative ";";
+
+CasePatternName.     CasePattern ::= Name;
+CasePatternLiteral.  CasePattern ::= Lit;
+CasePatternWildcard. CasePattern ::= TokWildcard;
+
 -- * Records
 
 FieldDef. RecordFieldDef ::= Name TokElemOf Expr;
@@ -272,6 +286,9 @@ RecordAcc. Expr17 ::= Expr17 FieldAccess;
 Var.       Expr18 ::= Name;
 Literal.   Expr18 ::= Lit;
 Hole.      Expr18 ::= HoleToken;
+-- The alternatives of a case expression are delimited by braces (inserted by
+-- the layout rule for `of` when omitted), and so it is an atom.
+Case.      Expr18 ::= TokCase Expr "of" "{" [CaseAlternative] "}";
 
 -- Quantification
 internal Foreach.   Expr2 ::= TokForeach [NameBinder] "." Expr2;
@@ -508,6 +525,8 @@ separator ImportStatement ";";
 -- * Module
 
 layout toplevel;
+
+layout "of";
 
 layout stop "}";
 

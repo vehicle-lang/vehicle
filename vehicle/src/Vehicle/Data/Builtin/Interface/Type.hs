@@ -9,6 +9,7 @@ import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.DSL
 import Vehicle.Data.DSL
+import Vehicle.Libraries.Stdlib (isFiniteIdent)
 import Vehicle.Prelude (Provenance, Relevance (..))
 import Prelude hiding (iterate)
 
@@ -49,6 +50,7 @@ typeOfBuiltinFunction = \case
       typeOfQuantifier (tRatTensor (append tNat pointwiseDims baseDims)) pointwiseDims
   QuantifyRecord _ -> forAllTypes $ \ts -> typeOfQuantifier ts dimNil
   If -> typeOfIf
+  Case patterns -> typeOfCase patterns
   ReduceAndTensor -> typeOfTensorBoolReduceOp
   ReduceOrTensor -> typeOfTensorBoolReduceOp
   -- Arithmetic operations
@@ -178,6 +180,26 @@ typeOfIf :: (BuiltinHasStandardTypes builtin, BuiltinHasStandardData builtin) =>
 typeOfIf =
   forAll "A" type0 $ \t ->
     tBoolTensor dimNil ~> t ~> t ~> t
+
+-- | The type of a case expression with the provided patterns, e.g. for
+-- `case x of A -> e1 ; _ -> e2` it is:
+--
+--   {t : Type} -> {n : Nat} -> {{IsFinite t n}} -> {r : Type} ->
+--     t -> t -> r -> r -> r
+--
+-- i.e. the scrutinee, then the pattern and body of the first alternative,
+-- and then the body of the wildcard alternative.
+typeOfCase :: (HasStandardBuiltins builtin) => [CasePattern] -> DSLExpr builtin
+typeOfCase patterns =
+  forAll "t" type0 $ \t ->
+    forAll "n" tNat $ \n ->
+      freeVar isFiniteIdent
+        @@ [t, n]
+        ~~~> forAll "r" type0 (\r -> t ~> foldr (alternative t r) r patterns)
+  where
+    alternative t r pat result = case pat of
+      CasePatternExpr -> t ~> r ~> result
+      CasePatternWildcard {} -> r ~> result
 
 typeOfNil :: (HasStandardBuiltins builtin) => DSLExpr builtin
 typeOfNil =
