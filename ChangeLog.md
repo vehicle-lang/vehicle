@@ -2,6 +2,16 @@
 
 ## Next release
 
+### Availability
+
+* Dropped support for Python 3.10. The minimum supported version is now Python 3.11.
+
+* Added support for Python 3.14.
+
+* The `tensorflow` and `pytorch` extras now install their backends on Python 3.13 and 3.14, except on Intel Macs, for which neither project publishes wheels.
+
+* The `tensorflow` extra now installs TensorFlow on Apple Silicon Macs.
+
 ### Language
 
 * Added the `@tensor` annotation for records, which allows tensors whose indices each have their own meaning

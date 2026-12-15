@@ -566,7 +566,7 @@ To build the Vehicle Python bindings you need:
 
 - GHC and Cabal: specifically, [our preferred version of GHC](#the-preferred-version-of-ghc).
 - [uv](https://docs.astral.sh/uv/), which manages the Python environment, the lockfile and builds (see the official [Projects guide](https://docs.astral.sh/uv/guides/projects/)).
-- A supported version of CPython (3.10–3.13). Pre-release versions of Python are not guaranteed to work. We recommend pinning the interpreter with `uv python pin`, so that every sync uses the same version (see [Installing Python](https://docs.astral.sh/uv/guides/install-python/)).
+- A supported version of CPython (3.11–3.14). Pre-release versions of Python are not guaranteed to work. We recommend pinning the interpreter with `uv python pin`, so that every sync uses the same version (see [Installing Python](https://docs.astral.sh/uv/guides/install-python/)).
 
 ##### Installing uv
 
@@ -646,13 +646,13 @@ For more information, see [the pytest documentation].
 Install the supported interpreters (you only need to do this once):
 
 ```sh
-uv python install 3.10 3.11 3.12 3.13
+uv python install 3.11 3.12 3.13 3.14
 ```
 
 Then run the tests with each of them:
 
 ```sh
-for version in 3.10 3.11 3.12 3.13; do
+for version in 3.11 3.12 3.13 3.14; do
   echo "==> pytest under Python ${version}"
   UV_PYTHON_PREFERENCE=managed \
     uv run --python "${version}" --extra test python -m pytest
@@ -662,7 +662,7 @@ done
 In PowerShell, the equivalent loop is:
 
 ```powershell
-$versions = @("3.10", "3.11", "3.12", "3.13")
+$versions = @("3.11", "3.12", "3.13", "3.14")
 foreach ($version in $versions) {
   Write-Host "==> pytest under Python $version"
   $env:UV_PYTHON_PREFERENCE = "managed"
