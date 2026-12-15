@@ -43,10 +43,11 @@ import Vehicle.Data.Variable.Free.Context.Class (MonadFreeContext)
 -- | State for generating fresh names.
 type FreshNameState = Int
 
-type DeclIsUnused = Bool
-
 data TypeCheckerDeclState builtin = TypeCheckerDeclState
-  { currentDecl :: !(Maybe (CheckingDecl builtin, DeclIsUnused)),
+  { -- | The declaration being checked, if any. Outside of a declaration
+    -- (e.g. when finding the default arguments of a declaration) there is
+    -- none, and every constraint may be solved using defaults.
+    currentDecl :: !(Maybe (CheckingDecl builtin)),
     -- | The origin and type of each meta variable.
     -- NB: these are stored in *reverse* order from which they were created.
     metaVariableCtx :: !(MetaVariableContext builtin),
@@ -640,23 +641,19 @@ copyContext (ConstraintContext _ creationProv _ ctx) maybeNewCtx = do
 -- Constraints
 --------------------------------------------------------------------------------
 
-setCurrentDecl :: forall builtin m. (MonadTypeChecker builtin m) => Maybe (CheckingDecl builtin, DeclIsUnused) -> m ()
+setCurrentDecl :: forall builtin m. (MonadTypeChecker builtin m) => Maybe (CheckingDecl builtin) -> m ()
 setCurrentDecl maybeDecl = modifyTypeCheckerDeclState $ \state ->
   state {currentDecl = maybeDecl}
 
-getCurrentDeclAndUnused :: forall builtin m. (MonadTypeChecker builtin m, NormalisableBuiltin builtin) => m (Maybe (CheckingDecl builtin, DeclIsUnused))
-getCurrentDeclAndUnused = do
+getCurrentDecl :: forall builtin m. (MonadTypeChecker builtin m, NormalisableBuiltin builtin) => m (Maybe (CheckingDecl builtin))
+getCurrentDecl = do
   maybeDecl <- currentDecl <$> getTypeCheckerDeclState @builtin
   case maybeDecl of
     Nothing -> return Nothing
-    Just (decl, isUnused) -> do
+    Just decl -> do
       substDecl <- substMetaVariables decl
-      let result = Just (substDecl, isUnused)
-      setCurrentDecl result
-      return result
-
-getCurrentDecl :: forall builtin m. (MonadTypeChecker builtin m, NormalisableBuiltin builtin) => m (Maybe (CheckingDecl builtin))
-getCurrentDecl = (fst <$>) <$> getCurrentDeclAndUnused @builtin
+      setCurrentDecl (Just substDecl)
+      return (Just substDecl)
 
 --------------------------------------------------------------------------------
 -- Other

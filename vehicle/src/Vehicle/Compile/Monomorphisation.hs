@@ -2,7 +2,7 @@
 
 module Vehicle.Compile.Monomorphisation
   ( DeclarationFilter,
-    monomorphise,
+    DefaultArguments,
     monomorphiseKeepingOpaque,
   )
 where
@@ -50,49 +50,37 @@ import Vehicle.Data.Hashing ()
 -- t : Rat
 -- t = n {{fromNatToRat}}
 
--- | Tries to monomorphise any polymorphic functions by creating a copy per
--- concrete type each function is used with.
--- Not very sophisticated at the moment, if this needs to be improved perhaps
--- http://mrg.doc.ic.ac.uk/publications/featherweight-go/main.pdf
--- by Wen et al is a good starting point.
-monomorphise ::
-  forall m builtin.
-  (MonadLogger m, Hashable builtin, PrintableBuiltin builtin) =>
-  Prog builtin ->
-  DeclarationFilter builtin ->
-  m (Prog builtin)
-monomorphise prog rootDecls = do
-  (result, unspecialisable) <- monomorphiseKeepingOpaque prog (const []) (const False) rootDecls
-  -- The type-checker doesn't generalise unused declarations, and so every
-  -- polymorphic declaration is expected to have been specialised already.
-  case unspecialisable of
-    [] -> return result
-    decls ->
-      developerError $
-        "Unexpected unused polymorphic declarations:"
-          <> lineIndent (vsep (fmap prettyExternal decls))
-
--- | Monomorphises the program, except for the opaque declarations which are
+-- | Monomorphises the program, by creating a copy of each polymorphic
+-- function per concrete type it is used with. The opaque declarations are
 -- never specialised, and are kept unchanged if they are used or are roots.
 -- Opaque declarations may also be used by builtins, as given by the provided
 -- function.
 --
--- A polymorphic root can only be specialised via its applications, as they
--- determine the values of its implicit and instance arguments. The roots that
--- have no applications are therefore removed from the program, and are
--- returned alongside it, in the order they appear in the program.
+-- This is not very sophisticated at the moment. If it needs to be improved
+-- then "Featherweight Go" by Griesemer et al.
+-- (http://mrg.doc.ic.ac.uk/publications/featherweight-go/main.pdf) is a good
+-- starting point.
+--
+-- The values of the implicit and instance arguments of a polymorphic
+-- declaration are usually determined by its applications. A polymorphic root
+-- that has no applications is instead specialised to the default values of
+-- these arguments, as given by the provided function. The roots for which
+-- there are no default values are removed from the program, and are returned
+-- alongside it, in the order they appear in the program.
 monomorphiseKeepingOpaque ::
   forall m builtin.
   (MonadLogger m, Hashable builtin, PrintableBuiltin builtin) =>
   Prog builtin ->
   (builtin -> [Identifier]) ->
+  DefaultArguments builtin ->
   DeclarationFilter builtin ->
   DeclarationFilter builtin ->
   m (Prog builtin, [Decl builtin])
-monomorphiseKeepingOpaque prog builtinReferences opaqueDecls rootDecls =
+monomorphiseKeepingOpaque prog builtinReferences defaultArgumentsOf opaqueDecls rootDecls =
   logCompilerSection2 MinDetail "monomorphisation" $ do
     let initialState = CollectState mempty mempty []
-    let collect = runReaderT (runWriterT (monomorphiseProg opaqueDecls rootDecls prog)) builtinReferences
+    let env = CollectEnv builtinReferences defaultArgumentsOf
+    let collect = runReaderT (runWriterT (monomorphiseProg opaqueDecls rootDecls prog)) env
     ((prog2, substitutions), finalState) <- runStateT collect initialState
     result <- runReaderT (replacePreviousApplications prog2) substitutions
     logCompilerPassOutput $ prettyExternal result
@@ -103,6 +91,18 @@ monomorphiseKeepingOpaque prog builtinReferences opaqueDecls rootDecls =
 
 -- | Should a declaration be kept in the program even if it is unused?
 type DeclarationFilter builtin = Decl builtin -> Bool
+
+-- | Finds the default values of the implicit and instance arguments of a
+-- polymorphic declaration, if there are any. This is passed in, rather than
+-- monomorphisation depending on the type-checker that finds them.
+type DefaultArguments builtin = forall n. (MonadLogger n) => Decl builtin -> n (Maybe [Arg builtin])
+
+-- | The environment of the backward pass.
+data CollectEnv builtin = CollectEnv
+  { -- | The declarations that each builtin refers to.
+    builtinReferences :: builtin -> [Identifier],
+    defaultArgumentsOf :: DefaultArguments builtin
+  }
 
 -- | Applications of monomorphisable functions
 type CandidateApplications builtin = Map Identifier (NonEmpty [Arg builtin])
@@ -125,7 +125,7 @@ data CollectState builtin = CollectState
 type MonadCollect builtin m =
   ( MonadLogger m,
     MonadState (CollectState builtin) m,
-    MonadReader (builtin -> [Identifier]) m,
+    MonadReader (CollectEnv builtin) m,
     MonadWriter (SubsitutionSolutions builtin) m,
     Hashable builtin,
     PrintableBuiltin builtin
@@ -231,9 +231,16 @@ handleUnusedDecl keepDecl decl = do
     then
       if isPolymorphicDecl decl
         then do
-          logDebug MaxDetail "Unable to specialise polymorphic root"
-          modify (\st -> st {unspecialisableRoots = decl : unspecialisableRoots st})
-          return []
+          env <- ask
+          maybeDefaultArgs <- defaultArgumentsOf env decl
+          case maybeDefaultArgs of
+            Just args -> do
+              logDebug MaxDetail "Specialising polymorphic root using its default arguments"
+              handleUsedDecl (args NonEmpty.:| []) decl
+            Nothing -> do
+              logDebug MaxDetail "Unable to specialise polymorphic root"
+              modify (\st -> st {unspecialisableRoots = decl : unspecialisableRoots st})
+              return []
         else do
           logDebug MaxDetail "Keeping declaration"
           return [decl]
@@ -299,7 +306,7 @@ collectReferences decl =
   where
     collectBuiltinReferences :: BuiltinUpdate m Void Void builtin builtin
     collectBuiltinReferences p b args = do
-      references <- asks ($ b)
+      references <- asks (`builtinReferences` b)
       modify (\st -> st {builtinReferenced = builtinReferenced st <> Set.fromList references})
       return $ normAppList (Builtin p b) args
 

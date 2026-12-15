@@ -57,13 +57,15 @@ getDefaultableConstraints ::
   [Contextualised constraint ctx] ->
   m [Contextualised constraint ctx]
 getDefaultableConstraints proxy possibleConstraints = do
-  maybeDecl <- getCurrentDeclAndUnused @builtin
+  maybeDecl <- getCurrentDecl @builtin
   result <- case maybeDecl of
-    Just (DefFunction _ _ _ t _, declIsUnused) | not declIsUnused -> do
+    Just (DefFunction _ _ anns t _) | not (isAnnotatedAsProperty anns) -> do
       -- We only want to generate default solutions for constraints
       -- that *don't* appear in the type of the declaration, as those will be
-      -- quantified over later. However, if the declaration is unused then
-      -- we don't care and we should use any defaults we can find.
+      -- quantified over later. Properties are never generalised, and so any
+      -- defaults can be used for them. Outside of any declaration (e.g. when
+      -- finding the default arguments of a declaration, see
+      -- `defaultArguments`) any defaults can also be used.
       constraints <- getActiveConstraints
       typeMetas <- getMetasLinkedToMetasIn constraints t
 

@@ -35,5 +35,6 @@ safeLoadModule filePath =
   withRunInIO $ \runInIO ->
     try $ runInIO $ do
       runSilentLoggerT $
-        logCompileErrors $
-          loadUserSpecification filePath
+        logCompileErrors $ do
+          (prog, importedModules, moduleGraph, _) <- loadUserSpecification filePath
+          return (prog, importedModules, moduleGraph)

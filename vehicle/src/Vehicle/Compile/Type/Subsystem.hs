@@ -9,6 +9,7 @@ where
 
 import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.IO.Class (MonadIO)
+import Data.Hashable (Hashable)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Vehicle.Backend.Prelude
@@ -19,11 +20,11 @@ import Vehicle.Compile.Erase.ImplicitArgs (eraseImplicitArgs)
 import Vehicle.Compile.Erase.Instances (eraseInstancesAndCasts)
 import Vehicle.Compile.Erase.Irrelevance (eraseIrrelevantCode)
 import Vehicle.Compile.Error
-import Vehicle.Compile.Monomorphisation (monomorphise)
+import Vehicle.Compile.Monomorphisation (DeclarationFilter, monomorphiseKeepingOpaque)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print.Error (errorInSubsystemMessage)
 import Vehicle.Compile.Sugar.Desugar (elabModule)
-import Vehicle.Compile.Type (typeCheckModuleDecls)
+import Vehicle.Compile.Type (defaultArguments, typeCheckModuleDecls)
 import Vehicle.Compile.Type.Core (InstanceDatabase, emptyInstanceDatabase)
 import Vehicle.Compile.Type.System
 import Vehicle.Data.AST.Expr.Desugared qualified as S
@@ -78,19 +79,14 @@ decidabilityTypeCheck ::
 decidabilityTypeCheck roots prog = do
   -- The derived builtins are compiled natively, so their definitions aren't needed.
   let progWithoutDerived = removeDerivedBuiltinDecls prog
-  errorOrDecProg <- typeCheckWithSubsystem DecidabilityTypes decidabilityBuiltinInstances progWithoutDerived
-  decProg <- case errorOrDecProg of
-    Left errs -> do
-      developerError $
-        errorInSubsystemMessage
-          "determine the decidability of the program for export to ITP"
-          errs
-    Right decProg -> return decProg
-
-  -- Typing in the decidability system may generalise declarations over the
-  -- type-classes of the decidability system, so they are specialised again.
-  monoDecProg <- monomorphise decProg (isRequestedDecl roots)
-  eraseInstancesAndCasts monoDecProg
+  decProg <-
+    typeCheckAndSpecialiseWithSubsystem
+      DecidabilityTypes
+      decidabilityBuiltinInstances
+      "determine the decidability of the program for export to ITP"
+      (isRequestedDecl roots)
+      progWithoutDerived
+  eraseInstancesAndCasts decProg
 
 gradientTypeCheck ::
   (MonadLogger m, TypableBuiltin (LossBuiltin mode)) =>
@@ -102,14 +98,17 @@ gradientTypeCheck ::
 gradientTypeCheck roots lossMode differentiableLogic prog = do
   enumFreeProg <- eraseEnums prog
   unfoldedProg <- eraseDerivedBuiltins enumFreeProg
-  errorOrGradProg <- typeCheckWithSubsystem GradientCarryingTypes (lossBuiltinInstances lossMode differentiableLogic) unfoldedProg
-  gradProg <- case errorOrGradProg of
-    Left errs ->
-      developerError $
-        errorInSubsystemMessage
-          "determining the parts of the program with gradients for export to a loss function"
-          errs
-    Right gradProg -> return gradProg
+  -- The loss backends generate new properties (e.g. the domain-extracted
+  -- properties of the search backend) that the user cannot have requested,
+  -- and so every property is kept.
+  let keepDecl d = isRequestedDecl roots d || isPropertyDecl d
+  gradProg <-
+    typeCheckAndSpecialiseWithSubsystem
+      GradientCarryingTypes
+      (lossBuiltinInstances lossMode differentiableLogic)
+      "determining the parts of the program with gradients for export to a loss function"
+      keepDecl
+      unfoldedProg
 
   let isGradientType = \case
         Builtin _ b -> b == LossBuiltinType GradientType
@@ -121,12 +120,36 @@ gradientTypeCheck roots lossMode differentiableLogic prog = do
         _ -> False
 
   relevantGradProg <- eraseIrrelevantCode (isGradientType, isGradientArg) gradProg
-  -- The loss backends generate new properties (e.g. the domain-extracted
-  -- properties of the search backend) that the user cannot have requested,
-  -- and so every property is kept.
-  let keepDecl d = isRequestedDecl roots d || isPropertyDecl d
-  monoDecProg <- monomorphise relevantGradProg keepDecl
-  eraseInstancesAndCasts monoDecProg
+  eraseInstancesAndCasts relevantGradProg
+
+-- | Type-checks the program in the type subsystem, and then specialises it
+-- again, as typing in the subsystem may generalise declarations over the
+-- type-classes of the subsystem. The program has already been type-checked
+-- and specialised in the standard type system, and so any error is a bug.
+typeCheckAndSpecialiseWithSubsystem ::
+  (MonadLogger m, HasTypeSystem builtin, Hashable builtin) =>
+  SecondaryTypeSystem ->
+  InstanceDatabase builtin ->
+  -- | A description of what the subsystem is being used to do.
+  Doc () ->
+  -- | The roots of the program.
+  DeclarationFilter builtin ->
+  Prog Builtin ->
+  m (Prog builtin)
+typeCheckAndSpecialiseWithSubsystem typingSystem instanceCandidates task isRootDecl prog = do
+  errorOrResult <- typeCheckWithSubsystemInContext typingSystem instanceCandidates prog
+  (typedProg, programCtx) <- case errorOrResult of
+    Left errs -> developerError $ errorInSubsystemMessage task errs
+    Right result -> return result
+  (monoProg, unspecialisableRoots) <- monomorphiseKeepingOpaque typedProg (const []) (defaultArguments programCtx) (const False) isRootDecl
+  case unspecialisableRoots of
+    [] -> return monoProg
+    decls ->
+      developerError $
+        "Unable to specialise the declarations in the"
+          <+> quotePretty typingSystem
+          <+> "type subsystem:"
+          <+> prettyList (fmap (pretty . identifierOf) decls)
 
 typeCheckWithSubsystem ::
   (MonadLogger m, HasTypeSystem builtin) =>
@@ -134,19 +157,38 @@ typeCheckWithSubsystem ::
   InstanceDatabase builtin ->
   Prog Builtin ->
   m (Either (NonEmpty FrontendError) (Prog builtin))
-typeCheckWithSubsystem typingSystem instanceCandidates prog = do
+typeCheckWithSubsystem typingSystem instanceCandidates prog =
+  fmap fst <$> typeCheckWithSubsystemInContext typingSystem instanceCandidates prog
+
+-- | Type-checks the program in the type subsystem, also returning the context
+-- in which the program was checked.
+typeCheckWithSubsystemInContext ::
+  (MonadLogger m, HasTypeSystem builtin) =>
+  SecondaryTypeSystem ->
+  InstanceDatabase builtin ->
+  Prog Builtin ->
+  m (Either (NonEmpty FrontendError) (Prog builtin, ImportedModuleContext builtin))
+typeCheckWithSubsystemInContext typingSystem instanceCandidates prog = do
   callDepth <- getCallDepth
   logCompilerSection2 MinDetail ("typing using" <+> quotePretty typingSystem <+> "type subsystem") $ do
     logCompilerPass TypingSubsystem $ do
       builtinModuleCtx <- loadTypeSystemBuiltins typingSystem instanceCandidates
       -- The program has already been type-checked, and so contains no holes.
       let scopedDecls = fmap (fmap weakenHoles) (programDeclarations prog)
-      errorsOrResult <- runExceptT $ typeCheckModuleDecls userModulePath instanceCandidates builtinModuleCtx scopedDecls
+      errorsOrResult <- runExceptT $ typeCheckModuleDecls instanceCandidates builtinModuleCtx scopedDecls
       -- Need to reset the call depth explicitly as type-checking may have errored.
       setCallDepth (callDepth + 1)
       return $ case errorsOrResult of
         Left err -> Left err
-        Right (decls, _, _) -> Right $ Main decls
+        Right (decls, typingInterface, freeCtx) -> do
+          let programInterface =
+                ModuleInterface
+                  { scopingInterface = emptyModuleScopingInterface,
+                    typingInterface = typingInterface,
+                    typedModule = Module mempty decls
+                  }
+          let programCtx = builtinModuleCtx <> [(userModulePath, programInterface, freeCtx)]
+          Right (Main decls, programCtx)
 
 loadTypeSystemBuiltins ::
   (MonadLogger m, HasTypeSystem builtin) =>
