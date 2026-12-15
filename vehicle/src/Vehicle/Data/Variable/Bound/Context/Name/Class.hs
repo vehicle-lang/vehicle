@@ -9,7 +9,9 @@ import Control.Monad.State (StateT, mapStateT)
 import Control.Monad.Trans.Writer.CPS qualified as CPS
 import Control.Monad.Writer
 import Control.Monad.Writer.Strict qualified as Strict
+import Data.Set qualified as Set
 import GHC.Stack (HasCallStack)
+import Vehicle.Data.AST.Expr.Scoped (Expr, boundVariablesIn)
 import Vehicle.Data.Variable.Bound.Context.Core
 import Vehicle.Data.Variable.Bound.Context.Name.Core
 import Vehicle.Data.Variable.Bound.Index (Ix)
@@ -45,6 +47,13 @@ instance (MonadReadableNameContext m) => MonadReadableNameContext (StateT e m) w
 
 getBinderDepth :: (MonadReadableNameContext m) => m Lv
 getBinderDepth = boundCtxLv <$> getNameContext
+
+-- | Whether the expression refers to none of the variables in the current
+-- context, e.g. so that it can be normalised in the empty environment.
+isClosed :: (MonadReadableNameContext m) => Expr builtin -> m Bool
+isClosed e = do
+  depth <- getBinderDepth
+  return $ Set.null (boundVariablesIn depth e)
 
 ixToProperName :: (MonadReadableNameContext m, HasCallStack) => Provenance -> Ix -> m Name
 ixToProperName p ix = do

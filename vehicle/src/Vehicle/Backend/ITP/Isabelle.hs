@@ -880,6 +880,7 @@ compileBuiltin isOutType localeAssms p b args = case b of
     ForeachVector -> idxBasedOp localeAssms p "foreachTuple" args
     SearchRatTensor {} -> unsupportedError
     WhereTensor {} -> unsupportedError
+    Case {} -> unsupportedError
     EnumToIndex {} -> unsupportedError
     EnumFromIndex {} -> unsupportedError
     Iterate -> unsupportedError

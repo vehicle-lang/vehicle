@@ -122,7 +122,8 @@ typeCheckDecl uncheckedDecl isUnused =
       DefRecord p n s t f o -> typeCheckRecordDef p n s t f o isUnused
       DefEnum p n cs -> return $ DefEnum p n cs
     checkAllUnknownsSolved (Proxy @builtin)
-    finalDecl <- substMetaVariables decl
+    substDecl <- substMetaVariables decl
+    finalDecl <- additionalChecksAfterTyping substDecl
     logCompilerPassOutput $ prettyExternal finalDecl
 
     return finalDecl

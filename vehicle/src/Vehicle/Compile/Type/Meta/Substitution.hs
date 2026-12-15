@@ -485,3 +485,4 @@ instance RawMetaSubstitutable m builtin (TypingError builtin) where
     UnsolvedMetas {} -> return err
     NonTypeClassInstanceHead {} -> return err
     QuantifiedIfCondition {} -> return err
+    InvalidCaseExpression {} -> return err

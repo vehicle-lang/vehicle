@@ -10,6 +10,7 @@ import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..))
 import Vehicle.Data.AST.Name (HasName (..), Identifier, Name)
+import Vehicle.Data.AST.Provenance (Provenance)
 import Vehicle.Data.Builtin.Core.BasicOperations as X
 import Vehicle.Data.Builtin.Core.Derived as X
 import Vehicle.Data.Builtin.Core.TypeClass as X
@@ -64,6 +65,26 @@ data Enumeration = Enumeration
 -- | The number of constructors of the enum.
 enumSize :: Enumeration -> Int
 enumSize = length . enumConstructors
+
+--------------------------------------------------------------------------------
+-- Case expressions
+
+-- | The patterns of the alternatives of a case expression, in source order.
+-- The pattern itself is not stored here: the pattern of a `CasePatternExpr`
+-- is an argument of the `Case` builtin, so that it is scoped and typed in the
+-- same way as any other expression.
+data CasePattern
+  = -- | A pattern that is an expression, e.g. `Red`, `True` or `2`. Once the
+    -- case expression has been checked after type-checking (see
+    -- `Vehicle.Compile.Type.Case`), the patterns are distinct constructor
+    -- values (e.g. `EnumLiteral` or `IndexLiteral`) of the type of the
+    -- scrutinee, from which the index of the constructor can be read.
+    CasePatternExpr
+  | -- | The wildcard pattern `_`, along with its location (which, as for all
+    -- provenances, is ignored when comparing patterns).
+    CasePatternWildcard Provenance
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData, Hashable, Serialize)
 
 --------------------------------------------------------------------------------
 -- Constructors
@@ -146,6 +167,8 @@ data BuiltinFunction
   | MapList
   | ReverseList
   | AppendList
+  | -- | A case expression over a finite type, e.g. `case x of A -> e1 ; _ -> e2`.
+    Case [CasePattern]
   | -- Enum operations
     EnumToIndex Enumeration
   | EnumFromIndex Enumeration
@@ -163,6 +186,7 @@ instance Pretty BuiltinFunction where
     QuantifyRatTensor q _ -> pretty q
     QuantifyRecord q -> pretty q
     If -> "if"
+    Case {} -> "case"
     ReduceAndTensor -> "reduceAndTensor"
     ReduceOrTensor -> "reduceOrTensor"
     Neg dom -> "neg" <> pretty dom

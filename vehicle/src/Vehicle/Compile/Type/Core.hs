@@ -8,6 +8,7 @@ import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Proxy (Proxy)
 import Data.Serialize (Serialize)
+import Data.Void (Void)
 import GHC.Generics (Generic)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Meta.Set (MetaSet)
@@ -407,6 +408,25 @@ data TypingError builtin
   | InvalidInstanceHead DeclProvenance (Expr builtin)
   | NonTypeClassInstanceHead (Proxy builtin) DeclProvenance Identifier
   | QuantifiedIfCondition (ConstraintContext builtin)
+  | InvalidCaseExpression Provenance CaseExpressionError
+  deriving stock (Show)
+
+-- | The reasons why the alternatives of a case expression may be invalid. The
+-- expressions involved are printed when the error is detected, as only then
+-- are the names of the variables in scope known.
+data CaseExpressionError
+  = -- | The size of the type of the scrutinee (given) is not a constant.
+    CaseOnTypeOfUnknownSize (Doc Void)
+  | -- | The pattern (given) is not a constructor of the type (given).
+    CasePatternNotConstructor (Doc Void) (Doc Void)
+  | -- | The pattern (given) matches the same constructor as an earlier one.
+    CaseRedundantPattern (Doc Void)
+  | -- | A wildcard is followed by further alternatives.
+    CaseWildcardNotLast
+  | -- | A wildcard follows alternatives that match every constructor.
+    CaseUnreachableWildcard
+  | -- | The alternatives do not match the constructors (given).
+    CaseNonExhaustive (NonEmpty (Doc Void))
   deriving stock (Show)
 
 --------------------------------------------------------------------------------

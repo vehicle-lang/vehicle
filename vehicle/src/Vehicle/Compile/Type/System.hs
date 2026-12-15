@@ -56,6 +56,16 @@ class (TypableBuiltin builtin) => HasTypeSystem builtin where
   -- inserted around it. If not, then the two types are always unified.
   subtyping :: Maybe (Subtyping builtin)
 
+  -- | Performs the checks of the declaration that can only be done once it
+  -- has been type-checked and its meta-variables have been substituted, e.g.
+  -- checking the alternatives of case expressions, which requires the types
+  -- of their scrutinees to be known. The checks may also elaborate the
+  -- declaration further (e.g. normalising the patterns of case expressions).
+  additionalChecksAfterTyping ::
+    (MonadTypeChecker builtin m) =>
+    Decl builtin ->
+    m (Decl builtin)
+
 -- | A subtyping relation, along with the coercions between the types that are
 -- related by it. The relation should form a join-semilattice, and the
 -- coercions should compose along it.

@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 4, Columns 7-11: The alternatives of the 'case' do not match the constructors 'Green', 'Blue'.
+Fix: add alternatives for them, or a wildcard alternative '_ -> ...'.

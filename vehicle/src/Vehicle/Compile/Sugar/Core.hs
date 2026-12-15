@@ -82,6 +82,10 @@ tokArrow = mkToken B.TokArrow "->"
 
 tokIf = mkToken B.TokIf "if"
 
+tokCase = mkToken B.TokCase "case"
+
+tokWildcard = mkToken B.TokWildcard "_"
+
 tokThen = mkToken B.TokThen "then"
 
 tokElse = mkToken B.TokElse "else"
