@@ -2,6 +2,10 @@
 
 ## Next release
 
+### Availability
+
+* Dropped support for Python 3.10 as it is officially end-of-life. The minimum supported version is now Python 3.11.
+
 ### Language
 
 * Added the `@tensor` annotation for records, which allows tensors whose indices each have their own meaning
