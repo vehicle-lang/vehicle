@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 1, Columns 1-21: Unable to find the module 'Utils.Missing'.
+Fix: check the spelling of the module name, or create the module at 'Utils/Missing.vcl'. Modules are found relative to the directory containing the specification, e.g. the module 'A.B' is the file 'A/B.vcl'.

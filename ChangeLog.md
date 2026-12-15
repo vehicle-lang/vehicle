@@ -69,6 +69,8 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
   - `^` is now right associative, so `2 ^ 3 ^ 2` means `2 ^ (3 ^ 2)`, and the exponent may be negated, e.g. `x ^ -1`.
   - Negation now binds looser than `^`, so `- x ^ 2` means `- (x ^ 2)`.
 
+* Specifications can now be split between modules. The statement `import A.B` at the top of a file imports the module in the file `A/B.vcl`, relative to the directory containing the specification. Only the properties of the specification itself are compiled, not those of the modules it imports.
+
 ### Type-checker
 
 * Type-checker now produces multiple error messages instead of one-at-a-time.

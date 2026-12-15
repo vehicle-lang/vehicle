@@ -26,8 +26,16 @@ import Vehicle.Data.Code.ModuleInterface (ModuleInterface (..))
 -- the (potentially very large) interface. These need to be checked to see if
 -- the file or any of its imports have changed. The interface is only decoded
 -- once we know it is going to be used.
+--
+-- An object file is only valid for the module path it was written for, as well
+-- as for the source. This is because the module path is part of the identifiers
+-- of the module's declarations, and, together with the location of the file,
+-- determines the directory relative to which the module's imports are found.
+-- The same file may be loaded under different module paths, e.g. when it is
+-- both a specification and imported by another one.
 data ObjectFileContents = ObjectFileContents
   { fileHash :: Int,
+    fileModulePath :: ModulePath,
     fileImports :: [ImportStatement],
     encodedInterface :: ByteString
   }
@@ -53,10 +61,11 @@ getObjectFileFromSpecificationFile specFile =
 -- use `decodeCachedModuleInterface` for that.
 readObjectFile ::
   (MonadLogger m, MonadIO m) =>
+  ModulePath ->
   FilePath ->
   ModuleText ->
   m (Maybe CachedModule)
-readObjectFile specificationFile spec = do
+readObjectFile modulePath specificationFile spec = do
   let interfaceFile = getObjectFileFromSpecificationFile specificationFile
   errorOrContents <- readAndDecodeVersioned interfaceFile
 
@@ -88,6 +97,16 @@ readObjectFile specificationFile spec = do
           <> "."
       return Nothing
     SuccessfulDecoding ObjectFileContents {..}
+      | fileModulePath /= modulePath -> do
+          logDebug MinDetail $
+            errString
+              <+> "as it was written for the module"
+              <+> quotePretty fileModulePath
+              <+> "rather than"
+              <+> quotePretty modulePath
+              <> "."
+              <> line
+          return Nothing
       | fileHash /= hash spec -> do
           logDebug MinDetail $ "Outdated interface file found for" <+> quotePretty specificationFile <> line
           return Nothing
@@ -127,16 +146,18 @@ decodeCachedModuleInterface specificationFile CachedModule {..} =
 
 writeObjectFile ::
   (MonadIO m) =>
+  ModulePath ->
   FilePath ->
   ModuleText ->
   ModuleInterface Builtin ->
   m ()
-writeObjectFile specificationFile spec result = do
+writeObjectFile modulePath specificationFile spec result = do
   let interfaceFile = getObjectFileFromSpecificationFile specificationFile
   let Module imports _ = typedModule result
   let contents =
         ObjectFileContents
           { fileHash = hash spec,
+            fileModulePath = modulePath,
             fileImports = imports,
             encodedInterface = encode (mapProvenances (stripFile specificationFile) result)
           }

@@ -124,6 +124,12 @@ data ScopeError
   | -- | The provenance of the bound variable, its name, and the existing
     -- declaration it clashes with.
     DeclarationBoundShadowing Provenance Name DeclProvenance
+  | -- | The provenance of the reference, its name, and the declarations in
+    -- different imported modules that it could refer to.
+    AmbiguousName Provenance Name [DeclProvenance]
+  | -- | The provenance of the reference, the fields used to find the record,
+    -- and the records in different imported modules that it could refer to.
+    AmbiguousRecord Provenance [FieldName] [Identifier]
   | UnmatchedRecord Provenance [FieldName] (Maybe (Identifier, RecordMatch))
   | -- Unsupported @tensor records
     ZeroFieldTensorLike DeclProvenance
@@ -166,6 +172,14 @@ data FrontendError
     forall builtin.
     (Eq builtin, PrintableBuiltin builtin, NormalisableBuiltin builtin, Show builtin) =>
     TypeError (TypingError builtin)
+  | -- Module loading errors
+
+    -- | The provenance of the import statement, the module it imports, and
+    -- the file in which the module was expected to be found.
+    MissingModule Provenance ModulePath FilePath
+  | -- | The provenance of the import statement that completes the cycle, and
+    -- the modules in the cycle, starting and ending with the imported module.
+    CyclicModuleImports Provenance (NonEmpty ModulePath)
   | -- Declaration filtering errors
     MissingRequestedDeclarations (NonEmpty Name)
   | RequestedPolymorphicDeclaration Provenance Name

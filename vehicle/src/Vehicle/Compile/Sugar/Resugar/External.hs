@@ -51,12 +51,11 @@ instance Delaborate (V.Module V.Builtin) B.Module where
     return $ B.DefModule imports' decls'
 
 instance Delaborate V.ImportStatement B.ImportStatement where
-  delabM (V.ImportStatement (V.ModulePath path)) = do
-    let path' = fmap go path
-    return $ B.Import tokImport path'
-    where
-      go :: String -> B.ModulePathFragment
-      go = B.ModulePathFrag . mkToken B.Name . pack
+  delabM (V.ImportStatement _ (V.ModulePath path)) = case path of
+    [] -> developerError "Found an import of a module with an empty path"
+    firstFrag : otherFrags -> do
+      let otherFrags' = fmap (B.ModulePathFrag . mkToken B.FieldAccess . pack . ('.' :)) otherFrags
+      return $ B.Import tokImport (mkToken B.Name (pack firstFrag)) otherFrags'
 
 instance Delaborate (V.Decl V.Builtin) [B.Decl] where
   delabM = \case

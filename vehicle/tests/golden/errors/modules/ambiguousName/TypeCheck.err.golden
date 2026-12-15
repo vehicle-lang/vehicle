@@ -1,0 +1,4 @@
+Error in file 'spec.vcl' at Line 6, Columns 5-10: the name 'bound' is ambiguous, as it is declared in more than one imported module:
+  * 'bound' in module 'A' (file 'A.vcl' at Line 1, Columns 1-6)
+  * 'bound' in module 'B' (file 'B.vcl' at Line 1, Columns 1-6)
+Fix: rename the declarations so that they have different names.

@@ -238,7 +238,7 @@ collectSyntaxTokensFromModule (DefModule imports decls) =
 
 -- TODO: Process (resolved) import statements in semantic pass
 collectSyntaxTokensFromImport :: (MonadTokenCollection m) => ImportStatement -> m [IntermediateSemTok]
-collectSyntaxTokensFromImport (Import tk _) = return [mkKeywordTok tk]
+collectSyntaxTokensFromImport (Import tk _ _) = return [mkKeywordTok tk]
 
 collectSyntaxTokensFromDecl :: (MonadTokenCollection m) => Decl -> m [IntermediateSemTok]
 collectSyntaxTokensFromDecl = \case

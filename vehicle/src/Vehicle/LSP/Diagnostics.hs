@@ -30,7 +30,7 @@ generateDiagnostics uri = do
   case maybeFilePath of
     Nothing ->
       return $
-        errorDiagnostics $
+        errorDiagnostics "unknown" $
           formatError $
             ParseError
               (userModulePath, "unknown")
@@ -43,17 +43,22 @@ generateDiagnostics uri = do
       case moduleResult of
         Left (DeveloperError err) -> return $ mkDiagnostics [] err
         Right (result, _warnings) -> case result of
-          Left errs -> return $ concatMap (errorDiagnostics . formatError) $ NonEmpty.toList errs
+          Left errs -> return $ concatMap (errorDiagnostics filePath . formatError) $ NonEmpty.toList errs
           Right _ -> return []
   where
     maybeFilePath = uriToFilePath $ fromNormalizedUri uri
 
-    errorDiagnostics :: VehicleError -> [Diagnostic]
-    errorDiagnostics err = mkDiagnostics rs err
+    -- Errors in the modules that the file imports are shown at the start of
+    -- the file, as their ranges refer to the other module's file.
+    --
+    -- TODO: This isn't a great solution, we should really show
+    -- them somewhere else in a separate file!
+    errorDiagnostics :: FilePath -> VehicleError -> [Diagnostic]
+    errorDiagnostics filePath err = mkDiagnostics rs err
       where
         rs = case provenance err of
-          Just p -> [range p]
-          Nothing -> []
+          Just p | file p == filePath -> [range p]
+          _ -> []
 
     mkDiagnostics :: (Pretty a) => [Range] -> a -> [Diagnostic]
     mkDiagnostics [] err = [mkDiagnostic defaultRange err]

@@ -495,11 +495,13 @@ separator Decl ";";
 
 -- * Import statements
 
-ModulePathFrag. ModulePathFragment ::= Name;
+-- The fragments of a module path after the first are lexed as field accesses,
+-- as e.g. `.B` in `A.B` cannot be distinguished from one by the lexer.
+ModulePathFrag. ModulePathFragment ::= FieldAccess;
 
-separator nonempty ModulePathFragment ".";
+separator ModulePathFragment "";
 
-Import. ImportStatement ::= TokImport [ModulePathFragment];
+Import. ImportStatement ::= TokImport Name [ModulePathFragment];
 
 separator ImportStatement ";";
 

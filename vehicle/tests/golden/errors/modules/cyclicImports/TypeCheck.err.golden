@@ -1,0 +1,3 @@
+Error in file 'B.vcl' at Line 1, Columns 1-9: The module 'A' imports itself:
+  'A' imports 'B' imports 'A'
+Fix: remove one of the imports in the cycle, e.g. by moving the declarations they share into a separate module.

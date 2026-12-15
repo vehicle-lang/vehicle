@@ -40,10 +40,14 @@ import Vehicle.Data.Variable.Free.Context
 findLogicDeclaration :: (MonadFrontend m) => DifferentiableLogicID -> Prog Builtin -> m Identifier
 findLogicDeclaration logicID prog = do
   availableLogics <- fmap fst <$> findAvailableLogics prog
-  let ident = logicIdentifier logicID
-  if ident `elem` availableLogics
-    then return ident
-    else case logicID of
+  -- A custom logic may be declared in any of the user's modules, and as the
+  -- names of the user's declarations are unique it is found by name.
+  let isRequestedLogic ident = case logicID of
+        BuiltinLogic {} -> ident == logicIdentifier logicID
+        CustomLogic name -> isUserCode ident && nameOf ident == name
+  case filter isRequestedLogic availableLogics of
+    ident : _ -> return ident
+    [] -> case logicID of
       BuiltinLogic name -> developerError $ "No logic record found for builtin logic" <+> quotePretty name
       CustomLogic name -> throwError [UnknownDifferentiableLogic name (fmap nameOf availableLogics)]
 

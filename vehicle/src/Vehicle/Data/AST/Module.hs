@@ -6,13 +6,15 @@ import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Vehicle.Data.AST.Decl (GenericDecl)
 import Vehicle.Data.AST.Name (ModulePath)
+import Vehicle.Data.AST.Provenance (Provenance)
 import Vehicle.Data.AST.Provenance.Traversable (ProvenanceTraversable)
 
 --------------------------------------------------------------------------------
 -- Module
 
-newtype ImportStatement = ImportStatement
-  { importPath :: ModulePath
+data ImportStatement = ImportStatement
+  { importProvenance :: Provenance,
+    importPath :: ModulePath
   }
   deriving stock (Show, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)

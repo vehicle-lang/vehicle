@@ -13,7 +13,7 @@ where
 
 import Control.Monad (forM, when)
 import Control.Monad.Except (ExceptT, MonadError (..))
-import Control.Monad.IO.Class (MonadIO)
+import Control.Monad.IO.Class (MonadIO (..))
 import Control.Monad.Reader (MonadReader (..), ReaderT (..), asks)
 import Control.Monad.State.Strict (MonadState, StateT (..), gets, modify')
 import Control.Monad.Trans.Class (MonadTrans (..))
@@ -24,6 +24,8 @@ import Data.Map qualified as Map
 import Data.Maybe (mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
+import System.Directory (doesFileExist)
+import System.FilePath (normalise, takeDirectory)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Dependency (AdjacencyGraph, ProgramRoots, allUserDeclarations, emptyAdjacencyGraph, insertEdge, insertNode, isRequestedDecl, isRoot, pruneUnusedDeclarations, requestedUserDeclarations, requestsAllUserDeclarations, topologicalSort, withBackendDeclarations)
 import Vehicle.Compile.Erase.Instances (eraseInstancesAndCasts)
@@ -47,7 +49,7 @@ import Vehicle.Data.Builtin.Standard.Instances (standardBuiltinInstances)
 import Vehicle.Data.Builtin.Standard.Type ()
 import Vehicle.Data.Code.ModuleInterface (ImportedModuleContext, ModuleInterface (..), mergeImportedFreeCtxs, typedModule)
 import Vehicle.Libraries (ensureLatestVersionOfLibraryInstalled, resolveLibrary)
-import Vehicle.Libraries.Core (ResolvedLibrary (..))
+import Vehicle.Libraries.Core (ResolvedLibrary (..), calculateModuleFilePath)
 import Vehicle.Libraries.Stdlib (getStdlib, isCompilerReferenced, stdlibContent, stdlibDependenciesOfBuiltin, stdlibName)
 import Vehicle.Prelude.Logging.Instance
 import Vehicle.Prelude.Warning (CompileWarning (..))
@@ -249,7 +251,11 @@ flattenProgram userProg importedModules moduleGraph = do
 data ModuleStack = ModuleStack
   { stackCurrentModule :: ModulePath,
     stackRemainingModules :: [ModulePath],
-    availableModules :: Map ModulePath FilePath
+    -- | The modules in the libraries, i.e. the standard library, along with
+    -- the specification itself.
+    availableModules :: Map ModulePath FilePath,
+    -- | The directory relative to which the user's own modules are found.
+    userModulesDirectory :: FilePath
   }
 
 -- | The monad in which modules are loaded.
@@ -282,15 +288,33 @@ getCurrentModulePath = asks stackCurrentModule
 lookupModule :: (Monad m) => ModulePath -> ModuleLoaderT m (Maybe ModuleInfo)
 lookupModule modulePath = gets (Map.lookup modulePath . loadedModules)
 
-lookupModuleFilePath :: (Monad m) => ModulePath -> ModuleLoaderT m FilePath
-lookupModuleFilePath modulePath = do
-  maybeFilePath <- asks (Map.lookup modulePath . availableModules)
-  case maybeFilePath of
-    Nothing -> missingImportError modulePath
-    Just moduleFile -> return moduleFile
+-- | The modules that each of the user's modules implicitly imports.
+userModuleImplicitImports :: [ImportStatement]
+userModuleImplicitImports = [ImportStatement mempty stdlibDefinitionsModulePath]
 
-enterModule :: (Monad m) => ModulePath -> ModuleLoaderT m a -> ModuleLoaderT m a
-enterModule newModule action = do
+-- | Finds the file containing the imported module, along with the modules that
+-- it implicitly imports. Modules in the libraries take precedence, and
+-- otherwise the module is one of the user's own, which are found relative to
+-- the directory containing the specification, e.g. the module `A.B` is in the
+-- file `A/B.vcl`.
+lookupModuleFilePath ::
+  (MonadFrontend m, MonadIO m) =>
+  ImportStatement ->
+  ModuleLoaderT m (FilePath, [ImportStatement])
+lookupModuleFilePath ImportStatement {..} = do
+  ModuleStack {..} <- ask
+  case Map.lookup importPath availableModules of
+    Just moduleFile -> return (moduleFile, mempty)
+    Nothing -> do
+      let moduleFile = normalise $ calculateModuleFilePath userModulesDirectory importPath
+      fileExists <- lift $ liftIO $ doesFileExist moduleFile
+      if fileExists
+        then return (moduleFile, userModuleImplicitImports)
+        else throwError [MissingModule importProvenance importPath moduleFile]
+
+enterModule :: (MonadFrontend m) => ImportStatement -> ModuleLoaderT m a -> ModuleLoaderT m a
+enterModule ImportStatement {..} action = do
+  let newModule = importPath
   currentStack@ModuleStack {..} <- ask
 
   -- Add an edge to the dependency graph
@@ -303,7 +327,8 @@ enterModule newModule action = do
   -- Check for import loops
   let previousStack = stackCurrentModule : stackRemainingModules
   when (newModule `elem` previousStack) $ do
-    cyclicImportsError newModule previousStack
+    let cycleStart = dropWhile (/= newModule) (reverse previousStack)
+    throwError [CyclicModuleImports importProvenance (newModule :| drop 1 cycleStart <> [newModule])]
 
   -- Run the action under the updated
   let newStack =
@@ -335,10 +360,10 @@ loadUserSpecification specificationFile = do
         ModuleStack
           { stackCurrentModule = userModulePath,
             stackRemainingModules = [],
-            availableModules = availableModules
+            availableModules = availableModules,
+            userModulesDirectory = takeDirectory specificationFile
           }
-  let implicitImports = ImportStatement <$> [stdlibDefinitionsModulePath]
-  let action = loadUnloadedModule implicitImports userModulePath
+  let action = loadUnloadedModule userModuleImplicitImports userModulePath specificationFile
   (_status, programCtx) <- runModuleLoaderT initialStack initialContext action
 
   let declsMap = fmap (moduleDeclarations . typedModule . moduleInterface) (loadedModules programCtx)
@@ -360,29 +385,31 @@ loadLibraries specificationFile = do
   let availableModules = concatMap resolvedModules libraries
   return $ Map.fromListWithKey duplicateModuleError availableModules
 
--- | Loads a module into the program state and returning `True` if
--- the module .
+-- | Loads the imported module into the program state, if it hasn't been
+-- loaded already, and returns it.
 loadModule ::
   (MonadFrontend m, MonadIO m, MonadReadSpecification m) =>
-  ModulePath ->
+  ImportStatement ->
   ModuleLoaderT m ModuleInfo
-loadModule modulePath =
-  enterModule modulePath $ do
-    alreadyLoadedModuleInfo <- lookupModule modulePath
+loadModule importStatement@ImportStatement {..} =
+  enterModule importStatement $ do
+    alreadyLoadedModuleInfo <- lookupModule importPath
     case alreadyLoadedModuleInfo of
       Just info -> return info
-      Nothing -> loadUnloadedModule mempty modulePath
+      Nothing -> do
+        (moduleFile, implicitImports) <- lookupModuleFilePath importStatement
+        loadUnloadedModule implicitImports importPath moduleFile
 
 loadUnloadedModule ::
   (MonadFrontend m, MonadIO m, MonadReadSpecification m) =>
   [ImportStatement] ->
   ModulePath ->
+  FilePath ->
   ModuleLoaderT m ModuleInfo
-loadUnloadedModule implicitImports modulePath = do
+loadUnloadedModule implicitImports modulePath moduleFile = do
   logCompilerSection2 MidDetail ("loading module" <+> quotePretty modulePath) $ do
-    moduleFile <- lookupModuleFilePath modulePath
     moduleText <- lift $ readSpecification moduleFile
-    cachedModuleResult <- lift $ readObjectFile moduleFile moduleText
+    cachedModuleResult <- lift $ readObjectFile modulePath moduleFile moduleText
     moduleInfo <- case cachedModuleResult of
       Just cachedModule -> loadCachedModule moduleFile implicitImports moduleText cachedModule
       Nothing -> parseAndTypeCheckModule moduleFile implicitImports moduleText
@@ -423,7 +450,7 @@ loadImports ::
 loadImports imports = do
   results <- forM imports $ \importStatement -> do
     let modulePath = importPath importStatement
-    ModuleInfo {..} <- loadModule modulePath
+    ModuleInfo {..} <- loadModule importStatement
     return (moduleStatus, (modulePath, moduleInterface, moduleFreeCtx))
 
   let (statuses, importedCtx) = unzipF results
@@ -463,7 +490,7 @@ parseAndTypeCheckModule moduleFile implicitImports moduleText = do
             typedModule = typedModule
           }
 
-  lift $ writeObjectFile moduleFile moduleText moduleInterface
+  lift $ writeObjectFile modulePath moduleFile moduleText moduleInterface
 
   return $
     ModuleInfo
@@ -484,19 +511,6 @@ calculateModuleCtx importedCtx = go (mergeImportedFreeCtxs importedCtx)
     go env = \case
       [] -> return env
       d : ds -> go (Map.insert (identifierOf d) d env) ds
-
-cyclicImportsError :: (Monad m) => ModulePath -> [ModulePath] -> ModuleLoaderT m a
-cyclicImportsError newModule previousModules =
-  developerError $
-    "cyclic module imports not yet handled correctly:"
-      <> lineIndent (pretty $ newModule : previousModules)
-
-missingImportError :: (Monad m) => ModulePath -> ModuleLoaderT m a
-missingImportError modulePath = do
-  allModules <- asks availableModules
-  developerError $
-    "unable to find module" <+> quotePretty modulePath <+> "in imported modules:"
-      <> lineIndent (prettyMap pretty pretty allModules)
 
 duplicateModuleError :: ModulePath -> FilePath -> FilePath -> a
 duplicateModuleError modulePath filePath1 filePath2 =
