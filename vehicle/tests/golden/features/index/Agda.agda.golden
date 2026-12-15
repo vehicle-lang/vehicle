@@ -8,6 +8,7 @@
 
 open import Vehicle
 open import Data.Nat as ℕ using (ℕ)
+open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_; not; _∧_; _∨_)
 open import Data.Fin as Fin using (Fin; #_)
 open import Data.Fin.Base as FinBase using (toℕ)
 open import Function.Base
@@ -26,3 +27,39 @@ postulate ltIndex : FinBase.toℕ (Fin 1 ∋ # 0) ℕ.< FinBase.toℕ (Fin 2 ∋
 postulate geqIndex : FinBase.toℕ (Fin 1 ∋ # 0) ℕ.≥ FinBase.toℕ (Fin 2 ∋ # 1)
 
 postulate gtIndex : FinBase.toℕ (Fin 1 ∋ # 0) ℕ.> FinBase.toℕ (Fin 2 ∋ # 1)
+
+boolEqIndex : Fin 2 → ℕ
+boolEqIndex i = if FinBase.toℕ i ℕ.≡ᵇ 0 then 0 else 1
+
+boolNeqIndex : Fin 2 → ℕ
+boolNeqIndex i = if not (FinBase.toℕ i ℕ.≡ᵇ 0) then 0 else 1
+
+boolLeqIndex : Fin 2 → Fin 3 → ℕ
+boolLeqIndex i j = if FinBase.toℕ i ℕ.≤ᵇ FinBase.toℕ j then 0 else 1
+
+boolLtIndex : Fin 2 → Fin 3 → ℕ
+boolLtIndex i j = if FinBase.toℕ i ℕ.<ᵇ FinBase.toℕ j then 0 else 1
+
+boolGeqIndex : Fin 2 → Fin 3 → ℕ
+boolGeqIndex i j = if FinBase.toℕ j ℕ.≤ᵇ FinBase.toℕ i then 0 else 1
+
+boolGtIndex : Fin 2 → Fin 3 → ℕ
+boolGtIndex i j = if FinBase.toℕ j ℕ.<ᵇ FinBase.toℕ i then 0 else 1
+
+boolEqNat : ℕ → ℕ
+boolEqNat n = if n ℕ.≡ᵇ 0 then 0 else 1
+
+boolNeqNat : ℕ → ℕ
+boolNeqNat n = if not (n ℕ.≡ᵇ 0) then 0 else 1
+
+boolLeqNat : ℕ → ℕ → ℕ
+boolLeqNat n m = if n ℕ.≤ᵇ m then 0 else 1
+
+boolLtNat : ℕ → ℕ → ℕ
+boolLtNat n m = if n ℕ.<ᵇ m then 0 else 1
+
+boolGeqNat : ℕ → ℕ → ℕ
+boolGeqNat n m = if m ℕ.≤ᵇ n then 0 else 1
+
+boolGtNat : ℕ → ℕ → ℕ
+boolGtNat n m = if m ℕ.<ᵇ n then 0 else 1

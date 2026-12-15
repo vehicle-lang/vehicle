@@ -7,11 +7,11 @@
 {-# OPTIONS --allow-exec #-}
 
 open import Vehicle
-open import Vehicle.Utils
 open import Vehicle.Data.Tensor as 𝕋
 open import Data.Product
+open import Data.Nat as ℕ using (ℕ)
 open import Data.Rational as ℚ using (ℚ)
-open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_)
+open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_; not; _∧_; _∨_)
 open import Data.Fin as Fin using (Fin; #_)
 open import Data.Fin.Base as FinBase using (toℕ)
 open import Data.List.Base
@@ -38,7 +38,7 @@ fromIndexColour (Fin.suc (Fin.suc Fin.zero)) = Blue
 postulate f : Tensor ℚ (1 ∷ []) → Tensor ℚ (1 ∷ [])
 
 value : Colour → Tensor ℚ []
-value c = if toIndexColour c ≡ᵇ toIndexColour Red then (natScalar 0) else (if toIndexColour c ≡ᵇ toIndexColour Green then (natScalar 1) else (natScalar 2))
+value c = if FinBase.toℕ (toIndexColour c) ℕ.≡ᵇ FinBase.toℕ (toIndexColour Red) then (natScalar 0) else (if FinBase.toℕ (toIndexColour c) ℕ.≡ᵇ FinBase.toℕ (toIndexColour Green) then (natScalar 1) else (natScalar 2))
 
 postulate p : ∀ (c : Colour) → ∀ x → FinBase.toℕ (toIndexColour c) ≢ FinBase.toℕ (toIndexColour Blue) × ((natScalar 0) ≤ x × x ≤ (natScalar 1)) → (f (stack (x 𝕋.+ value c ∷ᵥ []ᵥ)) ! # 0) ≥ (natScalar 0)
 

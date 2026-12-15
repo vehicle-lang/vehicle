@@ -27,6 +27,8 @@ open import Relation.Binary.TypeClasses
 
 module Vehicle.Utils where
 
+infixr 4 _⇒_
+
 _⇒_ : Op₂ Bool
 x ⇒ y = not x ∨ y
 {-

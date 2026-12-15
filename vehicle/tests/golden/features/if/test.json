@@ -21,10 +21,9 @@
   },
   {
     "name": "Agda",
-    "run": "vehicle compile itp -s spec.vcl -t Agda -o Agda.agda --logging MaxDetail --loggingPass ITP",
+    "run": "vehicle compile itp -s spec.vcl -t Agda -o Agda.agda",
     "needs": ["spec.vcl"],
-    "produces": ["Agda.agda"],
-    "enabled": false
+    "produces": ["Agda.agda"]
   },
   {
     "name": "Rocq",
