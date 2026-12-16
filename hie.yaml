@@ -12,8 +12,8 @@ cradle:
         cradle:
           cabal:
 
-    # vehicle
-    - path: "./vehicle"
+    # vehicle-compiler
+    - path: "./vehicle-compiler"
       config:
         cradle:
           cabal:

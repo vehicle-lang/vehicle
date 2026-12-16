@@ -11,7 +11,7 @@
 import: cabal.project.config
 
 packages:
-  vehicle/vehicle.cabal
+  vehicle-compiler/vehicle.cabal
   vehicle-syntax/vehicle-syntax.cabal
   tasty-golden-executable/tasty-golden-executable.cabal
 

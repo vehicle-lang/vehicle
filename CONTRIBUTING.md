@@ -72,7 +72,7 @@ The directories you are most likely to need are:
 
 | Directory | Contents |
 | --- | --- |
-| `vehicle/` | The Vehicle compiler: the library (`src/`), the executable (`app/`) and the tests (`tests/`). |
+| `vehicle-compiler/` | The Vehicle compiler: the library (`src/`), the executable (`app/`) and the tests (`tests/`). |
 | `vehicle-syntax/` | The parser and grammar of the Vehicle language. |
 | `tasty-golden-executable/` | The custom framework that runs the golden tests. |
 | `vehicle-python/` | The Python bindings, published to PyPI as `vehicle-lang`. |
@@ -228,7 +228,7 @@ cabal run vehicle:exe:vehicle -- --help
 
 Ensure that you can build the Vehicle compiler.
 
-The tests for the Vehicle compiler are in the `vehicle/tests/` directory. They use [the Tasty testing framework], and the golden tests also use the custom driver in `tasty-golden-executable/`.
+The tests for the Vehicle compiler are in the `vehicle-compiler/tests/` directory. They use [the Tasty testing framework], and the golden tests also use the custom driver in `tasty-golden-executable/`.
 
 There are three test suites for the Vehicle compiler:
 
@@ -286,7 +286,7 @@ Test suite golden-tests: PASS
 
 ##### Running specific tests
 
-To run only the tests whose name contains `X`, add `--test-option="-p /X/"`. For example, to run only the tests for the wind controller specification (`vehicle/tests/golden/specifications/windController/`), add `--test-option="-p /windController/"`:
+To run only the tests whose name contains `X`, add `--test-option="-p /X/"`. For example, to run only the tests for the wind controller specification (`vehicle-compiler/tests/golden/specifications/windController/`), add `--test-option="-p /windController/"`:
 
 ```
 Running 1 test suites...
@@ -335,7 +335,7 @@ Run the following command:
 cabal test unit-tests --test-show-details=streaming --test-option=--color=always
 ```
 
-These tests are written in Haskell, in `vehicle/tests/unit/`.
+These tests are written in Haskell, in `vehicle-compiler/tests/unit/`.
 
 ##### The golden tests
 
@@ -347,7 +347,7 @@ Run the following command:
 cabal test golden-tests --test-show-details=streaming --test-option=--color=always
 ```
 
-The tests live in `vehicle/tests/golden/`, sorted into the categories `errors`, `features`, `issues`, `specifications` and `warnings`. Each test directory contains a `test.json` file. The following is an extract from `vehicle/tests/golden/specifications/windController/test.json`:
+The tests live in `vehicle-compiler/tests/golden/`, sorted into the categories `errors`, `features`, `issues`, `specifications` and `warnings`. Each test directory contains a `test.json` file. The following is an extract from `vehicle-compiler/tests/golden/specifications/windController/test.json`:
 
 ```json
 [
@@ -398,7 +398,7 @@ Test cases that list an `external` program are skipped by default. To run them, 
 
 ##### Checking the theorem prover golden files
 
-The golden tests check that the files generated for the interactive theorem provers (Agda, Rocq and Isabelle) match their golden files. A test folder can also contain an `itp-tests.json` file, which describes checks that the theorem provers accept those golden files. These checks do not need Vehicle, only the theorem prover and its Vehicle library (`vehicle-agda`, `vehicle-rocq` or `vehicle-isabelle`). For example, `vehicle/tests/golden/specifications/windController/itp-tests.json` contains:
+The golden tests check that the files generated for the interactive theorem provers (Agda, Rocq and Isabelle) match their golden files. A test folder can also contain an `itp-tests.json` file, which describes checks that the theorem provers accept those golden files. These checks do not need Vehicle, only the theorem prover and its Vehicle library (`vehicle-agda`, `vehicle-rocq` or `vehicle-isabelle`). For example, `vehicle-compiler/tests/golden/specifications/windController/itp-tests.json` contains:
 
 ```json
 [
@@ -418,7 +418,7 @@ Each check has a `prover` field (`agda`, `rocq` or `isabelle`), and passes if th
 - `cache`: For files generated with a verification cache, whose proofs run `vehicle validate`. See below.
 - `enabled`: Whether the check is enabled.
 
-The Agda and Rocq libraries check the proofs in files generated with a verification cache by running `vehicle validate --cache=<folder>`, which passes if its output contains `Status: verified`. To test this without Vehicle, such checks run the theorem prover with a mock `vehicle`, `scripts/mock-vehicle/vehicle`, which prints a given output. Its outputs are golden files that a Python test, `test_itp_outputs` in `vehicle-python/tests/interface/test_validate.py`, checks are the output of the real `vehicle validate`, so the two cannot drift apart. For example, `vehicle/tests/golden/specifications/andGate/itp-tests.json` contains:
+The Agda and Rocq libraries check the proofs in files generated with a verification cache by running `vehicle validate --cache=<folder>`, which passes if its output contains `Status: verified`. To test this without Vehicle, such checks run the theorem prover with a mock `vehicle`, `scripts/mock-vehicle/vehicle`, which prints a given output. Its outputs are golden files that a Python test, `test_itp_outputs` in `vehicle-python/tests/interface/test_validate.py`, checks are the output of the real `vehicle validate`, so the two cannot drift apart. For example, `vehicle-compiler/tests/golden/specifications/andGate/itp-tests.json` contains:
 
 ```json
 {
@@ -450,7 +450,7 @@ To change the logging level of the compiler during the golden tests, add `--test
 
 ##### Adding golden tests
 
-1. Create a new directory under the appropriate category in `vehicle/tests/golden/`, _e.g._, `vehicle/tests/golden/issues/myIssue/`.
+1. Create a new directory under the appropriate category in `vehicle-compiler/tests/golden/`, _e.g._, `vehicle-compiler/tests/golden/issues/myIssue/`.
 2. Add the input files, _e.g._, `spec.vcl`, and a `test.json` file that describes the test cases.
 3. Generate the golden files by running the new tests with `--accept`, as described in [Updating the golden files](#updating-the-golden-files), _e.g._:
    ```sh
@@ -460,7 +460,7 @@ To change the logging level of the compiler during the golden tests, add `--test
 
 ##### Updating the golden files
 
-If you change the output of the Vehicle compiler, you need to update the golden files in `vehicle/tests/golden/`.
+If you change the output of the Vehicle compiler, you need to update the golden files in `vehicle-compiler/tests/golden/`.
 
 **Warning**: The following procedure overwrites the golden files. If you accept wrong output, the tests will check for that wrong output from then on.
 
@@ -487,7 +487,7 @@ Run the following command:
 cabal test lsp-tests --test-show-details=streaming --test-option=--color=always
 ```
 
-These tests are written in Haskell, in `vehicle/tests/LSP/`.
+These tests are written in Haskell, in `vehicle-compiler/tests/LSP/`.
 
 Note: The LSP tests are not run in CI yet, because the language server is still in early development. They will be added to CI once the language server is more stable.
 

@@ -32,4 +32,4 @@ properties apply to other network components
 
 The outputs of the above Vehicle commands can be found in the test suite:
 
-- [Automatically generated Marabou queries](https://github.com/vehicle-lang/vehicle/tree/dev/vehicle/tests/golden/specifications/acasXu/Marabou.queries)
+- [Automatically generated Marabou queries](https://github.com/vehicle-lang/vehicle/tree/dev/vehicle-compiler/tests/golden/specifications/acasXu/Marabou.queries)

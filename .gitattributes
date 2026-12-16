@@ -5,5 +5,5 @@
 # The prepared verification caches used to test `vehicle validate` record the
 # hashes of these files, which must not change when they are checked out on
 # Windows.
-vehicle/tests/golden/specifications/andGate/spec.vcl -text
-vehicle/tests/golden/specifications/andGate/fake.onnx -text
+vehicle-compiler/tests/golden/specifications/andGate/spec.vcl -text
+vehicle-compiler/tests/golden/specifications/andGate/fake.onnx -text

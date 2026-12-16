@@ -3,7 +3,7 @@
 Checks that the golden files for the interactive theorem prover (ITP) backends
 are accepted by the theorem provers.
 
-The golden tests in `vehicle/tests/golden` check that the files Vehicle
+The golden tests in `vehicle-compiler/tests/golden` check that the files Vehicle
 generates for each ITP match the golden files. The checks here then type-check
 those golden files with the ITP itself, so they need the ITP and its Vehicle
 library, but not Vehicle.
@@ -51,7 +51,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
-GOLDEN_TESTS = ROOT / "vehicle" / "tests" / "golden"
+GOLDEN_TESTS = ROOT / "vehicle-compiler" / "tests" / "golden"
 MOCK_VEHICLE = ROOT / "scripts" / "mock-vehicle"
 VEHICLE_ISABELLE = ROOT / "vehicle-isabelle"
 
