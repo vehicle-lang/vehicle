@@ -1,5 +1,4 @@
 import collections.abc
-import copy
 import fractions
 from abc import ABCMeta, abstractmethod
 from dataclasses import MISSING, dataclass, field, fields, is_dataclass
@@ -84,7 +83,8 @@ class TaggedObjectDecoder(Decoder[_T]):
 
     @staticmethod
     def _find_class(
-        cls: Type[_T], cls_name: str  # pyright: ignore[reportSelfClsParameterName]
+        cls: Type[_T],
+        cls_name: str,  # pyright: ignore[reportSelfClsParameterName]
     ) -> Optional[Type[_T]]:
         """
         Find a subclass by name.
@@ -234,7 +234,6 @@ class TaggedObjectDecoder(Decoder[_T]):
 
         # If CONTENTS field is absent, decode arguments by name:
         else:
-
             kwargs: dict[str, Any] = {}
 
             for fld_name, fld_type, fld_required in init_fields:

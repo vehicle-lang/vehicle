@@ -20,9 +20,9 @@ def test_pytorch_builtins_basic_operations() -> None:
     # Test arithmetic operations
     add_result = builtins.AddRatTensor(x, y)
     expected = torch.tensor([5.0, 7.0, 9.0])
-    assert torch.allclose(
-        add_result, expected
-    ), f"Expected {expected}, got {add_result}"
+    assert torch.allclose(add_result, expected), (
+        f"Expected {expected}, got {add_result}"
+    )
 
 
 def test_pytorch_builtins_advanced_operations() -> None:
@@ -35,16 +35,16 @@ def test_pytorch_builtins_advanced_operations() -> None:
     x = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
     sum_result = builtins.ReduceAddRatTensor(x)
     expected = torch.tensor(10.0)
-    assert torch.allclose(
-        sum_result, expected
-    ), f"Expected {expected}, got {sum_result}"
+    assert torch.allclose(sum_result, expected), (
+        f"Expected {expected}, got {sum_result}"
+    )
 
     # Test tensor creation functions
     const_tensor = builtins.ConstTensor(5.0, (2, 3))
     expected_shape = (2, 3)
-    assert (
-        const_tensor.shape == expected_shape
-    ), f"Expected shape {expected_shape}, got {const_tensor.shape}"
+    assert const_tensor.shape == expected_shape, (
+        f"Expected shape {expected_shape}, got {const_tensor.shape}"
+    )
     assert torch.all(const_tensor == 5.0), "All elements should equal 5.0"
 
 
@@ -74,9 +74,9 @@ def test_pytorch_cuda_compatibility() -> None:
     assert result.device.type == "cuda", "Result should be on CUDA device"
 
     expected = torch.tensor([5.0, 7.0, 9.0], device="cuda")
-    assert torch.allclose(
-        result, expected
-    ), "CUDA computation should match expected result"
+    assert torch.allclose(result, expected), (
+        "CUDA computation should match expected result"
+    )
 
 
 if __name__ == "__main__":

@@ -79,13 +79,13 @@ def test_tensorflow_sampler_handles_unbounded_variables(
 
     losses = sampler.get_loss([1], tf.constant([lower]), tf.constant([upper]), search)
 
-    assert bool(
-        tf.reduce_all(tf.math.is_finite(losses))
-    ), "sampled losses must be finite"
+    assert bool(tf.reduce_all(tf.math.is_finite(losses))), (
+        "sampled losses must be finite"
+    )
     for point in seen:
-        assert bool(
-            tf.reduce_all(tf.math.is_finite(point))
-        ), "sampled points must be finite"
+        assert bool(tf.reduce_all(tf.math.is_finite(point))), (
+            "sampled points must be finite"
+        )
         assert bool(tf.reduce_all(point >= lower)) and bool(
             tf.reduce_all(point <= upper)
         )

@@ -62,7 +62,7 @@ from ._plan import (
     read_property_plan,
 )
 from ._reconstruct import Witness, reconstruct_witness
-from ._solver import QueryFailure, QueryResult, QueryVariableAssignment
+from ._solver import QueryFailure, QueryResult
 
 _A = TypeVar("_A")
 

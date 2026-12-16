@@ -11,9 +11,9 @@ def compile_specification(
     target: DifferentiableLogic | QueryFormat | ITP,
     output_file: str | Path,
     declarations: Optional[Iterable[DeclarationName]] = None,
-    networks: dict[DeclarationName, str | Path] = {},
-    datasets: dict[DeclarationName, str | Path] = {},
-    parameters: dict[DeclarationName, Any] = {},
+    networks: dict[DeclarationName, str | Path] | None = None,
+    datasets: dict[DeclarationName, str | Path] | None = None,
+    parameters: dict[DeclarationName, Any] | None = None,
     module_name: Optional[str] = None,
     cache: Optional[str | Path] = None,
 ) -> str:
@@ -30,6 +30,13 @@ def compile_specification(
     :param module_name: Override the name of the exported module (for ITP targets).
     :param cache: The location of the verification cache for ITP compilation.
     """
+
+    if networks is None:
+        networks = {}
+    if datasets is None:
+        datasets = {}
+    if parameters is None:
+        parameters = {}
 
     args: List[str] = [
         "compile",

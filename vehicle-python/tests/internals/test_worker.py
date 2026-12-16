@@ -62,9 +62,7 @@ def test_worker_restarted(test_solver: TestSolver, query: Path) -> None:
         assert _worker_pid(process) != pid
 
 
-@pytest.mark.skipif(
-    sys.platform == "win32", reason="Uses signals to kill the worker"
-)  # type: ignore[untyped-decorator]
+@pytest.mark.skipif(sys.platform == "win32", reason="Uses signals to kill the worker")  # type: ignore[untyped-decorator]
 def test_worker_crash(test_solver: TestSolver, query: Path) -> None:
     test_solver.configure(
         [{"match": query.name, "result": "unsat", "delay_seconds": 60}]
@@ -135,9 +133,7 @@ class EnvironmentSolver(Solver):
         return QueryResult(False)
 
 
-@pytest.mark.parametrize(
-    "pythonpath", [None, "", "lib"]
-)  # type: ignore[untyped-decorator]
+@pytest.mark.parametrize("pythonpath", [None, "", "lib"])  # type: ignore[untyped-decorator]
 def test_solver_environment(
     pythonpath: Optional[str],
     query: Path,

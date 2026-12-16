@@ -6,7 +6,6 @@ from typing import Any, Tuple
 import pytest
 from vehicle_lang.common.error import VehicleUserError
 from vehicle_lang.common.typing import (
-    DL2DifferentiableLogic,
     QLLAdditiveDifferentiableLogic,
     VehicleDifferentiableLogic,
 )

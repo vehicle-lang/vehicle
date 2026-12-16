@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import defaultdict, namedtuple
+from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import (
@@ -11,7 +11,6 @@ from typing import (
     Iterable,
     List,
     Mapping,
-    MutableMapping,
     Protocol,
     Sequence,
     cast,
@@ -168,15 +167,21 @@ def load_search_loss(
     logic: DifferentiableLogic,
     declarations: Iterable[DeclarationName],
     declaration_context: dict[str, Any] | None,
-    networks: dict[DeclarationName, Any] = {},
-    datasets: dict[DeclarationName, Any] = {},
-    parameters: dict[DeclarationName, Any] = {},
+    networks: dict[DeclarationName, Any] | None = None,
+    datasets: dict[DeclarationName, Any] | None = None,
+    parameters: dict[DeclarationName, Any] | None = None,
     translation_factory: TranslationFactory,
 ) -> SearchData:
     """Load a specification for search."""
 
     if declaration_context is None:
         declaration_context = {}
+    if networks is None:
+        networks = {}
+    if datasets is None:
+        datasets = {}
+    if parameters is None:
+        parameters = {}
 
     # The values of the parameters of the logic are inlined, whereas the values
     # of the other parameters are added to the declaration context, so that
