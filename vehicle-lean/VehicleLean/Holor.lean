@@ -64,6 +64,10 @@ theorem singleton_val_lt (is : HolorIndex [d]) : is.val[0]'(by simp [length_val]
 def singletonToFin {n : ℕ} (is : HolorIndex [n]) : Fin n :=
     is.toFin (Nat.zero_lt_succ _)
 
+/-- Create a `HolorIndex [d]` from a `Fin d`. -/
+def ofFin {d : ℕ} (i : Fin d) : HolorIndex [d] :=
+  ⟨[i], List.Forall₂.cons i.isLt .nil⟩
+
 end HolorIndex
 
 namespace Holor
