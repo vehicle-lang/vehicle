@@ -11,7 +11,7 @@ def require_pytorch() -> Tuple[Any, Any]:
         reason="PyTorch extra is required for PyTorch sampler tests",
     )
     samplers_module = pytest.importorskip(
-        "vehicle_lang.loss._pytorch.samplers",
+        "vehicle_lang.pytorch.samplers",
         reason="vehicle_lang[pytorch] extra is not installed",
     )
     return torch_module, samplers_module
@@ -23,7 +23,7 @@ def require_tensorflow() -> Tuple[Any, Any]:
         reason="TensorFlow extra is required for TensorFlow sampler tests",
     )
     samplers_module = pytest.importorskip(
-        "vehicle_lang.loss._tensorflow.samplers",
+        "vehicle_lang.tensorflow.samplers",
         reason="vehicle_lang[tensorflow] extra is not installed",
     )
     return tf_module, samplers_module

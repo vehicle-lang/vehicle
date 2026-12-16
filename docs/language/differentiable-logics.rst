@@ -25,7 +25,7 @@ Vehicle comes with three built-in differentiable logics:
   ``qllTemperature``: the larger its value, the closer the approximation.
   As with any other parameter, its value can either be fixed when the
   specification is loaded, e.g. with
-  ``vehicle_lang.QLLAdditiveDifferentiableLogic(qllTemperature=1)``, or passed
+  ``vehicle_lang.common.QLLAdditiveDifferentiableLogic(qllTemperature=1)``, or passed
   to the loss functions when they are called, e.g.
   ``loss_fn(qllTemperature=1, ...)``, which allows it to change during training
   (see :ref:`parameters <loss-parameters>`). It only needs to be provided when
@@ -88,5 +88,5 @@ treated the same in this logic, but you could define them differently if desired
 
 To use a custom logic, pass the name of its declaration wherever a logic is expected,
 e.g. ``vehicle compile loss --logic CustomDL ...`` on the command line, or
-``logic=vehicle_lang.CustomDifferentiableLogic("CustomDL")`` in Python
+``logic=vehicle_lang.common.CustomDifferentiableLogic("CustomDL")`` in Python
 (see :doc:`../training`).

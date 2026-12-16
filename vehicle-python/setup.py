@@ -16,8 +16,8 @@ import setuptools.command.build_ext
 import distutils.errors
 
 ext_module = setuptools.Extension(
-    name="vehicle_lang._binding",
-    sources=["src/vehicle_lang/binding.i"],
+    name="vehicle_lang.compiler.bindings._binding",
+    sources=["src/vehicle_lang/compiler/bindings/binding.i"],
 )
 
 
@@ -157,6 +157,7 @@ class cabal_build_ext(setuptools.command.build_ext.build_ext):
         # copy pygments lexer
         mod_fullpath = os.path.join(
             "vehicle_lang",
+            "common",
             "pygments",
             "_external",
         )

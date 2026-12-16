@@ -2,6 +2,10 @@ Training with a specification
 =============================
 Vehicle compiles each ``@property`` in your specification into a callable loss function. Use one of the backend modules (PyTorch or TensorFlow) to load the compiled declarations into Python.
 
+Shared Python functionality lives in ``vehicle_lang.common``; the loss backends
+are in ``vehicle_lang.pytorch`` and ``vehicle_lang.tensorflow``.
+The ``vehicle_lang.onnx`` namespace is reserved for future ONNX-specific helpers.
+
 
 .. _loading-declarations:
 
@@ -12,8 +16,8 @@ Feed a ``.vcl`` file to the backend-specific ``load_specification`` helper. Each
 
 .. code-block:: python
 
-   import vehicle_lang as vcl
-   from vehicle_lang.loss import pytorch as loss_pt
+   import vehicle_lang.common as vcl
+   import vehicle_lang.pytorch as loss_pt
 
    declarations = loss_pt.load_specification(
        "spec.vcl",
@@ -55,12 +59,12 @@ Each callable returned by ``load_specification`` has a signature that mirrors th
 
 Here ``train_loader`` can be any ``torch.utils.data.DataLoader`` that yields ``(x_batch, y_batch)`` pairs, and the ``network`` callable must match the type you declared for the Vehicle network so gradient-based samplers can evaluate it.
 
-TensorFlow works the same way—load the declarations through ``vehicle_lang.loss.tensorflow`` and call the compiled property inside a ``tf.GradientTape`` so gradients flow through both the task loss and the constraint loss:
+TensorFlow works the same way—load the declarations through ``vehicle_lang.tensorflow`` and call the compiled property inside a ``tf.GradientTape`` so gradients flow through both the task loss and the constraint loss:
 
 .. code-block:: python
 
-   import vehicle_lang as vcl
-   from vehicle_lang.loss import tensorflow as loss_tf
+   import vehicle_lang.common as vcl
+   import vehicle_lang.tensorflow as loss_tf
 
    declarations = loss_tf.load_specification(
        "spec.vcl",
@@ -131,17 +135,17 @@ Logic selection
 
 By default, Vehicle compiles properties into loss functions using the ``DL2`` differentiable logic. You can select a different logic by passing the ``logic`` argument to ``load_specification``. Available options are:
 
-- ``vehicle_lang.DL2DifferentiableLogic()`` (default)
-- ``vehicle_lang.VehicleDifferentiableLogic()``
-- ``vehicle_lang.QLLAdditiveDifferentiableLogic(qllTemperature=...)``, where the value
+- ``vehicle_lang.common.DL2DifferentiableLogic()`` (default)
+- ``vehicle_lang.common.VehicleDifferentiableLogic()``
+- ``vehicle_lang.common.QLLAdditiveDifferentiableLogic(qllTemperature=...)``, where the value
   of ``qllTemperature`` is optional (see :ref:`parameters <loss-parameters>`).
-- ``vehicle_lang.CustomDifferentiableLogic(name, **parameters)``, where ``name`` is the
+- ``vehicle_lang.common.CustomDifferentiableLogic(name, **parameters)``, where ``name`` is the
   name of a differentiable logic, either declared in the specification or one of the
   builtin ones, and ``parameters`` are optional fixed values for the parameters it
   depends on, e.g. ``CustomDifferentiableLogic("QLLAdditive", qllTemperature=1)``
   (see :doc:`language/differentiable-logics`).
 
-The ``logics`` field of the output of ``vehicle list`` (or ``vehicle_lang.list_entities``)
+The ``logics`` field of the output of ``vehicle list`` (or ``vehicle_lang.common.list_entities``)
 lists all the logics that can be selected, along with the parameters each depends on.
 
 
@@ -181,8 +185,8 @@ of the networks, datasets and parameters used by the properties:
 
 .. code-block:: python
 
-   import vehicle_lang as vcl
-   from vehicle_lang.loss import pytorch as loss_pt
+   import vehicle_lang.common as vcl
+   import vehicle_lang.pytorch as loss_pt
 
    results = loss_pt.search(
        "spec.vcl",
@@ -210,7 +214,7 @@ As with training, the strategy used for each variable can be customised by passi
 a ``samplers`` dictionary.
 By default, each variable is optimised along a single trajectory of 10 steps.
 
-The TensorFlow backend provides the same function as ``vehicle_lang.loss.tensorflow.search``.
+The TensorFlow backend provides the same function as ``vehicle_lang.tensorflow.search``.
 
 Unlike when training, every parameter used by the properties must be given a value
 when searching. The values of the parameters of the logic can be provided when
@@ -270,10 +274,10 @@ record that is not annotated with ``@tensor``) are not yet supported when traini
 Loss API reference
 ------------------
 
-.. automodule:: vehicle_lang.loss.pytorch
+.. automodule:: vehicle_lang.pytorch
     :members: load_specification, search, PyTorchSampler, DefaultPyTorchSampler
     :undoc-members:
 
-.. automodule:: vehicle_lang.loss.tensorflow
+.. automodule:: vehicle_lang.tensorflow
     :members: load_specification, search, TensorFlowSampler, DefaultTensorFlowSampler
     :undoc-members:

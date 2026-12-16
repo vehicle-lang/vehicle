@@ -1,8 +1,8 @@
 from pathlib import Path
 
 import pytest
-import vehicle_lang as vcl
-from vehicle_lang.error import VehicleUserError
+import vehicle_lang.common as vcl
+from vehicle_lang.common.error import VehicleUserError
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH
 
@@ -41,7 +41,7 @@ def test_warnings_are_printed_on_error(capsys: pytest.CaptureFixture[str]) -> No
     Vehicle subsequently fails with an error.
     """
     with pytest.raises(VehicleUserError):
-        vcl.loss.load_ast(BOUNDS_ONLY_PATH / "spec.vcl")
+        vcl.translation.load_ast(BOUNDS_ONLY_PATH / "spec.vcl")
     captured = capsys.readouterr()
     assert "Warning:" in captured.err
     assert "'prop1'" in captured.err

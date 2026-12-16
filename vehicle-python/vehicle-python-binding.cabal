@@ -43,8 +43,7 @@ foreign-library _binding
   -- These `-with-rtsopts` have no effect and should be manually passed
   -- in the call to `hs_init_ghc()`.
   ghc-options:
-    -threaded
-    -with-rtsopts="--install-signal-handlers=no"
+    -threaded -with-rtsopts="--install-signal-handlers=no"
     -with-rtsopts="--install-seh-handlers=no" -with-rtsopts="-V0"
 
   -- 01-04-2023:
@@ -54,9 +53,9 @@ foreign-library _binding
 
   if os(windows)
     options:      standalone
-    mod-def-file: src/vehicle_lang/binding.def
+    mod-def-file: src/vehicle_lang/compiler/bindings/binding.def
 
-  c-sources:          src/vehicle_lang/binding_wrap.c
+  c-sources:          src/vehicle_lang/compiler/bindings/binding_wrap.c
   hs-source-dirs:     src
   other-modules:      VehiclePythonBinding
   build-depends:

@@ -7,9 +7,9 @@ tf = pytest.importorskip(
 
 from typing import Any, Callable
 
-import vehicle_lang as vcl
-from vehicle_lang.loss import tensorflow as loss_tf
-from vehicle_lang.loss._tensorflow.samplers import (
+import vehicle_lang.common as vcl
+import vehicle_lang.tensorflow as loss_tf
+from vehicle_lang.tensorflow.samplers import (
     ConstantTensorFlowSampler,
     TensorFlowSampler,
 )

@@ -48,14 +48,14 @@ In this case the properties in the specification are exported as assumptions
 Programmatic compilation
 ------------------------
 
-Use the Python helpers when your workflow already lives in ``vehicle_lang``. ``vehicle_lang.compile_specification`` mirrors ``vehicle compile`` and accepts the same keyword arguments. To check a verification cache as part of a script, use ``vehicle_lang.validate``.
+Use the Python helpers when your workflow already lives in ``vehicle_lang``. ``vehicle_lang.common.compile_specification`` mirrors ``vehicle compile`` and accepts the same keyword arguments. To check a verification cache as part of a script, use ``vehicle_lang.common.validate``.
 
-.. autoclass:: vehicle_lang.QueryFormat
+.. autoclass:: vehicle_lang.common.QueryFormat
      :members:
 
-.. autofunction:: vehicle_lang.compile_specification
+.. autofunction:: vehicle_lang.common.compile_specification
 
-.. autofunction:: vehicle_lang.call_vehicle
+.. autofunction:: vehicle_lang.common.call_vehicle
 
 Command-line options
 --------------------

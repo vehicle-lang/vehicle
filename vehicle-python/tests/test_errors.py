@@ -10,8 +10,11 @@ from contextlib import contextmanager
 from typing import Iterator
 
 import pytest
-from vehicle_lang.error import VehicleInternalError, VehicleUserError
-from vehicle_lang.session.error import VehicleSessionClosed, VehicleSessionUsed
+from vehicle_lang.common.error import VehicleInternalError, VehicleUserError
+from vehicle_lang.compiler.bindings.session.error import (
+    VehicleSessionClosed,
+    VehicleSessionUsed,
+)
 
 ERRORS = [
     VehicleInternalError("internal"),
@@ -37,7 +40,7 @@ def test_error_survives_context_manager(error: Exception) -> None:
 # survive the manager to reach the caller. Closing the session frees the Haskell RTS for the rest of
 # the process, so this runs in a subprocess.
 _CLOSED_SESSION = """
-from vehicle_lang import session
+from vehicle_lang.compiler.bindings import session
 
 session.open()
 session.close()

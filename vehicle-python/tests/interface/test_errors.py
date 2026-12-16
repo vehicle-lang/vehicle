@@ -1,8 +1,8 @@
 from pathlib import Path
 
 import pytest
-from vehicle_lang.error import VehicleUserError
-from vehicle_lang.list import list_entities
+from vehicle_lang.common.error import VehicleUserError
+from vehicle_lang.compiler.list import list_entities
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH
 

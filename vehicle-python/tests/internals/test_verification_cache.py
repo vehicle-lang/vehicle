@@ -11,21 +11,7 @@ from pathlib import Path
 from typing import List, Set, Tuple
 
 import pytest
-from vehicle_lang import session
-from vehicle_lang._ast.common import (
-    BooleanExpr,
-    ConstantTensor,
-    DenseTensor,
-    NonTrivial,
-    PlainTensor,
-    Query,
-    RecordTensor,
-    Trivial,
-    UniModal,
-    boolean_expr_children,
-    tensor_values,
-)
-from vehicle_lang.verify._address import (
+from vehicle_lang.common.verify._address import (
     PropertyAddress,
     QueryAddress,
     property_plan_path,
@@ -33,13 +19,13 @@ from vehicle_lang.verify._address import (
     query_path,
     witness_folder_path,
 )
-from vehicle_lang.verify._integrity import (
+from vehicle_lang.common.verify._integrity import (
     AlteredResourcesError,
     MissingResourcesError,
     check_resources_integrity,
     hash_file,
 )
-from vehicle_lang.verify._plan import (
+from vehicle_lang.common.verify._plan import (
     MultiProperty,
     QuerySetPlan,
     ReconstructTensorVariable,
@@ -54,6 +40,20 @@ from vehicle_lang.verify._plan import (
     read_property_plan,
     read_property_plan_file,
 )
+from vehicle_lang.compiler._ast.common import (
+    BooleanExpr,
+    ConstantTensor,
+    DenseTensor,
+    NonTrivial,
+    PlainTensor,
+    Query,
+    RecordTensor,
+    Trivial,
+    UniModal,
+    boolean_expr_children,
+    tensor_values,
+)
+from vehicle_lang.compiler.bindings import session
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH, PYTHON_TEST_SPECS_PATH
 

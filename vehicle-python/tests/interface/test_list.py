@@ -3,10 +3,12 @@ from pathlib import Path
 from typing import Dict
 
 import pytest
-import vehicle_lang as vcl
-from vehicle_lang import session
-from vehicle_lang._ast._decode import decode
-from vehicle_lang.list import (
+import vehicle_lang.common as vcl
+from vehicle_lang.common.verify import PropertyAddress
+from vehicle_lang.common.verify._plan import multi_property_addresses, read_cache_index
+from vehicle_lang.compiler._ast._decode import decode
+from vehicle_lang.compiler.bindings import session
+from vehicle_lang.compiler.list import (
     DatasetElementType,
     DatasetIndexType,
     DatasetListType,
@@ -34,8 +36,6 @@ from vehicle_lang.list import (
     UniModal,
     UnknownResourceSummary,
 )
-from vehicle_lang.verify import PropertyAddress
-from vehicle_lang.verify._plan import multi_property_addresses, read_cache_index
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH
 

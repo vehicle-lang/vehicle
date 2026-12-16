@@ -55,7 +55,7 @@ pytorch = [
 vehicle = "vehicle_lang.__main__:main"
 
 [project.entry-points.'pygments.lexers']
-vehicle = "vehicle_lang.pygments:VehicleLexer"
+vehicle = "vehicle_lang.common.pygments:VehicleLexer"
 
 [tool.cibuildwheel]
 # 18-04-2023:
@@ -93,14 +93,14 @@ python_version = "3.11"
 strict = true
 implicit_reexport = false
 ignore_missing_imports = true
-exclude = ['(^|/)src/vehicle_lang/binding\.py$']
+exclude = ['(^|/)src/vehicle_lang/compiler/bindings/binding\.py$']
 
 [[tool.mypy.overrides]]
-module = "vehicle_lang.pygments"
+module = "vehicle_lang.common.pygments"
 disallow_subclassing_any = false
 
 [[tool.mypy.overrides]]
-module = "vehicle_lang.pygments._external"
+module = "vehicle_lang.common.pygments._external"
 disallow_subclassing_any = false
 disallow_untyped_defs = false
 disable_error_code = ['name-defined']
@@ -109,4 +109,4 @@ disable_error_code = ['name-defined']
 testpaths = ["tests"]
 
 [tool.setuptools.dynamic]
-version = { attr = "vehicle_lang._version.VERSION" }
+version = { attr = "vehicle_lang.common._version.VERSION" }

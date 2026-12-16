@@ -41,7 +41,7 @@ class FixedPointSampler:
 
 
 def _loss(logic: Any, property_name: str) -> float:
-    from vehicle_lang.loss import pytorch as vpt
+    import vehicle_lang.pytorch as vpt
 
     declarations = vpt.load_specification(
         SPEC,
@@ -64,7 +64,7 @@ def _loss(logic: Any, property_name: str) -> float:
 def test_quantifiers_are_not_swapped(
     logic_name: str, universal: float, existential: float
 ) -> None:
-    import vehicle_lang.typing as vcl_typing
+    import vehicle_lang.common.typing as vcl_typing
 
     logic = getattr(vcl_typing, logic_name)()
 

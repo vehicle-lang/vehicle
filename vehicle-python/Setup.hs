@@ -73,15 +73,15 @@ generatePygmentsLexer verbosity packageDirectory programDb = do
     programDb
     [ "--pygments",
       "-o",
-      installDir </> "src" </> "vehicle_lang" </> "pygments",
+      installDir </> "src" </> "vehicle_lang" </> "common" </> "pygments",
       packageDirectory </> "vendor" </> "vehicle-syntax" </> "src" </> "Vehicle" </> "Syntax" </> "External.cf"
     ]
-  let source = installDir </> "src" </> "vehicle_lang" </> "pygments" </> "external"
-  let target = installDir </> "src" </> "vehicle_lang" </> "pygments" </> "_external"
+  let source = installDir </> "src" </> "vehicle_lang" </> "common" </> "pygments" </> "external"
+  let target = installDir </> "src" </> "vehicle_lang" </> "common" </> "pygments" </> "_external"
   targetExists <- doesDirectoryExist target
   when targetExists $ removeDirectoryRecursive target
   renameDirectory source target
-  removeFile (installDir </> "src" </> "vehicle_lang" </> "pygments" </> "setup.py")
+  removeFile (installDir </> "src" </> "vehicle_lang" </> "common" </> "pygments" </> "setup.py")
 
 --------------------------------------------------------------------------------
 -- Helper functions

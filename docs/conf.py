@@ -28,6 +28,7 @@ def _read_vehicle_version() -> str:
         "vehicle-python",
         "src",
         "vehicle_lang",
+        "common",
         "_version.py",
     )
     with open(version_file, encoding="utf-8") as handle:
@@ -80,7 +81,7 @@ autodoc_typehints = "both"
 autodoc_typehints_description_target = "documented"
 
 autodoc_mock_imports = [
-    "vehicle_lang._binding",
+    "vehicle_lang.compiler.bindings._binding",
     "torch",
     "tensorflow",
     "jaxtyping",

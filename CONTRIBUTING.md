@@ -740,7 +740,7 @@ Ensure that you have completed the [setup](#setup).
    Run the following command:
 
    ```sh
-   python -c 'import vehicle_lang; print(vehicle_lang.VERSION)'
+   python -c 'import vehicle_lang.common; print(vehicle_lang.common.VERSION)'
    ```
 
    This should print the same version as above.

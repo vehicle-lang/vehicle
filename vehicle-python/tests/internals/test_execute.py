@@ -9,14 +9,13 @@ from pathlib import Path
 from typing import Collection, Dict, List, Optional, Union
 
 import pytest
-from vehicle_lang import session
-from vehicle_lang.validate import validate
-from vehicle_lang.verify._address import (
+from vehicle_lang.common.validate import validate
+from vehicle_lang.common.verify._address import (
     PropertyAddress,
     QueryAddress,
     property_result_path,
 )
-from vehicle_lang.verify._events import (
+from vehicle_lang.common.verify._events import (
     MultiPropertyFinish,
     MultiPropertyStart,
     ProgressEvent,
@@ -29,10 +28,11 @@ from vehicle_lang.verify._events import (
     VerificationFinish,
     VerificationStart,
 )
-from vehicle_lang.verify._execute import execute_verification
-from vehicle_lang.verify._integrity import AlteredResourcesError
-from vehicle_lang.verify._plan import MetaNetwork
-from vehicle_lang.verify._solver import QueryFailure, QueryResult, SolverTimedOut
+from vehicle_lang.common.verify._execute import execute_verification
+from vehicle_lang.common.verify._integrity import AlteredResourcesError
+from vehicle_lang.common.verify._plan import MetaNetwork
+from vehicle_lang.common.verify._solver import QueryFailure, QueryResult, SolverTimedOut
+from vehicle_lang.compiler.bindings import session
 
 from ..config import PYTHON_TEST_SPECS_PATH
 
