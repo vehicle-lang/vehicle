@@ -3,6 +3,7 @@ module Vehicle.LSP.Tokens.Comments
   )
 where
 
+import Control.Monad.IO.Unlift (MonadUnliftIO)
 import Data.Maybe (catMaybes)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -10,13 +11,14 @@ import Language.LSP.Protocol.Types as Lsp
   ( SemanticTokenAbsolute (..),
     SemanticTokenTypes (..),
   )
+import Vehicle.LSP.Common
 import Vehicle.LSP.Tokens.Common (IntermediateSemTok)
 import Vehicle.Prelude
   ( Position (..),
     Provenance (..),
     Range (..),
   )
-import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification, readSpecification)
+import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
 
 lineCommentStart :: Text
 lineCommentStart = "--"
@@ -34,10 +36,12 @@ blockCommentEnd = "-}"
 -- comments are removed during lexing and are not given to the parser. Note that this also means
 -- the comment tokens (`--`, `{-`, `-}`) are hardcoded in this file, since they are not accessible
 -- from the generated parser code.
-collectCommentsTokens :: (MonadReadSpecification m) => FilePath -> m [SemanticTokenAbsolute]
+collectCommentsTokens :: (MonadReadSpecification m, MonadUnliftIO m) => FilePath -> m [SemanticTokenAbsolute]
 collectCommentsTokens filePath = do
-  moduleText <- readSpecification filePath
-  return $ catMaybes $ collectCommentsTokensFromModuleText moduleText
+  result <- safeReadFile filePath
+  return $ case result of
+    Left _ -> []
+    Right moduleText -> catMaybes $ collectCommentsTokensFromModuleText moduleText
 
 --------------------------------------------------------------------------------
 -- Token creation
