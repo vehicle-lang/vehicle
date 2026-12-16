@@ -455,6 +455,7 @@ test-suite lsp-tests
   main-is:            Main.hs
   hs-source-dirs:     tests/LSP
   other-modules:
+    Crashes
     Diagnostics.Editing
     SemanticTokens.Binders
     SemanticTokens.Comments
@@ -469,10 +470,12 @@ test-suite lsp-tests
 
   build-depends:
     , base
+    , directory
     , filepath
     , lens
     , lsp-test
     , lsp-types
+    , parser-combinators
     , tasty
     , tasty-hunit
     , temporary

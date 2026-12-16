@@ -11,6 +11,7 @@ import Control.Applicative (liftA2)
 #endif
 
 import Control.Lens (uncons, unsnoc, (^.))
+import Control.Monad.IO.Unlift (MonadUnliftIO)
 import Control.Monad.Writer
 import Data.List (singleton)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -32,6 +33,7 @@ import Vehicle.Data.AST.Provenance
     tkProvenance,
     zeroBasedToOneBased,
   )
+import Vehicle.LSP.Common
 import Vehicle.LSP.Tokens.Common
 import Vehicle.Prelude
   ( mapHead,
@@ -41,7 +43,7 @@ import Vehicle.Prelude
 import Vehicle.Syntax.External.Abs
 import Vehicle.Syntax.Parse (parseExternalModule)
 import Vehicle.Syntax.Token
-import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification, readSpecification)
+import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification)
 
 --------------------------------------------------------------------------------
 -- API
@@ -52,22 +54,25 @@ type SyntaxTokensResult =
   )
 
 -- | Collect tokens from static syntax constructs (i.e. those that don't require semantic info to identify).
-collectSyntaxTokens :: (MonadReadSpecification m, MonadIO m) => FilePath -> m (Maybe SyntaxTokensResult)
+collectSyntaxTokens :: (MonadReadSpecification m, MonadUnliftIO m) => FilePath -> m (Maybe SyntaxTokensResult)
 collectSyntaxTokens filePath = do
-  moduleText <- readSpecification filePath
-  result <- parseExternalModule moduleText
-  case result of
+  moduleTextResult <- safeReadFile filePath
+  case moduleTextResult of
     Left _ -> return Nothing
-    Right modul -> do
-      (maybeToks, (searchTokenRanges, declMapEntries)) <- runWriterT $ collect modul
-      let searchToks = map (findSearchToken moduleText) searchTokenRanges
-      let allToks = removeFakeToks $ catMaybes $ (maybeToks ++ searchToks)
+    Right moduleText -> do
+      moduleParseResult <- parseExternalModule moduleText
+      case moduleParseResult of
+        Left _ -> return Nothing
+        Right modul -> do
+          (maybeToks, (searchTokenRanges, declMapEntries)) <- runWriterT $ collect modul
+          let searchToks = map (findSearchToken moduleText) searchTokenRanges
+          let allToks = removeFakeToks $ catMaybes $ (maybeToks ++ searchToks)
 
-      let declMap =
-            Map.fromListWith (++) $
-              map (\(name, tkProv) -> (name, [tkProv filePath])) declMapEntries
+          let declMap =
+                Map.fromListWith (++) $
+                  map (\(name, tkProv) -> (name, [tkProv filePath])) declMapEntries
 
-      return $ Just (allToks, declMap)
+          return $ Just (allToks, declMap)
 
 --------------------------------------------------------------------------------
 -- Token creation

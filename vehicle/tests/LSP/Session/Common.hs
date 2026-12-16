@@ -1,5 +1,6 @@
 module Session.Common
   ( runSessionWithDiagnostics,
+    runSessionWithTimeout,
   )
 where
 
@@ -28,8 +29,17 @@ runSessionWithDiagnostics ::
   FilePath ->
   Session a ->
   IO a
-runSessionWithDiagnostics command root session =
-  runSessionWithConfig lspSessionConfig command fullLatestClientCaps root session
+runSessionWithDiagnostics = runSessionWithTimeout (messageTimeout lspSessionConfig)
+
+-- | Like `runSessionWithDiagnostics`, but waits at most this many seconds for each message.
+runSessionWithTimeout ::
+  Int ->
+  String ->
+  FilePath ->
+  Session a ->
+  IO a
+runSessionWithTimeout timeout command root session =
+  runSessionWithConfig lspSessionConfig {messageTimeout = timeout} command fullLatestClientCaps root session
     `catch` \(exception :: SessionException) -> do
       hPutStrLn stderr $
         "LSP session failure: " <> show exception
