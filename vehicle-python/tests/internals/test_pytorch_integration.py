@@ -99,14 +99,14 @@ def test_pytorch_vs_tensorflow_equivalence() -> None:
         program, path=spec_path, declaration_context={}, samplers={}
     )
 
-    assert len(pytorch_functions) == len(
-        tensorflow_functions
-    ), f"Function count mismatch: PyTorch={len(pytorch_functions)}, TensorFlow={len(tensorflow_functions)}"
+    assert len(pytorch_functions) == len(tensorflow_functions), (
+        f"Function count mismatch: PyTorch={len(pytorch_functions)}, TensorFlow={len(tensorflow_functions)}"
+    )
     pytorch_keys = set(pytorch_functions.keys()) - {"torch"}
     tensorflow_keys = set(tensorflow_functions.keys()) - {"tensorflow"}
-    assert (
-        pytorch_keys == tensorflow_keys
-    ), "Function names should match between backends"
+    assert pytorch_keys == tensorflow_keys, (
+        "Function names should match between backends"
+    )
 
 
 @pytest.mark.parametrize("spec_name", ["test_addition.vcl"])  # type: ignore[untyped-decorator]

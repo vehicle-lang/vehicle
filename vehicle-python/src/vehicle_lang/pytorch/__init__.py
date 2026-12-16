@@ -75,9 +75,9 @@ def search(
     samplers: Mapping[str, Any] | None = None,
     declarations: Iterable[DeclarationName] = (),
     declaration_context: dict[str, Any] | None = None,
-    networks: dict[DeclarationName, Any] = {},
-    datasets: dict[DeclarationName, Any] = {},
-    parameters: dict[DeclarationName, Any] = {},
+    networks: dict[DeclarationName, Any] | None = None,
+    datasets: dict[DeclarationName, Any] | None = None,
+    parameters: dict[DeclarationName, Any] | None = None,
     num_searches: int = 1,
 ) -> dict[str, SearchResults]:
     """Gradient-based search for properties in a specification."""

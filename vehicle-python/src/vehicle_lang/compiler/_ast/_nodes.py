@@ -3,11 +3,10 @@ from abc import ABCMeta, abstractmethod
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
-from typing import Generic, Literal, Optional, Sequence
+from typing import Generic, Literal, Sequence
 
-from typing_extensions import Self, TypeAlias
+from typing_extensions import Self, TypeAlias, override
 from typing_extensions import TypeVar as TypingTypeVar
-from typing_extensions import override
 
 from ._decode import JsonValue, decode
 
@@ -312,92 +311,78 @@ class NegRatTensor(Expression):
 
 @dataclass(frozen=True)
 class AddRatTensor(Expression):
-
     x: Expression
     y: Expression
 
 
 @dataclass(frozen=True)
 class SubRatTensor(Expression):
-
     x: Expression
     y: Expression
 
 
 @dataclass(frozen=True)
 class MulRatTensor(Expression):
-
     x: Expression
     y: Expression
 
 
 @dataclass(frozen=True)
 class DivRatTensor(Expression):
-
     x: Expression
     y: Expression
 
 
 @dataclass(frozen=True)
 class MinRatTensor(Expression):
-
     x: Expression
     y: Expression
 
 
 @dataclass(frozen=True)
 class MaxRatTensor(Expression):
-
     x: Expression
     y: Expression
 
 
 @dataclass(frozen=True)
 class PowRatTensor(Expression):
-
     x: Expression
     y: Expression
 
 
 @dataclass(frozen=True)
 class LogRatTensor(Expression):
-
     x: Expression
 
 
 @dataclass(frozen=True)
 class ExpRatTensor(Expression):
-
     x: Expression
 
 
 @dataclass(frozen=True)
 class ReduceAddRatTensor(Expression):
-
     x: Expression
 
 
 @dataclass(frozen=True)
 class ReduceMulRatTensor(Expression):
-
     x: Expression
 
 
 @dataclass(frozen=True)
 class ReduceMinRatTensor(Expression):
-
     x: Expression
 
 
 @dataclass(frozen=True)
 class ReduceMaxRatTensor(Expression):
-
     x: Expression
 
 
 @dataclass(frozen=True)
 class SearchRatTensor(Expression):
-
     name: str
     dims: Expression
     lower_bound: Expression
@@ -407,7 +392,6 @@ class SearchRatTensor(Expression):
 
 @dataclass(frozen=True)
 class WhereTensor(Expression):
-
     input_tensor: Expression
     condition: Expression
     false_value: Expression
@@ -422,7 +406,6 @@ class Transpose(Expression):
 
 @dataclass(frozen=True)
 class Dimension(Expression):
-
     value: int
 
 
@@ -444,14 +427,12 @@ class DimensionIndex(Expression):
 
 @dataclass(frozen=True)
 class ConstTensor(Expression):
-
     c: Expression
     ds: Expression
 
 
 @dataclass(frozen=True)
 class StackTensor(Expression):
-
     xs: Sequence[Expression]
 
 

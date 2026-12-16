@@ -14,11 +14,10 @@ tf = pytest.importorskip(
 ## Other imports ##
 ###################
 
-from typing import Any, cast
+from typing import Any
 
 import vehicle_lang.tensorflow as vcl_tf
 from vehicle_lang.common import DL2DifferentiableLogic, QLLAdditiveDifferentiableLogic
-from vehicle_lang.tensorflow.samplers import ConstantTensorFlowSampler
 
 from ..config import PYTHON_TEST_SPECS_PATH
 

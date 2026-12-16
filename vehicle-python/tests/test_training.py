@@ -75,9 +75,9 @@ def test_constraint_only_training_tensorflow() -> None:
         network(tf.constant(x, dtype=tf.float32))[0].numpy() for x in test_inputs
     ]
     print(f"Initial outputs at {test_inputs}: {initial_outputs}")
-    assert all(
-        out > 5.0 for out in initial_outputs
-    ), "Network should initially violate constraint"
+    assert all(out > 5.0 for out in initial_outputs), (
+        "Network should initially violate constraint"
+    )
 
     optimizer = tf.keras.optimizers.Adam(learning_rate=0.05)
 
@@ -101,9 +101,9 @@ def test_constraint_only_training_tensorflow() -> None:
     print(f"Final outputs at {test_inputs}: {final_outputs}")
 
     # Verify constraint is now satisfied (or at least much better)
-    assert (
-        final_constraint_loss < initial_constraint_loss
-    ), "Constraint loss should decrease"
+    assert final_constraint_loss < initial_constraint_loss, (
+        "Constraint loss should decrease"
+    )
     # Most outputs should now be <= 5 (or at least closer to 5)
     assert max(final_outputs) < max(initial_outputs), "Max output should decrease"
 
@@ -146,9 +146,9 @@ def test_constraint_only_training_pytorch() -> None:
             network(torch.tensor(x, dtype=torch.float32))[0].item() for x in test_inputs
         ]
     print(f"Initial outputs at {test_inputs}: {initial_outputs}")
-    assert all(
-        out > 5.0 for out in initial_outputs
-    ), "Network should initially violate constraint"
+    assert all(out > 5.0 for out in initial_outputs), (
+        "Network should initially violate constraint"
+    )
 
     optimizer = torch.optim.Adam(model.parameters(), lr=0.05)
 
@@ -172,9 +172,9 @@ def test_constraint_only_training_pytorch() -> None:
     print(f"Final outputs at {test_inputs}: {final_outputs}")
 
     # Verify constraint is now satisfied (or at least much better)
-    assert (
-        final_constraint_loss.item() < initial_constraint_loss.item()
-    ), "Constraint loss should decrease"
+    assert final_constraint_loss.item() < initial_constraint_loss.item(), (
+        "Constraint loss should decrease"
+    )
     assert max(final_outputs) < max(initial_outputs), "Max output should decrease"
 
 

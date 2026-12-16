@@ -44,9 +44,9 @@ class cabal_build_ext(setuptools.command.build_ext.build_ext):
         sources = list(ext.sources).copy()
         if sources is None or not isinstance(sources, (list, tuple)):
             raise distutils.errors.DistutilsSetupError(
-                "in 'ext_modules' option (extension '%s'), "
+                f"in 'ext_modules' option (extension '{ext.name}'), "
                 "'sources' must be present and must be "
-                "a list of source filenames" % ext.name
+                "a list of source filenames"
             )
         # sort to make the resulting .so file build reproducible
         sources.sort()
