@@ -11,15 +11,15 @@ from pathlib import Path
 from typing import Tuple
 
 import pytest
-from vehicle_lang import session
-from vehicle_lang.validate import (
+from vehicle_lang.common.validate import (
     AlteredResourcesError,
     MissingResourcesError,
     VerificationCacheError,
     validate,
 )
-from vehicle_lang.validate._cli import main
-from vehicle_lang.verify._address import PropertyAddress, property_result_path
+from vehicle_lang.common.validate._cli import main
+from vehicle_lang.common.verify._address import PropertyAddress, property_result_path
+from vehicle_lang.compiler.bindings import session
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH, PYTHON_TEST_SPECS_PATH
 

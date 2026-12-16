@@ -1,0 +1,1 @@
+"""ONNX-specific Vehicle bindings."""

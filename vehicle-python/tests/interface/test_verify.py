@@ -13,11 +13,9 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
-from vehicle_lang import session
-from vehicle_lang._ast.common import DenseTensor
-from vehicle_lang.error import VehicleUserError
-from vehicle_lang.validate import validate
-from vehicle_lang.verify import (
+from vehicle_lang.common.error import VehicleUserError
+from vehicle_lang.common.validate import validate
+from vehicle_lang.common.verify import (
     AlteredResourcesError,
     InvalidSpecificationError,
     MultiPropertyFinish,
@@ -43,6 +41,8 @@ from vehicle_lang.verify import (
     verify_async,
     verify_iter,
 )
+from vehicle_lang.compiler._ast.common import DenseTensor
+from vehicle_lang.compiler.bindings import session
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH, PYTHON_TEST_SPECS_PATH
 from ..conftest import TestSolver

@@ -14,7 +14,7 @@ STEPS = 5
 
 def test_pytorch_sampler_descends_the_lambda() -> None:
     torch = pytest.importorskip("torch", reason="PyTorch extra is required")
-    from vehicle_lang.loss._pytorch.samplers import DefaultPyTorchSampler
+    from vehicle_lang.pytorch.samplers import DefaultPyTorchSampler
 
     sampler = DefaultPyTorchSampler(num_samples=3, num_steps=STEPS, seed=0)
     losses = sampler.get_loss(
@@ -28,7 +28,7 @@ def test_pytorch_sampler_descends_the_lambda() -> None:
 
 def test_tensorflow_sampler_descends_the_lambda() -> None:
     tf = pytest.importorskip("tensorflow", reason="TensorFlow extra is required")
-    from vehicle_lang.loss._tensorflow.samplers import DefaultTensorFlowSampler
+    from vehicle_lang.tensorflow.samplers import DefaultTensorFlowSampler
 
     sampler = DefaultTensorFlowSampler(num_samples=3, num_steps=STEPS, seed=0)
     losses = sampler.get_loss(

@@ -130,11 +130,11 @@ for the ``verify`` command when ``specification`` is a ``.vcl`` file.
 Verifying from Python
 ---------------------
 
-The ``vehicle_lang.verify`` helper exposes the same functionality programmatically. Provide the ``specification`` path plus the same ``networks``, ``datasets`` and ``parameters`` dictionaries you would use on the CLI:
+The ``vehicle_lang.common.verify`` helper exposes the same functionality programmatically. Provide the ``specification`` path plus the same ``networks``, ``datasets`` and ``parameters`` dictionaries you would use on the CLI:
 
 .. code-block:: python
 
-  import vehicle_lang as vcl
+  import vehicle_lang.common as vcl
 
   result = vcl.verify(
      specification="spec.vcl",
@@ -146,7 +146,7 @@ All keyword arguments map directly to the CLI flags documented above.
 Problems that prevent verification from starting, such as a solver that cannot be found or a specification that cannot be compiled, are raised as a ``VehicleError``.
 A query that the solver fails to decide, for example because it crashes or times out, does not raise an exception: it is reported as a ``QueryError`` event, whose ``failure`` field says what went wrong, and the property is left undecided.
 
-.. autofunction:: vehicle_lang.verify
+.. autofunction:: vehicle_lang.common.verify
 
 Advanced verification
 ---------------------
@@ -299,11 +299,11 @@ verification of the specification. It then prints the status of the cache:
   or its queries have not been run.
 - ``Status: unknown`` if any of the files have been moved or altered.
 
-The same check can be run from Python, where ``vehicle_lang.validate`` returns
+The same check can be run from Python, where ``vehicle_lang.common.validate`` returns
 whether every property was verified, and raises a ``ResourceIntegrityError``
 if any of the files have been moved or altered.
 
-.. autofunction:: vehicle_lang.validate
+.. autofunction:: vehicle_lang.common.validate
 
 .. note::
 

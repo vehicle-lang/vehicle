@@ -7,7 +7,7 @@ if False:
         try:
             import numpy as np
             import tensorflow as tf
-            import vehicle_lang as vcl
+            import vehicle_lang.common as vcl
 
             # Prepare a simple network
             model = tf.keras.Sequential(

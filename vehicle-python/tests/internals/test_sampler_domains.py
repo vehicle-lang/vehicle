@@ -3,7 +3,7 @@
 from typing import Any, Tuple
 
 import pytest
-import vehicle_lang as vcl
+import vehicle_lang.common as vcl
 
 from ..config import PYTHON_TEST_SPECS_PATH
 
@@ -16,7 +16,7 @@ def require_tensorflow() -> Tuple[Any, Any]:
         reason="TensorFlow extra is required for TensorFlow training tests",
     )
     loss_module = pytest.importorskip(
-        "vehicle_lang.loss.tensorflow",
+        "vehicle_lang.tensorflow",
         reason="vehicle_lang[tensorflow] extra is not installed",
     )
     return tf_module, loss_module
@@ -28,7 +28,7 @@ def require_pytorch() -> Tuple[Any, Any]:
         reason="PyTorch extra is required for PyTorch training tests",
     )
     loss_module = pytest.importorskip(
-        "vehicle_lang.loss.pytorch",
+        "vehicle_lang.pytorch",
         reason="vehicle_lang[pytorch] extra is not installed",
     )
     return torch_module, loss_module
@@ -37,7 +37,7 @@ def require_pytorch() -> Tuple[Any, Any]:
 def test_empty_sampling_domain_rejection_pytorch() -> None:
     """Test that PyTorch implementation rejects an empty domain before invoking _get_loss_and_input()."""
     torch, loss_pt = require_pytorch()
-    from vehicle_lang.loss.pytorch import PyTorchSampler
+    from vehicle_lang.pytorch import PyTorchSampler
 
     class FailingPyTorchSampler(PyTorchSampler):
         def _get_loss_and_input(
@@ -79,7 +79,7 @@ def test_empty_sampling_domain_rejection_pytorch() -> None:
 def test_empty_sampling_domain_rejection_tensorflow() -> None:
     """Test that TensorFlow implementation rejects an empty domain before invoking _get_loss_and_input()."""
     tf, loss_tf = require_tensorflow()
-    from vehicle_lang.loss.tensorflow import TensorFlowSampler
+    from vehicle_lang.tensorflow import TensorFlowSampler
 
     class FailingTensorFlowSampler(TensorFlowSampler):
         def _get_loss_and_input(

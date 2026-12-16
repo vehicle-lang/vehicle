@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Tuple
 
 import pytest
-import vehicle_lang as vcl
+import vehicle_lang.common as vcl
 
 SPEC_PATH = Path(__file__).parent / "data" / "test_tensor_records.vcl"
 
@@ -35,7 +35,7 @@ def require_pytorch() -> Tuple[Any, Any]:
         reason="PyTorch extra is required for PyTorch @tensor record tests",
     )
     loss_module = pytest.importorskip(
-        "vehicle_lang.loss.pytorch",
+        "vehicle_lang.pytorch",
         reason="vehicle_lang[pytorch] extra is not installed",
     )
     return torch_module, loss_module
@@ -47,7 +47,7 @@ def require_tensorflow() -> Tuple[Any, Any]:
         reason="TensorFlow extra is required for TensorFlow @tensor record tests",
     )
     loss_module = pytest.importorskip(
-        "vehicle_lang.loss.tensorflow",
+        "vehicle_lang.tensorflow",
         reason="vehicle_lang[tensorflow] extra is not installed",
     )
     return tf_module, loss_module

@@ -1,7 +1,7 @@
 import sys
 from typing import Optional, Sequence
 
-import vehicle_lang.session
+import vehicle_lang.compiler.bindings.session
 
 # The global options of Vehicle that take a value, which may be given either
 # as the next argument or after an `=`.
@@ -28,19 +28,19 @@ def find_command(args: Sequence[str]) -> Optional[int]:
 def main() -> None:
     args = sys.argv[1:]
     # `vehicle verify` and `vehicle validate` are implemented in Python, and
-    # every other command by the Haskell implementation.
+    # every other command is passed through to the Haskell compiler.
     command = find_command(args)
     if command is not None:
         rest = [*args[:command], *args[command + 1 :]]
         if args[command] == "verify":
-            from vehicle_lang.verify._cli import main as verify_main
+            from vehicle_lang.common.verify._cli import main as verify_main
 
             exit(verify_main(rest))
         if args[command] == "validate":
-            from vehicle_lang.validate._cli import main as validate_main
+            from vehicle_lang.common.validate._cli import main as validate_main
 
             exit(validate_main(rest))
-    exit(vehicle_lang.session.check_call(args))
+    exit(vehicle_lang.compiler.bindings.session.check_call(args))
 
 
 if __name__ == "__main__":

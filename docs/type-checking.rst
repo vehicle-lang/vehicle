@@ -77,6 +77,9 @@ Python interface
 ----------------
 
 A specification can be type-checked via the Python interface using the
-:code:`vehicle_lang.typecheck` function:
+:code:`vehicle_lang.common.typecheck` function:
 
-.. autofunction:: vehicle_lang.typecheck
+.. autofunction:: vehicle_lang.common.typecheck
+
+The compiler-facing modules are grouped under ``vehicle_lang.compiler``,
+including ``vehicle_lang.compiler.typecheck``.

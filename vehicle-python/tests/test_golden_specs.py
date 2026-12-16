@@ -3,8 +3,8 @@
 from pathlib import Path
 
 import pytest
-import vehicle_lang as vcl
-import vehicle_lang.loss as loss
+import vehicle_lang.common as vcl
+import vehicle_lang.common.translation as loss
 
 from .config import HASKELL_GOLDEN_TESTS_PATH
 
@@ -27,7 +27,7 @@ def test_golden_spec_load(spec_path: Path) -> None:
 def test_golden_spec_tensorflow_compile(spec_path: Path) -> None:
     """Test that golden specs compile to TensorFlow."""
     loss_tf = pytest.importorskip(
-        "vehicle_lang.loss.tensorflow",
+        "vehicle_lang.tensorflow",
         reason="vehicle_lang[tensorflow] extra is not installed",
     )
     output = loss_tf.load_specification(
@@ -45,7 +45,7 @@ def test_golden_spec_tensorflow_compile(spec_path: Path) -> None:
 def test_golden_spec_pytorch_compile(spec_path: Path) -> None:
     """Test that golden specs compile to PyTorch."""
     loss_pt = pytest.importorskip(
-        "vehicle_lang.loss.pytorch",
+        "vehicle_lang.pytorch",
         reason="vehicle_lang[pytorch] extra is not installed",
     )
     output = loss_pt.load_specification(

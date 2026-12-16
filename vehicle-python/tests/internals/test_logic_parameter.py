@@ -3,7 +3,7 @@
 ################
 
 import pytest
-from vehicle_lang.typing import CustomDifferentiableLogic
+from vehicle_lang.common.typing import CustomDifferentiableLogic
 
 tf = pytest.importorskip(
     "tensorflow",
@@ -16,9 +16,9 @@ tf = pytest.importorskip(
 
 from typing import Any, cast
 
-import vehicle_lang.loss.tensorflow as vcl_tf
-from vehicle_lang import DL2DifferentiableLogic, QLLAdditiveDifferentiableLogic
-from vehicle_lang.loss._tensorflow.samplers import ConstantTensorFlowSampler
+import vehicle_lang.tensorflow as vcl_tf
+from vehicle_lang.common import DL2DifferentiableLogic, QLLAdditiveDifferentiableLogic
+from vehicle_lang.tensorflow.samplers import ConstantTensorFlowSampler
 
 from ..config import PYTHON_TEST_SPECS_PATH
 

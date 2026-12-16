@@ -4,8 +4,8 @@ from pathlib import Path
 from typing import Any, Tuple
 
 import pytest
-from vehicle_lang.error import VehicleUserError
-from vehicle_lang.typing import (
+from vehicle_lang.common.error import VehicleUserError
+from vehicle_lang.common.typing import (
     DL2DifferentiableLogic,
     QLLAdditiveDifferentiableLogic,
     VehicleDifferentiableLogic,
@@ -22,7 +22,7 @@ def require_pytorch() -> Tuple[Any, Any]:
         reason="PyTorch extra is required for PyTorch search tests",
     )
     loss_module = pytest.importorskip(
-        "vehicle_lang.loss.pytorch",
+        "vehicle_lang.pytorch",
         reason="vehicle_lang[pytorch] extra is not installed",
     )
     return torch_module, loss_module
@@ -34,7 +34,7 @@ def require_tensorflow() -> Tuple[Any, Any]:
         reason="TensorFlow extra is required for TensorFlow search tests",
     )
     loss_module = pytest.importorskip(
-        "vehicle_lang.loss.tensorflow",
+        "vehicle_lang.tensorflow",
         reason="vehicle_lang[tensorflow] extra is not installed",
     )
     return tf_module, loss_module
