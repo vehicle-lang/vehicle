@@ -42,8 +42,8 @@ Each of the following examples comes with an explanatory README file:
 
 - [MNIST robustness](https://github.com/vehicle-lang/vehicle/blob/dev/examples/mnist-robustness/) - A classifier for the MNIST dataset that is proven to be robust around the images in the dataset.
 
-In addition to the above, further examples of specifications can be found in the [test suite](https://github.com/vehicle-lang/vehicle/tree/dev/vehicle/tests/golden/specifications)
-and the corresponding output of the Vehicle compiler can be found [here](https://github.com/vehicle-lang/vehicle/tree/dev/vehicle/tests/golden).
+In addition to the above, further examples of specifications can be found in the [test suite](https://github.com/vehicle-lang/vehicle/tree/dev/vehicle-compiler/tests/golden/specifications)
+and the corresponding output of the Vehicle compiler can be found [here](https://github.com/vehicle-lang/vehicle/tree/dev/vehicle-compiler/tests/golden).
 
 ## Support
 

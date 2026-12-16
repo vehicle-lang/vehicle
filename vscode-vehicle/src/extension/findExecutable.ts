@@ -205,11 +205,11 @@ function isTest(context?: vscode.ExtensionContext): boolean {
  *  This checks for `cabal` on the path and for the following files:
  *
  *  - `/cabal.project`
- *  - `/packages/vehicle/vehicle.cabal`
+ *  - `/packages/vehicle-compiler/vehicle.cabal`
  */
 // NOTE(directory-structure):
 // This function depends on the name and location of the `vscode-vehicle` and
-// `vehicle` packages and must be updated if those change.
+// `vehicle-compiler` packages and must be updated if those change.
 function isDevelopmentEnvironment(projectRoot: string): boolean {
   // Check for `cabal` on the path:
   const cabal = which.sync("cabal", { nothrow: true });
@@ -223,7 +223,7 @@ function isDevelopmentEnvironment(projectRoot: string): boolean {
   }
   const vehicleLspCabal = path.join(
     projectRoot,
-    "vehicle",
+    "vehicle-compiler",
     "vehicle.cabal",
   );
   if (!fs.existsSync(vehicleLspCabal)) {

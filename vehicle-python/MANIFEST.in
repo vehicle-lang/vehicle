@@ -9,7 +9,7 @@ include cabal.project
 include cabal.project.config
 
 graft tests/data
-graft vendor/vehicle
+graft vendor/vehicle-compiler
 graft vendor/vehicle-syntax
 
 prune build
