@@ -1,5 +1,3 @@
-{-# LANGUAGE OverloadedStrings #-}
-
 -- | Inputs and sequences of messages that make the server stop working.
 --
 -- Each test does the action that crashes the server and then checks that the server
