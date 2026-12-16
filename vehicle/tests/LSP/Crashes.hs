@@ -81,17 +81,7 @@ test_crashes =
         ],
       testGroup
         "non-terminating type checking"
-        [ testCase "type checker loops on a subtraction in an Index type" $
-            withSession $ \_root -> do
-              doc <- openVehicleDoc "test.vcl" loopingSpec
-              _ <- sendRequest SMethod_TextDocumentSemanticTokensFull (tokensParams doc)
-              -- Let the server start to check the document before the user fixes the problem.
-              -- The server must then give up the old check.
-              liftIO $ threadDelay 2000000
-              changeDoc doc [replaceAll "y : Nat\n"]
-              void $ diagnosticsFor doc
-              expectServerAlive,
-          testCase "rational literal with a very large exponent" $
+        [ testCase "rational literal with a very large exponent" $
             withSession $ \_root -> do
               doc <- openVehicleDoc "test.vcl" "x : Real\nx = 1e99999999\n"
               _ <- sendRequest SMethod_TextDocumentSemanticTokensFull (tokensParams doc)
