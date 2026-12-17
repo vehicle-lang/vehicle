@@ -14,13 +14,13 @@ from pathlib import Path
 from typing import ClassVar, Collection, Optional, Tuple
 
 import pytest
-from vehicle_lang.common.verify._plan import MetaNetwork
 from vehicle_lang.common.verify._solver import QueryResult, Solver, SolverTimedOut
 from vehicle_lang.common.verify._worker import (
     SolverProcess,
     VerificationCancelled,
     WorkerCrashed,
 )
+from vehicle_lang.compiler._haskell.verification import MetaNetwork
 
 from ..conftest import TestSolver
 from .test_vnnlib import QUERY, VARIABLES, _meta_network, vnnlib_solver

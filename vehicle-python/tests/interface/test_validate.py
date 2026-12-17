@@ -18,7 +18,8 @@ from vehicle_lang.common.validate import (
     validate,
 )
 from vehicle_lang.common.validate._cli import main
-from vehicle_lang.common.verify._address import PropertyAddress, property_result_path
+from vehicle_lang.common.verify._cache import property_result_path
+from vehicle_lang.compiler._haskell.verification import PropertyAddress
 from vehicle_lang.compiler.bindings import session
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH, PYTHON_TEST_SPECS_PATH

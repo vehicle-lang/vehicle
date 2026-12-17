@@ -10,8 +10,8 @@ from typing import ClassVar, Collection, Dict, List, Optional, Sequence, Tuple
 
 import vnnlib.solver
 
+from ...compiler._haskell.verification import MetaNetwork
 from ..error import VehicleError
-from ._plan import MetaNetwork
 from ._solver import (
     QueryResult,
     QueryVariableAssignment,

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Collection, List, Optional, Sequence, Tuple
 
-from ._plan import MetaNetwork
+from ...compiler._haskell.verification import MetaNetwork
 from ._solver import (
     QueryResult,
     QueryVariableAssignment,

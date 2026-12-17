@@ -18,7 +18,7 @@ else:  # pragma: no cover - exercised implicitly
 
 from ...common.error import VehicleInternalError
 from ...common.translation._builtins import ABCBuiltins
-from ...compiler._ast import _nodes
+from ...compiler._haskell import program
 
 ################################################################################
 ### Type-safe PyTorch wrappers
@@ -30,13 +30,13 @@ def _torch_tensor(*args: Any, **kwargs: Any) -> torch.Tensor:
     return cast(torch.Tensor, torch.tensor(*args, **kwargs))
 
 
-def _extended_rational_to_float(value: _nodes.ExtendedFraction) -> float:
+def _extended_rational_to_float(value: program.ExtendedFraction) -> float:
     match value:
-        case _nodes.Finite(value=inner):
+        case program.Finite(value=inner):
             return float(inner)
-        case _nodes.PosInfinity():
+        case program.PosInfinity():
             return float("inf")
-        case _nodes.NegInfinity():
+        case program.NegInfinity():
             return float("-inf")
         case _:
             raise ValueError(f"Unknown extended rational type: {type(value)}")
@@ -78,11 +78,11 @@ class PyTorchBuiltins(
     dtype_rat: torch.dtype = torch.float32
 
     @override
-    def BoolTensor(self, x: _nodes.Tensor[bool]) -> torch.Tensor:
+    def BoolTensor(self, x: program.Tensor[bool]) -> torch.Tensor:
         match x:
-            case _nodes.DenseTensor():
+            case program.DenseTensor():
                 values = x.values
-            case _nodes.ConstantTensor():
+            case program.ConstantTensor():
                 values = (x.value,)
             case _:
                 raise VehicleInternalError(f"Unknown tensor type: {type(x)}.")
@@ -169,11 +169,11 @@ class PyTorchBuiltins(
         return value
 
     @override
-    def RatTensor(self, x: _nodes.Tensor[_nodes.ExtendedFraction]) -> torch.Tensor:
+    def RatTensor(self, x: program.Tensor[program.ExtendedFraction]) -> torch.Tensor:
         match x:
-            case _nodes.DenseTensor():
+            case program.DenseTensor():
                 values = tuple(_extended_rational_to_float(val) for val in x.values)
-            case _nodes.ConstantTensor():
+            case program.ConstantTensor():
                 values = (_extended_rational_to_float(x.value),)
             case _:
                 raise VehicleInternalError(f"Unknown tensor type: {type(x)}.")

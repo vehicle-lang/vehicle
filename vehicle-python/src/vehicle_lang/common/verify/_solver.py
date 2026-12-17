@@ -15,8 +15,8 @@ from typing import ClassVar, Collection, Dict, FrozenSet, Literal, Optional, Tup
 
 from typing_extensions import TypeAlias
 
+from ...compiler._haskell.verification import MetaNetwork
 from ..error import VehicleError
-from ._plan import MetaNetwork
 
 # The values that a solver assigned to the variables of a query, keyed by the
 # names used in the plan's `queryVariableMapping`, e.g. `f_X[0, 1]` for an

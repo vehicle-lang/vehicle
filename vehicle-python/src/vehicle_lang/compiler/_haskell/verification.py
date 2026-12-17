@@ -1,13 +1,12 @@
 """
-Decoding of the verification cache that `vehicle compile queries` writes: the
+The contents of the verification cache that `vehicle compile queries` writes: the
 cache index (`.vcl-cache-index`), which lists the properties and the resources
 used to compile them, and one verification plan (`<property>.vcl-plan`) for
 each property, which describes how to verify it using the queries.
 
 The files are JSON produced by the generic Aeson instances of the
 corresponding types in the Haskell implementation, using `jsonOptions` so that
-every constructor is tagged, which are decoded using
-`vehicle_lang.compiler._ast._decode`. The classes below therefore mirror the Haskell
+every constructor is tagged. The classes below therefore mirror the Haskell
 types: classes are named after the Haskell constructors, their fields are in
 the same order as the constructor's fields, and the fields of records are
 named after the record's fields. In addition:
@@ -18,58 +17,65 @@ named after the record's fields. In addition:
 The relevant Haskell modules are `Vehicle.Verify.Specification`,
 `Vehicle.Verify.Core`, `Vehicle.Resource`, `Vehicle.Compile.Resource` and
 `Vehicle.Data.*`. The types that are not specific to verification plans, such
-as `BooleanExpr`, tensors and network types, are in `vehicle_lang.compiler._ast.common`.
+as `BooleanExpr`, tensors and network types, are in `data` and `resource`.
 """
 
-import json
 from abc import ABCMeta
 from dataclasses import dataclass
 from fractions import Fraction
-from pathlib import Path
-from typing import Dict, List, Literal, Tuple, Type, TypeVar
+from typing import Dict, List, Literal, Tuple
 
 from typing_extensions import TypeAlias
 
-from ...compiler._ast._decode import DecodeError, JsonValue, decode, haskell
-from ...compiler._ast.common import (
+from .data import (
     BooleanExpr,
     DisjunctAll,
     MaybeTrivial,
-    NetworkType,
     NonTrivial,
     Query,
     RatTensor,
-    TensorRepresentation,
     TensorShape,
     boolean_expr_children,
 )
-from ..error import VehicleError
-from ._address import (
-    PropertyAddress,
-    QueryAddress,
-    cache_index_path,
-    property_plan_path,
-)
-
-_T = TypeVar("_T")
+from .decode import haskell
+from .resource import NetworkType, TensorRepresentation
 
 ################################################################################
-# Errors
+# Addresses
 
 
-@dataclass(eq=False)
-class VerificationCacheError(VehicleError):
+@haskell
+@dataclass(frozen=True)
+class PropertyAddress:
     """
-    Raised when a file in the verification cache cannot be read or decoded.
+    The address of a single boolean property in a specification.
+
+    Properties declared over tensors (e.g. via `foreach`) give rise to many
+    individual properties, which are distinguished by their indices.
     """
 
-    file: Path
-    reason: str
+    propertyName: str
+    propertyIndices: Tuple[int, ...]
 
     def __str__(self) -> str:
-        return (
-            f"Unable to read the verification cache file '{self.file}': {self.reason}"
+        return "!".join(
+            [self.propertyName, *(str(i) for i in reversed(self.propertyIndices))]
         )
+
+
+@haskell
+@dataclass(frozen=True)
+class QueryAddress:
+    """
+    The address of a single query used to verify a property. Queries are
+    numbered from 1 in the order in which they occur in the property.
+    """
+
+    queryID: int
+    property: PropertyAddress
+
+    def __str__(self) -> str:
+        return f"{self.property} [{self.queryID}]"
 
 
 ################################################################################
@@ -348,55 +354,3 @@ class ResourcesIntegrityInfo:
 class SpecificationCacheIndex:
     resourcesIntegrityInfo: ResourcesIntegrityInfo
     properties: Tuple[Tuple[str, MultiPropertyTree], ...]
-
-
-################################################################################
-# Reading files
-
-
-def _read_json_file(file: Path, cls: Type[_T]) -> _T:
-    try:
-        text = file.read_text(encoding="utf-8")
-    except OSError as e:
-        raise VerificationCacheError(file, e.strerror or str(e)) from e
-    try:
-        value: JsonValue = json.loads(text)
-    except json.JSONDecodeError as e:
-        raise VerificationCacheError(file, f"invalid JSON: {e}") from e
-    try:
-        return decode(cls, value)
-    except DecodeError as e:
-        raise VerificationCacheError(file, str(e)) from e
-
-
-def is_verification_cache(folder: Path) -> bool:
-    """Whether the folder contains a verification cache."""
-    return cache_index_path(folder).is_file()
-
-
-def read_cache_index(cache: Path) -> SpecificationCacheIndex:
-    """
-    Reads the index of the verification cache in the given folder.
-
-    :raises VerificationCacheError: if it cannot be read or decoded.
-    """
-    return _read_json_file(cache_index_path(cache), SpecificationCacheIndex)
-
-
-def read_property_plan(cache: Path, address: PropertyAddress) -> PropertyPlan:
-    """
-    Reads the verification plan for a property from the verification cache in
-    the given folder.
-
-    :raises VerificationCacheError: if it cannot be read or decoded.
-    """
-    return read_property_plan_file(property_plan_path(cache, address))
-
-
-def read_property_plan_file(file: Path) -> PropertyPlan:
-    """
-    Reads a verification plan from a file.
-
-    :raises VerificationCacheError: if it cannot be read or decoded.
-    """
-    return _read_json_file(file, PropertyVerificationPlan).propertyPlan

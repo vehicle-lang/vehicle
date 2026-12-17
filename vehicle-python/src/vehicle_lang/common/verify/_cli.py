@@ -14,10 +14,11 @@ from fractions import Fraction
 from pathlib import Path
 from typing import IO, Dict, List, NoReturn, Optional, Sequence, Tuple
 
-from ...compiler._ast.common import DenseTensor
+from ...compiler._haskell.data import DenseTensor
+from ...compiler._haskell.verification import PropertyAddress
 from ...compiler.bindings import session
 from ..error import VehicleError
-from ._address import PropertyAddress
+from ._cache import is_verification_cache
 from ._events import (
     MultiPropertyFinish,
     MultiPropertyStart,
@@ -28,7 +29,6 @@ from ._events import (
     QueryFinish,
     VerificationStart,
 )
-from ._plan import is_verification_cache
 from ._reconstruct import WitnessValue
 from ._solver import Solver, SolverTimedOut
 from ._verify import (

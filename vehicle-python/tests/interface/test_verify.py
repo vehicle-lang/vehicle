@@ -41,7 +41,7 @@ from vehicle_lang.common.verify import (
     verify_async,
     verify_iter,
 )
-from vehicle_lang.compiler._ast.common import DenseTensor
+from vehicle_lang.compiler._haskell.data import DenseTensor
 from vehicle_lang.compiler.bindings import session
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH, PYTHON_TEST_SPECS_PATH

@@ -24,11 +24,10 @@ from typing import (
 from ...compiler.bindings import session
 from ..error import VehicleError
 from ..typing import DeclarationName
-from ._address import CACHE_INDEX_FILE_NAME
+from ._cache import CACHE_INDEX_FILE_NAME, is_verification_cache
 from ._events import ProgressEvent
 from ._execute import execute_verification
 from ._marabou import MarabouSolver, is_marabou
-from ._plan import is_verification_cache
 from ._solver import Solver
 from ._vnnlib import VNNLibSolver
 from ._worker import SolverProcess

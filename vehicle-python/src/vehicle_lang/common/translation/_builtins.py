@@ -4,7 +4,7 @@ from typing import Any, Callable, Generic, Sequence
 
 from typing_extensions import TypeAlias
 
-from ...compiler._ast._nodes import ExtendedFraction, Tensor
+from ...compiler._haskell.program import ExtendedFraction, Tensor
 from . import _types as vcl
 
 

@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 import pytest
-from vehicle_lang.common.verify._plan import MetaNetwork, NetworkContextInfo
 from vehicle_lang.common.verify._solver import (
     QueryResult,
     SolverAssignmentInvalid,
@@ -23,12 +22,9 @@ from vehicle_lang.common.verify._vnnlib import (
     VNNLibSolver,
     network_arguments,
 )
-from vehicle_lang.compiler._ast.common import (
-    NetworkType,
-    PlainTensor,
-    TensorShape,
-    UniModal,
-)
+from vehicle_lang.compiler._haskell.data import TensorShape
+from vehicle_lang.compiler._haskell.resource import NetworkType, PlainTensor, UniModal
+from vehicle_lang.compiler._haskell.verification import MetaNetwork, NetworkContextInfo
 
 from ..config import PYTHON_TEST_SPECS_PATH
 from ..conftest import TestSolver

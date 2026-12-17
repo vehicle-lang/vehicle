@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Sequence, cast
 
-from ...compiler._ast._nodes import (
+from ...compiler._haskell.program import (
     BooleanExpression,
     BooleanTree,
     Conjunct,

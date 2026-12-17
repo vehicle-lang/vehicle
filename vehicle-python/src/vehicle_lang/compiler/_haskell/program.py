@@ -1,3 +1,8 @@
+"""
+The programs output when compiling to loss functions, i.e. the types exported by the
+Haskell module `Vehicle.Backend.Loss.JSON`.
+"""
+
 import json
 from abc import ABCMeta, abstractmethod
 from dataclasses import dataclass, field
@@ -8,7 +13,8 @@ from typing import Generic, Literal, Sequence
 from typing_extensions import Self, TypeAlias, override
 from typing_extensions import TypeVar as TypingTypeVar
 
-from ._decode import JsonValue, decode, haskell
+from .decode import JsonValue, decode, haskell
+from .provenance import Provenance
 
 Name: TypeAlias = str
 UniverseLevel: TypeAlias = int
@@ -32,28 +38,6 @@ class AST(metaclass=ABCMeta):
     def from_file(cls, path: str | Path) -> Self:
         with open(path, "r", encoding="utf-8") as file:
             return cls.from_json(file.read())
-
-
-################################################################################
-# Provenance
-################################################################################
-
-
-@haskell
-@dataclass(frozen=True)
-class Provenance(AST):
-    lineno: int
-    col_offset: int
-    end_lineno: int
-    end_col_offset: int
-
-    def __str__(self) -> str:
-        if self.lineno == self.end_lineno:
-            return f"Line {self.lineno}:{self.col_offset}-{self.end_col_offset}"
-        return f"Lines {self.lineno}:{self.col_offset}-{self.end_lineno}:{self.end_col_offset}"
-
-
-MISSING: Provenance = Provenance(0, 0, 0, 0)
 
 
 ################################################################################

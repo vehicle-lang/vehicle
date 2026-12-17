@@ -10,7 +10,7 @@ from typing import (
     cast,
 )
 
-from ...compiler._ast._nodes import (
+from ...compiler._haskell.program import (
     Binder,
     DefAbstract,
     DefFunction,

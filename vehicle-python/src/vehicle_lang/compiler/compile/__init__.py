@@ -1,9 +1,9 @@
 from pathlib import Path
 from typing import Any, Iterable, List, Optional
 
-from ...common.error import VehicleInternalError
 from ...common.typing import ITP, DeclarationName, DifferentiableLogic, QueryFormat
 from ..bindings import session as session
+from ..error import VehicleInternalError
 
 
 def compile_specification(

@@ -15,7 +15,8 @@ from typing import Any, Iterable, Iterator, Mapping, Sequence
 import black
 from vehicle_lang.common._utils import VEHICLE_PATH
 
-from ...compiler._ast import _nodes as vcl
+from ...compiler._haskell import program as vcl
+from ...compiler._haskell.provenance import MISSING
 from ...compiler.bindings import session as session
 from ..error import VehicleInternalError
 from ..typing import (
@@ -357,11 +358,11 @@ class PythonTranslation(metaclass=ABCMeta):
                 body=[
                     py.Return(
                         value=self.translate_expression(body),
-                        **asdict(vcl.MISSING),
+                        **asdict(MISSING),
                     )
                 ],
                 decorator_list=[],
-                **asdict(vcl.MISSING),
+                **asdict(MISSING),
             )
         else:
             return py.Assign(
@@ -369,11 +370,11 @@ class PythonTranslation(metaclass=ABCMeta):
                     py.Name(
                         id=declaration.name,
                         ctx=py.Store(),
-                        **asdict(vcl.MISSING),
+                        **asdict(MISSING),
                     )
                 ],
                 value=self.translate_expression(declaration.body),
-                **asdict(vcl.MISSING),
+                **asdict(MISSING),
             )
 
     def translate_Var(self, expression: vcl.Var) -> py.expr:
@@ -386,7 +387,7 @@ class PythonTranslation(metaclass=ABCMeta):
         return py.Lambda(
             args=py_binder(self.translate_binder(expression.binder)),
             body=self.translate_expression(expression.body),
-            **asdict(vcl.MISSING),
+            **asdict(MISSING),
         )
 
     def translate_Pi(self, expression: vcl.Pi) -> py.expr:
@@ -397,7 +398,7 @@ class PythonTranslation(metaclass=ABCMeta):
             py.Lambda(
                 args=py_binder(self.translate_binder(expression.binder)),
                 body=self.translate_expression(expression.body),
-                **asdict(vcl.MISSING),
+                **asdict(MISSING),
             ),
             self.translate_expression(expression.bound),
         )
@@ -409,10 +410,10 @@ class PythonTranslation(metaclass=ABCMeta):
         keys: list[py.expr | None] = []
         values: list[py.expr] = []
         for field_name, field_value in fields:
-            keys.append(py.Constant(value=field_name, **asdict(vcl.MISSING)))
+            keys.append(py.Constant(value=field_name, **asdict(MISSING)))
             values.append(self.translate_expression(field_value))
 
-        result = py.Dict(keys=keys, values=values, **asdict(vcl.MISSING))
+        result = py.Dict(keys=keys, values=values, **asdict(MISSING))
         return result
 
     def translate_RecordAcc(self, expression: vcl.RecordAcc) -> py.expr:
@@ -420,9 +421,9 @@ class PythonTranslation(metaclass=ABCMeta):
         return py_app_sequential(
             function=py.Subscript(
                 value=self.translate_expression(expression.record),
-                slice=py.Constant(value=expression.field, **asdict(vcl.MISSING)),
+                slice=py.Constant(value=expression.field, **asdict(MISSING)),
                 ctx=py.Load(),
-                **asdict(vcl.MISSING),
+                **asdict(MISSING),
             ),
             arguments=[self.translate_expression(arg) for arg in expression.arguments],
         )
@@ -457,7 +458,7 @@ class PythonTranslation(metaclass=ABCMeta):
     def translate_BoolCompareIndex(self, expression: vcl.BoolCompareIndex) -> py.expr:
         return py_app(
             py_builtin("BoolCompareIndex"),
-            py.Constant(value=expression.op, **asdict(vcl.MISSING)),
+            py.Constant(value=expression.op, **asdict(MISSING)),
             self.translate_expression(expression.x),
             self.translate_expression(expression.y),
         )
@@ -465,7 +466,7 @@ class PythonTranslation(metaclass=ABCMeta):
     def translate_BoolCompareNat(self, expression: vcl.BoolCompareNat) -> py.expr:
         return py_app(
             py_builtin("BoolCompareNat"),
-            py.Constant(value=expression.op, **asdict(vcl.MISSING)),
+            py.Constant(value=expression.op, **asdict(MISSING)),
             self.translate_expression(expression.x),
             self.translate_expression(expression.y),
         )
@@ -475,7 +476,7 @@ class PythonTranslation(metaclass=ABCMeta):
     ) -> py.expr:
         return py_app(
             py_builtin("BoolCompareRatTensor"),
-            py.Constant(value=expression.op, **asdict(vcl.MISSING)),
+            py.Constant(value=expression.op, **asdict(MISSING)),
             self.translate_expression(expression.p_dims),
             self.translate_expression(expression.r_dims),
             self.translate_expression(expression.x),
@@ -616,7 +617,7 @@ class PythonTranslation(metaclass=ABCMeta):
         sampler_call = py_app(
             py_subscript(
                 py_qualified_name("__vehicle_user_samplers__"),
-                py.Constant(value=expression.name, **asdict(vcl.MISSING)),
+                py.Constant(value=expression.name, **asdict(MISSING)),
             ),
             self.translate_expression(expression.dims),
             self.translate_expression(expression.lower_bound),
@@ -636,7 +637,7 @@ class PythonTranslation(metaclass=ABCMeta):
 
     def translate_Dimension(self, expression: vcl.Dimension) -> py.expr:
         """Translate Dimension to constant."""
-        return py.Constant(value=expression.value, **asdict(vcl.MISSING))
+        return py.Constant(value=expression.value, **asdict(MISSING))
 
     def translate_DimensionCons(self, expression: vcl.DimensionCons) -> py.expr:
         """Translate DimensionCons to builtin call."""
@@ -648,7 +649,7 @@ class PythonTranslation(metaclass=ABCMeta):
 
     def translate_DimensionIndex(self, expression: vcl.DimensionIndex) -> py.expr:
         """Translate DimensionIndex to constant."""
-        return py.Constant(value=expression.i, **asdict(vcl.MISSING))
+        return py.Constant(value=expression.i, **asdict(MISSING))
 
     def translate_DimensionNil(self, expression: vcl.DimensionNil) -> py.expr:
         """Translate DimensionNil to empty tuple."""
@@ -735,7 +736,7 @@ def py_name(name: vcl.Name) -> py.Name:
     return py.Name(
         id=py_identifier(name),
         ctx=py.Load(),
-        **asdict(vcl.MISSING),
+        **asdict(MISSING),
     )
 
 
@@ -745,9 +746,7 @@ def py_qualified_name(*parts: vcl.Name) -> py.expr:
         raise ValueError("A qualified name should have at least one part.")
 
     def py_attribute(value: py.expr, attr: str) -> py.expr:
-        return py.Attribute(
-            value=value, attr=attr, ctx=py.Load(), **asdict(vcl.MISSING)
-        )
+        return py.Attribute(value=value, attr=attr, ctx=py.Load(), **asdict(MISSING))
 
     initial: py.expr = py_name(parts[0])
     return reduce(py_attribute, parts[1:], initial)
@@ -773,7 +772,7 @@ def py_builtin(builtin: str) -> py.expr:
 
 def py_subscript(value: py.expr, slice: py.expr) -> py.expr:
     """Make a subscript expression."""
-    return py.Subscript(value=value, slice=slice, ctx=py.Load(), **asdict(vcl.MISSING))
+    return py.Subscript(value=value, slice=slice, ctx=py.Load(), **asdict(MISSING))
 
 
 def py_app(function: py.expr, *arguments: py.expr) -> py.expr:
@@ -785,7 +784,7 @@ def py_app(function: py.expr, *arguments: py.expr) -> py.expr:
         func=function,
         args=list(arguments),
         keywords=[],
-        **asdict(vcl.MISSING),
+        **asdict(MISSING),
     )
 
 
@@ -799,7 +798,7 @@ def py_app_sequential(function: py.expr, arguments: Sequence[py.expr]) -> py.exp
             func=function,
             args=[arguments[0]],
             keywords=[],
-            **asdict(vcl.MISSING),
+            **asdict(MISSING),
         ),
         arguments=arguments[1:],
     )
@@ -810,11 +809,11 @@ def py_fraction(value: Fraction) -> py.expr:
         py_qualified_name("fractions", "Fraction"),
         py.Constant(
             value=value.numerator,
-            **asdict(vcl.MISSING),
+            **asdict(MISSING),
         ),
         py.Constant(
             value=value.denominator,
-            **asdict(vcl.MISSING),
+            **asdict(MISSING),
         ),
     )
 
@@ -824,9 +823,9 @@ def py_extended_fraction(value: vcl.ExtendedFraction) -> py.expr:
         case vcl.Finite(value=inner):
             return py_fraction(inner)
         case vcl.PosInfinity():
-            return py.Constant(value=float("inf"), **asdict(vcl.MISSING))
+            return py.Constant(value=float("inf"), **asdict(MISSING))
         case vcl.NegInfinity():
-            return py.Constant(value=float("-inf"), **asdict(vcl.MISSING))
+            return py.Constant(value=float("-inf"), **asdict(MISSING))
         case _:
             raise ValueError(f"Unknown extended rational type: {type(value)}")
 
@@ -839,7 +838,7 @@ def py_scalar(value: vcl.DType) -> py.expr:
         case _:
             return py.Constant(
                 value=value,
-                **asdict(vcl.MISSING),
+                **asdict(MISSING),
             )
 
 
@@ -848,7 +847,7 @@ def py_tuple(elements: list[py.expr]) -> py.expr:
     return py.Tuple(
         elts=list(elements),
         ctx=py.Load(),
-        **asdict(vcl.MISSING),
+        **asdict(MISSING),
     )
 
 
@@ -861,10 +860,7 @@ def py_tensor(tensor: vcl.Tensor[vcl.DType]) -> py.expr:
                 py_builtin("DenseTensor"),
                 py_tuple([py_scalar(val) for val in tensor.values]),
                 py_tuple(
-                    [
-                        py.Constant(value=dim, **asdict(vcl.MISSING))
-                        for dim in tensor.shape
-                    ]
+                    [py.Constant(value=dim, **asdict(MISSING)) for dim in tensor.shape]
                 ),
             )
         case vcl.ConstantTensor():
@@ -873,10 +869,7 @@ def py_tensor(tensor: vcl.Tensor[vcl.DType]) -> py.expr:
                 py_builtin("ConstTensor"),
                 py_scalar(tensor.value),
                 py_tuple(
-                    [
-                        py.Constant(value=dim, **asdict(vcl.MISSING))
-                        for dim in tensor.shape
-                    ]
+                    [py.Constant(value=dim, **asdict(MISSING)) for dim in tensor.shape]
                 ),
             )
         case _:
