@@ -6,6 +6,8 @@
 
 * Dropped support for Python 3.10 as it is officially end-of-life. The minimum supported version is now Python 3.11.
 
+* Dropped distribution for `musllinux` wheels as there are no TensorFlow or PyTorch `musllinux` wheels available. Vehicle can therefore no longer be installed from PyPI on Linux distributions based on musl, such as Alpine.
+
 ### Language
 
 * Added the `@tensor` annotation for records, which allows tensors whose indices each have their own meaning
