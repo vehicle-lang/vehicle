@@ -14,11 +14,11 @@ existBelowAnd_1 = search [] 1.0 2.0 (\x2 -> DL2Loss.pointwiseGreaterEqualThan []
 
 @property;
 forallBelowAnd_0 : Tensor Real;
-forallBelowAnd_0 = search [] 0.0 1.0 (\x1 -> DL2Loss.reduceDisjunction [] (DL2Loss.pointwiseLessThan [] (f x1) 1.0))
+forallBelowAnd_0 = search [] 0.0 1.0 (\x1 -> DL2Loss.pointwiseLessThan [] (f x1) 1.0)
 
 @property;
 forallBelowAnd_1 : Tensor Real;
-forallBelowAnd_1 = search [] 1.0 2.0 (\x2 -> DL2Loss.reduceDisjunction [] (DL2Loss.pointwiseLessThan [] (f x2) 2.0))
+forallBelowAnd_1 = search [] 1.0 2.0 (\x2 -> DL2Loss.pointwiseLessThan [] (f x2) 2.0)
 
 @property;
 existsAndForallDifferentScopes_0 : Tensor Real;
@@ -26,7 +26,7 @@ existsAndForallDifferentScopes_0 = search [] 0.0 1.0 (\x1 -> DL2Loss.pointwiseGr
 
 @property;
 existsAndForallDifferentScopes_1 : Tensor Real;
-existsAndForallDifferentScopes_1 = search [] 1.0 2.0 (\x2 -> DL2Loss.reduceDisjunction [] (DL2Loss.pointwiseLessThan [] (f x2) 2.0))
+existsAndForallDifferentScopes_1 = search [] 1.0 2.0 (\x2 -> DL2Loss.pointwiseLessThan [] (f x2) 2.0)
 
 @property;
 existBelowAnd_0_bool : Tensor Bool;
@@ -38,11 +38,11 @@ existBelowAnd_1_bool = \x2 -> (1.0 < x2 and x2 < 2.0) and f x2 >= 2.0
 
 @property;
 forallBelowAnd_0_bool : Tensor Bool;
-forallBelowAnd_0_bool = \x1 -> (0.0 < x1 and x1 < 1.0) and reduceOr (f x1 < 1.0)
+forallBelowAnd_0_bool = \x1 -> (0.0 < x1 and x1 < 1.0) and f x1 < 1.0
 
 @property;
 forallBelowAnd_1_bool : Tensor Bool;
-forallBelowAnd_1_bool = \x2 -> (1.0 < x2 and x2 < 2.0) and reduceOr (f x2 < 2.0)
+forallBelowAnd_1_bool = \x2 -> (1.0 < x2 and x2 < 2.0) and f x2 < 2.0
 
 @property;
 existsAndForallDifferentScopes_0_bool : Tensor Bool;
@@ -50,4 +50,4 @@ existsAndForallDifferentScopes_0_bool = \x1 -> (0.0 < x1 and x1 < 1.0) and f x1 
 
 @property;
 existsAndForallDifferentScopes_1_bool : Tensor Bool;
-existsAndForallDifferentScopes_1_bool = \x2 -> (1.0 < x2 and x2 < 2.0) and reduceOr (f x2 < 2.0)
+existsAndForallDifferentScopes_1_bool = \x2 -> (1.0 < x2 and x2 < 2.0) and f x2 < 2.0

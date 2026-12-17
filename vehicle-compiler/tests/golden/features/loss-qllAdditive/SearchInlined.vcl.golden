@@ -9,8 +9,8 @@ f : Tensor Real -> Tensor Real
 
 @property;
 p_0 : Tensor Real;
-p_0 = search [1] (const -1.0 [1]) (const 1.0 [1]) (\x -> QLLAdditive.reduceDisjunction [] (QLLAdditive.pointwiseLessThan [] (f x ! 0) 0.0))
+p_0 = search [1] (const -1.0 [1]) (const 1.0 [1]) (\x -> QLLAdditive.pointwiseLessThan [] (f x ! 0) 0.0)
 
 @property;
 p_0_bool : Tensor Bool;
-p_0_bool = \x -> (- 1.0 <= x ! 0 and x ! 0 <= 1.0) and reduceOr (f x ! 0 < 0.0)
+p_0_bool = \x -> (- 1.0 <= x ! 0 and x ! 0 <= 1.0) and f x ! 0 < 0.0

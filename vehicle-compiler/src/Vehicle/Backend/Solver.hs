@@ -289,7 +289,7 @@ compileNot ::
   TensorOp1Args (Thunk Builtin) ->
   m PropertyPlan
 compileNot args = do
-  compileQueries =<< runFreshNameBoundContextT (lowerNot topLevelUnblockingActions args)
+  compileQueries =<< runFreshNameBoundContextT (lowerNot (unblockBoolExpr topLevelUnblockingActions) args)
 
 compileQuantifiedQuerySet ::
   (MonadPropertyStructure m, MonadSupply QueryID m, MonadStdIO m, MonadError (NonEmpty BackendError) m) =>
