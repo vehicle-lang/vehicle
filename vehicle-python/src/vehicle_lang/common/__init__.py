@@ -2,7 +2,7 @@ from typing import List
 
 from ..compiler.bindings import session as session
 from ..compiler.bindings.session.error import VehicleSessionClosed, VehicleSessionUsed
-from ..compiler.compile import call_vehicle, compile_specification
+from ..compiler.compile import compile_specification
 from ..compiler.list import list_entities
 from ..compiler.typecheck import (
     SecondaryTypeSystem,
@@ -19,9 +19,7 @@ from .typing import (
     DifferentiableLogic,
     DL2DifferentiableLogic,
     ExportTarget,
-    LossBackend,
     QLLAdditiveDifferentiableLogic,
-    QuantifiedVariableName,
     QueryFormat,
     VehicleDifferentiableLogic,
 )
@@ -55,8 +53,6 @@ __all__: List[str] = [
     "compile_specification",
     # Loss helpers
     "translation",
-    # Call Vehicle
-    "call_vehicle",
     # Verify
     "verify",
     "verify_async",
@@ -90,13 +86,11 @@ __all__: List[str] = [
     "VehicleUserError",
     # Argument types
     "DeclarationName",
-    "QuantifiedVariableName",
     "DifferentiableLogic",
     "VehicleDifferentiableLogic",
     "DL2DifferentiableLogic",
     "QLLAdditiveDifferentiableLogic",
     "CustomDifferentiableLogic",
-    "LossBackend",
     "QueryFormat",
     "ExportTarget",
 ]

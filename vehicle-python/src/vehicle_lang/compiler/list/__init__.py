@@ -2,7 +2,6 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...common.typing import DeclarationName
 from .._haskell.data import Identifier
 from .._haskell.decode import decode
 from .._haskell.resource import (
@@ -53,6 +52,7 @@ from .._haskell.summary import (
 )
 from ..bindings import session
 from ..error import VehicleInternalError
+from ..typing import DeclarationName
 
 
 def list_entities(
