@@ -7,13 +7,11 @@ from ..compiler.typing import CustomDifferentiableLogic as CustomDifferentiableL
 from ..compiler.typing import DeclarationName as DeclarationName
 from ..compiler.typing import DifferentiableLogic as DifferentiableLogic
 from ..compiler.typing import DL2DifferentiableLogic as DL2DifferentiableLogic
-from ..compiler.typing import Explicit as Explicit
 from ..compiler.typing import LossMode as LossMode
 from ..compiler.typing import (
     QLLAdditiveDifferentiableLogic as QLLAdditiveDifferentiableLogic,
 )
 from ..compiler.typing import QueryFormat as QueryFormat
-from ..compiler.typing import Target as Target
 from ..compiler.typing import VehicleDifferentiableLogic as VehicleDifferentiableLogic
 
 
