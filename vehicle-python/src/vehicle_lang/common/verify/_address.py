@@ -10,11 +10,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Tuple
 
+from ...compiler._ast._decode import haskell
+
 CACHE_INDEX_FILE_NAME = ".vcl-cache-index"
 PROPERTY_PLAN_FILE_EXTENSION = ".vcl-plan"
 PROPERTY_RESULT_FILE_EXTENSION = ".vcl-result"
 
 
+@haskell
 @dataclass(frozen=True)
 class PropertyAddress:
     """
@@ -33,6 +36,7 @@ class PropertyAddress:
         )
 
 
+@haskell
 @dataclass(frozen=True)
 class QueryAddress:
     """

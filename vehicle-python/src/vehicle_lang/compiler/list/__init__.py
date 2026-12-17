@@ -10,7 +10,7 @@ from vehicle_lang.common.verify import PropertyAddress
 
 from ...common.error import VehicleInternalError, VehicleUserError
 from ...common.typing import DeclarationName
-from .._ast._decode import decode
+from .._ast._decode import decode, haskell
 from .._ast._nodes import Provenance
 from .._ast.common import (
     DatasetElementType,
@@ -49,6 +49,7 @@ from ..bindings import session
 # Resource statuses
 
 
+@haskell
 @dataclass(frozen=True, init=False)
 class ResourceStatus(metaclass=ABCMeta):
     """The status of the value of a network, dataset or parameter."""
@@ -62,6 +63,7 @@ class ResourceStatus(metaclass=ABCMeta):
         return ()
 
 
+@haskell
 @dataclass(frozen=True)
 class NotProvided(ResourceStatus):
     """
@@ -70,6 +72,7 @@ class NotProvided(ResourceStatus):
     """
 
 
+@haskell
 @dataclass(frozen=True)
 class Provided(ResourceStatus):
     """
@@ -78,6 +81,7 @@ class Provided(ResourceStatus):
     """
 
 
+@haskell
 @dataclass(frozen=True)
 class Inferred(ResourceStatus):
     """
@@ -86,6 +90,7 @@ class Inferred(ResourceStatus):
     """
 
 
+@haskell
 @dataclass(frozen=True)
 class Invalid(ResourceStatus):
     """The value provided for the resource is invalid."""
@@ -102,6 +107,7 @@ class Invalid(ResourceStatus):
 # Summaries
 
 
+@haskell
 @dataclass(frozen=True)
 class TypeSummary:
     provenance: Provenance
@@ -109,6 +115,7 @@ class TypeSummary:
     typeText: str
 
 
+@haskell
 @dataclass(frozen=True)
 class NetworkSummary:
     provenance: Provenance
@@ -118,6 +125,7 @@ class NetworkSummary:
     status: ResourceStatus
 
 
+@haskell
 @dataclass(frozen=True)
 class DatasetSummary:
     provenance: Provenance
@@ -127,6 +135,7 @@ class DatasetSummary:
     status: ResourceStatus
 
 
+@haskell
 @dataclass(frozen=True)
 class ParameterSummary:
     provenance: Provenance
@@ -137,6 +146,7 @@ class ParameterSummary:
     status: ResourceStatus
 
 
+@haskell
 @dataclass(frozen=True)
 class PropertySummary:
     provenance: Provenance
@@ -162,6 +172,7 @@ class PropertySummary:
         ]
 
 
+@haskell
 @dataclass(frozen=True)
 class LogicParameterSummary:
     """A parameter that a differentiable logic depends on."""
@@ -175,6 +186,7 @@ class LogicParameterSummary:
     builtin: bool
 
 
+@haskell
 @dataclass(frozen=True)
 class LogicSummary:
     """A differentiable logic that can be used to compile the specification to a loss function."""
@@ -189,6 +201,7 @@ class LogicSummary:
     parameters: List[LogicParameterSummary]
 
 
+@haskell
 @dataclass(frozen=True)
 class UnknownResourceSummary:
     """A provided resource that does not correspond to any declaration."""
@@ -198,6 +211,7 @@ class UnknownResourceSummary:
     name: str
 
 
+@haskell
 @dataclass(frozen=True)
 class SpecificationSummary:
     types: List[TypeSummary]

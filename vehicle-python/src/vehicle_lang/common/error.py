@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Optional
 
+from ..compiler._ast._decode import haskell
 from ..compiler._ast._nodes import Provenance
 
 
@@ -22,6 +23,7 @@ class VehicleInternalError(VehicleError):
         return f"Vehicle threw an unexpected error: {self.message}"
 
 
+@haskell
 @dataclass(eq=False)
 class VehicleUserError(VehicleError):
     """
