@@ -207,7 +207,7 @@ evalTransposeTensor ::
   forall m expr thunk builtin.
   (MonadNormBuiltin m, NormalisableExpr expr thunk builtin m, HasTensorLiterals expr builtin, BuiltinHasNatLiterals builtin, BuiltinHasNatType builtin, HasTensorExpr expr thunk builtin) =>
   EvalSimple expr thunk TransposeTensorArgs builtin m
-evalTransposeTensor (TransposeTensorArgs _ inputDims tensor) = do
+evalTransposeTensor (TransposeTensorArgs tElem inputDims tensor) = do
   ftensor <- force tensor
   case goLiteral ftensor tensorLiterals <|> goConst ftensor of
     Just result -> return $ Evaluated $ exprToThunk result
@@ -262,7 +262,7 @@ evalTransposeTensor (TransposeTensorArgs _ inputDims tensor) = do
             mkExpr
               accessStackTensor
               ( StackTensorArgs
-                  (exprToThunk INatType)
+                  tElem
                   (exprToThunk (INatLiteral (length elems)))
                   (exprToThunk (mkDims ds))
                   elems
