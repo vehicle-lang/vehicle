@@ -24,7 +24,7 @@ import Vehicle.Backend.Loss.LogicCompilation (findAvailableLogics)
 import Vehicle.Compile.Dependency (createAdjacencyGraph, topologicalSort)
 import Vehicle.Compile.Error (BackendError (MultiPropertyTraveralError), MultiPropertyTraveralError (..), ResourceError (NetworkTypeHasImplicitSizeTensor), VehicleError)
 import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources)
-import Vehicle.Compile.Normalise.Builtin
+import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Compile.Normalise.Force (forceThunk)
 import Vehicle.Compile.Normalise.TypedValue (TypeValue (..), toTypeValue)
 import Vehicle.Compile.Prelude hiding (Dataset, Network, Parameter, datasets, name, networks, parameters)

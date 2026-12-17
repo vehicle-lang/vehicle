@@ -205,13 +205,26 @@ library
     Vehicle.Compile.Dependency
     Vehicle.Compile.ExpandResources.Dataset.IDX
     Vehicle.Compile.FunctionaliseResources
-    Vehicle.Compile.LiftIf
-    Vehicle.Compile.LowerNot
-    Vehicle.Compile.Normalise.Builtin
     Vehicle.Compile.Normalise.Core
+    Vehicle.Compile.Normalise.Evaluate
+    Vehicle.Compile.Normalise.Evaluate.Bool
+    Vehicle.Compile.Normalise.Evaluate.Core
+    Vehicle.Compile.Normalise.Evaluate.List
+    Vehicle.Compile.Normalise.Evaluate.Nat
+    Vehicle.Compile.Normalise.Evaluate.Rat
+    Vehicle.Compile.Normalise.Evaluate.Tensor
+    Vehicle.Compile.Normalise.Evaluate.Vector
     Vehicle.Compile.Normalise.Force
-    Vehicle.Compile.Normalise.RewriteRules
+    Vehicle.Compile.Normalise.Simplify
+    Vehicle.Compile.Normalise.Simplify.At
+    Vehicle.Compile.Normalise.Simplify.Core
+    Vehicle.Compile.Normalise.Simplify.Foreach
+    Vehicle.Compile.Normalise.Simplify.If
+    Vehicle.Compile.Normalise.Simplify.Not
+    Vehicle.Compile.Normalise.Simplify.Reduce
+    Vehicle.Compile.Normalise.Simplify.Transpose
     Vehicle.Compile.Normalise.TypedValue
+    Vehicle.Compile.Normalise.Unblock
     Vehicle.Compile.Prelude.Utils
     Vehicle.Compile.Print.Warning
     Vehicle.Compile.Property
@@ -246,7 +259,6 @@ library
     Vehicle.Compile.Type.Monad.Instance
     Vehicle.Compile.Type.Subsystem
     Vehicle.Compile.Type.System
-    Vehicle.Compile.Unblock
     Vehicle.Compile.Variable
     Vehicle.Data.Assertion
     Vehicle.Data.AST

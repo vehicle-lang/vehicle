@@ -1,23 +1,23 @@
-module Vehicle.Compile.LowerNot
+module Vehicle.Compile.Normalise.Simplify.Not
   ( NegatableBuiltin,
-    lowerNot,
     lowerNotStep,
+    simplifyNotTensor,
     negateQuantifierBody,
   )
 where
 
 import Vehicle.Compile.Normalise.Core (NormalisableBuiltin)
+import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Compile.Normalise.Force (MonadNorm, forceThunk)
 import Vehicle.Compile.Normalise.Quote (unnormalise)
+import Vehicle.Compile.Normalise.Simplify.Core
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Print (prettyFriendly)
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Tensor (mapTensor)
 import Vehicle.Data.Variable.Bound.Context.Name
-import Vehicle.Data.Variable.Free.Context (MonadFreeContext)
 
 --------------------------------------------------------------------------------
 -- Not elimination
@@ -34,33 +34,6 @@ type NegatableBuiltin builtin =
     BuiltinHasRatLiterals builtin,
     BuiltinHasTensors builtin
   )
-
--- | Pushes a `not` inwards until it is eliminated, unblocking the expression
--- whenever it gets stuck. Negations in the bodies of binders are not eliminated,
--- and neither are those of bound variables as they cannot be reduced further.
-lowerNot ::
-  forall m.
-  (MonadLogger m, MonadNameContext m, MonadFreeContext Builtin m) =>
-  -- | How to unblock an expression that the `not` cannot be pushed through.
-  (Thunk Builtin -> m (Thunk Builtin)) ->
-  TensorOp1Args (Thunk Builtin) ->
-  m (Thunk Builtin)
-lowerNot unblock (TensorOp1Args dimensions tensor) = go dimensions tensor
-  where
-    go :: Thunk Builtin -> Thunk Builtin -> m (Thunk Builtin)
-    go dims value = do
-      forcedValue <- forceThunk value
-      maybeResult <- lowerNotStep go dims forcedValue
-      result <- case (maybeResult, forcedValue) of
-        (Just result, _) -> return result
-        (Nothing, VBoundVar {}) -> return $ Forced $ mkExpr accessNotTensor $ TensorOp1Args dims (Forced forcedValue)
-        (Nothing, _) -> go dims =<< unblock (Forced forcedValue)
-
-      logDebugM MaxDetail $ do
-        ctx <- getNameContext
-        return $ "push-not:" <+> prettyFriendly (WithContext result ctx)
-
-      return result
 
 -- | Pushes a `not` through the head of an expression. Returns `Nothing` if it is
 -- stuck, i.e. the head is not an operation that a `not` can be pushed through.
@@ -177,3 +150,24 @@ negateForeachArgs (ForeachTensorArgs t d ds fn) = do
   let newBody = mkExpr accessNotTensor $ TensorOp1Args ds' body
   let newFn = Forced $ VLam binder (Closure env newBody)
   return $ ForeachTensorArgs t d ds newFn
+
+simplifyNotTensor ::
+  forall builtin m.
+  (MonadSimplify builtin m) =>
+  SimplifyFn builtin m ->
+  TensorOp1Args (Thunk builtin) ->
+  m (ForcedValue builtin)
+simplifyNotTensor simplify (TensorOp1Args dimensions tensor) =
+  logCompilerSection2 MaxDetail "simplify-not" $
+    go dimensions tensor
+  where
+    go :: Thunk builtin -> Thunk builtin -> m (ForcedValue builtin)
+    go dims value = logSimplify getNameContext (mkNot dims) "not" value $ do
+      simplifiedValue <- simplify value
+      maybeResult <- lowerNotStep (\ds x -> return $ mkNot ds x) dims simplifiedValue
+      forceThunk =<< case maybeResult of
+        Just result -> return result
+        Nothing -> evalOrRebuildNot $ TensorOp1Args dims value
+
+    mkNot :: Thunk builtin -> Thunk builtin -> Thunk builtin
+    mkNot dims value = Forced $ mkExpr accessNotTensor $ TensorOp1Args dims value

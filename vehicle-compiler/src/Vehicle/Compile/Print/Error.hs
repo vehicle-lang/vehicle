@@ -24,7 +24,7 @@ import Data.These (These (..))
 import Prettyprinter (fill, surround)
 import System.FilePath
 import Vehicle.Compile.Error
-import Vehicle.Compile.Normalise.Builtin (getDimsExprs)
+import Vehicle.Compile.Normalise.Evaluate (getDimsExprs)
 import Vehicle.Compile.Normalise.Force (forceThunk)
 import Vehicle.Compile.Normalise.Quote (unnormalise)
 import Vehicle.Compile.Normalise.TypedValue (TypeValue (..), toTypeValue)

@@ -29,17 +29,16 @@ import Vehicle.Compile.Constants.Rational
 import Vehicle.Compile.Erase.Records (eraseRecordQuantifier, getQuantifiedVariableRepresentation)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core (lookupNetworkInfo)
-import Vehicle.Compile.LiftIf (unfoldIf)
-import Vehicle.Compile.LowerNot (lowerNot)
-import Vehicle.Compile.Normalise.Builtin
+import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Compile.Normalise.Force
-import Vehicle.Compile.Normalise.RewriteRules (forceAndRewriteDims, forceAndRewriteTensor)
+import Vehicle.Compile.Normalise.Simplify (simplifyDims, simplifyTensor)
+import Vehicle.Compile.Normalise.Simplify.If (unfoldIf)
 import Vehicle.Compile.Normalise.TypedValue
+import Vehicle.Compile.Normalise.Unblock (OperationUnblockingFunction, TypeUnblockingFunction, UnblockingActions (..), lowerNot, unblockSliceVariable)
+import Vehicle.Compile.Normalise.Unblock qualified as Unblocking
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly, prettyVerbose)
 import Vehicle.Compile.Resource
-import Vehicle.Compile.Unblock (OperationUnblockingFunction, TypeUnblockingFunction, UnblockingActions (..), unblockSliceVariable)
-import Vehicle.Compile.Unblock qualified as Unblocking
 import Vehicle.Compile.Variable (createUserVar)
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Builtin.Standard
@@ -128,7 +127,7 @@ compileBoolExpr ::
   m (MaybeTrivial Partitions)
 compileBoolExpr value = do
   showEntry value
-  forcedValue <- forceAndRewriteTensor value
+  forcedValue <- simplifyTensor value
   showExit =<< case toBoolValue forcedValue of
     ----------------
     -- Base cases --
@@ -194,7 +193,7 @@ compilePurifiedAssertion ::
   (ComparisonOp, TensorComparisonArgs (Thunk Builtin)) ->
   m (Either (Thunk Builtin) LinearAssertion)
 compilePurifiedAssertion (op, args@(TensorComparisonArgs _pDims dims xs ys)) = do
-  maybeShape <- getDims . Forced =<< forceAndRewriteDims dims
+  maybeShape <- getDims . Forced =<< simplifyDims dims
   shape <- case maybeShape of
     Just concreteShape -> return concreteShape
     Nothing -> do
@@ -398,7 +397,7 @@ eliminateTensorAssertion ::
   TensorComparisonArgs (Thunk Builtin) ->
   m (Thunk Builtin)
 eliminateTensorAssertion op (TensorComparisonArgs _pDims rDims xs ys) = do
-  forcedDims <- forceAndRewriteDims rDims
+  forcedDims <- simplifyDims rDims
   case forcedDims of
     IDimNil -> do
       -- For scalar comparisons, directly apply the comparison

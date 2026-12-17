@@ -7,14 +7,13 @@ import Control.Monad (zipWithM)
 import Control.Monad.Except (ExceptT, MonadError (..), runExceptT)
 import Control.Monad.State (MonadTrans (..))
 import Vehicle.Compile.Error
-import Vehicle.Compile.Normalise.Builtin (evalForeachVector, getDim, getDims)
+import Vehicle.Compile.Normalise.Evaluate (evalForeachVector, evalOrError, getDim, getDims)
 import Vehicle.Compile.Normalise.Force
-import Vehicle.Compile.Normalise.RewriteRules (forceAndRewriteTensor)
+import Vehicle.Compile.Normalise.Simplify (simplifyTensor)
 import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendlyEmptyCtx)
 import Vehicle.Compile.Print.Warning ()
-import Vehicle.Compile.Unblock (forceEval)
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
@@ -64,7 +63,7 @@ traverseMultiProperty compileProp propertyName declType declBody =
         VVectorIf {} -> throwError $ UnsupportedVectorValue forcedValue
         VVectorAt {} -> throwError $ UnsupportedVectorValue forcedValue
         VVectorForeach args -> do
-          evalResult <- runFreshNameBoundContextT $ forceEval evalForeachVector args
+          evalResult <- runFreshNameBoundContextT $ evalOrError evalForeachVector args
           logDebug MaxDetail $ prettyFriendlyEmptyCtx evalResult
           goVector typ dim indices evalResult
 
@@ -74,7 +73,7 @@ traverseMultiProperty compileProp propertyName declType declBody =
         let address = PropertyAddress propertyName indices
         SingleProperty <$> lift (compileProp address value)
       _d : ds -> do
-        forcedValue <- runFreshNameBoundContextT $ forceAndRewriteTensor value
+        forcedValue <- runFreshNameBoundContextT $ simplifyTensor value
         case toBoolTensorValue forcedValue of
           VBoolTensorLiteral bs -> do
             let es' = zip [0 :: Int ..] (Forced . IBoolTensorLiteral <$> unstack bs)

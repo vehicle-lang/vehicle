@@ -21,17 +21,17 @@ import Vehicle.Compile.Erase.Records (RecordCtx, eraseRecordQuantifier, eraseTen
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources, resourceErrors)
 import Vehicle.Compile.ExpandResources.Core
-import Vehicle.Compile.LiftIf (unfoldIf)
-import Vehicle.Compile.LowerNot
-import Vehicle.Compile.Normalise.Builtin (elimImplies, evalAnd, evalOr)
 import Vehicle.Compile.Normalise.Core (BuiltinEvaluationResult (..))
-import Vehicle.Compile.Normalise.RewriteRules (forceAndRewriteTensor)
+import Vehicle.Compile.Normalise.Evaluate (elimImplies, evalAnd, evalOr)
+import Vehicle.Compile.Normalise.Simplify (simplifyTensor)
+import Vehicle.Compile.Normalise.Simplify.If (unfoldIf)
+import Vehicle.Compile.Normalise.Simplify.Not (negateQuantifierBody)
 import Vehicle.Compile.Normalise.TypedValue
+import Vehicle.Compile.Normalise.Unblock (UnblockingActions (..), lowerNot, unblockBoolExpr)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly, prettyFriendlyEmptyCtx)
 import Vehicle.Compile.Print.Warning ()
 import Vehicle.Compile.Property (traverseMultiProperty)
-import Vehicle.Compile.Unblock (UnblockingActions (..), unblockBoolExpr)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.BooleanExpr
@@ -219,7 +219,7 @@ compileQueries ::
   m PropertyPlan
 compileQueries expr = do
   showTopLevelEntry expr
-  forcedValue <- runFreshTensorBoundContextT $ forceAndRewriteTensor expr
+  forcedValue <- runFreshTensorBoundContextT $ simplifyTensor expr
   showTopLevelExit =<< case toBoolValue forcedValue of
     ----------------
     -- Base cases --
@@ -273,7 +273,7 @@ compileAnd args@(TensorOp2Args _dims e1 e2) = do
   -- We need to evaluate here otherwise, we may end up compiling queries that are unnecessary
   maybeResult <- runFreshNameBoundContextT $ evalAnd args
   case maybeResult of
-    Unevaluable {} -> andTrivial andBoolExpr <$> compileQueries e1 <*> compileQueries e2
+    Unevaluable -> andTrivial andBoolExpr <$> compileQueries e1 <*> compileQueries e2
     Evaluated result -> compileQueries result
 
 compileOr :: (MonadCompileQuery m) => TensorOp2Args (Thunk Builtin) -> m PropertyPlan
@@ -281,7 +281,7 @@ compileOr args@(TensorOp2Args _dims e1 e2) = do
   -- We need to evaluate here otherwise, we may end up compiling queries that are unnecessary
   maybeResult <- runFreshNameBoundContextT $ evalOr args
   case maybeResult of
-    Unevaluable {} -> orTrivial orBoolExpr <$> compileQueries e1 <*> compileQueries e2
+    Unevaluable -> orTrivial orBoolExpr <$> compileQueries e1 <*> compileQueries e2
     Evaluated result -> compileQueries result
 
 compileNot ::

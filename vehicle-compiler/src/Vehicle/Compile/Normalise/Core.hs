@@ -11,13 +11,11 @@ import Vehicle.Data.Variable.Free.Context.Class
 import Vehicle.Prelude
 import Vehicle.Prelude.Logging.Class
 
-type BlockingArgs expr builtin = [expr builtin]
-
-data BuiltinEvaluationResult expr thunk builtin
+data BuiltinEvaluationResult thunk builtin
   = -- The builtin was evaluated and was reduced to a simpler form.
     Evaluated (thunk builtin)
   | -- The builtin could not be evaluated.
-    Unevaluable (BlockingArgs expr builtin)
+    Unevaluable
 
 type EvalBuiltinFn meta builtin args m =
   ( MonadLogger m,
@@ -27,7 +25,7 @@ type EvalBuiltinFn meta builtin args m =
     HasLambdaConstructor (GenericForcedValue meta) (GenericThunk meta) (GenericClosure meta)
   ) =>
   args (GenericThunk meta builtin) ->
-  m (BuiltinEvaluationResult (GenericForcedValue meta) (GenericThunk meta) builtin)
+  m (BuiltinEvaluationResult (GenericThunk meta) builtin)
 
 data EvalScheme meta builtin m
   = forall args. (IsArgs args) => Eval (EvalBuiltinFn meta builtin args m)

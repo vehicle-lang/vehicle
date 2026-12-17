@@ -3,12 +3,12 @@ module Vehicle.Backend.Solver.UserVariableElimination.PurifyAssertion
   )
 where
 
-import Vehicle.Compile.Normalise.Builtin
-import Vehicle.Compile.Normalise.RewriteRules (forceAndRewriteTensor)
+import Vehicle.Compile.Normalise.Evaluate
+import Vehicle.Compile.Normalise.Simplify (simplifyTensor)
 import Vehicle.Compile.Normalise.TypedValue
+import Vehicle.Compile.Normalise.Unblock
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
-import Vehicle.Compile.Unblock
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.BooleanExpr (IfTree (..), forIfTreeListM, forIfTreeM)
@@ -58,7 +58,7 @@ purifyExpr ::
   m (IfTree (Thunk Builtin) (Thunk Builtin))
 purifyExpr actions incrDims value = do
   showPurifyEntry incrDims value
-  forcedValue <- forceAndRewriteTensor value
+  forcedValue <- simplifyTensor value
   let purifyFn = case toRatTensorValue forcedValue of
         VRatTensorLiteral t -> purifyRatTensor t
         VNegRatTensor args -> purifyTensorOp1 accessNegRatTensor evalNegRatTensor args
@@ -130,7 +130,7 @@ purifyStackTensor args actions incrDims
       xs' <- traverse (purifyExpr actions (incrDims - 1)) $ stackElements args
       forIfTreeListM xs' $ \xs'' ->
         IfLeaf
-          <$> forceEvaluation accessStackTensor evalStackTensor (args {stackElements = xs''})
+          <$> evalOrRebuild accessStackTensor evalStackTensor (args {stackElements = xs''})
   | otherwise = return $ IfLeaf $ Forced $ mkExpr accessStackTensor args
 
 purifyMinMax ::
@@ -153,7 +153,7 @@ purifyTensorOp1 ::
 purifyTensorOp1 accessOp evalOp args actions incrDims = do
   unblockTensorOp1
     (purifyExpr actions incrDims)
-    (forceEvaluation accessOp evalOp)
+    (evalOrRebuild accessOp evalOp)
     args
 
 purifyTensorOp2 ::
@@ -164,7 +164,7 @@ purifyTensorOp2 ::
 purifyTensorOp2 accessOp evalOp args actions incrDims = do
   unblockTensorOp2
     (purifyExpr actions incrDims)
-    (forceEvaluation accessOp evalOp)
+    (evalOrRebuild accessOp evalOp)
     args
 
 purifyIf :: IfArgs (Thunk Builtin) -> PurifyFn m
@@ -179,7 +179,7 @@ purifyReduceTensor eval args actions incrDims = do
   reduced <-
     unblockReduceTensor
       (purifyExpr actions (incrDims + 1))
-      (forceEval eval)
+      (evalOrError eval)
       args
   -- Evaluating the reduction may expose expressions that have not been purified yet,
   -- e.g. `reduceMin [x, y]` evaluates to `min x y` which still has to be case split on.

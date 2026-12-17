@@ -9,13 +9,13 @@ import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.RWS (MonadReader, ask)
 import Vehicle.Compile.Erase.Records (eraseRecordQuantifier)
 import Vehicle.Compile.Error
-import Vehicle.Compile.LiftIf (unfoldIf)
-import Vehicle.Compile.LowerNot (lowerNot, negateQuantifierBody)
-import Vehicle.Compile.Normalise.Builtin (elimImplies)
+import Vehicle.Compile.Normalise.Evaluate (elimImplies)
 import Vehicle.Compile.Normalise.Force
+import Vehicle.Compile.Normalise.Simplify.If (unfoldIf)
+import Vehicle.Compile.Normalise.Simplify.Not (negateQuantifierBody)
 import Vehicle.Compile.Normalise.TypedValue
+import Vehicle.Compile.Normalise.Unblock (lowerNot, noUnblocking, unblockBoolExpr)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Unblock (noUnblocking, unblockBoolExpr)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard hiding (And)
 import Vehicle.Data.Code.BooleanExpr
@@ -244,7 +244,7 @@ updateVarLevels liftedBinders value = do
     VPi binder closure -> do
       binder' <- traverse (updateVarLevels liftedBinders) binder
       closure' <- updateVarLevelsInClosure liftedBinders closure
-      return $ VLam binder' closure'
+      return $ VPi binder' closure'
     VLam binder closure -> do
       binder' <- traverse (updateVarLevels liftedBinders) binder
       closure' <- updateVarLevelsInClosure liftedBinders closure
