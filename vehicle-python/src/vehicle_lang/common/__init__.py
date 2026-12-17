@@ -2,7 +2,7 @@ from typing import List
 
 from ..compiler.bindings import session as session
 from ..compiler.bindings.session.error import VehicleSessionClosed, VehicleSessionUsed
-from ..compiler.compile import compile_specification
+from ..compiler.compile import compile
 from ..compiler.list import list_entities
 from ..compiler.typecheck import (
     SecondaryTypeSystem,
@@ -50,7 +50,7 @@ __all__: List[str] = [
     "typecheck",
     "typecheck_with_typesystem",
     # Compile
-    "compile_specification",
+    "compile",
     # Loss helpers
     "translation",
     # Verify

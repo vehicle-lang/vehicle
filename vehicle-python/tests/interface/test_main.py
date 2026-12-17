@@ -26,7 +26,7 @@ def test_compiler_modules() -> None:
     session_module = importlib.import_module("vehicle_lang.compiler.bindings.session")
     typecheck_module = importlib.import_module("vehicle_lang.compiler.typecheck")
 
-    assert core.compile_specification is compile_module.compile_specification
+    assert core.compile is compile_module.compile
     assert core.list_entities is list_module.list_entities
     assert core.session is session_module
     assert core.typecheck is typecheck_module.typecheck

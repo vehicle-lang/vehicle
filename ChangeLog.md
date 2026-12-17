@@ -105,7 +105,11 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
   The values of the parameters of a logic can also be provided when creating it, e.g. `CustomDifferentiableLogic("myLogic", p=1)`.
   Parameters whose values need to change during training should not be provided, and instead passed to the loss functions when they are called.
 
-* `search` now gives a clear error if no value is provided for a parameter, rather than a `KeyError`.
+* `search` now gives a clear error if no value is provided for a network, dataset or parameter, rather than a `KeyError`.
+
+* Fixed a bug where `load_specification` and `search` failed if a declaration in the specification had the name of a Python keyword, e.g. `pass`.
+
+* `load_specification` now only returns the declarations in the specification, and no longer also returns modules used by the generated code (e.g. `torch`) and the differentiable logic. Neither it nor `search` modify the `declaration_context` passed to them any more.
 
 ### Solver backend
 
@@ -149,6 +153,8 @@ The fields are matched with the inputs (or outputs) of the network in the order 
 * Fixed a bug where `not`, `and` and `or` were missing necessary brackets in the generated code, which could change the meaning of a property, e.g. `not (a and b)` was previously output as `\<not> a \<and> b`.
 
 #### Other API changes
+
+* **Breaking:** `compile_specification` has been renamed to `compile`, and now returns nothing, as its output is written to `output_file`. It has also been fixed, as it previously always failed. Arguments that do not apply to the target, e.g. `module_name` when compiling to queries, now raise a `ValueError`.
 
 * **Breaking:** `vehicle_lang.validate` now returns whether every property in the verification cache has been verified, and raises a `ResourceIntegrityError` (a `MissingResourcesError` or an `AlteredResourcesError`) if the specification, networks or datasets have been moved or altered since, rather than returning the JSON output of `vehicle validate` as a string.
 

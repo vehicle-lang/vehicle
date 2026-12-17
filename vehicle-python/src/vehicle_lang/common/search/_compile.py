@@ -20,8 +20,9 @@ from ...compiler._haskell.program import (
     SearchMain,
     SearchRatTensor,
 )
+from ...compiler._utils import merge_parameters
 from ..error import VehicleUserError
-from ..translation import PythonTranslation, _merge_parameters, load_ast
+from ..translation import PythonTranslation, load_ast, py_identifier
 from ..translation._samplers import ABCSampler
 from ..typing import DeclarationName, DifferentiableLogic, LossMode, TranslationFactory
 from ._tree import (
@@ -91,8 +92,8 @@ def load_search_loss(
 ) -> SearchData:
     """Load a specification for search."""
 
-    if declaration_context is None:
-        declaration_context = {}
+    # Copied, as compiling the program adds its declarations to the context.
+    declaration_context = dict(declaration_context or {})
     if networks is None:
         networks = {}
     if datasets is None:
@@ -103,7 +104,7 @@ def load_search_loss(
     # The values of the parameters of the logic are inlined, whereas the values
     # of the other parameters are added to the declaration context, so that
     # their values do not need to be numbers. They must not contradict each other.
-    _merge_parameters(logic, parameters)
+    merge_parameters(logic, parameters)
     search_program = load_ast(
         path,
         mode=LossMode.Search,
@@ -190,26 +191,29 @@ def restructure_search_loss(
     Restructures loss ASTs for search to allow them to be evaluated at inputs.
     Adds implementations of networks, datasets and parameters to the declaration context.
     """
+    # The values of each sort of resource, and how to provide a missing one.
+    resources = {
+        "Network": (networks, "provide it via `networks`"),
+        "Dataset": (datasets, "provide it via `datasets`"),
+        "Parameter": (
+            parameters,
+            "provide it via `parameters`, or when creating the logic if it is one of the logic's parameters",
+        ),
+    }
     quantifiers_dict = {}
     new_decls = []
 
     for decl in program.declarations:
         if isinstance(decl, DefAbstract):
-            name = decl.name
-            sort = decl.sort
-
-            if sort == "Network":
-                declaration_context[name] = networks[name]
-            if sort == "Dataset":
-                declaration_context[name] = datasets[name]
-            if sort == "Parameter":
-                if name not in parameters:
+            if decl.sort in resources:
+                values, fix = resources[decl.sort]
+                if decl.name not in values:
                     raise VehicleUserError(
                         provenance=None,
-                        problem=f"No value was provided for the parameter '{name}', which is required when searching",
-                        fix="provide it via `parameters`, or when creating the logic if it is one of the logic's parameters",
+                        problem=f"No value was provided for the {decl.sort.lower()} '{decl.name}', which is required when searching",
+                        fix=fix,
                     )
-                declaration_context[name] = parameters[name]
+                declaration_context[py_identifier(decl.name)] = values[decl.name]
 
         elif isinstance(decl, DefFunction):
             quantifiers, binders, body = separate_quantifiers_binders(decl)
