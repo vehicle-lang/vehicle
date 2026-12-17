@@ -4,6 +4,7 @@ module Vehicle.Compile.ExpandResources.Parameter
   )
 where
 
+import Control.Monad (when)
 import Control.Monad.Except
 import Data.Text (pack)
 import Data.Text qualified as Text
