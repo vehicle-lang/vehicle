@@ -465,5 +465,5 @@ instance Pretty RestrictedDecl where
   pretty = \case
     RestrictedParameter s -> pretty (ParameterDef s)
     RestrictedProperty {} -> "@property"
-    RestrictedNetwork {} -> pretty NetworkDef
+    RestrictedNetwork {} -> pretty (NetworkDef Nothing)
     RestrictedDataset {} -> pretty DatasetDef

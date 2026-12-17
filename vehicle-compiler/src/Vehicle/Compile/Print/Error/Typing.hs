@@ -1,6 +1,7 @@
 module Vehicle.Compile.Print.Error.Typing
   ( typingErrorDetails,
     prettyIdentName,
+    annotationTypeDescription,
     unsupportedAnnotationTypeDescription,
     githubIssues,
     implementationLimitation,
@@ -871,13 +872,24 @@ abstractUserDefinitions = fmap $ \case
   decl -> decl
 
 unsupportedAnnotationTypeDescription ::
+  (Eq builtin, PrintableBuiltin builtin, Pretty meta) =>
+  Doc a ->
+  Identifier ->
+  Forced.GenericGluedExpr meta builtin ->
+  Doc a
+unsupportedAnnotationTypeDescription annotation ident resourceType =
+  annotationTypeDescription annotation ident resourceType <> "is not supported"
+
+-- | Displays the type of the declaration, ending at the start of a new line so
+-- that it can be followed by a description of the problem with it.
+annotationTypeDescription ::
   forall meta builtin a.
   (Eq builtin, PrintableBuiltin builtin, Pretty meta) =>
   Doc a ->
   Identifier ->
   Forced.GenericGluedExpr meta builtin ->
   Doc a
-unsupportedAnnotationTypeDescription annotation ident resourceType = do
+annotationTypeDescription annotation ident resourceType = do
   let unreducedResourceType = Forced.unnormalised resourceType
   let reducedResourceType = (unnormalise 0 (Forced.normalised resourceType) :: Forced.UnevaluatedExpr meta builtin)
   let reducedResourceTypeDoc = prettyFriendlyEmptyCtx reducedResourceType
@@ -898,7 +910,6 @@ unsupportedAnnotationTypeDescription annotation ident resourceType = do
                <> indent 2 reducedResourceTypeDoc
                <> line
        )
-    <> "is not supported"
 
 prettyIdentName :: Identifier -> Doc a
 prettyIdentName ident = quotePretty (nameOf ident :: Name)

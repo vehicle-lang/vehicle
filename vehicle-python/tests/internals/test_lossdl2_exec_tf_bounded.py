@@ -18,7 +18,7 @@ if False:
             )
 
             def f(input: Any) -> Any:
-                return model(tf.expand_dims(input, axis=0), training=True)[0]
+                return model(input, training=True)
 
             # Load and compile Vehicle specification
             specification_filename = "test_bounded.vcl"

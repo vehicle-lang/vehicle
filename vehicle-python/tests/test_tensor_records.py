@@ -2,7 +2,8 @@
 
 `@tensor` records are compiled away into the tensors that underlie them, so the
 networks, datasets and quantified variables of type `Pair` are all tensors of
-shape [2], and those of type `Image` are tensors of shape [2, 2].
+shape [2], and those of type `Image` are tensors of shape [2, 2]. The networks
+are also given a batch dimension, as they are declared to have one.
 """
 
 from pathlib import Path
@@ -76,15 +77,15 @@ def test_tensor_records_training_pytorch(property_name: str) -> None:
 
     torch.manual_seed(0)
     pair_model = torch.nn.Linear(2, 2)
-    image_model = torch.nn.Linear(4, 2)
+    image_model = torch.nn.Sequential(torch.nn.Flatten(), torch.nn.Linear(4, 2))
 
     def pair_network(x: Any) -> Any:
-        assert tuple(x.shape) == (2,), f"`f` was given a tensor of shape {x.shape}"
+        assert tuple(x.shape) == (1, 2), f"`f` was given a tensor of shape {x.shape}"
         return pair_model(x)
 
     def image_network(x: Any) -> Any:
-        assert tuple(x.shape) == (2, 2), f"`g` was given a tensor of shape {x.shape}"
-        return image_model(torch.reshape(x, (4,)))
+        assert tuple(x.shape) == (1, 2, 2), f"`g` was given a tensor of shape {x.shape}"
+        return image_model(x)
 
     points = tuple(torch.tensor(point) for point in POINTS)
     model = image_model if property_name in USES_IMAGE_NETWORK else pair_model
@@ -111,16 +112,20 @@ def test_tensor_records_training_tensorflow(property_name: str) -> None:
         [tf.keras.layers.Input(shape=(2,)), tf.keras.layers.Dense(2)]
     )
     image_model = tf.keras.Sequential(
-        [tf.keras.layers.Input(shape=(4,)), tf.keras.layers.Dense(2)]
+        [
+            tf.keras.layers.Input(shape=(2, 2)),
+            tf.keras.layers.Flatten(),
+            tf.keras.layers.Dense(2),
+        ]
     )
 
     def pair_network(x: Any) -> Any:
-        assert tuple(x.shape) == (2,), f"`f` was given a tensor of shape {x.shape}"
-        return pair_model(tf.reshape(x, (1, 2)))[0]
+        assert tuple(x.shape) == (1, 2), f"`f` was given a tensor of shape {x.shape}"
+        return pair_model(x)
 
     def image_network(x: Any) -> Any:
-        assert tuple(x.shape) == (2, 2), f"`g` was given a tensor of shape {x.shape}"
-        return image_model(tf.reshape(x, (1, 4)))[0]
+        assert tuple(x.shape) == (1, 2, 2), f"`g` was given a tensor of shape {x.shape}"
+        return image_model(x)
 
     points = tuple(tf.constant(point) for point in POINTS)
     model = image_model if property_name in USES_IMAGE_NETWORK else pair_model
@@ -148,14 +153,14 @@ def test_tensor_records_dataset_value_pytorch() -> None:
     # `dataset` states `(f p).a >= p.b` for every point `p`, which holds for the
     # network that swaps its inputs...
     def swap(x: Any) -> Any:
-        return torch.stack([x[1], x[0]])
+        return torch.flip(x, dims=[1])
 
     points = tuple(torch.tensor(point) for point in POINTS)
     assert declarations["dataset"](n=len(points), f=swap, points=points) == 0
 
     # ... but not for the network that returns zero.
     def zero(x: Any) -> Any:
-        return torch.zeros(2)
+        return torch.zeros(1, 2)
 
     assert declarations["dataset"](n=len(points), f=zero, points=points) > 0
 
@@ -169,7 +174,7 @@ def test_tensor_records_search_pytorch() -> None:
         model.weight.copy_(torch.tensor([[0.0, 1.0], [1.0, 0.0]]))
 
     def image_network(x: Any) -> Any:
-        return torch.sum(x, dim=0)
+        return torch.sum(x, dim=1)
 
     search_results = loss_pt.search(
         SPEC_PATH,

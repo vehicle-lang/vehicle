@@ -64,7 +64,7 @@ instance Delaborate (V.Decl V.Builtin) [B.Decl] where
 
       defAnn <- case a of
         V.BuiltinDef -> return $ delabAnn builtinAnn []
-        V.NetworkDef -> return $ delabAnn networkAnn []
+        V.NetworkDef batchDims -> return $ delabAnn networkAnn (mkBatchDimsAnnOption <$> maybeToList batchDims)
         V.DatasetDef -> return $ delabAnn datasetAnn []
         V.ParameterDef sort -> return $ case sort of
           V.NonInferable -> delabAnn parameterAnn []
@@ -586,3 +586,7 @@ mkBoolAnnOption name value =
 mkMaybeIntAnnOption :: Text -> Int -> B.DeclAnnOption
 mkMaybeIntAnnOption name value =
   B.DefaultAnnOption (mkToken B.TokAnnDefaultOpt name) (delabNatLit value)
+
+mkBatchDimsAnnOption :: Int -> B.DeclAnnOption
+mkBatchDimsAnnOption value =
+  B.BatchDimsAnnOption (mkToken B.TokAnnBatchDimsOpt BatchDimsOption) (delabNatLit value)

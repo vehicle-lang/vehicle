@@ -269,7 +269,7 @@ restrictAbstractDefType resource decl@(ident, _) defType = do
     case resource of
       ParameterDef sort -> restrictDeclType (RestrictedParameter sort) decl defType
       DatasetDef -> restrictDeclType RestrictedDataset decl defType
-      NetworkDef -> restrictDeclType RestrictedNetwork decl defType
+      NetworkDef {} -> restrictDeclType RestrictedNetwork decl defType
       BuiltinDef {} -> return defType
 
 -- | Runs the type-checking of a single declaration, collecting any typing

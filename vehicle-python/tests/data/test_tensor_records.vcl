@@ -22,10 +22,10 @@ record Weighted where
   , weight : Real
   }
 
-@network
+@network(batchDims=1)
 f : Pair -> Pair
 
-@network
+@network(batchDims=1)
 g : Image -> Point
 
 @parameter(infer=True)

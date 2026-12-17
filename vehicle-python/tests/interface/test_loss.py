@@ -40,7 +40,7 @@ def validate_loss_function_output(
     for point in test_points:
 
         def test_network(x: Any) -> Any:
-            return tf.constant([point])
+            return tf.constant([[point]])
 
         loss_value = func(test_network)
         assert isinstance(loss_value, tf.Tensor)
