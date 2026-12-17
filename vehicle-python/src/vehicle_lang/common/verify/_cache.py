@@ -79,11 +79,6 @@ def query_path(cache: Path, address: QueryAddress) -> Path:
     return cache / f"{prefix}-query{address.queryID}.txt"
 
 
-def witness_folder_path(cache: Path, address: PropertyAddress) -> Path:
-    """The location of the folder containing the witness for a property."""
-    return cache / f"{address}-assignments"
-
-
 ################################################################################
 # Reading files
 

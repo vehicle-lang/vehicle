@@ -165,10 +165,6 @@ class PyTorchBuiltins(
         return tree_map(select, x, y)
 
     @override
-    def Index(self, value: int) -> int:
-        return value
-
-    @override
     def RatTensor(self, x: program.Tensor[program.ExtendedFraction]) -> torch.Tensor:
         match x:
             case program.DenseTensor():

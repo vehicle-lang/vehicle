@@ -14,11 +14,6 @@ from typing_extensions import TypeVar
 #
 ################################################################################
 
-# Translation target types (what Translation classes produce)
-Program = TypeVar("Program")  # e.g., py.Module
-Declaration = TypeVar("Declaration")  # e.g., py.stmt
-Expression = TypeVar("Expression")  # e.g., py.expr
-
 # Runtime types (matching Vehicle's type system exactly)
 
 # Scalar types (Vehicle's base types)
@@ -28,8 +23,3 @@ Vector = TypeVar("Vector")  # Vehicle Vector a → backend vector
 
 # Generic tensor type (Vehicle's Tensor a - polymorphic over element type)
 Tensor = TypeVar("Tensor")  # Vehicle Tensor a → backend tensor
-
-# Utility type variables
-Dimension = TypeVar("Dimension")  # Individual dimension value
-Dimensions = TypeVar("Dimensions")  # Collection of dimensions
-DimensionIndex = TypeVar("DimensionIndex")  # Index into dimensions

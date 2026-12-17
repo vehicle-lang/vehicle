@@ -19,7 +19,6 @@ from vehicle_lang.common.verify._cache import (
     read_cache_index,
     read_property_plan,
     read_property_plan_file,
-    witness_folder_path,
 )
 from vehicle_lang.common.verify._integrity import (
     AlteredResourcesError,
@@ -260,7 +259,6 @@ def test_file_names() -> None:
     assert property_plan_path(cache, address) == cache / "p-0-1.vcl-plan"
     assert property_result_path(cache, address) == cache / "p-0-1.vcl-result"
     assert query_path(cache, QueryAddress(3, address)) == cache / "p-0-1-query3.txt"
-    assert witness_folder_path(cache, address) == cache / "p!0!1-assignments"
 
 
 def test_read_compiled_cache(tmp_path: Path) -> None:

@@ -4,20 +4,18 @@ Haskell module `Vehicle.Backend.Loss.JSON`.
 """
 
 import json
-from abc import ABCMeta, abstractmethod
+from abc import ABCMeta
 from dataclasses import dataclass, field
 from fractions import Fraction
-from pathlib import Path
 from typing import Generic, Literal, Sequence
 
-from typing_extensions import Self, TypeAlias, override
+from typing_extensions import Self, TypeAlias
 from typing_extensions import TypeVar as TypingTypeVar
 
 from .decode import JsonValue, decode, haskell
 from .provenance import Provenance
 
 Name: TypeAlias = str
-UniverseLevel: TypeAlias = int
 ComparisonOp: TypeAlias = Literal["Eq", "Ne", "Le", "Lt", "Ge", "Gt"]
 
 
@@ -33,11 +31,6 @@ class AST(metaclass=ABCMeta):
     @classmethod
     def from_json(cls, value: str) -> Self:
         return cls.from_dict(json.loads(value))
-
-    @classmethod
-    def from_file(cls, path: str | Path) -> Self:
-        with open(path, "r", encoding="utf-8") as file:
-            return cls.from_json(file.read())
 
 
 ################################################################################
@@ -533,9 +526,6 @@ class Declaration(AST, metaclass=ABCMeta):
     def __init__(self) -> None:
         raise TypeError("Cannot instantiate abstract class Declaration")
 
-    @abstractmethod
-    def get_name(self) -> Name: ...
-
 
 @haskell
 @dataclass(frozen=True)
@@ -546,10 +536,6 @@ class DefFunction(Declaration):
     type: BuiltinType
     body: Expression
 
-    @override
-    def get_name(self) -> Name:
-        return self.name
-
 
 @haskell
 @dataclass(frozen=True)
@@ -557,10 +543,6 @@ class DefAbstract(Declaration):
     name: Name
     sort: str
     type: BuiltinType
-
-    @override
-    def get_name(self) -> Name:
-        return self.name
 
 
 ################################################################################
@@ -618,11 +600,6 @@ class BooleanTree(AST):
 class Program(AST):
     def __init__(self) -> None:
         raise TypeError("Cannot instantiate abstract class Program")
-
-    @override
-    @classmethod
-    def from_dict(cls, value: JsonValue) -> Self:
-        return decode(cls, value)
 
 
 @haskell
