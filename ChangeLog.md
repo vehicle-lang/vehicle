@@ -131,6 +131,15 @@ f : Input -> Tensor Real [10]
 ```
 The fields are matched with the inputs (or outputs) of the network in the order in which they are declared. Marabou queries do not support such networks, and an error is now reported if one is used.
 
+* The values of inferable parameters can now be inferred from the sizes of the inputs and outputs of a network, which are read from its ONNX file, e.g.
+```
+@parameter(infer=True)
+n : Nat
+
+@network
+f : Tensor Real [n] -> Tensor Real [1]
+```
+
 * The VNNLIB queries produced now use the standard-compliant `real` type instead of `Real`.
 
 * The error message for a `@dataset` whose dimensions are not constant now correctly refers to it as a `@dataset` rather than a `@parameter`.

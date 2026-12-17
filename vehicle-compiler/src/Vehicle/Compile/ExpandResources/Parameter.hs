@@ -1,12 +1,11 @@
 module Vehicle.Compile.ExpandResources.Parameter
-  ( ParsedParameterValue (..),
+  ( isIndexParameter,
     parseParameterValue,
-    parseDeferredIndexValue,
   )
 where
 
-import Control.Monad.Except
-import Data.Map qualified as Map
+import Control.Monad (when)
+import Control.Monad.Except (MonadError (..))
 import Data.Text (pack)
 import Data.Text qualified as Text
 import Data.Text.Read (decimal, rational, signed)
@@ -26,58 +25,39 @@ import Vehicle.Data.Variable.Bound.Context.Name (runFreshNameBoundContextT)
 --------------------------------------------------------------------------------
 -- Parameter parsing
 
--- | The result of parsing the value provided for a parameter.
-data ParsedParameterValue
-  = -- | The value was successfully parsed.
-    ParsedValue (Thunk Builtin)
-  | -- | The parameter is an index whose size is the given inferable parameter,
-    -- whose value is not yet known. Checking the value is therefore deferred
-    -- until all the resources have been read (see `parseDeferredIndexValue`).
-    DeferredIndexValue Identifier
+-- | Whether the parameter is an index, and so its type depends on its size.
+isIndexParameter :: (MonadExpandResources m) => Type Builtin -> m Bool
+isIndexParameter parameterType = do
+  parameterSort <- getParameterType $ Unforced emptyBoundEnv parameterType
+  return $ case parameterSort of
+    ParameterIndexType {} -> True
+    ParameterBoolType -> False
+    ParameterRealType -> False
+    ParameterNatType -> False
 
 parseParameterValue ::
   (MonadExpandResources m) =>
   DeclProvenance ->
   Type Builtin ->
   String ->
-  m ParsedParameterValue
+  m (Thunk Builtin)
 parseParameterValue decl parameterType providedValue = do
-  implicitParams <- getInferableParameterContext
   parameterSort <- getParameterType $ Unforced emptyBoundEnv parameterType
 
   case parameterSort of
-    ParameterBoolType -> ParsedValue <$> parseBool decl providedValue
-    ParameterRealType -> ParsedValue <$> parseRat decl providedValue
-    ParameterNatType -> ParsedValue <$> parseNat decl providedValue
+    ParameterBoolType -> parseBool decl providedValue
+    ParameterRealType -> parseRat decl providedValue
+    ParameterNatType -> parseNat decl providedValue
     ParameterIndexType size -> do
       forcedSize <- runFreshNameBoundContextT $ forceThunk size
       case toNatValue forcedSize of
-        VNatLiteral n ->
-          ParsedValue <$> parseIndex n decl providedValue
-        VNatParameter varIdent
-          | Map.member varIdent implicitParams ->
-              return $ DeferredIndexValue varIdent
+        VNatLiteral n -> parseIndex n decl providedValue
         _ -> do
+          -- The format of the value can be checked even if the size is unknown.
+          when (maybe True (< 0) (parseInteger providedValue)) $
+            throwError [ParameterValueUnparsable decl providedValue IndexType]
           let gluedType = Glued parameterType (fromParameterType parameterSort)
           throwError [ParameterTypeVariableSizeIndex decl gluedType forcedSize]
-
--- | Parses the value of an index parameter whose size is the given inferable
--- parameter, once all the resources have been read. If the value of the size
--- has been inferred then the value is checked against it. Otherwise only the
--- format of the value can be checked, and `Nothing` is returned.
-parseDeferredIndexValue ::
-  (MonadExpandResources m) =>
-  DeclProvenance ->
-  Identifier ->
-  String ->
-  m (Maybe (Thunk Builtin))
-parseDeferredIndexValue decl sizeIdent value = do
-  implicitParams <- getInferableParameterContext
-  case Map.lookup sizeIdent implicitParams of
-    Just (_, _, Just (_, _, n)) -> Just <$> parseIndex n decl value
-    _ -> case parseInteger value of
-      Just v | v >= 0 -> return Nothing
-      _ -> throwError [ParameterValueUnparsable decl value IndexType]
 
 parseBool :: (MonadResource m) => DeclProvenance -> String -> m (Thunk Builtin)
 parseBool decl value = case Text.toLower (Text.strip (pack value)) of

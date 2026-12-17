@@ -30,6 +30,7 @@ extra-source-files:
   tests/golden/**/*.json
   tests/golden/**/*.onnx
   tests/golden/**/*.vcl
+  tests/networks/*.onnx
 
 source-repository head
   type:     git
@@ -132,6 +133,7 @@ library
     Vehicle.Compile.ExpandResources.Core
     Vehicle.Compile.ExpandResources.Dataset
     Vehicle.Compile.ExpandResources.Network
+    Vehicle.Compile.ExpandResources.Network.ONNX
     Vehicle.Compile.ExpandResources.Parameter
     Vehicle.Compile.Monomorphisation
     Vehicle.Compile.Normalise.Quote
@@ -431,9 +433,11 @@ library unit-tests-common
   exposed-modules:
     Vehicle.Test.Unit.Common
     Vehicle.Test.Unit.Compile.CommandLine
+    Vehicle.Test.Unit.Compile.ONNX
 
   build-depends:
     , base
+    , bytestring
     , containers
     , hashable
     , mtl

@@ -1,0 +1,10 @@
+{
+  "name": "Marabou",
+  "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -n f:network.onnx -n g:record.onnx -d d:dataset-nat-4.idx",
+  "needs": [
+    "spec.vcl",
+    "network.onnx",
+    "record.onnx",
+    "dataset-nat-4.idx"
+  ]
+}
