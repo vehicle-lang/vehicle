@@ -1,0 +1,189 @@
+{
+  "unknownResources": [],
+  "types": [],
+  "tag": "SpecificationSummary",
+  "properties": [],
+  "parameters": [
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "Inferred"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          4,
+          1,
+          4,
+          2
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "n",
+      "inferable": true
+    },
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          7,
+          1,
+          7,
+          2
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "m",
+      "inferable": true
+    }
+  ],
+  "networks": [
+    {
+      "typeText": "Tensor Real [3] -> Tensor Real [m]",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          13,
+          1,
+          13,
+          2
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "OpaqueSize",
+                    "contents": [
+                      "m",
+                      [
+                        "m"
+                      ]
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 3
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "name": "f"
+    }
+  ],
+  "logics": [
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "VehicleLoss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "DL2Loss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [
+        {
+          "typeText": "Real",
+          "tag": "LogicParameterSummary",
+          "parameterType": {
+            "tag": "ParameterRealType"
+          },
+          "name": "qllTemperature",
+          "builtin": true
+        }
+      ],
+      "name": "QLLAdditive",
+      "builtin": true
+    }
+  ],
+  "datasets": [
+    {
+      "typeText": "Vector (Index m) n",
+      "tag": "DatasetSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          10,
+          1,
+          10,
+          2
+        ]
+      },
+      "name": "d",
+      "datasetType": {
+        "tag": "DatasetVectorType",
+        "contents": [
+          {
+            "tag": "DatasetElementType",
+            "contents": {
+              "tag": "DatasetIndexType",
+              "contents": {
+                "tag": "OpaqueSize",
+                "contents": [
+                  "m",
+                  [
+                    "m"
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "tag": "KnownSize",
+            "contents": 4
+          }
+        ]
+      }
+    }
+  ]
+}

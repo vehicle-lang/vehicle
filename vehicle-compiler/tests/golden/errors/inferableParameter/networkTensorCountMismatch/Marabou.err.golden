@@ -1,0 +1,4 @@
+Error in file 'networkTensorCountMismatch.vcl' at Line 6, Columns 1-2: The type of @network 'f':
+  Tensor Real [n] -> Tensor Real [1]
+is not supported as the size of the input tensor depends on the inferable parameter 'n' whose value could not be inferred from the network, as the specification has 1 input tensor(s) but the file has 2.
+Fix: either provide a network or dataset whose dimensions determine the value of 'n', or make 'n' an explicit parameter.

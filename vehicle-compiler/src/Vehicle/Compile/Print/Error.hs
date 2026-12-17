@@ -21,7 +21,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.These (These (..))
-import Prettyprinter (fill, surround)
+import Prettyprinter (brackets, fill, punctuate, surround)
 import System.FilePath
 import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Evaluate (getDimsExprs)
@@ -172,7 +172,7 @@ resourceErrorDetails = \case
               <+> pretty io
               <+> "tensor is constant."
       }
-  NetworkTypeHasImplicitSizeTensor (ident, p) networkType implIdent io ->
+  NetworkTypeHasImplicitSizeTensor (ident, p) networkType implIdent io failure ->
     VehicleUserError
       { provenance = Just p,
         problem =
@@ -181,17 +181,44 @@ resourceErrorDetails = \case
             <+> pretty io
             <+> "tensor depends on the inferable parameter"
             <+> prettyIdentName implIdent
-            <+> "whose value has not been inferred.",
+            <+> "whose value could not be inferred from the network, as"
+            <+> inferenceFailure
+            <> ".",
         fix =
           Just $
-            "either provide a dataset whose dimensions determine the value of"
+            "either provide a network or dataset whose dimensions determine the value of"
               <+> prettyIdentName implIdent
-              <+> "and that is declared before"
-              <+> prettyIdentName ident
               <> ", or make"
                 <+> prettyIdentName implIdent
                 <+> "an explicit parameter."
       }
+    where
+      inferenceFailure = case failure of
+        NetworkShapeNotFound ->
+          "its file does not contain the shape of the tensor"
+        NetworkTensorCountMismatch tensorIO expected actual ->
+          "the specification has"
+            <+> pretty expected
+            <+> pretty tensorIO
+            <+> "tensor(s) but the file has"
+            <+> pretty actual
+        NetworkShapeMismatch tensorIO shape ->
+          "its type is not compatible with the shape"
+            <+> prettyShape shape
+            <+> "of the"
+            <+> pretty tensorIO
+            <+> "tensor in the file"
+        NetworkDimensionNotFixed tensorIO shape ->
+          "the shape"
+            <+> prettyShape shape
+            <+> "of the"
+            <+> pretty tensorIO
+            <+> "tensor in the file does not fix the size of that dimension"
+        NetworkSizeNotADimension ->
+          "the parameter is not itself the size of one of the network's dimensions"
+
+      -- Unlike the instance for lists, never splits the shape over several lines.
+      prettyShape shape = brackets $ hcat $ punctuate ", " $ fmap pretty shape
   -- Dataset errors
   DatasetVariableSizeTensor (ident, p) datasetType variableDim ->
     VehicleUserError
@@ -458,8 +485,8 @@ resourceErrorDetails = \case
         fix =
           Just $
             "For a parameter's value to be inferable, it must"
-              <+> "be used as the dimension of a dataset"
-              <+> "(networks will be supported later)."
+              <+> "be used as the dimension of a dataset or"
+              <+> "of an input or output of a network."
       }
 
 backendErrorDetails :: BackendError -> VehicleError

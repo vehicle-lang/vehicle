@@ -1,0 +1,9 @@
+{
+  "name": "Marabou",
+  "run": "vehicle compile queries -s contradictoryNetwork.vcl -f MarabouQueries -d d:dataset-nat-4.idx -n f:network.onnx",
+  "needs": [
+    "contradictoryNetwork.vcl",
+    "dataset-nat-4.idx",
+    "network.onnx"
+  ]
+}

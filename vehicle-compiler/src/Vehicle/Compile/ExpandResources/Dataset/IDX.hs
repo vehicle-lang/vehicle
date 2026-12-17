@@ -1,11 +1,13 @@
 module Vehicle.Compile.ExpandResources.Dataset.IDX
-  ( readIDX,
+  ( decodeIDXFile,
+    idxShape,
+    readIDX,
   )
 where
 
-import Control.Monad (zipWithM)
+import Control.Monad (unless, zipWithM)
 import Control.Monad.Except (MonadError (throwError))
-import Control.Monad.IO.Class (MonadIO (..))
+import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as LazyByteString
 import Data.IDX
   ( IDXData,
@@ -16,7 +18,6 @@ import Data.IDX
     isIDXIntegral,
   )
 import Data.List.NonEmpty (NonEmpty)
-import Data.Map qualified as Map
 import Data.Map.Ordered qualified as OMap
 import Data.Vector.Generic qualified as V
 import Data.Vector.Unboxed (Vector)
@@ -45,42 +46,45 @@ data ParseContext m a = ParseContext
     elemParser :: ElemParser m a
   }
 
--- | Reads the IDX dataset from the provided file, checking that the user type
--- matches the type of the stored data.
-readIDX ::
-  (MonadExpandResources m, MonadIO m) =>
+-- | Decodes the contents of an IDX file.
+decodeIDXFile ::
+  (MonadExpandResources m) =>
+  DeclProvenance ->
   FilePath ->
+  ByteString ->
+  m IDXData
+decodeIDXFile decl file contents =
+  case decodeIDX (LazyByteString.fromStrict contents) of
+    Nothing -> throwError [UnableToParseResource decl Dataset file]
+    Just idxData -> return idxData
+
+idxShape :: IDXData -> TensorShape
+idxShape = Vector.toList . idxDimensions
+
+-- | Reads the data from an IDX file, checking that the user type matches the
+-- type of the stored data.
+readIDX ::
+  (MonadExpandResources m) =>
+  FilePath ->
+  IDXData ->
   DeclProvenance ->
   Type Builtin ->
   DatasetType (Thunk Builtin) (Thunk Builtin) ->
   m (Thunk Builtin)
-readIDX file decl rawDatasetType expectedType = do
-  contents <- readIDXFile decl file
-  case contents of
-    Nothing -> throwError [UnableToParseResource decl Dataset file]
-    Just idxData -> do
-      let actualDimensions = Vector.toList $ idxDimensions idxData
-      let gluedType = Glued rawDatasetType (fromDatasetType expectedType)
-      let mkCtx :: ElemParser m a -> ParseContext m a
-          mkCtx = ParseContext decl file gluedType actualDimensions
-      if isIDXIntegral idxData
-        then do
-          let elems = idxIntContent idxData
-          let parser = intElemParser decl gluedType file
-          parseIDX (mkCtx parser) expectedType elems
-        else do
-          let elems = idxDoubleContent idxData
-          let parser = doubleElemParser decl gluedType file
-          parseIDX (mkCtx parser) expectedType elems
-
-readIDXFile ::
-  (MonadExpandResources m, MonadIO m) =>
-  DeclProvenance ->
-  FilePath ->
-  m (Maybe IDXData)
-readIDXFile decl file = do
-  contents <- readResourceFile decl Dataset file
-  return $ decodeIDX $ LazyByteString.fromStrict contents
+readIDX file idxData decl rawDatasetType expectedType = do
+  let actualDimensions = idxShape idxData
+  let gluedType = Glued rawDatasetType (fromDatasetType expectedType)
+  let mkCtx :: ElemParser m a -> ParseContext m a
+      mkCtx = ParseContext decl file gluedType actualDimensions
+  if isIDXIntegral idxData
+    then do
+      let elems = idxIntContent idxData
+      let parser = intElemParser decl gluedType file
+      parseIDX (mkCtx parser) expectedType elems
+    else do
+      let elems = idxDoubleContent idxData
+      let parser = doubleElemParser decl gluedType file
+      parseIDX (mkCtx parser) expectedType elems
 
 parseIDX ::
   (MonadExpandResources m, Vector.Unbox a) =>
@@ -180,36 +184,16 @@ checkDimension ctx currentDim expectedDimValue actualDim = do
   case toNatValue forcedDim of
     VNatLiteral expectedDim
       | expectedDim == actualDim -> return ()
-      | otherwise -> do
-          -- If the dimension is an inferable parameter whose value was
-          -- inferred from an earlier resource, then report the contradiction.
-          implicitParams <- getInferableParameterContext
-          let newEntry = (declProv ctx, Dataset, actualDim)
-          case asFreeVar expectedDimValue of
-            Just dimIdent
-              | Just (_, _, Just existingEntry) <- Map.lookup dimIdent implicitParams ->
-                  throwError [InferableParameterContradictory dimIdent existingEntry newEntry]
-            _ ->
-              throwError [DatasetDimensionSizeMismatch (declProv ctx) (datasetFile ctx) expectedDim actualDim currentDim]
+      | otherwise ->
+          throwError [DatasetDimensionSizeMismatch (declProv ctx) (datasetFile ctx) expectedDim actualDim currentDim]
     VNatParameter dimIdent -> do
-      implicitParams <- getInferableParameterContext
-      let newEntry = (declProv ctx, Dataset, actualDim)
-      case Map.lookup dimIdent implicitParams of
-        Nothing -> variableSizeError ctx expectedDimValue
-        Just (p, declType, entry) -> case entry of
-          Nothing -> addPossibleInferableParameterSolution dimIdent p declType newEntry
-          Just existingEntry@(_, _, value)
-            | value == actualDim -> return ()
-            | otherwise -> throwError [InferableParameterContradictory dimIdent existingEntry newEntry]
+      -- If the value of an inferable parameter could not be inferred from this
+      -- dimension then the shape of the dataset is not compatible with its type
+      -- (see `inferDatasetSizes`). The error for the dimension that is the
+      -- actual cause will be more useful than one about the parameter.
+      inferable <- isInferableParameter dimIdent
+      unless inferable $ variableSizeError ctx expectedDimValue
     _ -> variableSizeError ctx expectedDimValue
-
--- | If the thunk is syntactically a reference to another declaration, then
--- returns the identifier of that declaration.
-asFreeVar :: Thunk Builtin -> Maybe Identifier
-asFreeVar = \case
-  Forced (VFreeVar ident []) -> Just ident
-  Unforced _ (FreeVar _ ident) -> Just ident
-  _ -> Nothing
 
 parseList ::
   (MonadExpandResources m, Vector.Unbox a) =>

@@ -1,0 +1,8 @@
+{
+  "name": "Marabou",
+  "run": "vehicle compile queries -s datasetShapeMismatch.vcl -f MarabouQueries -d d:dataset-nat-4.idx",
+  "needs": [
+    "datasetShapeMismatch.vcl",
+    "dataset-nat-4.idx"
+  ]
+}

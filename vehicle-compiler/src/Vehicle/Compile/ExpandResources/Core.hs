@@ -10,11 +10,14 @@ import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Error
+import Vehicle.Compile.Normalise.Force (forceThunk)
+import Vehicle.Compile.Normalise.TypedValue (DimensionsValue (..), NatValue (..), toDimensionsValue, toNatValue)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Resource (DatasetElementType (..), DatasetType (..), NetworkName, ParameterType (..))
 import Vehicle.Data.Builtin.Standard (Builtin)
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface.Patterns
+import Vehicle.Data.Variable.Bound.Context.Name (runFreshNameBoundContextT)
 import Vehicle.Data.Variable.Free.Context (FreeContextT, MonadFreeContext, runFreshFreeContextT)
 import Vehicle.Verify.Core
 
@@ -36,22 +39,19 @@ type InferableParameterEntry = (DeclProvenance, ExternalResource, Int)
 
 type InferableParameterContext = Map Identifier (Provenance, Type Builtin, Maybe InferableParameterEntry)
 
-type ExplicitParameterContext = Map Identifier (Thunk Builtin)
-
 --------------------------------------------------------------------------------
 -- The resource monad
 
 data ExpandResourcesState = ExpandResourcesState
   { networkCtx :: NetworkContext,
     inferableParamCtx :: InferableParameterContext,
-    nonInferableParamCtx :: ExplicitParameterContext,
     missingResources :: [MissingResource],
     -- | The resources that were provided but found to be invalid, along with
-    -- the reasons why, in reverse order of declaration.
+    -- the reasons why.
     invalidResources :: [InvalidResource],
-    -- | The parameters whose values cannot be checked until all the resources
-    -- have been read, in reverse order of declaration.
-    deferredParameters :: [DeferredParameter],
+    -- | The resources that were provided but could not be checked, as their types
+    -- depend on inferable parameters whose values could not be inferred.
+    uncheckedResources :: [InvalidResource],
     unusedResources :: Resources,
     -- | Integrity information for the network files read so far.
     networkIntegrityInfo :: Map Name ResourceIntegrityInfo,
@@ -64,10 +64,9 @@ initialExpandResourcesState resources =
   ExpandResourcesState
     { networkCtx = mempty,
       inferableParamCtx = mempty,
-      nonInferableParamCtx = mempty,
       missingResources = mempty,
       invalidResources = mempty,
-      deferredParameters = mempty,
+      uncheckedResources = mempty,
       unusedResources = resources,
       networkIntegrityInfo = mempty,
       datasetIntegrityInfo = mempty
@@ -94,11 +93,6 @@ runExpandResourcesT resources action =
   runFreshFreeContextT (Proxy @Builtin) $
     runStateT action (initialExpandResourcesState resources)
 
-getExplicitParameterContext ::
-  (MonadExpandResources m) =>
-  m ExplicitParameterContext
-getExplicitParameterContext = gets nonInferableParamCtx
-
 getInferableParameterContext ::
   (MonadExpandResources m) =>
   m InferableParameterContext
@@ -124,107 +118,19 @@ noteInferableParameter p ident paramType =
         ..
       }
 
-findNonInferableParameterValue ::
+-- | Finds the value provided for the resource, if any. This is the path of the
+-- file for networks and datasets.
+findResourceValue ::
   (MonadExpandResources m) =>
-  Provenance ->
-  Identifier ->
+  ExternalResource ->
+  DeclProvenance ->
   m (Maybe String)
-findNonInferableParameterValue p ident = do
-  ExpandResourcesState {unusedResources = Resources {..}, ..} <- get
-  let (maybeResult, unusedParameters) = deleteAndGet (nameOf ident) parameters
-  case maybeResult of
-    Nothing -> do
-      put $
-        ExpandResourcesState
-          { unusedResources = Resources {..},
-            missingResources = (Parameter, (ident, p)) : missingResources,
-            ..
-          }
-      return Nothing
-    Just result -> do
-      put $
-        ExpandResourcesState
-          { unusedResources = Resources {parameters = unusedParameters, ..},
-            ..
-          }
-      return $ Just result
-
-noteNonInferableParameter ::
-  (MonadExpandResources m) =>
-  Identifier ->
-  Thunk Builtin ->
-  m ()
-noteNonInferableParameter ident value =
-  modify $ \ExpandResourcesState {..} ->
-    ExpandResourcesState
-      { nonInferableParamCtx = Map.insert ident value nonInferableParamCtx,
-        ..
-      }
-
-findDatasetValue ::
-  (MonadExpandResources m) =>
-  Provenance ->
-  Identifier ->
-  m (Maybe FilePath)
-findDatasetValue p ident = do
-  ExpandResourcesState {unusedResources = Resources {..}, ..} <- get
-  let (maybeResult, unusedDatasets) = deleteAndGet (nameOf ident) datasets
-  case maybeResult of
-    Nothing -> do
-      put $
-        ExpandResourcesState
-          { unusedResources = Resources {..},
-            missingResources = (Dataset, (ident, p)) : missingResources,
-            ..
-          }
-      return Nothing
-    Just result -> do
-      put $
-        ExpandResourcesState
-          { unusedResources = Resources {datasets = unusedDatasets, ..},
-            ..
-          }
-      return $ Just result
-
-findNetworkValue ::
-  (MonadExpandResources m) =>
-  Provenance ->
-  Identifier ->
-  m (Maybe FilePath)
-findNetworkValue p ident = do
-  ExpandResourcesState {unusedResources = Resources {..}, ..} <- get
-  let (maybeResult, unusedNetworks) = deleteAndGet (nameOf ident) networks
-  case maybeResult of
-    Nothing -> do
-      put $
-        ExpandResourcesState
-          { unusedResources = Resources {..},
-            missingResources = (Network, (ident, p)) : missingResources,
-            ..
-          }
-      return Nothing
-    Just result -> do
-      put $
-        ExpandResourcesState
-          { unusedResources = Resources {networks = unusedNetworks, ..},
-            ..
-          }
-      return $ Just result
-
--- | An index parameter whose size is an inferable parameter that was not
--- known when the parameter was read, along with the value provided for it.
-type DeferredParameter = (DeclProvenance, Type Builtin, Identifier, String)
-
-noteDeferredParameter ::
-  (MonadExpandResources m) =>
-  DeferredParameter ->
-  m ()
-noteDeferredParameter param =
-  modify $ \ExpandResourcesState {..} ->
-    ExpandResourcesState
-      { deferredParameters = param : deferredParameters,
-        ..
-      }
+findResourceValue resourceType decl@(ident, _) = do
+  maybeValue <- gets (lookupResource resourceType (nameOf ident) . unusedResources)
+  modify $ \ExpandResourcesState {..} -> case maybeValue of
+    Nothing -> ExpandResourcesState {missingResources = (resourceType, decl) : missingResources, ..}
+    Just _ -> ExpandResourcesState {unusedResources = deleteResource resourceType (nameOf ident) unusedResources, ..}
+  return maybeValue
 
 -- | Records that the value provided for the resource is invalid. Note that the
 -- value was provided, and so is not recorded as an unused resource.
@@ -242,19 +148,41 @@ noteInvalidResource resourceType decl@(ident, _) errs =
         ..
       }
 
-addPossibleInferableParameterSolution ::
+-- | Records that the value provided for the resource could not be checked.
+noteUncheckedResource ::
   (MonadExpandResources m) =>
-  Identifier ->
-  Provenance ->
-  Type Builtin ->
-  InferableParameterEntry ->
+  ExternalResource ->
+  DeclProvenance ->
+  NonEmpty ResourceError ->
   m ()
-addPossibleInferableParameterSolution ident p declType entry =
+noteUncheckedResource resourceType decl errs =
   modify $ \ExpandResourcesState {..} ->
     ExpandResourcesState
-      { inferableParamCtx = Map.insert ident (p, declType, Just entry) inferableParamCtx,
+      { uncheckedResources = (resourceType, decl, errs) : uncheckedResources,
         ..
       }
+
+-- | Records the value of an inferable parameter that was found when reading a
+-- resource, throwing an error if it contradicts the value that was inferred
+-- from an earlier one. Does nothing if it is not an inferable parameter.
+noteInferredValue ::
+  (MonadExpandResources m) =>
+  Identifier ->
+  InferableParameterEntry ->
+  m ()
+noteInferredValue ident newEntry@(_, _, newValue) = do
+  inferableParams <- getInferableParameterContext
+  case Map.lookup ident inferableParams of
+    Nothing -> return ()
+    Just (p, declType, Nothing) ->
+      modify $ \ExpandResourcesState {..} ->
+        ExpandResourcesState
+          { inferableParamCtx = Map.insert ident (p, declType, Just newEntry) inferableParamCtx,
+            ..
+          }
+    Just (_, _, Just existingEntry@(_, _, existingValue))
+      | existingValue == newValue -> return ()
+      | otherwise -> throwError [InferableParameterContradictory ident existingEntry newEntry]
 
 noteNetwork ::
   (MonadExpandResources m) =>
@@ -310,3 +238,37 @@ fromDatasetElementType typ = Forced $ case typ of
   DatasetRealType -> IRatType
   DatasetNatType -> INatType
   DatasetIndexType size -> IIndexType size
+
+--------------------------------------------------------------------------------
+-- Dimensions
+
+-- | The size of a dimension in the type of a network or dataset, before the
+-- values of the inferable parameters are known.
+data ResourceDim
+  = KnownDim Int
+  | InferableDim Identifier
+  | -- | Any other expression that cannot be reduced to a number.
+    OpaqueDim
+
+-- | The dimensions of a tensor, or `Nothing` if their number is not known.
+type ResourceDims = Maybe [ResourceDim]
+
+getResourceDim :: (MonadExpandResources m) => Thunk Builtin -> m ResourceDim
+getResourceDim dim = do
+  forcedDim <- runFreshNameBoundContextT $ forceThunk dim
+  case toNatValue forcedDim of
+    VNatLiteral n -> return $ KnownDim n
+    VNatParameter ident -> do
+      inferable <- isInferableParameter ident
+      return $ if inferable then InferableDim ident else OpaqueDim
+    _ -> return OpaqueDim
+
+getResourceDims :: (MonadExpandResources m) => UnforcedDims Builtin -> m ResourceDims
+getResourceDims dims = do
+  forcedDims <- runFreshNameBoundContextT $ forceThunk dims
+  case toDimensionsValue forcedDims of
+    VDimsNil -> return $ Just []
+    VDimsCons dim rest -> do
+      size <- getResourceDim dim
+      fmap (size :) <$> getResourceDims rest
+    _ -> return Nothing
