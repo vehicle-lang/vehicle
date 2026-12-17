@@ -5,7 +5,7 @@ module Vehicle.Compile.ExpandResources.Parameter
 where
 
 import Control.Monad (when)
-import Control.Monad.Except
+import Control.Monad.Except (MonadError (..))
 import Data.Text (pack)
 import Data.Text qualified as Text
 import Data.Text.Read (decimal, rational, signed)
