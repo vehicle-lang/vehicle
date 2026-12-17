@@ -7,18 +7,18 @@ Python implementation, and reports its progress as text.
 import argparse
 import shlex
 import sys
-import tempfile
 import warnings
 from dataclasses import dataclass
 from fractions import Fraction
+from functools import partial
 from pathlib import Path
-from typing import IO, Dict, List, NoReturn, Optional, Sequence, Tuple
+from typing import IO, Dict, List, Optional, Sequence, Tuple
 
 from ...compiler._haskell.data import DenseTensor
 from ...compiler._haskell.verification import PropertyAddress
 from ...compiler.bindings import session
+from .._cli import VehicleArgumentParser
 from ..error import VehicleError
-from ._cache import is_verification_cache
 from ._events import (
     MultiPropertyFinish,
     MultiPropertyStart,
@@ -30,10 +30,9 @@ from ._events import (
     VerificationStart,
 )
 from ._reconstruct import WitnessValue
-from ._solver import Solver, SolverTimedOut
+from ._solver import SolverTimedOut
 from ._verify import (
     SPECIFICATION_FILE_EXTENSION,
-    InvalidSpecificationError,
     Verification,
     compile_queries_command,
     keep_interrupt_handler,
@@ -42,13 +41,6 @@ from ._verify import (
 
 ################################################################################
 # Parsing the options
-
-
-class _ArgumentParser(argparse.ArgumentParser):
-    def error(self, message: str) -> NoReturn:
-        # Vehicle exits with code 1 when its arguments cannot be parsed.
-        self.print_usage(sys.stderr)
-        self.exit(1, f"{self.prog}: error: {message}\n")
 
 
 def _resource(argument: str) -> Tuple[str, str]:
@@ -76,7 +68,7 @@ _REPEATED = "Can be provided multiple times."
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = _ArgumentParser(
+    parser = VehicleArgumentParser(
         prog="vehicle verify",
         description=(
             f"Verify whether properties in a {SPECIFICATION_FILE_EXTENSION} "
@@ -247,61 +239,58 @@ def main(args: Sequence[str]) -> int:
         for warning in caught:
             _warn(str(warning.message))
 
-    specification = Path(options.specification)
-    temporary: Optional[tempfile.TemporaryDirectory[str]] = None
     try:
-        if is_verification_cache(specification):
-            folder = specification
-        elif specification.suffix == SPECIFICATION_FILE_EXTENSION:
-            if options.cache is None:
-                temporary = tempfile.TemporaryDirectory(
-                    prefix="vehicle-", ignore_cleanup_errors=True
-                )
-                folder = Path(temporary.name)
-            else:
-                folder = Path(options.cache)
-            compile_args = compile_queries_command(
-                specification,
-                folder,
-                solver.query_format,
-                options.property,
-                dict(options.network),
-                dict(options.dataset),
-                dict(options.parameter),
-            )
-            # Compiling prints its own warnings and errors.
-            with keep_interrupt_handler():
-                exit_code = session.check_call([*_global_args(options), *compile_args])
-            if exit_code != 0:
-                return exit_code
-        else:
-            return _fatal(str(InvalidSpecificationError(options.specification)))
-        return _verify(folder, solver, options.no_sat_print)
-    finally:
-        if temporary is not None:
-            temporary.cleanup()
-
-
-def _verify(folder: Path, solver: Solver, no_sat_print: bool) -> int:
-    try:
-        verification = Verification(folder, solver)
+        verification = Verification(
+            options.specification,
+            solver,
+            partial(_compile_queries, options),
+            options.cache,
+        )
+    except _CompilationFailed as e:
+        return e.exit_code
     except VehicleError as e:
         return _fatal(str(e))
-    reporter = TextReporter(solver.name, no_sat_print)
-    finished = False
+
+    reporter = TextReporter(solver.name, options.no_sat_print)
     try:
-        for event in verification.events:
-            reporter.report(event)
-        finished = True
+        with verification:
+            for event in verification.events:
+                reporter.report(event)
     except KeyboardInterrupt:
         # Interrupted by the user, e.g. by Ctrl+C.
         return 130
-    finally:
-        if finished:
-            verification.finish()
-        else:
-            verification.cancel()
     return 0
+
+
+@dataclass
+class _CompilationFailed(Exception):
+    """Vehicle could not compile the specification, and has printed why."""
+
+    exit_code: int
+
+
+def _compile_queries(
+    options: argparse.Namespace, specification: Path, output: Path, query_format: str
+) -> None:
+    """
+    Compiles the specification by running Vehicle, which prints its own
+    warnings and errors.
+
+    :raises _CompilationFailed: if the specification cannot be compiled.
+    """
+    args = compile_queries_command(
+        specification,
+        output,
+        query_format,
+        options.property,
+        dict(options.network),
+        dict(options.dataset),
+        dict(options.parameter),
+    )
+    with keep_interrupt_handler():
+        exit_code = session.check_call([*_global_args(options), *args])
+    if exit_code != 0:
+        raise _CompilationFailed(exit_code)
 
 
 def _fatal(message: str) -> int:

@@ -12,15 +12,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Type, TypeVar
 
-from ...compiler._haskell.decode import DecodeError, JsonValue, decode
-from ...compiler._haskell.verification import (
+from ..compiler._haskell.decode import DecodeError, JsonValue, decode
+from ..compiler._haskell.verification import (
     PropertyAddress,
     PropertyPlan,
     PropertyVerificationPlan,
     QueryAddress,
     SpecificationCacheIndex,
 )
-from ..error import VehicleError
+from .error import VehicleError
 
 _T = TypeVar("_T")
 

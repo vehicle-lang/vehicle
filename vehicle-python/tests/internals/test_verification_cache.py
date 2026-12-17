@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import List, Set, Tuple
 
 import pytest
-from vehicle_lang.common._verify._cache import (
+from vehicle_lang.common._cache import (
     VerificationCacheError,
     property_plan_path,
     property_result_path,
@@ -20,7 +20,7 @@ from vehicle_lang.common._verify._cache import (
     read_property_plan,
     read_property_plan_file,
 )
-from vehicle_lang.common._verify._integrity import (
+from vehicle_lang.common._integrity import (
     AlteredResourcesError,
     MissingResourcesError,
     check_resources_integrity,
@@ -303,7 +303,7 @@ def test_hashes_match_vehicle(tmp_path: Path) -> None:
     resources = read_cache_index(cache).resourcesIntegrityInfo
     assert resources.specificationSummary.fileHash == hash_file(spec)
     assert resources.networkSummaries[0].fileHash == hash_file(onnx)
-    assert check_resources_integrity(resources) is None
+    check_resources_integrity(resources)
 
 
 def test_altered_resource(tmp_path: Path) -> None:
@@ -314,10 +314,10 @@ def test_altered_resource(tmp_path: Path) -> None:
     )
     with open(onnx, "ab") as file:
         file.write(b"altered")
-    error = check_resources_integrity(read_cache_index(cache).resourcesIntegrityInfo)
-    assert isinstance(error, AlteredResourcesError)
-    assert [r.name for r in error.resources] == ["f"]
-    assert "have been altered" in str(error)
+    with pytest.raises(AlteredResourcesError) as info:
+        check_resources_integrity(read_cache_index(cache).resourcesIntegrityInfo)
+    assert [r.name for r in info.value.resources] == ["f"]
+    assert "have been altered" in str(info.value)
 
 
 def test_missing_resources_take_precedence(tmp_path: Path) -> None:
@@ -329,10 +329,10 @@ def test_missing_resources_take_precedence(tmp_path: Path) -> None:
     with open(spec, "a") as file:
         file.write("\n")
     os.remove(onnx)
-    error = check_resources_integrity(read_cache_index(cache).resourcesIntegrityInfo)
-    assert isinstance(error, MissingResourcesError)
-    assert [r.name for r in error.resources] == ["f"]
-    assert "cannot be found" in str(error)
+    with pytest.raises(MissingResourcesError) as info:
+        check_resources_integrity(read_cache_index(cache).resourcesIntegrityInfo)
+    assert [r.name for r in info.value.resources] == ["f"]
+    assert "cannot be found" in str(info.value)
 
 
 def test_missing_cache_index(tmp_path: Path) -> None:

@@ -1,21 +1,20 @@
 """
 Checks that the resources (the specification, networks and datasets) used to
-compile a verification cache have not been moved or altered since, mirroring
-`checkIntegrityOfResources` in `Vehicle.Resource` in the Haskell
-implementation. Resources are identified by the SHA-256 hash of their contents.
+compile a verification cache have not been moved or altered since.
+Resources are identified by the SHA-256 hash of their contents.
 """
 
 import hashlib
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import List, Tuple
 
-from ...compiler._haskell.verification import (
+from ..compiler._haskell.verification import (
     ResourceIntegrityInfo,
     ResourcesIntegrityInfo,
 )
-from ..error import VehicleError
+from .error import VehicleError
 
 _CHUNK_SIZE = 1 << 20
 
@@ -89,14 +88,13 @@ class AlteredResourcesError(ResourceIntegrityError):
         )
 
 
-def check_resources_integrity(
-    resources: ResourcesIntegrityInfo,
-) -> Optional[ResourceIntegrityError]:
+def check_resources_integrity(resources: ResourcesIntegrityInfo) -> None:
     """
-    Checks whether any of the resources used to compile a verification cache
+    Checks that none of the resources used to compile a verification cache
     have been moved or altered. If some are missing, only those are reported.
 
-    :returns: an error describing the problem, or `None` if there is none.
+    :raises MissingResourcesError: if any of the resources cannot be found.
+    :raises AlteredResourcesError: if any of the resources have been altered.
     """
     missing: List[ResourceIntegrityInfo] = []
     altered: List[ResourceIntegrityInfo] = []
@@ -111,7 +109,6 @@ def check_resources_integrity(
         elif status is ResourceStatus.ALTERED:
             altered.append(resource)
     if missing:
-        return MissingResourcesError(tuple(missing))
+        raise MissingResourcesError(tuple(missing))
     if altered:
-        return AlteredResourcesError(tuple(altered))
-    return None
+        raise AlteredResourcesError(tuple(altered))
