@@ -129,6 +129,8 @@ The fields are matched with the inputs (or outputs) of the network in the order 
 
 * Fixed a bug where a query was passed to the solver even though the bounds on some of its network input elements were inconsistent (e.g. `0 <= x ! 0 <= 1 and x ! 0 >= 31`). Such queries are now correctly detected as unsatisfiable without calling the solver. Previously, Marabou could incorrectly return a witness or counter-example for them.
 
+* Fixed an internal error when the elements of a tensor are combined with a value that does not depend on the quantified index, e.g. `exists i . x ! i - x ! 0 < 0`.
+
 
 ### All ITP backends
 

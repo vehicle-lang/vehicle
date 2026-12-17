@@ -2,7 +2,7 @@ module Vehicle.Compile.Normalise.Builtin where
 
 import Control.Applicative ((<|>))
 import Control.Monad (foldM, zipWithM)
-import Data.Maybe (isJust)
+import Data.Maybe (isJust, isNothing)
 import Data.Ratio
 import Data.Vector qualified as Vector
 import Vehicle.Compile.Normalise.Core
@@ -182,26 +182,27 @@ evalHeteroTensorOp2 accessOp2 inputLit outputLit op leftUnit rightUnit leftZero 
         (_, getExpr accessConstTensor -> Just xs, getExpr accessConstTensor -> Just ys) -> do
           newConstValue <- evalFull (exprToThunk IDimNil) (constValue xs) (constValue ys)
           return $ Evaluated $ exprToThunk $ mkExpr accessConstTensor $ xs {constValue = newConstValue}
-        -- Unlike const tensors, we need to eval stack tensors as after being combined with constants, short-circuiting of
-        -- operations may allow for further reduction.
-        (IDimCons _ ds, getExpr inputLit -> Just xs, getExpr accessStackTensor -> Just ys) -> do
-          newElements <- zipWithM (evalFull ds) (unstackExpr xs) (stackElements ys)
-          return $ Evaluated $ exprToThunk $ mkExpr accessStackTensor $ ys {stackElements = newElements}
-        (IDimCons _ ds, getExpr accessStackTensor -> Just xs, getExpr inputLit -> Just ys) -> do
-          newElements <- zipWithM (evalFull ds) (stackElements xs) (unstackExpr ys)
-          return $ Evaluated $ exprToThunk $ mkExpr accessStackTensor $ xs {stackElements = newElements}
-        (IDimCons _ ds, getExpr accessStackTensor -> Just xs, getExpr accessStackTensor -> Just ys) -> do
-          newElements <- zipWithM (evalFull ds) (stackElements xs) (stackElements ys)
-          return $ Evaluated $ exprToThunk $ mkExpr accessStackTensor $ xs {stackElements = newElements}
-        _ -> do
-          maybeLeftConst <- getConstValue fxs
-          maybeRightConst <- getConstValue fys
-          if (isJust leftUnit && leftUnit == maybeLeftConst) || (isJust rightZero && rightZero == maybeRightConst)
-            then return $ Evaluated $ exprToThunk fys
-            else
-              if (isJust rightUnit && rightUnit == maybeRightConst) || (isJust leftZero && leftZero == maybeLeftConst)
-                then return $ Evaluated $ exprToThunk fxs
-                else return $ Unevaluable [fds, fxs, fys]
+        -- Otherwise apply the operation to each of the elements. Unlike const tensors, we need to eval the elements
+        -- as after being combined with constants, short-circuiting of operations may allow for further reduction.
+        (IDimCons d ds, _, _) | Just t <- elementType fxs <|> elementType fys -> do
+          maybeElements <- splitTensors inputLit d ds fxs fys
+          case maybeElements of
+            Nothing -> shortCircuit fds fxs fys
+            Just (us, vs) -> do
+              newElements <- zipWithM (evalFull ds) us vs
+              return $ Evaluated $ exprToThunk $ mkExpr accessStackTensor $ StackTensorArgs t d ds newElements
+        _ -> shortCircuit fds fxs fys
+
+    shortCircuit :: expr builtin -> expr builtin -> expr builtin -> m (BuiltinEvaluationResult expr thunk builtin)
+    shortCircuit fds fxs fys = do
+      maybeLeftConst <- getConstValue fxs
+      maybeRightConst <- getConstValue fys
+      if (isJust leftUnit && leftUnit == maybeLeftConst) || (isJust rightZero && rightZero == maybeRightConst)
+        then return $ Evaluated $ exprToThunk fys
+        else
+          if (isJust rightUnit && rightUnit == maybeRightConst) || (isJust leftZero && leftZero == maybeLeftConst)
+            then return $ Evaluated $ exprToThunk fxs
+            else return $ Unevaluable [fds, fxs, fys]
 
     evalFull :: thunk builtin -> thunk builtin -> thunk builtin -> m (thunk builtin)
     evalFull d x y = do
@@ -210,8 +211,11 @@ evalHeteroTensorOp2 accessOp2 inputLit outputLit op leftUnit rightUnit leftZero 
         Unevaluable {} -> return $ exprToThunk $ accessOp2 $ TensorOp2Args d x y
         Evaluated res -> return res
 
-    unstackExpr :: Tensor a -> [thunk builtin]
-    unstackExpr xs = exprToThunk . mkExpr inputLit <$> unstack xs
+    elementType :: expr builtin -> Maybe (thunk builtin)
+    elementType = \case
+      (getExpr accessStackTensor -> Just xs) -> Just $ stackType xs
+      (getExpr accessConstTensor -> Just xs) -> Just $ constType xs
+      _ -> Nothing
 
     getConstValue :: expr builtin -> m (Maybe a)
     getConstValue = \case
@@ -220,6 +224,31 @@ evalHeteroTensorOp2 accessOp2 inputLit outputLit op leftUnit rightUnit leftZero 
         forcedValue <- force $ constValue constTensor
         getConstValue forcedValue
       _ -> return Nothing
+
+-- | Splits two tensors with dimensions `d :: ds` into their elements along the
+-- outermost dimension. Succeeds if each is either a literal, a stack or a const tensor.
+splitTensors ::
+  forall expr thunk builtin a m.
+  (MonadNormBuiltin m, NormalisableExpr expr thunk builtin m, HasTensorExpr expr thunk builtin, Eq a) =>
+  Accessor (expr builtin) (Tensor a) ->
+  thunk builtin ->
+  thunk builtin ->
+  expr builtin ->
+  expr builtin ->
+  m (Maybe ([thunk builtin], [thunk builtin]))
+splitTensors accessLit d ds xs ys = do
+  maybeSize <- getDim d
+  fds <- force @expr ds
+  let split n = \case
+        (getExpr accessLit -> Just t) -> Just $ exprToThunk . mkExpr accessLit <$> unstack t
+        (getExpr accessStackTensor -> Just s) -> Just $ stackElements s
+        (getExpr accessConstTensor -> Just c) -> Just $ replicate n $ case fds of
+          IDimNil -> constValue c
+          _ -> exprToThunk $ mkExpr accessConstTensor $ c {constDims = ds}
+        _ -> Nothing
+  return $ do
+    n <- maybeSize
+    (,) <$> split n xs <*> split n ys
 
 evalReduceTensor ::
   forall expr thunk builtin a m.
@@ -802,11 +831,10 @@ evalCompareRatTensor op (TensorComparisonArgs pDims rDims xs ys) = do
         Just vys <- getExpr accessRatTensorLiteral fys ->
           return $ Evaluated $ exprToThunk $ IBoolLiteral $ compareTensor (comparisonOp op) vxs vys
     -- Otherwise split off the outermost reduction dimension and conjoin the
-    -- results of comparing the elements. This is only done if one of the
-    -- arguments is already a stack, as otherwise we would needlessly blow up
-    -- the size of the expression.
-    (IDimNil, IDimCons d rDims') | isStack fxs || isStack fys -> do
-      maybeElements <- splitArgs d rDims' fxs fys
+    -- results of comparing the elements. This is not done if both arguments are
+    -- constant, as otherwise we would needlessly blow up the size of the expression.
+    (IDimNil, IDimCons d rDims') | isNothing (constantValue fxs) || isNothing (constantValue fys) -> do
+      maybeElements <- splitTensors accessRatTensorLiteral d rDims' fxs fys
       case maybeElements of
         Nothing -> unevaluable
         Just (us, vs) -> do
@@ -816,7 +844,7 @@ evalCompareRatTensor op (TensorComparisonArgs pDims rDims xs ys) = do
     -- results of comparing the elements.
     (IDimCons d pDims', _) -> do
       elemDims <- forceEvalAppendList (AppendListArgs (exprToThunk INatType) pDims' rDims)
-      maybeElements <- splitArgs d elemDims fxs fys
+      maybeElements <- splitTensors accessRatTensorLiteral d elemDims fxs fys
       case maybeElements of
         Nothing -> unevaluable
         Just (us, vs) -> do
@@ -843,30 +871,11 @@ evalCompareRatTensor op (TensorComparisonArgs pDims rDims xs ys) = do
     conjoin :: thunk builtin -> thunk builtin -> m (thunk builtin)
     conjoin x y = evalOrReconstructAnd $ TensorOp2Args nil x y
 
-    isStack :: expr builtin -> Bool
-    isStack = isJust . getExpr accessStackTensor
-
     -- The scalar value of a tensor whose elements are all equal.
     constantValue :: expr builtin -> Maybe (thunk builtin)
     constantValue = \case
       (getExpr accessConstTensor -> Just c) -> Just $ constValue c
       (getExpr accessRatTensorLiteral -> Just (ConstantTensor _ v)) -> Just $ exprToThunk $ mkExpr accessRatTensorLiteral $ ZeroDimTensor v
-      _ -> Nothing
-
-    -- Splits both arguments along their outermost dimension `d`, where the
-    -- resulting elements have dimensions `elemDims`.
-    splitArgs :: thunk builtin -> thunk builtin -> expr builtin -> expr builtin -> m (Maybe ([thunk builtin], [thunk builtin]))
-    splitArgs d elemDims x y = do
-      fd <- force d
-      return $ case fd of
-        INatLiteral n -> (,) <$> split n elemDims x <*> split n elemDims y
-        _ -> Nothing
-
-    split :: Int -> thunk builtin -> expr builtin -> Maybe [thunk builtin]
-    split n elemDims = \case
-      (getExpr accessRatTensorLiteral -> Just t) -> Just $ exprToThunk . mkExpr accessRatTensorLiteral <$> unstack t
-      (getExpr accessStackTensor -> Just s) -> Just $ stackElements s
-      (getExpr accessConstTensor -> Just c) -> Just $ replicate n $ exprToThunk $ mkExpr accessConstTensor $ c {constDims = elemDims}
       _ -> Nothing
 
 -----------------------------------------------------------------------------
