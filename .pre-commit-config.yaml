@@ -36,22 +36,25 @@ repos:
       - id: end-of-file-fixer
       - id: mixed-line-ending
       - id: trailing-whitespace
-  - repo: https://github.com/ikamensh/flynt/
-    rev: "1.0.6"
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: "v0.17.7"
     hooks:
-      - id: flynt
-  - repo: https://github.com/pycqa/isort
-    rev: "9.0.2"
-    hooks:
-      - id: isort
-        # isort otherwise takes its settings from the directory of the first file
-        # it is given, so whether `vehicle_lang` is classified as first-party
-        # depends on which files are checked. Always use the repository root.
-        args: ["--profile", "black", "--filter-files", "--settings-path", "."]
-  - repo: https://github.com/psf/black-pre-commit-mirror
-    rev: "26.12.0"
-    hooks:
-      - id: black
+      - id: ruff-check
+        name: ruff (Python lint)
+        types_or: [python, pyi]
+        args:
+          - "--select=B006,F821,F841,I,UP031,UP032"
+          - "--fix"
+          - "--unfixable=F821,F841"
+          # Match isort's repository-root classification consistently.
+          - "--config=lint.isort.known-third-party=['vehicle_lang']"
+      - id: ruff-check
+        name: ruff (unused imports in vehicle-python)
+        types_or: [python, pyi]
+        files: '^vehicle-python/.*\.py$'
+        args: ["--select=F401"]
+      - id: ruff-format
+        types_or: [python, pyi]
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: "v2.4.1"
     hooks:

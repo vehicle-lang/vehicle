@@ -39,7 +39,6 @@ class Explicit(Enum):
 
 
 class DifferentiableLogic(metaclass=ABCMeta):
-
     @abstractmethod
     def _vehicle_option_name(self) -> str: ...
 
@@ -52,13 +51,11 @@ class DifferentiableLogic(metaclass=ABCMeta):
 
 
 class VehicleDifferentiableLogic(DifferentiableLogic):
-
     def _vehicle_option_name(self) -> str:
         return "VehicleLoss"
 
 
 class DL2DifferentiableLogic(DifferentiableLogic):
-
     def _vehicle_option_name(self) -> str:
         return "DL2Loss"
 

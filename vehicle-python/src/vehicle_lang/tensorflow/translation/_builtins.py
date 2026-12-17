@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import collections.abc
 from dataclasses import dataclass
-from fractions import Fraction
 from typing import TYPE_CHECKING, Any, Callable, List, Sequence, Tuple, cast
 
 from typing_extensions import override
@@ -42,14 +40,6 @@ def _extended_rational_to_float(value: _nodes.ExtendedFraction) -> float:
             return float("-inf")
         case _:
             raise ValueError(f"Unknown extended rational type: {type(value)}")
-
-
-def _value_to_bool(value: object) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, _nodes.ExtendedFraction):
-        return bool(_extended_rational_to_float(value))
-    return bool(value)
 
 
 def _comparison(op: str, x: tf.Tensor, y: tf.Tensor) -> tf.Tensor:

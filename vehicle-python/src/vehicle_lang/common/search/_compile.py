@@ -1,5 +1,4 @@
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, List, MutableMapping
+from typing import Any, List, MutableMapping
 
 from ...compiler._ast._nodes import (
     Binder,

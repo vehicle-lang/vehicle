@@ -1,11 +1,9 @@
 from abc import abstractmethod
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Callable, List, Sequence
+from typing import TYPE_CHECKING, Callable, Sequence
 
 from jaxtyping import Float
 
 from ..common._utils import require_optional_dependency
-from ..common.translation._common import BoundVarData
 from ..common.translation._samplers import ABCSampler
 
 if TYPE_CHECKING:

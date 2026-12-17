@@ -131,9 +131,9 @@ def test_tensor_records_training_tensorflow(property_name: str) -> None:
         )
     gradients = tape.gradient(loss, model.trainable_variables)
 
-    assert bool(
-        tf.math.is_finite(loss)
-    ), f"Loss for {property_name} is not finite: {loss}"
+    assert bool(tf.math.is_finite(loss)), (
+        f"Loss for {property_name} is not finite: {loss}"
+    )
     for gradient in gradients:
         assert gradient is not None, f"No gradient flows for {property_name}"
 

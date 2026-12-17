@@ -777,7 +777,7 @@ We recommend [VSCode] with the following extensions, depending on which parts of
 | _any_ | Markdown | [MyST-Markdown](https://marketplace.visualstudio.com/items?itemName=ExecutableBookProject.myst-highlight) |
 | vehicle-agda | Agda | [agda-mode](https://marketplace.visualstudio.com/items?itemName=banacorn.agda-mode) |
 | vehicle-rocq | Rocq | [VsCoq](https://marketplace.visualstudio.com/items?itemName=maximedenes.vscoq) |
-| vehicle-python | Python | [Python](https://marketplace.visualstudio.com/items?itemName=ms-python.python), [Pylance](https://marketplace.visualstudio.com/items?itemName=ms-python.vscode-pylance), [Black Formatter](https://marketplace.visualstudio.com/items?itemName=ms-python.black-formatter), [isort](https://marketplace.visualstudio.com/items?itemName=ms-python.isort) |
+| vehicle-python | Python | [Python](https://marketplace.visualstudio.com/items?itemName=ms-python.python), [Pylance](https://marketplace.visualstudio.com/items?itemName=ms-python.vscode-pylance), [Ruff](https://marketplace.visualstudio.com/items?itemName=charliermarsh.ruff) |
 | vehicle-python | TOML | [Even Better TOML](https://marketplace.visualstudio.com/items?itemName=tamasfe.even-better-toml) |
 
 ## Submitting changes

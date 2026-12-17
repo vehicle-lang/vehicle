@@ -5,14 +5,11 @@ from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import ModuleType
-from typing import TYPE_CHECKING, Generator, Iterator, List, Optional, Sequence
+from typing import Generator, List, Optional, Sequence
 
 from typing_extensions import TypeAlias
 
-if TYPE_CHECKING or sys.version_info >= (3, 9):
-    _StrTemporaryDirectory: TypeAlias = TemporaryDirectory[str]
-else:
-    _StrTemporaryDirectory: TypeAlias = TemporaryDirectory
+_StrTemporaryDirectory: TypeAlias = TemporaryDirectory[str]
 
 __all__: List[str] = [
     "TemporaryFile",

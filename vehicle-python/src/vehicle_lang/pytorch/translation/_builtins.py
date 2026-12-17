@@ -42,14 +42,6 @@ def _extended_rational_to_float(value: _nodes.ExtendedFraction) -> float:
             raise ValueError(f"Unknown extended rational type: {type(value)}")
 
 
-def _value_to_bool(value: object) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, _nodes.ExtendedFraction):
-        return bool(_extended_rational_to_float(value))
-    return bool(value)
-
-
 def _comparison(op: str, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
     match op:
         case "Eq":
