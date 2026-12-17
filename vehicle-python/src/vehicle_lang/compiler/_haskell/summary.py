@@ -9,8 +9,9 @@ from typing import List, Optional, Tuple
 
 from typing_extensions import override
 
-from ..error import VehicleInternalError, VehicleUserError
+from ..error import VehicleInternalError
 from .decode import haskell
+from .error import VehicleUserError
 from .provenance import Provenance
 from .resource import DatasetType, DimsSummary, NetworkType, ParameterType
 from .verification import PropertyAddress

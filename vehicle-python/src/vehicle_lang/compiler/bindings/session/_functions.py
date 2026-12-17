@@ -3,7 +3,8 @@ import sys
 from typing import List, Optional, Sequence
 
 from ..._haskell.decode import DecodeError, decode
-from ...error import VehicleInternalError, VehicleUserError
+from ..._haskell.error import VehicleUserError
+from ...error import VehicleInternalError
 from ._session import Session
 
 

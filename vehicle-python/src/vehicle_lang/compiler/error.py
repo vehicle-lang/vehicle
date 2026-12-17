@@ -1,8 +1,4 @@
 from dataclasses import dataclass
-from typing import Optional
-
-from ._haskell.decode import haskell
-from ._haskell.provenance import Provenance
 
 
 class VehicleError(Exception):
@@ -21,20 +17,3 @@ class VehicleInternalError(VehicleError):
 
     def __str__(self) -> str:
         return f"Vehicle threw an unexpected error: {self.message}"
-
-
-@haskell
-@dataclass(eq=False)
-class VehicleUserError(VehicleError):
-    """
-    An error indicating a problem in the Vehicle specification encountered during compilation.
-    """
-
-    provenance: Optional[Provenance]
-    problem: str
-    fix: Optional[str]
-
-    def __str__(self) -> str:
-        location = f" at {self.provenance}" if self.provenance else ""
-        fix_suggestion = f" Suggested fix: {self.fix}" if self.fix else ""
-        return f"Error{location}: {self.problem}.{fix_suggestion}"
