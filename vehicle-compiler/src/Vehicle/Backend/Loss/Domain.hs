@@ -491,7 +491,7 @@ compileBoolValue value = logEntryAndExit value $ do
     VBoolParameter {} -> unblock forcedValue
     VBoolFoldList {} -> unblock forcedValue
     VBoolIf args -> compileBoolValue =<< unfoldIf args
-    VNot args -> unblockWith (lowerNot unblockingActions args) (Forced forcedValue)
+    VNot args -> unblockWith (lowerNot (unblockBoolExpr unblockingActions) args) (Forced forcedValue)
 
   -- In the case where we only return one partition with no constraints then
   -- we can just return the unnormalised result.

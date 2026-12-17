@@ -6,8 +6,8 @@ f : Tensor Real -> Tensor Real
 
 @property;
 monotonic_0 : Tensor Real;
-monotonic_0 = search [] 0.0 1.0 (\x1 -> search [] (max 0.0 x1) 1.0 (\x2 -> DL2Loss.reduceDisjunction [] (DL2Loss.pointwiseGreaterThan [] (f x1) (f x2))))
+monotonic_0 = search [] 0.0 1.0 (\x1 -> search [] (max 0.0 x1) 1.0 (\x2 -> DL2Loss.pointwiseGreaterThan [] (f x1) (f x2)))
 
 @property;
 monotonic_0_bool : Tensor Bool;
-monotonic_0_bool = \x1 -> \x2 -> ((0.0 < x1 and x1 < 1.0) and (0.0 < x2 and x2 < 1.0) and x1 <= x2) and reduceOr (f x1 > f x2)
+monotonic_0_bool = \x1 -> \x2 -> ((0.0 < x1 and x1 < 1.0) and (0.0 < x2 and x2 < 1.0) and x1 <= x2) and f x1 > f x2

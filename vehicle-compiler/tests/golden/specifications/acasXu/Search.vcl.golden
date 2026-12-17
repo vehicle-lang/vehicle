@@ -36,7 +36,7 @@ normAcasXu x = acasXu (normalise x)
 
 @property;
 property1_0 : Tensor Real;
-property1_0 = search [5] [55947.691, max (- pi) -infinity, max (- pi) -infinity, 1145.0, 0.0] [60261.0, 3.141592, 3.141592, 1200.0, 60.0] (\x -> DL2Loss.reduceDisjunction [] (DL2Loss.pointwiseGreaterThan [] (acasXu (foreach i. (x ! i - meanScalingValues ! i) / (maximumInputValues ! i - minimumInputValues ! i)) ! 0) ((1500.0 - 7.518884) / 373.94992)))
+property1_0 = search [5] [55947.691, max (- pi) -infinity, max (- pi) -infinity, 1145.0, 0.0] [60261.0, 3.141592, 3.141592, 1200.0, 60.0] (\x -> DL2Loss.pointwiseGreaterThan [] (acasXu (foreach i. (x ! i - meanScalingValues ! i) / (maximumInputValues ! i - minimumInputValues ! i)) ! 0) ((1500.0 - 7.518884) / 373.94992))
 
 @property;
 property2_0 : Tensor Real;
@@ -84,7 +84,7 @@ property10_0 = search [5] [36000.0, max (- pi) 0.7, max (- pi) -3.141592, 900.0,
 
 @property;
 property1_0_bool : Tensor Bool;
-property1_0_bool = \x -> (reduceAnd (foreach i. minimumInputValues ! i <= x ! i and x ! i <= maximumInputValues ! i) and x ! 0 >= 55947.691 and x ! 3 >= 1145.0 and x ! 4 <= 60.0) and reduceOr (acasXu (foreach i. (x ! i - meanScalingValues ! i) / (maximumInputValues ! i - minimumInputValues ! i)) ! 0 > (1500.0 - 7.518884) / 373.94992)
+property1_0_bool = \x -> (reduceAnd (foreach i. minimumInputValues ! i <= x ! i and x ! i <= maximumInputValues ! i) and x ! 0 >= 55947.691 and x ! 3 >= 1145.0 and x ! 4 <= 60.0) and acasXu (foreach i. (x ! i - meanScalingValues ! i) / (maximumInputValues ! i - minimumInputValues ! i)) ! 0 > (1500.0 - 7.518884) / 373.94992
 
 @property;
 property2_0_bool : Tensor Bool;

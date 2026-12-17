@@ -153,16 +153,16 @@ unblockRatTensorValue actions@UnblockingActions {..} expr =
       VRatTensorLiteral {} -> return $ IfLeaf expr
       VRatConstTensor {} -> return $ IfLeaf expr
       VRatStackTensor {} -> return $ IfLeaf expr
-      -- Recursively purify
+      -- Recursively purify.
       VIfRatTensor args -> unblockIf unblock args
-      VNegRatTensor args -> unblockTensorOp1 unblock (forceEval evalNegRatTensor) args
-      VLogRatTensor args -> unblockTensorOp1 unblock (forceEval evalLogRatTensor) args
-      VExpRatTensor args -> unblockTensorOp1 unblock (forceEval evalExpRatTensor) args
-      VAddRatTensor args -> unblockTensorOp2 unblock (forceEval evalAddRatTensor) args
-      VSubRatTensor args -> unblockTensorOp2 unblock (forceEval evalSubRatTensor) args
-      VMulRatTensor args -> unblockTensorOp2 unblock (forceEval evalMulRatTensor) args
-      VDivRatTensor args -> unblockTensorOp2 unblock (forceEval evalDivRatTensor) args
-      VPowRatTensor args -> unblockTensorOp2 unblock (forceEval evalPowRatTensor) args
+      VNegRatTensor args -> unblockTensorOp1 unblock (forceEvaluation accessNegRatTensor evalNegRatTensor) args
+      VLogRatTensor args -> unblockTensorOp1 unblock (forceEvaluation accessLogRatTensor evalLogRatTensor) args
+      VExpRatTensor args -> unblockTensorOp1 unblock (forceEvaluation accessExpRatTensor evalExpRatTensor) args
+      VAddRatTensor args -> unblockTensorOp2 unblock (forceEvaluation accessAddRatTensor evalAddRatTensor) args
+      VSubRatTensor args -> unblockTensorOp2 unblock (forceEvaluation accessSubRatTensor evalSubRatTensor) args
+      VMulRatTensor args -> unblockTensorOp2 unblock (forceEvaluation accessMulRatTensor evalMulRatTensor) args
+      VDivRatTensor args -> unblockTensorOp2 unblock (forceEvaluation accessDivRatTensor evalDivRatTensor) args
+      VPowRatTensor args -> unblockTensorOp2 unblock (forceEvaluation accessPowRatTensor evalPowRatTensor) args
       VReduceAddRatTensor args -> unblockReduceTensor unblock (forceEval evalReduceAddRatTensor) args
       VReduceMulRatTensor args -> unblockReduceTensor unblock (forceEval evalReduceMulRatTensor) args
       VReduceMinRatTensor args -> unblockReduceTensor unblock (forceEval evalReduceMinRatTensor) args

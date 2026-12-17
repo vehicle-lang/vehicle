@@ -146,7 +146,7 @@ compileBoolExpr value = do
     ---------------------
     -- Recursive cases --
     ---------------------
-    VNot arg -> compileBoolExpr =<< lowerNot unblockingActions arg
+    VNot arg -> compileBoolExpr =<< lowerNot (Unblocking.unblockBoolExpr unblockingActions) arg
     VBoolIf args -> compileBoolExpr =<< unfoldIf args
     VCompareNat {} -> unblockAndRec forcedValue
     VCompareIndex {} -> unblockAndRec forcedValue

@@ -176,10 +176,14 @@ purifyReduceTensor ::
   TensorReductionArgs (Thunk Builtin) ->
   PurifyFn m
 purifyReduceTensor eval args actions incrDims = do
-  unblockReduceTensor
-    (purifyExpr actions (incrDims + 1))
-    (forceEval eval)
-    args
+  reduced <-
+    unblockReduceTensor
+      (purifyExpr actions (incrDims + 1))
+      (forceEval eval)
+      args
+  -- Evaluating the reduction may expose expressions that have not been purified yet,
+  -- e.g. `reduceMin [x, y]` evaluates to `min x y` which still has to be case split on.
+  forIfTreeM reduced $ purifyExpr actions incrDims
 
 purifyTransposeTensor :: TransposeTensorArgs (Thunk Builtin) -> PurifyFn m
 purifyTransposeTensor args actions _incrDims = do
