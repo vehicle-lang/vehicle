@@ -33,27 +33,3 @@ Tensor = TypeVar("Tensor")  # Vehicle Tensor a → backend tensor
 Dimension = TypeVar("Dimension")  # Individual dimension value
 Dimensions = TypeVar("Dimensions")  # Collection of dimensions
 DimensionIndex = TypeVar("DimensionIndex")  # Index into dimensions
-
-################################################################################
-# Architecture Summary
-################################################################################
-#
-# The actual type mapping is:
-#
-# Haskell Vehicle:
-#   data JExpr = ... | RatTensor (Tensor Rat) | AddRatTensor JExpr JExpr | ...
-#   data Tensor a = DenseTensor TensorShape (Vector a) | ConstantTensor TensorShape a
-#
-# Python Vehicle AST (vehicle_lang.compiler._ast):
-#   class RatTensor(Expression): contents: Tensor
-#   class AddRatTensor(Expression): x: Expression, y: Expression
-#   class Tensor(AST): shape, value
-#   class DenseTensor(Tensor), class ConstantTensor(Tensor)
-#
-# Python Translation → Python AST:
-#   Vehicle RatTensor → py.Call(__vehicle__.RatTensor, [tensor_obj])
-#   Vehicle AddRatTensor → py.Call(__vehicle__.AddRatTensor, [x_expr, y_expr])
-#
-# Python Runtime (TensorFlowBuiltins):
-#   def RatTensor(self, tensor: Tensor) -> tf.Tensor: ...
-#   def AddRatTensor(self, x: tf.Tensor, y: tf.Tensor) -> tf.Tensor: ...

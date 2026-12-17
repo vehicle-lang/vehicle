@@ -1,6 +1,6 @@
 from abc import ABCMeta, abstractmethod
 from enum import Enum
-from typing import Any, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional
 
 from typing_extensions import Protocol, TypeAlias
 
@@ -172,3 +172,11 @@ class ExportTarget(Enum):
 
     def _vehicle_option_name(self) -> str:
         return {ExportTarget.Agda: "Agda", ExportTarget.Rocq: "Rocq"}[self]
+
+
+class _SamplerProtocol(Protocol):
+    def get_loss(self, *args: Any, **kwargs: Any) -> Any: ...
+
+
+TranslationFactory = Callable[[], Any]
+SamplerFactory = Callable[[], _SamplerProtocol]

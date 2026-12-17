@@ -1,9 +1,9 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Sequence, cast
 
-from vehicle_lang.common.translation import py_identifier
-from vehicle_lang.common.translation._common import BoundVarData, SearchData
-from vehicle_lang.common.translation._samplers import ABCSampler
-from vehicle_lang.compiler._ast._nodes import (
+from ...compiler._ast._nodes import (
     BooleanExpression,
     BooleanTree,
     Conjunct,
@@ -11,6 +11,17 @@ from vehicle_lang.compiler._ast._nodes import (
     NonTrivialQuery,
     TrivialQuery,
 )
+from ..translation import py_identifier
+from ..translation._samplers import ABCSampler
+
+
+@dataclass
+class BoundVarData:
+    name: str
+    dims: Any
+    lower_bound: Any
+    upper_bound: Any
+
 
 InitialPointFn = Callable[[BoundVarData], Any]
 """
@@ -19,6 +30,13 @@ within its bounds.
 """
 
 SearchResults = Sequence[Sequence[dict[str, Any]]]
+
+
+@dataclass
+class SearchData:
+    declarations: dict[str, Any]
+    boolean_trees: Sequence[BooleanTree]
+    search_bounds: dict[str, Any]
 
 
 def search_properties(
