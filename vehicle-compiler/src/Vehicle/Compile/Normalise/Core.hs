@@ -41,21 +41,6 @@ instance (Monad m, Show builtin) => NormalisableExpr Expr Expr builtin m where
   force = return
   forceApp fun args = return $ normAppList fun args
 
-type TensorOpEvalData expr thunk args builtin =
-  ( Accessor (expr builtin) (args (thunk builtin)),
-    expr builtin -- The element type
-  )
-
-type TensorComparisonOpEvalData expr thunk builtin =
-  ( RatTensorComparisonAccessor expr thunk builtin,
-    expr builtin -- The element type
-  )
-
-class HasLiftableTensorOperations expr thunk builtin where
-  liftableTensorOp1s :: [TensorOpEvalData expr thunk TensorOp1Args builtin]
-  liftableTensorOp2s :: [TensorOpEvalData expr thunk TensorOp2Args builtin]
-  liftableTensorComparisons :: [TensorComparisonOpEvalData expr thunk builtin]
-
 data TensorLiteralAccessor expr builtin
   = forall a. (Eq a) => Wrapper (Accessor (expr builtin) (Tensor a))
 

@@ -12,8 +12,8 @@ import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.Quote (unnormalise)
 import Vehicle.Compile.Normalise.Simplify.Core
 import Vehicle.Compile.Prelude
-import Vehicle.Data.Builtin.Core.BasicOperations (ComparisonOp (..))
 import Vehicle.Data.Builtin.Interface
+import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue as Forced
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Tensor
@@ -26,11 +26,11 @@ import Vehicle.Data.Variable.Bound.Context.Name
 -- amount of work needed by lifting operations to higher-tensor levels.
 -- For example `foreach i . xs ! i + ys ! i` becomes `xs + ys`.
 simplifyForeachTensor ::
-  forall builtin m.
-  (MonadSimplify builtin m) =>
-  SimplifyFn builtin m ->
-  ForeachTensorArgs (Thunk builtin) ->
-  m (ForcedValue builtin)
+  forall m.
+  (MonadNorm Builtin m) =>
+  SimplifyFn m ->
+  ForeachTensorArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyForeachTensor simplify (ForeachTensorArgs t d ds fn) =
   logCompilerSection2 MaxDetail "simplify-foreach" $
     case getExpr accessForcedLamC fn of
@@ -50,27 +50,27 @@ simplifyForeachTensor simplify (ForeachTensorArgs t d ds fn) =
       _ -> unexpectedExprError "NBE" "foreachIndex"
 
 liftForeach ::
-  forall builtin m.
-  (MonadSimplify builtin m) =>
-  SimplifyFn builtin m ->
+  forall m.
+  (MonadNorm Builtin m) =>
+  SimplifyFn m ->
   NamedBoundCtx ->
-  (Thunk builtin -> Thunk builtin -> Thunk builtin -> ForeachTensorArgs (Thunk builtin)) ->
+  (Thunk Builtin -> Thunk Builtin -> Thunk Builtin -> ForeachTensorArgs (Thunk Builtin)) ->
   Lv ->
-  Thunk builtin ->
-  Thunk builtin ->
-  Thunk builtin ->
-  Thunk builtin ->
-  m (ForcedValue builtin)
+  Thunk Builtin ->
+  Thunk Builtin ->
+  Thunk Builtin ->
+  Thunk Builtin ->
+  m (ForcedValue Builtin)
 liftForeach simplify outputCtx createForeachArgs lv dim = go
   where
     -- Note that `elemDims` are the dimensions of `body` which may differ from
     -- the dimensions of the original body of the `foreach` (e.g. when recursing
     -- into the arguments of a comparison which reduces over some dimensions).
     go ::
-      Thunk builtin ->
-      Thunk builtin ->
-      Thunk builtin ->
-      m (ForcedValue builtin)
+      Thunk Builtin ->
+      Thunk Builtin ->
+      Thunk Builtin ->
+      m (ForcedValue Builtin)
     go elemDims typ body = logSimplify (return outputCtx) (mkForeach elemDims) "foreach" body $ do
       forcedBody <- force body
       -- Try each of the following in turn until it works.
@@ -107,9 +107,9 @@ liftForeach simplify outputCtx createForeachArgs lv dim = go
     -- Distribute the `foreach` across a liftable operation (e.g. `not`).
     -- e.g. `foreach i . op (x(i))` -> `op (foreach i . x(i))`
     goOp1 ::
-      ForcedValue builtin ->
-      [TensorOpEvalData ForcedValue Thunk TensorOp1Args builtin] ->
-      m (Maybe (ForcedValue builtin))
+      ForcedValue Builtin ->
+      [LiftableTensorOp TensorOp1Args] ->
+      m (Maybe (ForcedValue Builtin))
     goOp1 body = \case
       (accessOp1, typ) : remainingOp1s -> case getExpr accessOp1 body of
         Just (TensorOp1Args ds e) -> do
@@ -121,9 +121,9 @@ liftForeach simplify outputCtx createForeachArgs lv dim = go
     -- Distribute the `foreach` across a liftable operation (e.g. `and`).
     -- e.g. `foreach i . x(i) op y(i)` -> `(foreach i . x(i)) op (forall i . y(i))`
     goOp2 ::
-      ForcedValue builtin ->
-      [TensorOpEvalData ForcedValue Thunk TensorOp2Args builtin] ->
-      m (Maybe (ForcedValue builtin))
+      ForcedValue Builtin ->
+      [LiftableTensorOp TensorOp2Args] ->
+      m (Maybe (ForcedValue Builtin))
     goOp2 body = \case
       (accessOp2, typ) : remainingOps -> case getExpr accessOp2 body of
         Just (TensorOp2Args ds e1 e2) -> do
@@ -135,7 +135,7 @@ liftForeach simplify outputCtx createForeachArgs lv dim = go
       [] -> return Nothing
 
     -- Eliminate `forall i . e ! i` into `e` if `e` does not reference `i`
-    goAt :: ForcedValue builtin -> m (Maybe (ForcedValue builtin))
+    goAt :: ForcedValue Builtin -> m (Maybe (ForcedValue Builtin))
     goAt value = case getExpr accessAtTensor value of
       Just (AtTensorArgs _ _ _ xs i) -> do
         i' <- force i
@@ -146,7 +146,7 @@ liftForeach simplify outputCtx createForeachArgs lv dim = go
           _ -> return Nothing
       _ -> return Nothing
 
-    goLiterals :: ForcedValue builtin -> [TensorLiteralAccessor ForcedValue builtin] -> m (Maybe (ForcedValue builtin))
+    goLiterals :: ForcedValue Builtin -> [TensorLiteralAccessor ForcedValue Builtin] -> m (Maybe (ForcedValue Builtin))
     goLiterals value literals = case literals of
       Wrapper Access {..} : remainingLiterals -> do
         forcedDim <- force dim
@@ -158,9 +158,9 @@ liftForeach simplify outputCtx createForeachArgs lv dim = go
     -- Distribute the `foreach` across comparisons operation (e.g. `<=`).
     -- e.g. `foreach i . x(i) op y(i)` -> `(foreach i . x(i)) op (forall i . y(i))`
     goComparisons ::
-      ForcedValue builtin ->
-      [TensorComparisonOpEvalData ForcedValue Thunk builtin] ->
-      m (Maybe (ForcedValue builtin))
+      ForcedValue Builtin ->
+      [LiftableTensorComparison] ->
+      m (Maybe (ForcedValue Builtin))
     goComparisons body = \case
       (accessOp, typ) : remainingOps -> do
         case getExpr accessOp body of
@@ -173,7 +173,7 @@ liftForeach simplify outputCtx createForeachArgs lv dim = go
           _ -> goComparisons body remainingOps
       [] -> return Nothing
 
-    goConst :: ForcedValue builtin -> m (Maybe (ForcedValue builtin))
+    goConst :: ForcedValue Builtin -> m (Maybe (ForcedValue Builtin))
     goConst value = case getExpr accessConstTensor value of
       Just (ConstTensorArgs t x ds) | doesNotReferenceBoundVar x -> do
         return $
@@ -182,8 +182,8 @@ liftForeach simplify outputCtx createForeachArgs lv dim = go
               ConstTensorArgs t x (Forced $ IDimCons dim ds)
       _ -> return Nothing
 
-    mkForeach :: Thunk builtin -> Thunk builtin -> Thunk builtin
+    mkForeach :: Thunk Builtin -> Thunk Builtin -> Thunk Builtin
     mkForeach elemDims body = Forced $ mkExpr accessForeachTensor $ createForeachArgs (Forced IRatType) elemDims body
 
-    doesNotReferenceBoundVar :: Thunk builtin -> Bool
+    doesNotReferenceBoundVar :: Thunk Builtin -> Bool
     doesNotReferenceBoundVar value = lv `Set.notMember` Forced.boundVariablesIn (lv + 1) value

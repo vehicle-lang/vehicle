@@ -445,25 +445,6 @@ instance (HasBuiltinConstructor expr thunk) => HasTensorLiterals expr (LossBuilt
       Wrapper accessRatTensorLiteral
     ]
 
-instance
-  (HasBuiltinConstructor expr thunk) =>
-  HasLiftableTensorOperations expr thunk (LossBuiltin mode)
-  where
-  liftableTensorOp1s =
-    [ (accessNegRatTensor, IRatType)
-    ]
-
-  liftableTensorOp2s =
-    [ (accessAddRatTensor, IRatType),
-      (accessMulRatTensor, IRatType),
-      (accessSubRatTensor, IRatType),
-      (accessDivRatTensor, IRatType),
-      (accessMinRatTensor, IRatType),
-      (accessMaxRatTensor, IRatType)
-    ]
-
-  liftableTensorComparisons = []
-
 instance NormalisableBuiltin (LossBuiltin mode) where
   evalScheme = \case
     StandardBuiltinFunction f -> case f of

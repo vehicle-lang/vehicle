@@ -23,10 +23,10 @@ import Vehicle.Data.Variable.Free.Context (MonadFreeContext)
 -- then select the branch now, rather than leaving the `if` to be unblocked
 -- (and the surrounding tensor expression to be split up element-wise) later.
 simplifyIf ::
-  (MonadSimplify builtin m) =>
-  SimplifyFn builtin m ->
-  IfArgs (Thunk builtin) ->
-  m (ForcedValue builtin)
+  (MonadNorm Builtin m) =>
+  SimplifyFn m ->
+  IfArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyIf simplify (IfArgs t c e1 e2) = do
   fc <- simplifyCondition simplify c
   let args = IfArgs t (Forced fc) e1 e2
@@ -37,11 +37,11 @@ simplifyIf simplify (IfArgs t c e1 e2) = do
 
 -- | Cheaply decides conditions built from comparisons of index/nat literals.
 simplifyCondition ::
-  forall builtin m.
-  (MonadSimplify builtin m) =>
-  SimplifyFn builtin m ->
-  Thunk builtin ->
-  m (ForcedValue builtin)
+  forall m.
+  (MonadNorm Builtin m) =>
+  SimplifyFn m ->
+  Thunk Builtin ->
+  m (ForcedValue Builtin)
 simplifyCondition simplify c = do
   fc <- simplify c
   case fc of

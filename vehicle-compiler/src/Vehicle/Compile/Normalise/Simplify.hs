@@ -13,7 +13,6 @@ import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.Simplify.At
-import Vehicle.Compile.Normalise.Simplify.Core
 import Vehicle.Compile.Normalise.Simplify.Foreach
 import Vehicle.Compile.Normalise.Simplify.If
 import Vehicle.Compile.Normalise.Simplify.Not (simplifyNotTensor)
@@ -21,15 +20,16 @@ import Vehicle.Compile.Normalise.Simplify.Reduce
 import Vehicle.Compile.Normalise.Simplify.Transpose
 import Vehicle.Compile.Prelude
 import Vehicle.Data.Builtin.Interface
+import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue as Forced
 import Vehicle.Data.Code.Interface
 
 -- | Forces the expression, and then simplifies its head.
 simplifyTensor ::
-  forall builtin m.
-  (MonadSimplify builtin m) =>
-  Thunk builtin ->
-  m (ForcedValue builtin)
+  forall m.
+  (MonadNorm Builtin m) =>
+  Thunk Builtin ->
+  m (ForcedValue Builtin)
 simplifyTensor value = do
   forcedValue <- forceThunk value
   case forcedValue of
@@ -49,10 +49,10 @@ simplifyTensor value = do
     _ -> return forcedValue
 
 simplifyDims ::
-  forall builtin m.
-  (MonadSimplify builtin m) =>
-  Thunk builtin ->
-  m (ForcedValue builtin)
+  forall m.
+  (MonadNorm Builtin m) =>
+  Thunk Builtin ->
+  m (ForcedValue Builtin)
 simplifyDims value = do
   forcedValue <- forceThunk value
   case forcedValue of
@@ -63,9 +63,9 @@ simplifyDims value = do
 -- AppendList
 
 simplifyAppendList ::
-  (MonadSimplify builtin m) =>
-  AppendListArgs (Thunk builtin) ->
-  m (ForcedValue builtin)
+  (MonadNorm Builtin m) =>
+  AppendListArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyAppendList args = logCompilerSection2 MaxDetail "simplify-appendList" $ do
   args' <- traverseAppendListArgs (fmap Forced . simplifyDims) args
   force =<< evalOrRebuildAppendList args'
@@ -74,9 +74,9 @@ simplifyAppendList args = logCompilerSection2 MaxDetail "simplify-appendList" $ 
 -- Const
 
 simplifyConstTensor ::
-  (MonadSimplify builtin m) =>
-  ConstTensorArgs (Thunk builtin) ->
-  m (ForcedValue builtin)
+  (MonadNorm Builtin m) =>
+  ConstTensorArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyConstTensor args = logCompilerSection2 MaxDetail "simplify-const" $ do
   args' <- traverseConstTensorValue (fmap Forced . simplifyTensor) args
   force =<< evalOrRebuildConst args'
@@ -85,9 +85,9 @@ simplifyConstTensor args = logCompilerSection2 MaxDetail "simplify-const" $ do
 -- Stack
 
 simplifyStackTensor ::
-  (MonadSimplify builtin m) =>
-  StackTensorArgs (Thunk builtin) ->
-  m (ForcedValue builtin)
+  (MonadNorm Builtin m) =>
+  StackTensorArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyStackTensor args = logCompilerSection2 MaxDetail "simplify-stack" $ do
   args' <- traverseStackTensorElements (fmap Forced . simplifyTensor) args
   force =<< evalOrRebuild accessStackTensor evalStackTensor args'

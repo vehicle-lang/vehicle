@@ -1,12 +1,10 @@
 module Vehicle.Compile.Normalise.Simplify.Not
-  ( NegatableBuiltin,
-    lowerNotStep,
+  ( lowerNotStep,
     simplifyNotTensor,
     negateQuantifierBody,
   )
 where
 
-import Vehicle.Compile.Normalise.Core (NormalisableBuiltin)
 import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Compile.Normalise.Force (MonadNorm, forceThunk)
 import Vehicle.Compile.Normalise.Quote (unnormalise)
@@ -22,31 +20,18 @@ import Vehicle.Data.Variable.Bound.Context.Name
 --------------------------------------------------------------------------------
 -- Not elimination
 
--- | Builtins with the operations needed to push a `not` through an expression.
-type NegatableBuiltin builtin =
-  ( NormalisableBuiltin builtin,
-    BuiltinHasBoolLiterals builtin,
-    BuiltinHasForeach builtin,
-    BuiltinHasIndexLiterals builtin,
-    BuiltinHasListLiterals builtin,
-    BuiltinHasNatLiterals builtin,
-    BuiltinHasNatType builtin,
-    BuiltinHasRatLiterals builtin,
-    BuiltinHasTensors builtin
-  )
-
 -- | Pushes a `not` through the head of an expression. Returns `Nothing` if it is
 -- stuck, i.e. the head is not an operation that a `not` can be pushed through.
 lowerNotStep ::
-  forall builtin m.
-  (MonadNorm builtin m, NegatableBuiltin builtin) =>
+  forall m.
+  (MonadNorm Builtin m) =>
   -- | How to negate a sub-expression, given its dimensions and value.
-  (Thunk builtin -> Thunk builtin -> m (Thunk builtin)) ->
+  (Thunk Builtin -> Thunk Builtin -> m (Thunk Builtin)) ->
   -- | The dimensions of the expression.
-  Thunk builtin ->
+  Thunk Builtin ->
   -- | The expression being negated.
-  ForcedValue builtin ->
-  m (Maybe (Thunk builtin))
+  ForcedValue Builtin ->
+  m (Maybe (Thunk Builtin))
 lowerNotStep negateArg dims = \case
   -- Base cases
   (getExpr accessBoolTensorLiteral -> Just xs) ->
@@ -87,17 +72,17 @@ lowerNotStep negateArg dims = \case
   -- Stuck
   _ -> return Nothing
   where
-    done :: Accessor (ForcedValue builtin) args -> args -> m (Maybe (Thunk builtin))
+    done :: Accessor (ForcedValue Builtin) args -> args -> m (Maybe (Thunk Builtin))
     done accessor args = return $ Just $ Forced $ mkExpr accessor args
 
 -- | Negates a comparison. As the reduction dimensions are universally quantified
 -- over, negating them results in an existential, e.g. `not (xs <= ys)` becomes
 -- `reduceOr (xs .> ys)` where `.>` is the pointwise comparison.
 negateCompareRatTensor ::
-  forall builtin m.
-  (MonadNorm builtin m, NegatableBuiltin builtin) =>
-  (ComparisonOp, TensorComparisonArgs (Thunk builtin)) ->
-  m (ForcedValue builtin)
+  forall m.
+  (MonadNorm Builtin m) =>
+  (ComparisonOp, TensorComparisonArgs (Thunk Builtin)) ->
+  m (ForcedValue Builtin)
 negateCompareRatTensor (op, TensorComparisonArgs pDims rDims xs ys) = do
   fpDims <- forceThunk pDims
   frDims <- forceThunk rDims
@@ -116,18 +101,16 @@ negateCompareRatTensor (op, TensorComparisonArgs pDims rDims xs ys) = do
     _ -> developerError "negation of mixed comparisons not yet implemented"
 
 negateQuantifierBody ::
-  (NegatableBuiltin builtin) =>
-  QuantifyRatTensorArgs (Thunk builtin) (Closure builtin) ->
-  QuantifyRatTensorArgs (Thunk builtin) (Closure builtin)
+  QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin) ->
+  QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin)
 negateQuantifierBody args = do
   let Closure env body = quantifyBody args
   let newBody = mkExpr accessNotTensor $ TensorOp1Args IDimNil body
   args {quantifyBody = Closure env newBody}
 
 negateRecordQuantifierBody ::
-  (NegatableBuiltin builtin) =>
-  QuantifyRecordArgs (Thunk builtin) (Closure builtin) ->
-  QuantifyRecordArgs (Thunk builtin) (Closure builtin)
+  QuantifyRecordArgs (Thunk Builtin) (Closure Builtin) ->
+  QuantifyRecordArgs (Thunk Builtin) (Closure Builtin)
 negateRecordQuantifierBody (QuantifyRecordArgs typ binder (Closure env body)) = do
   let newBody = mkExpr accessNotTensor $ TensorOp1Args IDimNil body
   QuantifyRecordArgs
@@ -137,9 +120,9 @@ negateRecordQuantifierBody (QuantifyRecordArgs typ binder (Closure env body)) = 
     }
 
 negateForeachArgs ::
-  (MonadNorm builtin m, NegatableBuiltin builtin) =>
-  ForeachTensorArgs (Thunk builtin) ->
-  m (ForeachTensorArgs (Thunk builtin))
+  (MonadNorm Builtin m) =>
+  ForeachTensorArgs (Thunk Builtin) ->
+  m (ForeachTensorArgs (Thunk Builtin))
 negateForeachArgs (ForeachTensorArgs t d ds fn) = do
   forcedFn <- forceThunk fn
   (binder, Closure env body) <- case forcedFn of
@@ -152,16 +135,16 @@ negateForeachArgs (ForeachTensorArgs t d ds fn) = do
   return $ ForeachTensorArgs t d ds newFn
 
 simplifyNotTensor ::
-  forall builtin m.
-  (MonadSimplify builtin m) =>
-  SimplifyFn builtin m ->
-  TensorOp1Args (Thunk builtin) ->
-  m (ForcedValue builtin)
+  forall m.
+  (MonadNorm Builtin m) =>
+  SimplifyFn m ->
+  TensorOp1Args (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyNotTensor simplify (TensorOp1Args dimensions tensor) =
   logCompilerSection2 MaxDetail "simplify-not" $
     go dimensions tensor
   where
-    go :: Thunk builtin -> Thunk builtin -> m (ForcedValue builtin)
+    go :: Thunk Builtin -> Thunk Builtin -> m (ForcedValue Builtin)
     go dims value = logSimplify getNameContext (mkNot dims) "not" value $ do
       simplifiedValue <- simplify value
       maybeResult <- lowerNotStep (\ds x -> return $ mkNot ds x) dims simplifiedValue
@@ -169,5 +152,5 @@ simplifyNotTensor simplify (TensorOp1Args dimensions tensor) =
         Just result -> return result
         Nothing -> evalOrRebuildNot $ TensorOp1Args dims value
 
-    mkNot :: Thunk builtin -> Thunk builtin -> Thunk builtin
+    mkNot :: Thunk Builtin -> Thunk Builtin -> Thunk Builtin
     mkNot dims value = Forced $ mkExpr accessNotTensor $ TensorOp1Args dims value

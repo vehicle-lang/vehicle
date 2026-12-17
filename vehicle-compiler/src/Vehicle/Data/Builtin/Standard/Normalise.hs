@@ -200,25 +200,3 @@ instance (HasBuiltinConstructor expr thunk) => HasTensorLiterals expr Builtin wh
       Wrapper accessNatTensorLiteral,
       Wrapper accessRatTensorLiteral
     ]
-
-instance (HasBuiltinConstructor expr thunk) => HasLiftableTensorOperations expr thunk Builtin where
-  liftableTensorOp1s =
-    [ (accessNegRatTensor, IRatType),
-      (accessNotTensor, IBoolType)
-    ]
-
-  liftableTensorOp2s =
-    [ (accessAddRatTensor, IRatType),
-      (accessMulRatTensor, IRatType),
-      (accessSubRatTensor, IRatType),
-      (accessDivRatTensor, IRatType),
-      (accessMinRatTensor, IRatType),
-      (accessMaxRatTensor, IRatType),
-      (accessImpliesTensor, IBoolType),
-      (accessAndTensor, IBoolType),
-      (accessOrTensor, IBoolType)
-    ]
-
-  liftableTensorComparisons =
-    [ (accessCompareRatTensor, IRatType)
-    ]

@@ -1,50 +1,27 @@
 module Vehicle.Compile.Normalise.Simplify.Core where
 
-import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
 import Vehicle.Data.Builtin.Interface
-import Vehicle.Data.Builtin.Interface.Print (PrintableBuiltin)
+import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue as Forced
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Variable.Bound.Context.Name
 
-type SimplifiableBuiltin builtin =
-  ( NormalisableBuiltin builtin,
-    BuiltinHasNatType builtin,
-    BuiltinHasIndexLiterals builtin,
-    BuiltinHasRatLiterals builtin,
-    BuiltinHasForeach builtin,
-    BuiltinHasTensors builtin,
-    BuiltinHasListLiterals builtin,
-    BuiltinHasNatLiterals builtin,
-    BuiltinHasBoolLiterals builtin,
-    HasTensorLiterals ForcedValue builtin,
-    HasLiftableTensorOperations ForcedValue Thunk builtin,
-    BuiltinHasRatType builtin,
-    BuiltinHasBoolType builtin
-  )
-
-type MonadSimplify builtin m =
-  ( MonadNorm builtin m,
-    MonadNameContext m,
-    SimplifiableBuiltin builtin
-  )
-
 -- | Simplifies an expression. The simplification rules are mutually recursive with
 -- `Vehicle.Compile.Normalise.Simplify.simplifyTensor`, and so are passed it as an
 -- argument in order to simplify sub-expressions.
-type SimplifyFn builtin m = Thunk builtin -> m (ForcedValue builtin)
+type SimplifyFn m = Thunk Builtin -> m (ForcedValue Builtin)
 
 logSimplify ::
-  (MonadNormBuiltin m, HasRatType ForcedValue Thunk builtin, BuiltinHasForeach builtin, PrintableBuiltin builtin) =>
+  (MonadNormBuiltin m) =>
   m NamedBoundCtx ->
-  (Thunk builtin -> Thunk builtin) ->
+  (Thunk Builtin -> Thunk Builtin) ->
   Doc b ->
-  Thunk builtin ->
-  m (ForcedValue builtin) ->
-  m (ForcedValue builtin)
+  Thunk Builtin ->
+  m (ForcedValue Builtin) ->
+  m (ForcedValue Builtin)
 logSimplify getCtx createInputExpr op input outputFn = do
   logDebugM MaxDetail $ do
     ctx <- getCtx
@@ -62,3 +39,44 @@ logSimplify getCtx createInputExpr op input outputFn = do
     return $ "simplify-" <> op <> "-exit:" <+> outputDoc
 
   return output
+
+--------------------------------------------------------------------------------
+-- Liftable operations
+
+-- | An operation that is applied pointwise to tensors, and the type of the
+-- elements of its arguments.
+type LiftableTensorOp args =
+  ( Accessor (ForcedValue Builtin) (args (Thunk Builtin)),
+    ForcedValue Builtin
+  )
+
+-- | A comparison that is applied pointwise to tensors, and the type of the
+-- elements of its arguments.
+type LiftableTensorComparison =
+  ( RatTensorComparisonAccessor ForcedValue Thunk Builtin,
+    ForcedValue Builtin
+  )
+
+liftableTensorOp1s :: [LiftableTensorOp TensorOp1Args]
+liftableTensorOp1s =
+  [ (accessNegRatTensor, IRatType),
+    (accessNotTensor, IBoolType)
+  ]
+
+liftableTensorOp2s :: [LiftableTensorOp TensorOp2Args]
+liftableTensorOp2s =
+  [ (accessAddRatTensor, IRatType),
+    (accessMulRatTensor, IRatType),
+    (accessSubRatTensor, IRatType),
+    (accessDivRatTensor, IRatType),
+    (accessMinRatTensor, IRatType),
+    (accessMaxRatTensor, IRatType),
+    (accessImpliesTensor, IBoolType),
+    (accessAndTensor, IBoolType),
+    (accessOrTensor, IBoolType)
+  ]
+
+liftableTensorComparisons :: [LiftableTensorComparison]
+liftableTensorComparisons =
+  [ (accessCompareRatTensor, IRatType)
+  ]

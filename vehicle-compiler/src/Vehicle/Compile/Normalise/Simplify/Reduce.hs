@@ -13,8 +13,8 @@ import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.Simplify.Core
 import Vehicle.Compile.Prelude
-import Vehicle.Data.Builtin.Core.BasicOperations (ComparisonOp (..))
 import Vehicle.Data.Builtin.Interface
+import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue as Forced
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Variable.Bound.Context.Name
@@ -23,20 +23,20 @@ import Vehicle.Data.Variable.Bound.Context.Name
 -- Reductions
 
 simplifyReduceTensor ::
-  forall m builtin b.
-  (MonadSimplify builtin m) =>
-  SimplifyFn builtin m ->
+  forall m b.
+  (MonadNorm Builtin m) =>
+  SimplifyFn m ->
   Doc b ->
-  TensorOp2Accessor ForcedValue Thunk builtin ->
-  TensorReductionAccessor ForcedValue Thunk builtin ->
-  EvalSimple ForcedValue Thunk TensorReductionArgs builtin m ->
-  Maybe ((ComparisonOp, TensorComparisonArgs (Thunk builtin)) -> m (Maybe (ForcedValue builtin))) ->
-  TensorReductionArgs (Thunk builtin) ->
-  m (ForcedValue builtin)
+  TensorOp2Accessor ForcedValue Thunk Builtin ->
+  TensorReductionAccessor ForcedValue Thunk Builtin ->
+  EvalSimple ForcedValue Thunk TensorReductionArgs Builtin m ->
+  Maybe ((ComparisonOp, TensorComparisonArgs (Thunk Builtin)) -> m (Maybe (ForcedValue Builtin))) ->
+  TensorReductionArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyReduceTensor simplify opName accessBop accessReductionOp evalReductionOp simplifyComparison (TensorReductionArgs dims t) =
   logCompilerSection2 MaxDetail ("simplify-" <> opName) $ go . Forced =<< simplify t
   where
-    go :: Thunk builtin -> m (ForcedValue builtin)
+    go :: Thunk Builtin -> m (ForcedValue Builtin)
     go tensor = logSimplify getNameContext mkReduceTensor opName tensor $ do
       forcedTensor <- force tensor
       maybeResult <- case forcedTensor of
@@ -68,19 +68,19 @@ simplifyReduceTensor simplify opName accessBop accessReductionOp evalReductionOp
                 }
           forceThunk evalResult
 
-    mkReduceTensor :: Thunk builtin -> Thunk builtin
+    mkReduceTensor :: Thunk Builtin -> Thunk Builtin
     mkReduceTensor tensor = Forced $ mkExpr accessReductionOp $ TensorReductionArgs dims tensor
 
 simplifyReduceAndTensor ::
-  forall m builtin.
-  (MonadSimplify builtin m) =>
-  SimplifyFn builtin m ->
-  TensorReductionArgs (Thunk builtin) ->
-  m (ForcedValue builtin)
+  forall m.
+  (MonadNorm Builtin m) =>
+  SimplifyFn m ->
+  TensorReductionArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyReduceAndTensor simplify =
   simplifyReduceTensor simplify "reduceAnd" accessAndTensor accessReduceAnd evalReduceAndTensor (Just simplifyPointwiseComparison)
   where
-    simplifyPointwiseComparison :: (ComparisonOp, TensorComparisonArgs (Thunk builtin)) -> m (Maybe (ForcedValue builtin))
+    simplifyPointwiseComparison :: (ComparisonOp, TensorComparisonArgs (Thunk Builtin)) -> m (Maybe (ForcedValue Builtin))
     simplifyPointwiseComparison (op, TensorComparisonArgs pDims rDims xs ys)
       | op == Ne = return Nothing
       | otherwise = do
@@ -95,36 +95,36 @@ simplifyReduceAndTensor simplify =
           return $ Just $ mkExpr accessCompareRatTensor (op, args)
 
 simplifyReduceOrTensor ::
-  (MonadSimplify builtin m) =>
-  SimplifyFn builtin m ->
-  TensorReductionArgs (Thunk builtin) ->
-  m (ForcedValue builtin)
+  (MonadNorm Builtin m) =>
+  SimplifyFn m ->
+  TensorReductionArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyReduceOrTensor simplify = simplifyReduceTensor simplify "reduceOr" accessOrTensor accessReduceOr evalReduceOrTensor Nothing
 
 simplifyReduceMinTensor ::
-  (MonadSimplify builtin m) =>
-  SimplifyFn builtin m ->
-  TensorReductionArgs (Thunk builtin) ->
-  m (ForcedValue builtin)
+  (MonadNorm Builtin m) =>
+  SimplifyFn m ->
+  TensorReductionArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyReduceMinTensor simplify = simplifyReduceTensor simplify "reduceMin" accessMinRatTensor accessReduceMinRat evalReduceMinRatTensor Nothing
 
 simplifyReduceMaxTensor ::
-  (MonadSimplify builtin m) =>
-  SimplifyFn builtin m ->
-  TensorReductionArgs (Thunk builtin) ->
-  m (ForcedValue builtin)
+  (MonadNorm Builtin m) =>
+  SimplifyFn m ->
+  TensorReductionArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyReduceMaxTensor simplify = simplifyReduceTensor simplify "reduceMax" accessMaxRatTensor accessReduceMaxRat evalReduceMaxRatTensor Nothing
 
 simplifyReduceAddTensor ::
-  (MonadSimplify builtin m) =>
-  SimplifyFn builtin m ->
-  TensorReductionArgs (Thunk builtin) ->
-  m (ForcedValue builtin)
+  (MonadNorm Builtin m) =>
+  SimplifyFn m ->
+  TensorReductionArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyReduceAddTensor simplify = simplifyReduceTensor simplify "reduceAdd" accessAddRatTensor accessReduceAddRat evalReduceAddRatTensor Nothing
 
 simplifyReduceMulTensor ::
-  (MonadSimplify builtin m) =>
-  SimplifyFn builtin m ->
-  TensorReductionArgs (Thunk builtin) ->
-  m (ForcedValue builtin)
+  (MonadNorm Builtin m) =>
+  SimplifyFn m ->
+  TensorReductionArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyReduceMulTensor simplify = simplifyReduceTensor simplify "reduceMul" accessMulRatTensor accessReduceMulRat evalReduceMulRatTensor Nothing

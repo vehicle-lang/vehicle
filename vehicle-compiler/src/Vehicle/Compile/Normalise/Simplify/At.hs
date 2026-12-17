@@ -10,6 +10,7 @@ import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.Simplify.Core
 import Vehicle.Compile.Prelude
 import Vehicle.Data.Builtin.Interface
+import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue as Forced
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Variable.Bound.Context.Name
@@ -23,15 +24,15 @@ import Vehicle.Data.Variable.Bound.Context.Name
 --    `(xs + ys) ! i` becomes `xs ! i + ys ! i`.
 --    `(foreach j . f j) ! i` becomes `f i`
 simplifyAtTensor ::
-  forall builtin m.
-  (MonadSimplify builtin m) =>
-  SimplifyFn builtin m ->
-  AtTensorArgs (Thunk builtin) ->
-  m (ForcedValue builtin)
+  forall m.
+  (MonadNorm Builtin m) =>
+  SimplifyFn m ->
+  AtTensorArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
 simplifyAtTensor simplify args@(AtTensorArgs _tElem _d ds t index) =
   logCompilerSection2 MaxDetail "simplify-at" $ go t
   where
-    go :: Thunk builtin -> m (ForcedValue builtin)
+    go :: Thunk Builtin -> m (ForcedValue Builtin)
     go value = logSimplify getNameContext mkAt "at" value $ do
       forcedValue <- forceThunk value
       maybeStackResult <- goStack forcedValue
@@ -52,7 +53,7 @@ simplifyAtTensor simplify args@(AtTensorArgs _tElem _d ds t index) =
     -- If the tensor is already a stack and the index is a literal, then select
     -- the element before simplifying, so as to avoid simplifying the other elements
     -- of the stack.
-    goStack :: ForcedValue builtin -> m (Maybe (m (ForcedValue builtin)))
+    goStack :: ForcedValue Builtin -> m (Maybe (m (ForcedValue Builtin)))
     goStack forcedTensor = case getExpr accessStackTensor forcedTensor of
       Nothing -> return Nothing
       Just stackArgs -> do
@@ -61,7 +62,7 @@ simplifyAtTensor simplify args@(AtTensorArgs _tElem _d ds t index) =
           IIndexLiteral i _ -> Just $ simplify (stackElements stackArgs !! i)
           _ -> Nothing
 
-    goOp1 :: ForcedValue builtin -> [TensorOpEvalData ForcedValue Thunk TensorOp1Args builtin] -> Maybe (m (ForcedValue builtin))
+    goOp1 :: ForcedValue Builtin -> [LiftableTensorOp TensorOp1Args] -> Maybe (m (ForcedValue Builtin))
     goOp1 forcedTensor = \case
       (accessOp1, _) : remainingOp1s -> case getExpr accessOp1 forcedTensor of
         Just (TensorOp1Args _ xs) -> Just $ do
@@ -70,7 +71,7 @@ simplifyAtTensor simplify args@(AtTensorArgs _tElem _d ds t index) =
         _ -> goOp1 forcedTensor remainingOp1s
       [] -> Nothing
 
-    goOp2 :: ForcedValue builtin -> [TensorOpEvalData ForcedValue Thunk TensorOp2Args builtin] -> Maybe (m (ForcedValue builtin))
+    goOp2 :: ForcedValue Builtin -> [LiftableTensorOp TensorOp2Args] -> Maybe (m (ForcedValue Builtin))
     goOp2 forcedTensor = \case
       (accessOp2, _) : remainingOps2 -> case getExpr accessOp2 forcedTensor of
         Just (TensorOp2Args _ xs ys) -> Just $ do
@@ -80,10 +81,10 @@ simplifyAtTensor simplify args@(AtTensorArgs _tElem _d ds t index) =
         _ -> goOp2 forcedTensor remainingOps2
       _ -> Nothing
 
-    goForeach :: ForcedValue builtin -> Maybe (m (ForcedValue builtin))
+    goForeach :: ForcedValue Builtin -> Maybe (m (ForcedValue Builtin))
     goForeach forcedTensor = case getExpr accessForeachTensor forcedTensor of
       Just (ForeachTensorArgs _ _ _ fn) -> Just $ forceApp fn [explicit index]
       _ -> Nothing
 
-    mkAt :: Thunk builtin -> Thunk builtin
+    mkAt :: Thunk Builtin -> Thunk Builtin
     mkAt tensor = Forced $ mkExpr accessAtTensor $ args {atTensor = tensor}
