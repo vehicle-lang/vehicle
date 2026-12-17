@@ -62,6 +62,17 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
               <+> "requires elements of type"
               <+> squotes (prettyExpr requiredElemType)
             <> "."
+  -- A tensor whose elements have an unsupported type. The instances place no
+  -- restrictions on the dimensions, so the element type must be the cause.
+  (Right (TypeClass IsTensorType), [elemType, _dims]) ->
+    problem $
+      "Tensors cannot have elements of type"
+        <+> squotes (prettyExpr elemType)
+        <> "."
+        <> line
+        <> "The elements of a tensor must have one of the following types:"
+        <> line
+        <> indent 2 (vsep (["1. Real", "2. Bool"] :: [Doc a]))
   -- A quantifier over a variable whose type cannot be quantified over. This
   -- is explained in terms of the variable rather than the quantifier, as that
   -- is how the user thinks of it, and so is reported at the variable.
