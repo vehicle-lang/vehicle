@@ -578,11 +578,35 @@ forceEvalAppendList = forceEvaluation accessAppendList evalAppendList
 evalNegRatTensor :: (MonadNormBuiltin m, HasRatExpr expr thunk builtin) => EvalSimple expr thunk TensorOp1Args builtin m
 evalNegRatTensor = evalTensorOp1 accessNegRatTensor accessRatTensorLiteral (\x -> -x)
 
-evalLogRatTensor :: (MonadNormBuiltin m, HasRatExpr expr thunk builtin) => EvalSimple expr thunk TensorOp1Args builtin m
-evalLogRatTensor _x = return $ Unevaluable []
+evalLogRatTensor :: (MonadNormBuiltin m, HasRatExpr expr thunk builtin, BuiltinHasRatType builtin) => EvalSimple expr thunk TensorOp1Args builtin m
+evalLogRatTensor = evalIrrationalRatTensor accessLogRatTensor
 
-evalExpRatTensor :: (MonadNormBuiltin m, HasRatExpr expr thunk builtin) => EvalSimple expr thunk TensorOp1Args builtin m
-evalExpRatTensor _x = return $ Unevaluable []
+evalExpRatTensor :: (MonadNormBuiltin m, HasRatExpr expr thunk builtin, BuiltinHasRatType builtin) => EvalSimple expr thunk TensorOp1Args builtin m
+evalExpRatTensor = evalIrrationalRatTensor accessExpRatTensor
+
+-- | Evaluates an operation whose result is not rational in general, and so which
+-- cannot be evaluated on literals. It can only be distributed over the elements
+-- of a tensor.
+evalIrrationalRatTensor ::
+  forall expr thunk builtin m.
+  (MonadNormBuiltin m, HasRatExpr expr thunk builtin, BuiltinHasRatType builtin) =>
+  Accessor (expr builtin) (TensorOp1Args (thunk builtin)) ->
+  EvalSimple expr thunk TensorOp1Args builtin m
+evalIrrationalRatTensor accessOp (TensorOp1Args dims xs) = do
+  fdims <- force @expr dims
+  fxs <- force @expr xs
+  case (fdims, fxs) of
+    (_, getExpr accessConstTensor -> Just args) ->
+      return $ Evaluated $ exprToThunk $ mkExpr accessConstTensor $ mapConstTensorValue (applyOp $ exprToThunk IDimNil) args
+    (IDimCons _ ds, getExpr accessStackTensor -> Just args) ->
+      return $ Evaluated $ exprToThunk $ mkExpr accessStackTensor $ mapStackTensorElements (applyOp ds) args
+    (IDimCons d ds, IRatTensor t) -> do
+      let elements = applyOp ds . exprToThunk . IRatTensor <$> unstack t
+      return $ Evaluated $ exprToThunk $ mkExpr accessStackTensor $ StackTensorArgs (exprToThunk IRatType) d ds elements
+    _ -> return $ Unevaluable [fdims, fxs]
+  where
+    applyOp :: thunk builtin -> thunk builtin -> thunk builtin
+    applyOp ds x = exprToThunk $ mkExpr accessOp $ TensorOp1Args ds x
 
 evalAddRatTensor :: (MonadNormBuiltin m, HasRatExpr expr thunk builtin) => EvalSimple expr thunk TensorOp2Args builtin m
 evalAddRatTensor = evalTensorOp2 accessAddRatTensor accessRatTensorLiteral (+) (Just 0) (Just 0) Nothing Nothing
@@ -603,14 +627,25 @@ evalMaxRatTensor :: (MonadNormBuiltin m, HasRatExpr expr thunk builtin) => EvalS
 evalMaxRatTensor = evalTensorOp2 accessMaxRatTensor accessRatTensorLiteral max Nothing Nothing Nothing Nothing
 
 evalPowRatTensor :: forall expr thunk builtin m. (MonadNormBuiltin m, HasRatExpr expr thunk builtin) => EvalSimple expr thunk TensorOp2Args builtin m
-evalPowRatTensor (TensorOp2Args _ xs e) = do
+evalPowRatTensor (TensorOp2Args dims xs e) = do
+  dims' <- force @expr dims
   xs' <- force @expr xs
   e' <- force @expr e
   case (xs', e') of
     (IRatTensor t, IRatLiteral (Finite n))
       -- We can only evaluate this if the exponent is an integer
       | denominator n == 1 -> return $ Evaluated $ exprToThunk $ IRatTensor (mapTensor (^^ numerator n) t)
-    _ -> return $ Unevaluable [xs', e']
+    -- The exponent is a scalar that is shared between all the elements.
+    (getExpr accessConstTensor -> Just args, _) -> do
+      args' <- traverseConstTensorValue (evalElement (exprToThunk IDimNil)) args
+      return $ Evaluated $ exprToThunk $ mkExpr accessConstTensor args'
+    (getExpr accessStackTensor -> Just args, _) | IDimCons _ ds <- dims' -> do
+      args' <- traverseStackTensorElements (evalElement ds) args
+      return $ Evaluated $ exprToThunk $ mkExpr accessStackTensor args'
+    _ -> return $ Unevaluable [dims', xs', e']
+  where
+    evalElement :: thunk builtin -> thunk builtin -> m (thunk builtin)
+    evalElement ds x = forceEvaluation accessPowRatTensor evalPowRatTensor $ TensorOp2Args ds x e
 
 evalReduceAddRatTensor :: (MonadNormBuiltin m, HasRatExpr expr thunk builtin, PrintableBuiltin builtin) => EvalSimple expr thunk TensorReductionArgs builtin m
 evalReduceAddRatTensor = evalReduceTensor accessReduceAddRat accessRatTensorLiteral accessAddRatTensor (+) 0 False

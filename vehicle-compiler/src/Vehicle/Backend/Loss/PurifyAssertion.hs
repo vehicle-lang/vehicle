@@ -368,8 +368,16 @@ tryAndUnblock dims expr = do
       return $ IfLeaf $ Result expr Nothing
     Left BlockingDatasetOrParameter {} -> compileAsConstantExpr dims expr
     Left (BlockingVar _) -> developerError "should not be possible to be blocked on a var in quantifier lifting"
-    Right unblocked -> forIfTreeM unblocked $ \unblockedExpr ->
-      compileLinearExpr dims unblockedExpr
+    Right unblocked -> forIfTreeM unblocked $ \unblockedExpr -> do
+      forcedExpr <- forceThunk unblockedExpr
+      case toRatTensorValue forcedExpr of
+        -- Non-linear operations that are still present after unblocking can never
+        -- be eliminated, and so trying to unblock them again would loop forever.
+        -- They can still be used in the bounds of variables which they do not depend on.
+        VPowRatTensor {} -> compileAsConstantExpr dims unblockedExpr
+        VLogRatTensor {} -> compileAsConstantExpr dims unblockedExpr
+        VExpRatTensor {} -> compileAsConstantExpr dims unblockedExpr
+        _ -> compileLinearExpr dims unblockedExpr
 
 unblockingActions ::
   (MonadPurifyAssertion m, MonadError BlockingReason m) =>

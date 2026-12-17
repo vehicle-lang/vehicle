@@ -109,6 +109,8 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
 
 * Fixed a bug where `search` could miss counter-examples to comparisons between tensors, e.g. for `forall x . f x <= [1, 2]` it only searched for an `x` that violated the comparison for every element of the tensor, rather than for any element.
 
+* Fixed an internal error when `log`, `exp` or `^` is applied to a quantified variable in a comparison between reals, e.g. `f x ! 0 <= exp (x ! 0)`, or when arithmetic over a quantified variable appears inside `min` or `max`, e.g. `f x ! 0 <= min (x ! 0 + 1) 0.5`.
+
 ### Solver backend
 
 * Networks with multiple inputs and/or outputs are now supported when compiling to VNNLIB queries. Such networks are declared by using a record as the input or output type, with a field for each input or output of the network, e.g.
@@ -134,6 +136,8 @@ The fields are matched with the inputs (or outputs) of the network in the order 
 * Fixed an internal error when the elements of a tensor are combined with a value that does not depend on the quantified index, e.g. `exists i . x ! i - x ! 0 < 0`.
 
 * Fixed a soundness bug where the negation of a comparison between tensors inside a `forall .. in` or `exists .. in` was compiled incorrectly, e.g. for `forall x . forall i in xs . f x <= [1, 2]` the solver only searched for counter-examples that violated the comparison for every element of the tensor, rather than for any element. Properties could therefore be incorrectly reported as verified.
+
+* Fixed an internal error when a property contains a non-linear constraint involving `exp` or `log`, or a power that is not rational (e.g. `2 ^ 0.5`). These are now reported as unsupported non-linear constraints.
 
 
 ### All ITP backends
