@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from ....common.error import VehicleError
+from ...error import VehicleError
 
 
 @dataclass(eq=False)

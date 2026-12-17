@@ -18,7 +18,7 @@ else:  # pragma: no cover - exercised implicitly
 
 from ...common import error
 from ...common.translation._builtins import ABCBuiltins
-from ...compiler._ast import _nodes
+from ...compiler._haskell import program
 
 ################################################################################
 ### Type-safe TensorFlow wrappers
@@ -30,13 +30,13 @@ def _tf_constant(*args: Any, **kwargs: Any) -> tf.Tensor:
     return cast(tf.Tensor, tf.constant(*args, **kwargs))
 
 
-def _extended_rational_to_float(value: _nodes.ExtendedFraction) -> float:
+def _extended_rational_to_float(value: program.ExtendedFraction) -> float:
     match value:
-        case _nodes.Finite(value=inner):
+        case program.Finite(value=inner):
             return float(inner)
-        case _nodes.PosInfinity():
+        case program.PosInfinity():
             return float("inf")
-        case _nodes.NegInfinity():
+        case program.NegInfinity():
             return float("-inf")
         case _:
             raise ValueError(f"Unknown extended rational type: {type(value)}")
@@ -78,11 +78,11 @@ class TensorFlowBuiltins(
     dtype_rat: tf.DType = tf.float32
 
     @override
-    def BoolTensor(self, x: _nodes.Tensor[bool]) -> tf.Tensor:
+    def BoolTensor(self, x: program.Tensor[bool]) -> tf.Tensor:
         match x:
-            case _nodes.DenseTensor():
+            case program.DenseTensor():
                 values = x.values
-            case _nodes.ConstantTensor():
+            case program.ConstantTensor():
                 values = (x.value,)
             case _:
                 raise error.VehicleInternalError(f"Unknown tensor type: {type(x)}.")
@@ -163,13 +163,13 @@ class TensorFlowBuiltins(
         return tf.nest.map_structure(select, x, y)
 
     @override
-    def RatTensor(self, x: _nodes.Tensor[_nodes.ExtendedFraction]) -> tf.Tensor:
+    def RatTensor(self, x: program.Tensor[program.ExtendedFraction]) -> tf.Tensor:
         match x:
-            case _nodes.DenseTensor():
+            case program.DenseTensor():
                 float_values = tuple(
                     _extended_rational_to_float(val) for val in x.values
                 )
-            case _nodes.ConstantTensor():
+            case program.ConstantTensor():
                 float_values = (_extended_rational_to_float(x.value),)
             case _:
                 raise error.VehicleInternalError(

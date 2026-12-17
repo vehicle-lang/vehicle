@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import vehicle_lang.common.translation as loss
 import vehicle_lang.common.typing as vcl_typing
-from vehicle_lang.compiler._ast._nodes import Program
+from vehicle_lang.compiler._haskell.program import Program
 
 from ..config import PYTHON_TEST_SPECS_PATH
 

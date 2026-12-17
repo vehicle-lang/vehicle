@@ -7,7 +7,7 @@ from abc import ABCMeta
 from dataclasses import dataclass, field
 from typing import Optional
 
-from ._address import PropertyAddress, QueryAddress
+from ...compiler._haskell.verification import PropertyAddress, QueryAddress
 from ._reconstruct import Witness
 from ._solver import QueryFailure, QueryVariableAssignment
 

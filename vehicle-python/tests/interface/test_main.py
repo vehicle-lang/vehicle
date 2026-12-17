@@ -41,7 +41,7 @@ def test_compiler_modules_import_first() -> None:
 
     for module in (
         "vehicle_lang.compiler.bindings.session",
-        "vehicle_lang.compiler._ast._nodes",
+        "vehicle_lang.compiler._haskell.program",
         "vehicle_lang.compiler.compile",
         "vehicle_lang.compiler.list",
         "vehicle_lang.compiler.typecheck",

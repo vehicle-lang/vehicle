@@ -9,13 +9,13 @@ Originally ported from the Haskell implementation.
 from pathlib import Path
 from typing import Union
 
-from ..verify._address import PropertyAddress, property_result_path
-from ..verify._integrity import check_resources_integrity
-from ..verify._plan import (
+from ...compiler._haskell.verification import PropertyAddress, multi_property_addresses
+from ..verify._cache import (
     VerificationCacheError,
-    multi_property_addresses,
+    property_result_path,
     read_cache_index,
 )
+from ..verify._integrity import check_resources_integrity
 
 
 def validate(cache: Union[str, Path]) -> bool:

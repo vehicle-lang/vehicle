@@ -11,9 +11,10 @@ from typing import (
     Sequence,
 )
 
+from ...compiler._haskell.verification import PropertyAddress as PropertyAddress
+from ...compiler._haskell.verification import QueryAddress as QueryAddress
 from ..typing import DeclarationName
-from ._address import PropertyAddress as PropertyAddress
-from ._address import QueryAddress as QueryAddress
+from ._cache import VerificationCacheError as VerificationCacheError
 from ._events import MultiPropertyFinish as MultiPropertyFinish
 from ._events import MultiPropertyStart as MultiPropertyStart
 from ._events import ProgressEvent as ProgressEvent
@@ -28,7 +29,6 @@ from ._events import VerificationStart as VerificationStart
 from ._integrity import AlteredResourcesError as AlteredResourcesError
 from ._integrity import MissingResourcesError as MissingResourcesError
 from ._integrity import ResourceIntegrityError as ResourceIntegrityError
-from ._plan import VerificationCacheError as VerificationCacheError
 from ._reconstruct import RecordValue as RecordValue
 from ._reconstruct import Witness as Witness
 from ._reconstruct import WitnessValue as WitnessValue

@@ -2,7 +2,7 @@ from enum import Enum
 from pathlib import Path
 from typing import List, Optional
 
-from ...common.error import VehicleUserError
+from .._haskell.error import VehicleUserError
 from ..bindings import session
 
 

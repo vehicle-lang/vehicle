@@ -42,7 +42,7 @@ from vehicle_lang.common.verify._solver import (
     SolverTimedOut,
 )
 from vehicle_lang.common.verify._verify import make_solver
-from vehicle_lang.compiler._ast.common import DenseTensor
+from vehicle_lang.compiler._haskell.data import DenseTensor
 
 from ..config import PYTHON_TEST_SPECS_PATH
 from .test_vnnlib import _meta_network

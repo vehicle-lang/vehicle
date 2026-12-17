@@ -11,13 +11,14 @@ from pathlib import Path
 from typing import List, Set, Tuple
 
 import pytest
-from vehicle_lang.common.verify._address import (
-    PropertyAddress,
-    QueryAddress,
+from vehicle_lang.common.verify._cache import (
+    VerificationCacheError,
     property_plan_path,
     property_result_path,
     query_path,
-    witness_folder_path,
+    read_cache_index,
+    read_property_plan,
+    read_property_plan_file,
 )
 from vehicle_lang.common.verify._integrity import (
     AlteredResourcesError,
@@ -25,33 +26,29 @@ from vehicle_lang.common.verify._integrity import (
     check_resources_integrity,
     hash_file,
 )
-from vehicle_lang.common.verify._plan import (
+from vehicle_lang.compiler._haskell.data import (
+    BooleanExpr,
+    ConstantTensor,
+    DenseTensor,
+    NonTrivial,
+    Query,
+    Trivial,
+    boolean_expr_children,
+    tensor_values,
+)
+from vehicle_lang.compiler._haskell.resource import PlainTensor, RecordTensor, UniModal
+from vehicle_lang.compiler._haskell.verification import (
     MultiProperty,
+    PropertyAddress,
+    QueryAddress,
     QuerySetPlan,
     ReconstructTensorVariable,
     SingleProperty,
     SolveEquality,
     SolveInequalities,
-    VerificationCacheError,
     multi_property_addresses,
     property_plan_size,
     query_plans,
-    read_cache_index,
-    read_property_plan,
-    read_property_plan_file,
-)
-from vehicle_lang.compiler._ast.common import (
-    BooleanExpr,
-    ConstantTensor,
-    DenseTensor,
-    NonTrivial,
-    PlainTensor,
-    Query,
-    RecordTensor,
-    Trivial,
-    UniModal,
-    boolean_expr_children,
-    tensor_values,
 )
 from vehicle_lang.compiler.bindings import session
 
@@ -262,7 +259,6 @@ def test_file_names() -> None:
     assert property_plan_path(cache, address) == cache / "p-0-1.vcl-plan"
     assert property_result_path(cache, address) == cache / "p-0-1.vcl-result"
     assert query_path(cache, QueryAddress(3, address)) == cache / "p-0-1-query3.txt"
-    assert witness_folder_path(cache, address) == cache / "p!0!1-assignments"
 
 
 def test_read_compiled_cache(tmp_path: Path) -> None:

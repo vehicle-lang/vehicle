@@ -2,8 +2,9 @@ import json
 import sys
 from typing import List, Optional, Sequence
 
-from ....common.error import VehicleInternalError, VehicleUserError
-from ..._ast._decode import DecodeError, decode
+from ..._haskell.decode import DecodeError, decode
+from ..._haskell.error import VehicleUserError
+from ...error import VehicleInternalError
 from ._session import Session
 
 

@@ -22,8 +22,8 @@ from pathlib import Path
 from types import TracebackType
 from typing import IO, Any, Collection, Dict, Optional, Tuple, Type
 
+from ...compiler._haskell.verification import MetaNetwork
 from ..error import VehicleError
-from ._plan import MetaNetwork
 from ._solver import (
     QueryFailure,
     QueryResult,

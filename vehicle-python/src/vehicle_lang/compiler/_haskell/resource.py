@@ -1,141 +1,28 @@
 """
-Generic data types shared between the JSON outputs of the Haskell
-implementation, decoded using `vehicle_lang.compiler._ast._decode`.
+The types of networks, datasets and parameters.
 
 As with the other decoded types, the classes mirror the Haskell types: classes
 are named after the Haskell constructors and their fields are in the same order
 as, and named after, the constructor's fields. The relevant Haskell modules are
-`Vehicle.Data.Code.BooleanExpr`, `Vehicle.Data.MaybeTrivial`,
-`Vehicle.Data.Tensor`, `Vehicle.Data.AST.Name` and `Vehicle.Compile.Resource`.
+`Vehicle.Compile.Resource` and `Vehicle.Data.Tensor.Representation`.
 """
 
 from abc import ABCMeta
 from dataclasses import dataclass
-from fractions import Fraction
 from typing import Generic, Tuple, TypeVar, cast
 
-from typing_extensions import TypeAlias, override
+from typing_extensions import override
 
-_T = TypeVar("_T")
+from .data import Identifier, TensorShape
+from .decode import haskell
+
 _Dims = TypeVar("_Dims")
-
-################################################################################
-# Boolean structure
-
-
-@dataclass(frozen=True)
-class ConjunctAll(Generic[_T]):
-    unConjunctAll: Tuple[_T, ...]
-
-
-@dataclass(frozen=True)
-class DisjunctAll(Generic[_T]):
-    unDisjunctAll: Tuple[_T, ...]
-
-
-@dataclass(frozen=True, init=False)
-class BooleanExpr(Generic[_T], metaclass=ABCMeta):
-    def __init__(self) -> None:
-        raise TypeError("Cannot instantiate abstract class BooleanExpr")
-
-
-@dataclass(frozen=True)
-class Query(BooleanExpr[_T]):
-    value: _T
-
-
-@dataclass(frozen=True)
-class Conjunct(BooleanExpr[_T]):
-    conjuncts: ConjunctAll[BooleanExpr[_T]]
-
-
-@dataclass(frozen=True)
-class Disjunct(BooleanExpr[_T]):
-    disjuncts: DisjunctAll[BooleanExpr[_T]]
-
-
-def boolean_expr_children(expr: BooleanExpr[_T]) -> Tuple[BooleanExpr[_T], ...]:
-    """The immediate children of a conjunction or disjunction."""
-    if isinstance(expr, Conjunct):
-        return expr.conjuncts.unConjunctAll
-    if isinstance(expr, Disjunct):
-        return expr.disjuncts.unDisjunctAll
-    return ()
-
-
-################################################################################
-# Trivial values
-
-
-@dataclass(frozen=True, init=False)
-class MaybeTrivial(Generic[_T], metaclass=ABCMeta):
-    def __init__(self) -> None:
-        raise TypeError("Cannot instantiate abstract class MaybeTrivial")
-
-
-@dataclass(frozen=True)
-class Trivial(MaybeTrivial[_T]):
-    """A value whose truth was decided during compilation."""
-
-    value: bool
-
-
-@dataclass(frozen=True)
-class NonTrivial(MaybeTrivial[_T]):
-    value: _T
-
-
-################################################################################
-# Tensors
-
-TensorShape: TypeAlias = Tuple[int, ...]
-
-
-@dataclass(frozen=True, init=False)
-class RatTensor(metaclass=ABCMeta):
-    """A tensor of rationals (`Tensor Rational`)."""
-
-    def __init__(self) -> None:
-        raise TypeError("Cannot instantiate abstract class RatTensor")
-
-
-@dataclass(frozen=True)
-class DenseTensor(RatTensor):
-    """A tensor whose elements are stored in row-major order."""
-
-    shape: TensorShape
-    values: Tuple[Fraction, ...]
-
-
-@dataclass(frozen=True)
-class ConstantTensor(RatTensor):
-    """A tensor every element of which is the same."""
-
-    shape: TensorShape
-    value: Fraction
-
-
-def tensor_values(tensor: RatTensor) -> Tuple[Fraction, ...]:
-    """The elements of a tensor in row-major order."""
-    if isinstance(tensor, DenseTensor):
-        return tensor.values
-    assert isinstance(tensor, ConstantTensor)
-    size = 1
-    for dimension in tensor.shape:
-        size *= dimension
-    return (tensor.value,) * size
-
 
 ################################################################################
 # Tensor representations
 
 
-@dataclass(frozen=True)
-class Identifier:
-    modulePath: str
-    identifierName: str
-
-
+@haskell
 @dataclass(frozen=True, init=False)
 class TensorRepresentation(Generic[_Dims], metaclass=ABCMeta):
     """
@@ -153,6 +40,7 @@ class TensorRepresentation(Generic[_Dims], metaclass=ABCMeta):
         raise NotImplementedError
 
 
+@haskell
 @dataclass(frozen=True)
 class PlainTensor(TensorRepresentation[_Dims]):
     # The element type carries no information, as it is always either `()` or
@@ -169,6 +57,7 @@ class PlainTensor(TensorRepresentation[_Dims]):
         return cast(TensorShape, dimensions)
 
 
+@haskell
 @dataclass(frozen=True)
 class RecordTensor(TensorRepresentation[_Dims]):
     """
@@ -185,6 +74,7 @@ class RecordTensor(TensorRepresentation[_Dims]):
         return (len(self.fields), *self.fields[0][1].shape)
 
 
+@haskell
 @dataclass(frozen=True, init=False)
 class IOModality(Generic[_Dims], metaclass=ABCMeta):
     """The representation of the input or output of a network."""
@@ -193,11 +83,13 @@ class IOModality(Generic[_Dims], metaclass=ABCMeta):
         raise TypeError("Cannot instantiate abstract class IOModality")
 
 
+@haskell
 @dataclass(frozen=True)
 class UniModal(IOModality[_Dims]):
     representation: TensorRepresentation[_Dims]
 
 
+@haskell
 @dataclass(frozen=True)
 class MultiModal(IOModality[_Dims]):
     # The record type by which the specification represents the inputs or
@@ -210,6 +102,7 @@ class MultiModal(IOModality[_Dims]):
 # Sizes
 
 
+@haskell
 @dataclass(frozen=True, init=False)
 class SizeSummary(metaclass=ABCMeta):
     """
@@ -226,6 +119,7 @@ class SizeSummary(metaclass=ABCMeta):
         raise ValueError(f"the size {self} is not known")
 
 
+@haskell
 @dataclass(frozen=True)
 class KnownSize(SizeSummary):
     size: int
@@ -236,6 +130,7 @@ class KnownSize(SizeSummary):
         return self.size
 
 
+@haskell
 @dataclass(frozen=True)
 class OpaqueSize(SizeSummary):
     """
@@ -248,6 +143,7 @@ class OpaqueSize(SizeSummary):
     parameters: Tuple[str, ...]
 
 
+@haskell
 @dataclass(frozen=True, init=False)
 class DimsSummary(metaclass=ABCMeta):
     """The dimensions of a tensor in the type of a resource."""
@@ -261,6 +157,7 @@ class DimsSummary(metaclass=ABCMeta):
         raise ValueError(f"the dimensions {self} are not known")
 
 
+@haskell
 @dataclass(frozen=True)
 class KnownDims(DimsSummary):
     """The number of dimensions is known, but not necessarily their sizes."""
@@ -273,6 +170,7 @@ class KnownDims(DimsSummary):
         return tuple(size.value for size in self.sizes)
 
 
+@haskell
 @dataclass(frozen=True)
 class OpaqueDims(DimsSummary):
     """
@@ -288,6 +186,7 @@ class OpaqueDims(DimsSummary):
 # Networks
 
 
+@haskell
 @dataclass(frozen=True)
 class NetworkType(Generic[_Dims]):
     networkInputType: IOModality[_Dims]
@@ -298,6 +197,7 @@ class NetworkType(Generic[_Dims]):
 # Parameters
 
 
+@haskell
 @dataclass(frozen=True, init=False)
 class ParameterType(metaclass=ABCMeta):
     """The type of a parameter."""
@@ -306,21 +206,25 @@ class ParameterType(metaclass=ABCMeta):
         raise TypeError("Cannot instantiate abstract class ParameterType")
 
 
+@haskell
 @dataclass(frozen=True)
 class ParameterBoolType(ParameterType):
     pass
 
 
+@haskell
 @dataclass(frozen=True)
 class ParameterRealType(ParameterType):
     pass
 
 
+@haskell
 @dataclass(frozen=True)
 class ParameterNatType(ParameterType):
     pass
 
 
+@haskell
 @dataclass(frozen=True)
 class ParameterIndexType(ParameterType):
     size: SizeSummary
@@ -330,6 +234,7 @@ class ParameterIndexType(ParameterType):
 # Datasets
 
 
+@haskell
 @dataclass(frozen=True, init=False)
 class DatasetElementTypeBase(metaclass=ABCMeta):
     """
@@ -342,21 +247,25 @@ class DatasetElementTypeBase(metaclass=ABCMeta):
         raise TypeError("Cannot instantiate abstract class DatasetElementTypeBase")
 
 
+@haskell
 @dataclass(frozen=True)
 class DatasetRealType(DatasetElementTypeBase):
     pass
 
 
+@haskell
 @dataclass(frozen=True)
 class DatasetNatType(DatasetElementTypeBase):
     pass
 
 
+@haskell
 @dataclass(frozen=True)
 class DatasetIndexType(DatasetElementTypeBase):
     size: SizeSummary
 
 
+@haskell
 @dataclass(frozen=True, init=False)
 class DatasetType(metaclass=ABCMeta):
     """The type of a dataset."""
@@ -365,29 +274,34 @@ class DatasetType(metaclass=ABCMeta):
         raise TypeError("Cannot instantiate abstract class DatasetType")
 
 
+@haskell
 @dataclass(frozen=True)
 class DatasetVectorType(DatasetType):
     elementType: DatasetType
     size: SizeSummary
 
 
+@haskell
 @dataclass(frozen=True)
 class DatasetListType(DatasetType):
     elementType: DatasetType
 
 
+@haskell
 @dataclass(frozen=True)
 class DatasetTensorType(DatasetType):
     elementType: DatasetElementTypeBase
     dimensions: DimsSummary
 
 
+@haskell
 @dataclass(frozen=True)
 class DatasetRecordType(DatasetType):
     identifier: Identifier
     fields: Tuple[Tuple[str, DatasetType], ...]
 
 
+@haskell
 @dataclass(frozen=True)
 class DatasetElementType(DatasetType):
     elementType: DatasetElementTypeBase

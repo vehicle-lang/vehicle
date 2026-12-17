@@ -6,7 +6,7 @@ from typing import ClassVar, Optional, Sequence, Type
 
 from typing_extensions import Self
 
-from ....common._utils import temporary_files
+from ..._utils import temporary_files
 from .._binding import _unsafe_vehicle_free, _unsafe_vehicle_init, _unsafe_vehicle_main
 from .error import VehicleSessionClosed, VehicleSessionUsed
 

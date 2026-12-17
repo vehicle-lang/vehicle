@@ -55,8 +55,6 @@ Use the Python helpers when your workflow already lives in ``vehicle_lang``. ``v
 
 .. autofunction:: vehicle_lang.common.compile_specification
 
-.. autofunction:: vehicle_lang.common.call_vehicle
-
 Command-line options
 --------------------
 

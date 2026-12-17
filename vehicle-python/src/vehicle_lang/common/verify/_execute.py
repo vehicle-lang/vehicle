@@ -23,7 +23,7 @@ from typing import (
     TypeVar,
 )
 
-from ...compiler._ast.common import (
+from ...compiler._haskell.data import (
     BooleanExpr,
     Conjunct,
     Disjunct,
@@ -32,7 +32,25 @@ from ...compiler._ast.common import (
     Query,
     Trivial,
 )
-from ._address import PropertyAddress, property_result_path, query_path
+from ...compiler._haskell.verification import (
+    CompilationStep,
+    MetaNetwork,
+    MultiPropertyTree,
+    PartitionPlan,
+    PropertyAddress,
+    QueryPlan,
+    QuerySetPlan,
+    QuerySetVariables,
+    multi_property_addresses,
+    property_plan_size,
+    query_plans,
+)
+from ._cache import (
+    property_result_path,
+    query_path,
+    read_cache_index,
+    read_property_plan,
+)
 from ._events import (
     MultiPropertyFinish,
     MultiPropertyStart,
@@ -47,20 +65,6 @@ from ._events import (
     VerificationStart,
 )
 from ._integrity import check_resources_integrity
-from ._plan import (
-    CompilationStep,
-    MetaNetwork,
-    MultiPropertyTree,
-    PartitionPlan,
-    QueryPlan,
-    QuerySetPlan,
-    QuerySetVariables,
-    multi_property_addresses,
-    property_plan_size,
-    query_plans,
-    read_cache_index,
-    read_property_plan,
-)
 from ._reconstruct import Witness, reconstruct_witness
 from ._solver import QueryFailure, QueryResult
 

@@ -29,18 +29,19 @@ from typing import (
 
 from typing_extensions import TypeAlias
 
-from ...compiler._ast.common import (
+from ...compiler._haskell.data import (
     ConstantTensor,
     DenseTensor,
-    PlainTensor,
     RatTensor,
-    RecordTensor,
-    TensorRepresentation,
     TensorShape,
     tensor_values,
 )
-from ..error import VehicleInternalError
-from ._plan import (
+from ...compiler._haskell.resource import (
+    PlainTensor,
+    RecordTensor,
+    TensorRepresentation,
+)
+from ...compiler._haskell.verification import (
     CompilationStep,
     NestedSliceVariable,
     QuerySetVariables,
@@ -51,6 +52,7 @@ from ._plan import (
     SolveInequalities,
     Sparse,
 )
+from ..error import VehicleInternalError
 from ._solver import QueryVariableAssignment
 
 ################################################################################

@@ -28,6 +28,7 @@ from typing_extensions import (
 
 _S = TypeVar("_S")
 _T = TypeVar("_T")
+_Class = TypeVar("_Class", bound=type)
 
 
 JsonValue: TypeAlias = (
@@ -40,6 +41,43 @@ JsonValue: TypeAlias = (
     | List["JsonValue"]
     | dict[str, "JsonValue"]
 )
+
+
+# The classes annotated with `@haskell`. These are recorded here, rather than by
+# an attribute on the class, as subclasses would inherit the attribute.
+_HASKELL_CLASSES: set[type] = set()
+
+
+def haskell(cls: _Class) -> _Class:
+    """
+    Marks a class whose layout is determined by a type in the Haskell
+    implementation, and whose values are decoded from the JSON that Haskell
+    produces.
+
+    Such a class must be kept in sync with its Haskell counterpart:
+
+    * A class representing a constructor must have the same name as it.
+    * If the constructor is a record, the fields must have the same names as the
+      record's fields. Otherwise they must be in the same order as the
+      constructor's arguments.
+    * A Haskell type with several constructors is represented by an abstract base
+      class, with a direct subclass for each constructor.
+
+    The annotation is required by `decode`, which raises a `TypeError` for any
+    dataclass without it. It is not inherited, so each subclass must also be
+    annotated. Nothing checks that the class actually matches the Haskell type.
+    """
+    _HASKELL_CLASSES.add(cls)
+    return cls
+
+
+def _check_haskell(cls: type) -> None:
+    # This is a mistake in the Python code rather than in the value being decoded,
+    # so it is not a `DecodeError`, which may be caught to try another decoding.
+    if cls not in _HASKELL_CLASSES:
+        raise TypeError(
+            f"Cannot decode {_type_name(cls)} as it is not annotated with @haskell"
+        )
 
 
 @dataclass
@@ -151,6 +189,7 @@ class TaggedObjectDecoder(Decoder[_T]):
     ) -> _T:
         if not is_dataclass(cls_origin):
             raise DecodeError(value, cls_origin, "not a dataclass")
+        _check_haskell(cls_origin)
 
         if not isinstance(value, Dict):
             raise DecodeError(value, cls_origin, "expected dict")
@@ -167,6 +206,7 @@ class TaggedObjectDecoder(Decoder[_T]):
             raise DecodeError(value, cls_origin, f"could not find class {subcls_name}")
         if not is_dataclass(subcls_origin):
             raise DecodeError(value, subcls_origin, "not a dataclass")
+        _check_haskell(subcls_origin)
 
         # Check if subcls requires any arguments:
         init_fields: List[tuple[str, Type[Any], bool]] = [
@@ -180,6 +220,18 @@ class TaggedObjectDecoder(Decoder[_T]):
             for fld in fields(subcls_origin)
             if fld.init
         ]
+
+        # Reject unknown fields, so that a field added in Haskell but not in
+        # Python is an error rather than being silently ignored:
+        known_fields = {self.TAG, self.CONTENTS}
+        if self.CONTENTS not in value:
+            known_fields.update(fld_name for fld_name, _, _ in init_fields)
+        unknown_fields = [key for key in value if key not in known_fields]
+        if unknown_fields:
+            raise DecodeError(
+                value, subcls_origin, f"unknown fields {', '.join(unknown_fields)}"
+            )
+
         if len(init_fields) == 0:
             if self.CONTENTS in value and value[self.CONTENTS]:
                 raise DecodeError(
@@ -209,6 +261,13 @@ class TaggedObjectDecoder(Decoder[_T]):
             # Decode arguments by position:
             if not isinstance(value_args, List):
                 raise DecodeError(value, subcls_origin, "expected list")
+
+            if len(value_args) > len(init_fields):
+                raise DecodeError(
+                    value,
+                    subcls_origin,
+                    f"expected at most {len(init_fields)} values, found {len(value_args)}",
+                )
 
             args: List[Any] = []
 

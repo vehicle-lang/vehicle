@@ -5,8 +5,9 @@ from typing import Dict
 import pytest
 import vehicle_lang.common as vcl
 from vehicle_lang.common.verify import PropertyAddress
-from vehicle_lang.common.verify._plan import multi_property_addresses, read_cache_index
-from vehicle_lang.compiler._ast._decode import decode
+from vehicle_lang.common.verify._cache import read_cache_index
+from vehicle_lang.compiler._haskell.decode import decode
+from vehicle_lang.compiler._haskell.verification import multi_property_addresses
 from vehicle_lang.compiler.bindings import session
 from vehicle_lang.compiler.list import (
     DatasetElementType,

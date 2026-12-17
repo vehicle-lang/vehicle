@@ -4,7 +4,7 @@ from typing import Any, Callable, Generic, Sequence
 
 from typing_extensions import TypeAlias
 
-from ...compiler._ast._nodes import ExtendedFraction, Tensor
+from ...compiler._haskell.program import ExtendedFraction, Tensor
 from . import _types as vcl
 
 
@@ -18,9 +18,6 @@ class ABCBuiltins(
     ],
     metaclass=ABCMeta,
 ):
-    def Index(self, value: int) -> int:
-        return value
-
     @abstractmethod
     def BoolTensor(self, x: Tensor[bool]) -> vcl.Tensor: ...
 
@@ -114,21 +111,7 @@ class ABCBuiltins(
     @abstractmethod
     def DimensionCons(
         self, head: vcl.Index, tail: Sequence[vcl.Index]
-    ) -> Sequence[vcl.Index]:
-        # Preserve the sequence type of the tail by reconstructing with the same type
-        tail_type = type(tail)
-        try:
-            # Try to construct a new sequence of the same type
-            # This works for most sequence types that accept iterables
-            return tail_type([head, *tail])  # type: ignore
-        except (TypeError, ValueError):
-            # Fallback: for immutable sequences like tuple, range, etc.
-            # that don't accept list initialization, try unpacking
-            try:
-                return tail_type((head, *tail))  # type: ignore
-            except (TypeError, ValueError):
-                # Last resort: return as tuple (most compatible immutable sequence)
-                return (head, *tail)
+    ) -> Sequence[vcl.Index]: ...
 
     @abstractmethod
     def DimensionNil(self) -> Sequence[vcl.Index]:

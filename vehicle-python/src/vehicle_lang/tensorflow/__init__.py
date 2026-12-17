@@ -2,17 +2,13 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, Mapping
 
 from ..common._utils import require_optional_dependency
-from ..common.search._tree import SearchResults, search_properties
-from ..common.translation._common import (
-    BoundVarData,
-    load_search_loss,
-    load_training_loss,
-)
+from ..common.search._compile import search as common_search
+from ..common.search._tree import BoundVarData, SearchResults
+from ..common.train import load_training_loss
 from ..common.typing import DeclarationName, DifferentiableLogic, DL2DifferentiableLogic
 from .samplers import DefaultTensorFlowSampler, TensorFlowSampler
 from .translation import TensorFlowTranslation
@@ -82,28 +78,19 @@ def search(
 ) -> dict[str, SearchResults]:
     """Gradient-based search for properties in a specification."""
 
-    search_data = load_search_loss(
+    return common_search(
         path,
         logic=logic,
+        samplers=samplers,
         declarations=declarations,
         declaration_context=declaration_context,
         networks=networks,
         datasets=datasets,
         parameters=parameters,
-        translation_factory=TensorFlowTranslation,
-    )
-
-    search_samplers: Mapping[str, TensorFlowSampler]
-    if samplers is None:
-        search_samplers = defaultdict(_default_search_sampler)
-    else:
-        search_samplers = samplers
-
-    return search_properties(
-        search_data,
-        samplers=search_samplers,
-        initial_point=_initial_point,
         num_searches=num_searches,
+        translation_factory=TensorFlowTranslation,
+        default_sampler_factory=_default_search_sampler,
+        initial_point=_initial_point,
     )
 
 
