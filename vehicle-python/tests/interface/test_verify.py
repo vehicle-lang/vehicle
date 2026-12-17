@@ -13,9 +13,8 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
-from vehicle_lang.common.error import VehicleUserError
-from vehicle_lang.common.validate import validate
-from vehicle_lang.common.verify import (
+from vehicle_lang.common._validate import validate
+from vehicle_lang.common._verify import (
     AlteredResourcesError,
     InvalidSpecificationError,
     MultiPropertyFinish,
@@ -41,6 +40,7 @@ from vehicle_lang.common.verify import (
     verify_async,
     verify_iter,
 )
+from vehicle_lang.common.error import VehicleUserError
 from vehicle_lang.compiler._haskell.data import DenseTensor
 from vehicle_lang.compiler.bindings import session
 
@@ -164,7 +164,7 @@ def test_properties(test_solver: TestSolver) -> None:
         properties=["unusedVar"],
         networks={"f": spec.parent / "fake.onnx"},
     )
-    names = [e.propertyName for e in events if isinstance(e, MultiPropertyStart)]
+    names = [e.property_name for e in events if isinstance(e, MultiPropertyStart)]
     assert names == ["unusedVar"]
 
 
@@ -180,7 +180,7 @@ def test_timeout(test_solver: TestSolver) -> None:
     test_solver.configure([{"match": "*", "result": "unsat", "delay_seconds": 2}])
     events = verify(SPEC, test_solver.executable, networks=NETWORKS, timeout=1)
     errors = [e for e in events if isinstance(e, QueryError)]
-    assert [e.queryAddress for e in errors] == [
+    assert [e.query_address for e in errors] == [
         QueryAddress(1, P0),
         QueryAddress(1, P1),
     ]
@@ -221,8 +221,8 @@ def test_solver_error(test_solver: TestSolver) -> None:
     assert error.failure.kind == "exit"
     assert error.failure.exit_code == 2
     assert error.failure.stderr.strip() == "out of cheese"
-    assert "exit code 2" in error.errorMessage
-    assert "out of cheese" in error.errorMessage
+    assert "exit code 2" in error.error_message
+    assert "out of cheese" in error.error_message
 
 
 def test_solver_not_found(tmp_path: Path) -> None:

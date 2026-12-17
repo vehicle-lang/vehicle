@@ -45,12 +45,13 @@ from ...compiler._haskell.verification import (
     property_plan_size,
     query_plans,
 )
-from ._cache import (
+from .._cache import (
     property_result_path,
     query_path,
     read_cache_index,
     read_property_plan,
 )
+from .._integrity import check_resources_integrity
 from ._events import (
     MultiPropertyFinish,
     MultiPropertyStart,
@@ -64,7 +65,6 @@ from ._events import (
     VerificationFinish,
     VerificationStart,
 )
-from ._integrity import check_resources_integrity
 from ._reconstruct import Witness, reconstruct_witness
 from ._solver import QueryFailure, QueryResult
 
@@ -72,7 +72,7 @@ _A = TypeVar("_A")
 
 
 class QuerySolver(Protocol):
-    """Something that can decide queries, e.g. `vehicle_lang.common.verify._solver.Solver`."""
+    """Something that can decide queries, e.g. `vehicle_lang.common._verify._solver.Solver`."""
 
     def verify(
         self,
@@ -123,9 +123,7 @@ def execute_verification(cache: Path, solver: QuerySolver) -> Iterator[ProgressE
         cache have been moved or altered.
     """
     index = read_cache_index(cache)
-    integrity_error = check_resources_integrity(index.resourcesIntegrityInfo)
-    if integrity_error is not None:
-        raise integrity_error
+    check_resources_integrity(index.resourcesIntegrityInfo)
     return _verify_specification(cache, solver, index.properties)
 
 

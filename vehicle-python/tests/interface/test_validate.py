@@ -11,14 +11,14 @@ from pathlib import Path
 from typing import Tuple
 
 import pytest
-from vehicle_lang.common.validate import (
+from vehicle_lang.common._cache import property_result_path
+from vehicle_lang.common._validate import (
     AlteredResourcesError,
     MissingResourcesError,
     VerificationCacheError,
     validate,
 )
-from vehicle_lang.common.validate._cli import main
-from vehicle_lang.common.verify._cache import property_result_path
+from vehicle_lang.common._validate._cli import main
 from vehicle_lang.compiler._haskell.verification import PropertyAddress
 from vehicle_lang.compiler.bindings import session
 

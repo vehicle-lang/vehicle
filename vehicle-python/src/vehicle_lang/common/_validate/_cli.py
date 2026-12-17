@@ -11,22 +11,16 @@ the same as that of the Haskell implementation it replaced.
 
 import argparse
 import sys
-from typing import NoReturn, Sequence
+from typing import Sequence
 
+from .._cli import VehicleArgumentParser
+from .._integrity import ResourceIntegrityError
 from ..error import VehicleError
-from ..verify._integrity import ResourceIntegrityError
 from ._validate import validate
 
 
-class _ArgumentParser(argparse.ArgumentParser):
-    def error(self, message: str) -> NoReturn:
-        # Vehicle exits with code 1 when its arguments cannot be parsed.
-        self.print_usage(sys.stderr)
-        self.exit(1, f"{self.prog}: error: {message}\n")
-
-
 def _parser() -> argparse.ArgumentParser:
-    parser = _ArgumentParser(
+    parser = VehicleArgumentParser(
         prog="vehicle validate",
         description="Validate a verification result to check whether it still holds.",
     )

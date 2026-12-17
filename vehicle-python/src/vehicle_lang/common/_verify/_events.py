@@ -37,26 +37,26 @@ class VerificationFinish(ProgressEvent):
 
 @dataclass
 class MultiPropertyStart(ProgressEvent):
-    propertyName: str
+    property_name: str
 
 
 @dataclass
 class MultiPropertyFinish(ProgressEvent):
-    propertyName: str
+    property_name: str
 
 
 @dataclass
 class PropertyStart(ProgressEvent):
-    propertyAddress: PropertyAddress
+    property_address: PropertyAddress
     # The number of queries in the property. Each of them is either run, and
     # has a `QueryStart` event, or skipped, and has a `QuerySkipped` event,
     # unless one of them fails, ending the property with a `QueryError` event.
-    totalQueries: int
+    total_queries: int
 
 
 @dataclass
 class PropertyFinish(ProgressEvent):
-    propertyAddress: PropertyAddress
+    property_address: PropertyAddress
     verified: bool
     # The values of the quantified variables in the specification that decided
     # the property, reconstructed from the solver's assignment to the variables
@@ -69,7 +69,7 @@ class PropertyFinish(ProgressEvent):
 
 @dataclass
 class QueryStart(ProgressEvent):
-    queryAddress: QueryAddress
+    query_address: QueryAddress
 
 
 @dataclass
@@ -79,12 +79,12 @@ class QuerySkipped(ProgressEvent):
     it, e.g. because an earlier query in a conjunction was false.
     """
 
-    queryAddress: QueryAddress
+    query_address: QueryAddress
 
 
 @dataclass
 class QueryFinish(ProgressEvent):
-    queryAddress: QueryAddress
+    query_address: QueryAddress
     satisfied: bool
     # The solver's satisfying assignment to the variables of the query, i.e.
     # the inputs and outputs of the networks, keyed by their names in the query
@@ -96,15 +96,15 @@ class QueryFinish(ProgressEvent):
 
 @dataclass
 class QueryError(ProgressEvent):
-    queryAddress: QueryAddress
+    query_address: QueryAddress
     # Why the query was not decided, e.g. `SolverTimedOut` if the solver ran
     # out of time, or `SolverFailed` with the solver's output if it failed.
     failure: QueryFailure
 
     @property
-    def errorMessage(self) -> str:
+    def error_message(self) -> str:
         """A description of the failure, for people to read."""
-        address = self.queryAddress
+        address = self.query_address
         return (
             f"While verifying query {address.queryID} of property "
             f"'{address.property}': {self.failure}"

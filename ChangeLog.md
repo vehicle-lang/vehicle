@@ -105,7 +105,11 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
   The values of the parameters of a logic can also be provided when creating it, e.g. `CustomDifferentiableLogic("myLogic", p=1)`.
   Parameters whose values need to change during training should not be provided, and instead passed to the loss functions when they are called.
 
-* `search` now gives a clear error if no value is provided for a parameter, rather than a `KeyError`.
+* `search` now gives a clear error if no value is provided for a network, dataset or parameter, rather than a `KeyError`.
+
+* Fixed a bug where `load_specification` and `search` failed if a declaration in the specification had the name of a Python keyword, e.g. `pass`.
+
+* `load_specification` now only returns the declarations in the specification, and no longer also returns modules used by the generated code (e.g. `torch`) and the differentiable logic. Neither it nor `search` modify the `declaration_context` passed to them any more.
 
 * Fixed a bug where `search` could miss counter-examples to comparisons between tensors, e.g. for `forall x . f x <= [1, 2]` it only searched for an `x` that violated the comparison for every element of the tensor, rather than for any element.
 
@@ -160,6 +164,8 @@ The fields are matched with the inputs (or outputs) of the network in the order 
 
 #### Other API changes
 
+* **Breaking:** `compile_specification` has been renamed to `compile`, and now returns nothing, as its output is written to `output_file`. It has also been fixed, as it previously always failed. Arguments that do not apply to the target, e.g. `module_name` when compiling to queries, now raise a `ValueError`.
+
 * **Breaking:** `vehicle_lang.validate` now returns whether every property in the verification cache has been verified, and raises a `ResourceIntegrityError` (a `MissingResourcesError` or an `AlteredResourcesError`) if the specification, networks or datasets have been moved or altered since, rather than returning the JSON output of `vehicle validate` as a string.
 
 
@@ -171,9 +177,9 @@ The fields are matched with the inputs (or outputs) of the network in the order 
 
 * `QueryError` events now carry a structured `failure`, rather than only an error message.
 
-* Each variable in a `PropertyFinish` event's `witness` is now a `WitnessVariable` holding both its `value` and the name of its type as written in the specification, `typeName`, so type synonyms such as `Image` are preserved. A variable without a type annotation has the type inferred for it, e.g. `Tensor Real [28, 28]`. Verification plans compiled by earlier versions of Vehicle can no longer be read, and must be recompiled.
+* Each variable in a `PropertyFinish` event's `witness` is now a `WitnessVariable` holding both its `value` and the name of its type as written in the specification, `type_name`, so type synonyms such as `Image` are preserved. A variable without a type annotation has the type inferred for it, e.g. `Tensor Real [28, 28]`. Verification plans compiled by earlier versions of Vehicle can no longer be read, and must be recompiled.
 
-* `PropertyStart` events now carry `totalQueries`, the number of queries in the property, so that progress through a property can be shown.
+* `PropertyStart` events now carry `total_queries`, the number of queries in the property, so that progress through a property can be shown.
 
 * Added a `QuerySkipped` event, which is reported for each query that is not run because the result of its property was decided without it.
 

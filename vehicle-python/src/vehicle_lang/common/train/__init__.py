@@ -29,8 +29,8 @@ def load_training_loss(
 ) -> dict[str, Any]:
     """Load a specification for training."""
 
-    if declaration_context is None:
-        declaration_context = {}
+    # Copied, as compiling the program adds its declarations to the context.
+    declaration_context = dict(declaration_context or {})
 
     if samplers is None:
         default_sampler = default_sampler_factory()
@@ -54,4 +54,11 @@ def load_training_loss(
         declaration_context=declaration_context,
     )
 
-    return compiled_declarations
+    # The logic and its parameters are also compiled, as the loss functions use
+    # them, but are not part of what was asked for.
+    internal = {logic._vehicle_option_name(), *logic._vehicle_parameters()}
+    return {
+        name: value
+        for name, value in compiled_declarations.items()
+        if name not in internal
+    }

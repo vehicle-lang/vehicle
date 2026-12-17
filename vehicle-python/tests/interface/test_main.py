@@ -5,7 +5,8 @@ def base_version(version: str) -> str:
 
 
 def test_main() -> None:
-    from vehicle_lang.common import VERSION, session
+    from vehicle_lang.common import VERSION
+    from vehicle_lang.compiler.bindings import session
 
     exc, out, err, log = session.check_output(["--version"])
     assert isinstance(exc, int) and exc == 0
@@ -23,12 +24,10 @@ def test_compiler_modules() -> None:
 
     compile_module = importlib.import_module("vehicle_lang.compiler.compile")
     list_module = importlib.import_module("vehicle_lang.compiler.list")
-    session_module = importlib.import_module("vehicle_lang.compiler.bindings.session")
     typecheck_module = importlib.import_module("vehicle_lang.compiler.typecheck")
 
-    assert core.compile_specification is compile_module.compile_specification
+    assert core.compile is compile_module.compile
     assert core.list_entities is list_module.list_entities
-    assert core.session is session_module
     assert core.typecheck is typecheck_module.typecheck
     assert (
         typecheck_module.typecheck(PYTHON_TEST_SPECS_PATH / "test_bounded.vcl") is None
@@ -62,6 +61,19 @@ def test_package_namespaces() -> None:
     } == {"common", "compiler", "pytorch", "tensorflow", "onnx"}
     for name in ("common", "compiler", "onnx"):
         importlib.import_module(f"vehicle_lang.{name}")
+
+
+def test_common_exports_do_not_hide_modules() -> None:
+    """
+    An export with the same name as a submodule replaces it as an attribute of
+    the package, so `import vehicle_lang.common.x as x` would give the export.
+    """
+    import pkgutil
+
+    import vehicle_lang.common as core
+
+    modules = {module.name for module in pkgutil.iter_modules(core.__path__)}
+    assert modules.isdisjoint(core.__all__)
 
 
 def test_common_does_not_import_optional_frameworks() -> None:

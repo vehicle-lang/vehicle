@@ -4,35 +4,12 @@ from abc import ABCMeta, abstractmethod
 from enum import Enum
 from typing import Any, Mapping, Optional
 
-from typing_extensions import Protocol, TypeAlias
+from typing_extensions import TypeAlias
 
 DeclarationName: TypeAlias = str
 """
 A name of a top-level declaration in a Vehicle specification file.
 """
-
-
-class Target(Protocol):
-    """
-    Translation targets from Vehicle to Python.
-
-    Valid values are either `Explicit` or any member of `DifferentiableLogic`.
-    """
-
-    @property
-    def _vehicle_option_name(self) -> str: ...
-
-
-class Explicit(Enum):
-    """
-    The direct translation from Vehicle to Python.
-    """
-
-    Explicit = 1
-
-    @property
-    def _vehicle_option_name(self) -> str:
-        return "Explicit"
 
 
 class DifferentiableLogic(metaclass=ABCMeta):
@@ -133,23 +110,18 @@ class QueryFormat(Enum):
 
 class ITP(Enum):
     """
-    The ITPs supported by Vehicle.
+    The interactive theorem provers (ITPs) supported by Vehicle.
     """
 
     Agda = 1
     Rocq = 2
+    Isabelle = 3
+    Imandra = 4
 
     def _vehicle_option_name(self) -> str:
-        return {ITP.Agda: "Agda", ITP.Rocq: "Rocq"}[self]
-
-
-class ExportTarget(Enum):
-    """
-    The target to export to. Only Agda is currently supported.
-    """
-
-    Agda = 1
-    Rocq = 2
-
-    def _vehicle_option_name(self) -> str:
-        return {ExportTarget.Agda: "Agda", ExportTarget.Rocq: "Rocq"}[self]
+        return {
+            ITP.Agda: "Agda",
+            ITP.Rocq: "Rocq",
+            ITP.Isabelle: "Isabelle",
+            ITP.Imandra: "Imandra",
+        }[self]

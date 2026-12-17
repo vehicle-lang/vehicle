@@ -1,30 +1,18 @@
 from typing import List
 
-from ..compiler.bindings import session as session
 from ..compiler.bindings.session.error import VehicleSessionClosed, VehicleSessionUsed
-from ..compiler.compile import compile_specification
+from ..compiler.compile import compile
 from ..compiler.list import list_entities
 from ..compiler.typecheck import (
     SecondaryTypeSystem,
     typecheck,
     typecheck_with_typesystem,
 )
-from . import translation
-from ._version import VERSION
-from .error import VehicleError, VehicleInternalError, VehicleUserError
-from .export import export_to_solver
-from .typing import (
-    CustomDifferentiableLogic,
-    DeclarationName,
-    DifferentiableLogic,
-    DL2DifferentiableLogic,
-    ExportTarget,
-    QLLAdditiveDifferentiableLogic,
-    QueryFormat,
-    VehicleDifferentiableLogic,
-)
-from .validate import validate
-from .verify import (
+from ._validate import validate
+from ._verify import (
+    AlteredResourcesError,
+    InvalidSpecificationError,
+    MissingResourcesError,
     MultiPropertyFinish,
     MultiPropertyStart,
     ProgressEvent,
@@ -33,14 +21,43 @@ from .verify import (
     PropertyStart,
     QueryAddress,
     QueryError,
+    QueryFailure,
     QueryFinish,
     QuerySkipped,
     QueryStart,
+    QueryVariableAssignment,
+    RecordValue,
+    ResourceIntegrityError,
+    SolverAssignmentInvalid,
+    SolverFailed,
+    SolverFailureKind,
+    SolverNotFoundError,
+    SolverNotSupportedError,
+    SolverReturnedUnknown,
+    SolverTimedOut,
+    VerificationCacheError,
     VerificationFinish,
     VerificationStart,
+    Witness,
+    WitnessValue,
+    WitnessVariable,
+    WorkerCrashed,
     verify,
     verify_async,
     verify_iter,
+)
+from ._version import VERSION
+from .error import VehicleError, VehicleInternalError, VehicleUserError
+from .export import export_to_itp
+from .typing import (
+    ITP,
+    CustomDifferentiableLogic,
+    DeclarationName,
+    DifferentiableLogic,
+    DL2DifferentiableLogic,
+    QLLAdditiveDifferentiableLogic,
+    QueryFormat,
+    VehicleDifferentiableLogic,
 )
 
 __all__: List[str] = [
@@ -50,9 +67,7 @@ __all__: List[str] = [
     "typecheck",
     "typecheck_with_typesystem",
     # Compile
-    "compile_specification",
-    # Loss helpers
-    "translation",
+    "compile",
     # Verify
     "verify",
     "verify_async",
@@ -70,14 +85,34 @@ __all__: List[str] = [
     "QueryFinish",
     "QuerySkipped",
     "QueryError",
-    # Validate,
+    # Query failures
+    "QueryFailure",
+    "SolverAssignmentInvalid",
+    "SolverFailed",
+    "SolverFailureKind",
+    "SolverReturnedUnknown",
+    "SolverTimedOut",
+    "WorkerCrashed",
+    # Witnesses
+    "QueryVariableAssignment",
+    "RecordValue",
+    "Witness",
+    "WitnessValue",
+    "WitnessVariable",
+    # Verification errors
+    "AlteredResourcesError",
+    "InvalidSpecificationError",
+    "MissingResourcesError",
+    "ResourceIntegrityError",
+    "SolverNotFoundError",
+    "SolverNotSupportedError",
+    "VerificationCacheError",
+    # Validate
     "validate",
     # Export
-    "export_to_solver",
+    "export_to_itp",
     # List
     "list_entities",
-    # Session
-    "session",
     # Error types
     "VehicleError",
     "VehicleSessionClosed",
@@ -92,5 +127,5 @@ __all__: List[str] = [
     "QLLAdditiveDifferentiableLogic",
     "CustomDifferentiableLogic",
     "QueryFormat",
-    "ExportTarget",
+    "ITP",
 ]

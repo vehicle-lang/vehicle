@@ -33,11 +33,11 @@ def main() -> None:
     if command is not None:
         rest = [*args[:command], *args[command + 1 :]]
         if args[command] == "verify":
-            from vehicle_lang.common.verify._cli import main as verify_main
+            from vehicle_lang.common._verify._cli import main as verify_main
 
             exit(verify_main(rest))
         if args[command] == "validate":
-            from vehicle_lang.common.validate._cli import main as validate_main
+            from vehicle_lang.common._validate._cli import main as validate_main
 
             exit(validate_main(rest))
     exit(vehicle_lang.compiler.bindings.session.check_call(args))

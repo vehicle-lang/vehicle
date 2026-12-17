@@ -10,12 +10,12 @@ from pathlib import Path
 from typing import Union
 
 from ...compiler._haskell.verification import PropertyAddress, multi_property_addresses
-from ..verify._cache import (
+from .._cache import (
     VerificationCacheError,
     property_result_path,
     read_cache_index,
 )
-from ..verify._integrity import check_resources_integrity
+from .._integrity import check_resources_integrity
 
 
 def validate(cache: Union[str, Path]) -> bool:
@@ -35,9 +35,7 @@ def validate(cache: Union[str, Path]) -> bool:
     """
     cache = Path(cache)
     index = read_cache_index(cache)
-    integrity_error = check_resources_integrity(index.resourcesIntegrityInfo)
-    if integrity_error is not None:
-        raise integrity_error
+    check_resources_integrity(index.resourcesIntegrityInfo)
     # Every result is read, so that an unreadable one is always reported.
     results = [
         _read_property_result(cache, address)

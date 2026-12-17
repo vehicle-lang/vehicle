@@ -1,14 +1,17 @@
 import contextlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Generator, List, Optional, Sequence
+from typing import Any, Generator, List, Mapping, Optional, Sequence
 
 from typing_extensions import TypeAlias
+
+from .typing import DeclarationName, DifferentiableLogic
 
 _StrTemporaryDirectory: TypeAlias = TemporaryDirectory[str]
 
 __all__: List[str] = [
     "TemporaryFile",
+    "merge_parameters",
     "temporary_files",
 ]
 
@@ -62,3 +65,21 @@ def temporary_files(
             dir.cleanup()
         except Exception:
             pass  # Ignore cleanup errors
+
+
+def merge_parameters(
+    logic: DifferentiableLogic, parameters: Mapping[DeclarationName, Any]
+) -> dict[DeclarationName, Any]:
+    """
+    Combines the values of the parameters provided directly with those provided
+    when creating the logic, which must not contradict each other.
+    """
+    merged = dict(parameters)
+    for name, value in logic._vehicle_parameters().items():
+        if name in merged and merged[name] != value:
+            raise ValueError(
+                f"Contradictory values {merged[name]!r} and {value!r} were provided "
+                f"for the parameter {name!r} by `parameters` and by the logic."
+            )
+        merged[name] = value
+    return merged

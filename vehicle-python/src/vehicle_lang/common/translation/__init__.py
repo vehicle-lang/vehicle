@@ -17,6 +17,7 @@ from vehicle_lang.common._utils import VEHICLE_PATH
 
 from ...compiler._haskell import program as vcl
 from ...compiler._haskell.provenance import MISSING
+from ...compiler._utils import merge_parameters
 from ...compiler.bindings import session as session
 from ..error import VehicleInternalError
 from ..typing import (
@@ -47,7 +48,7 @@ def load_ast(
     provided when creating the logic, are inlined into the loss functions. Any
     other parameters remain arguments of the loss functions.
     """
-    parameter_values = _merge_parameters(target, parameters)
+    parameter_values = merge_parameters(target, parameters)
     args = [
         "--json",
         "compile",
@@ -67,24 +68,6 @@ def load_ast(
     if out is None:
         raise VehicleInternalError("no output")
     return vcl.Program.from_json(out)
-
-
-def _merge_parameters(
-    logic: DifferentiableLogic, parameters: Mapping[DeclarationName, Any]
-) -> dict[DeclarationName, Any]:
-    """
-    Combines the values of the parameters provided directly with those provided
-    when creating the logic, which must not contradict each other.
-    """
-    merged = dict(parameters)
-    for name, value in logic._vehicle_parameters().items():
-        if name in merged and merged[name] != value:
-            raise ValueError(
-                f"Contradictory values {merged[name]!r} and {value!r} were provided "
-                f"for the parameter {name!r} by `parameters` and by the logic."
-            )
-        merged[name] = value
-    return merged
 
 
 def _format_parameter_value(name: DeclarationName, value: Any) -> str:
@@ -123,14 +106,6 @@ class EraseType(Exception):
     pass
 
 
-_IGNORED_RETURN_KEYS = {
-    "__vehicle__",
-    "__vehicle_user_samplers__",
-    "__builtins__",
-    "__annotations__",
-}
-
-
 @dataclass(frozen=True)
 class PythonTranslation(metaclass=ABCMeta):
     builtins: AnyBuiltins
@@ -153,11 +128,17 @@ class PythonTranslation(metaclass=ABCMeta):
         declaration_context: dict[str, Any],
         samplers: Mapping[str, ABCSampler[Index, Tensor]],
     ) -> dict[str, Any]:
+        """
+        Compile and run a program, returning the value of each of its
+        declarations, keyed by their names in the specification.
+
+        The generated code is run in `declaration_context`, which is modified.
+        """
         py_ast = self.translate_program(program)
+        assert isinstance(program, vcl.Main)
         try:
             declaration_context["__vehicle__"] = self.builtins
             declaration_context["__vehicle_user_samplers__"] = samplers
-            before_exec = dict(declaration_context)
 
             # Write out the source code for debugging purposes (might make this optional in future if it harms performance)
             source_str = py.unparse(py_ast)
@@ -166,7 +147,7 @@ class PythonTranslation(metaclass=ABCMeta):
                 VEHICLE_PATH / "generated_python" / (Path(path).stem + ".py")
             )
             python_code_path.parent.mkdir(exist_ok=True)
-            python_code_path.write_text(formatted_source_str)
+            python_code_path.write_text(formatted_source_str, encoding="utf-8")
 
             py_bytecode = self.compile(
                 formatted_source_str, path=str(python_code_path), mode="exec"
@@ -176,10 +157,9 @@ class PythonTranslation(metaclass=ABCMeta):
         except TypeError as e:
             raise_invalid_type(py_ast, e)
         return {
-            key: value
-            for key, value in declaration_context.items()
-            if key not in _IGNORED_RETURN_KEYS
-            and (key not in before_exec or before_exec[key] is not value)
+            declaration.name: declaration_context[py_identifier(declaration.name)]
+            for declaration in program.declarations
+            if isinstance(declaration, vcl.DefFunction)
         }
 
     def compile_expression(
@@ -353,7 +333,7 @@ class PythonTranslation(metaclass=ABCMeta):
 
         if binders:
             return py.FunctionDef(
-                name=declaration.name,
+                name=py_identifier(declaration.name),
                 args=py_binder(*binders),
                 body=[
                     py.Return(
@@ -368,7 +348,7 @@ class PythonTranslation(metaclass=ABCMeta):
             return py.Assign(
                 targets=[
                     py.Name(
-                        id=declaration.name,
+                        id=py_identifier(declaration.name),
                         ctx=py.Store(),
                         **asdict(MISSING),
                     )

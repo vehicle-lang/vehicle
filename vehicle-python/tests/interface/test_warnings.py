@@ -1,8 +1,9 @@
 from pathlib import Path
 
 import pytest
-import vehicle_lang.common as vcl
 from vehicle_lang.common.error import VehicleUserError
+from vehicle_lang.common.translation import load_ast
+from vehicle_lang.compiler.bindings import session
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH
 
@@ -11,7 +12,7 @@ BOUNDS_ONLY_PATH = HASKELL_GOLDEN_TESTS_PATH / "warnings" / "boundsOnlyQuantifie
 
 
 def compile_trivial_queries(output: Path, *extra_args: str) -> None:
-    vcl.session.execute_command(
+    session.execute_command(
         [
             *extra_args,
             "compile",
@@ -41,7 +42,7 @@ def test_warnings_are_printed_on_error(capsys: pytest.CaptureFixture[str]) -> No
     Vehicle subsequently fails with an error.
     """
     with pytest.raises(VehicleUserError):
-        vcl.translation.load_ast(BOUNDS_ONLY_PATH / "spec.vcl")
+        load_ast(BOUNDS_ONLY_PATH / "spec.vcl")
     captured = capsys.readouterr()
     assert "Warning:" in captured.err
     assert "'prop1'" in captured.err

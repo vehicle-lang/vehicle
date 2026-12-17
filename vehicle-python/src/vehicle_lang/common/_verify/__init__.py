@@ -13,8 +13,11 @@ from typing import (
 
 from ...compiler._haskell.verification import PropertyAddress as PropertyAddress
 from ...compiler._haskell.verification import QueryAddress as QueryAddress
+from .._cache import VerificationCacheError as VerificationCacheError
+from .._integrity import AlteredResourcesError as AlteredResourcesError
+from .._integrity import MissingResourcesError as MissingResourcesError
+from .._integrity import ResourceIntegrityError as ResourceIntegrityError
 from ..typing import DeclarationName
-from ._cache import VerificationCacheError as VerificationCacheError
 from ._events import MultiPropertyFinish as MultiPropertyFinish
 from ._events import MultiPropertyStart as MultiPropertyStart
 from ._events import ProgressEvent as ProgressEvent
@@ -26,9 +29,6 @@ from ._events import QuerySkipped as QuerySkipped
 from ._events import QueryStart as QueryStart
 from ._events import VerificationFinish as VerificationFinish
 from ._events import VerificationStart as VerificationStart
-from ._integrity import AlteredResourcesError as AlteredResourcesError
-from ._integrity import MissingResourcesError as MissingResourcesError
-from ._integrity import ResourceIntegrityError as ResourceIntegrityError
 from ._reconstruct import RecordValue as RecordValue
 from ._reconstruct import Witness as Witness
 from ._reconstruct import WitnessValue as WitnessValue
@@ -42,7 +42,7 @@ from ._solver import SolverReturnedUnknown as SolverReturnedUnknown
 from ._solver import SolverTimedOut as SolverTimedOut
 from ._verify import InvalidSpecificationError as InvalidSpecificationError
 from ._verify import SolverNotFoundError as SolverNotFoundError
-from ._verify import Verification
+from ._verify import prepare_verification
 from ._vnnlib import SolverNotSupportedError as SolverNotSupportedError
 from ._worker import WorkerCrashed as WorkerCrashed
 
@@ -79,11 +79,11 @@ def verify_iter(
     It is guaranteed that:
         - The first event is a VerificationStart event.
         - The last event is a VerificationFinish event.
-        - For every MultiPropertyStart event, there is a corresponding MultiPropertyFinish event with the same propertyName.
+        - For every MultiPropertyStart event, there is a corresponding MultiPropertyFinish event with the same property_name.
         - For every PropertyStart event, there is a corresponding PropertyFinish or QueryError event with the same property.
           A QueryError event means that the property could not be decided, and its `failure` says why.
-        - For every QueryStart event, there is a corresponding QueryFinish or QueryError event with the same queryAddress.
-        - A PropertyStart event gives the number of queries in the property, `totalQueries`. If the property ends with a PropertyFinish event,
+        - For every QueryStart event, there is a corresponding QueryFinish or QueryError event with the same query_address.
+        - A PropertyStart event gives the number of queries in the property, `total_queries`. If the property ends with a PropertyFinish event,
           each of those queries has exactly one QueryStart event, if it was run, or QuerySkipped event, if its result was not needed, in between.
           If it ends with a QueryError event, the queries that had not yet been run or skipped are not reported.
         - Every event has a `timestamp`, the time at which it happened, as given by `time.time()`.
@@ -116,7 +116,7 @@ def verify_iter(
     :raises VerificationCacheError: If the compiled queries cannot be read.
     :raises ResourceIntegrityError: If the specification, networks or datasets have been moved or altered since the queries were compiled.
     """
-    verification = Verification(
+    verification = prepare_verification(
         specification,
         solver,
         properties,
@@ -127,15 +127,8 @@ def verify_iter(
         timeout,
         solver_args,
     )
-    finished = False
-    try:
+    with verification:
         yield from verification.events
-        finished = True
-    finally:
-        if finished:
-            verification.finish()
-        else:
-            verification.cancel()
 
 
 async def verify_async(
@@ -159,7 +152,7 @@ async def verify_async(
     exhausted, cancels verification, killing the solver if it is running.
     """
     verification = await asyncio.to_thread(
-        Verification,
+        prepare_verification,
         specification,
         solver,
         properties,
@@ -170,8 +163,7 @@ async def verify_async(
         timeout,
         solver_args,
     )
-    finished = False
-    try:
+    with verification:
         while True:
             # The events are produced in another thread, as producing one
             # waits for the solver.
@@ -179,12 +171,6 @@ async def verify_async(
             if event is None:
                 break
             yield event
-        finished = True
-    finally:
-        if finished:
-            verification.finish()
-        else:
-            verification.cancel()
 
 
 def verify(

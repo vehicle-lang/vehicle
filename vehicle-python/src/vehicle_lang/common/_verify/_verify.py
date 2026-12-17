@@ -10,21 +10,25 @@ import tempfile
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
+from types import TracebackType
 from typing import (
     Any,
+    Callable,
     Iterable,
     Iterator,
     List,
     Mapping,
     Optional,
     Sequence,
+    Type,
 )
 
 from ...compiler.bindings import session
+from .._cache import CACHE_INDEX_FILE_NAME, is_verification_cache
 from ..error import VehicleError
 from ..typing import DeclarationName
-from ._cache import CACHE_INDEX_FILE_NAME, is_verification_cache
 from ._events import ProgressEvent
 from ._execute import execute_verification
 from ._marabou import MarabouSolver, is_marabou
@@ -187,70 +191,78 @@ def compile_queries_raising_errors(
         session.execute_command(["--json", *args])
 
 
+# Compiles a specification to queries in a verification cache, given the
+# specification, the folder for the cache and the query format. Raises an
+# exception if the specification cannot be compiled.
+CompileQueries = Callable[[Path, Path, str], None]
+
+
 class Verification:
     """
-    A verification run, which is prepared, i.e. the solver found, the
-    specification compiled and the cache checked, when it is created.
+    A verification run, which is prepared, i.e. the specification compiled and
+    the cache checked, when it is created.
 
-    Iterate over `events` to verify the specification, and then call `finish`,
-    or `cancel` to stop verifying, which kills the solver if it is running.
-    `cancel` may be called from another thread.
+    Use it as a context manager, and iterate over `events` to verify the
+    specification. If the context is left by an exception then verification is
+    cancelled, which kills the solver if it is running. `cancel` may also be
+    called from another thread.
     """
 
     def __init__(
         self,
         specification: str | Path,
-        solver: str | Path | Solver,
-        properties: Optional[Iterable[DeclarationName]] = None,
-        networks: Mapping[DeclarationName, str | Path] = {},
-        datasets: Mapping[DeclarationName, str | Path] = {},
-        parameters: Mapping[DeclarationName, Any] = {},
+        solver: Solver,
+        compile_queries: CompileQueries,
         cache: Optional[str | Path] = None,
-        timeout: Optional[int] = None,
-        solver_args: Sequence[str] = (),
     ) -> None:
-        # A solver that has already been made has its own timeout and
-        # arguments.
-        if isinstance(solver, Solver):
-            self.solver = solver
-        else:
-            self.solver = make_solver(solver, timeout, solver_args)
+        """
+        :param specification: the specification file, or a verification cache,
+            in which case `compile_queries` and `cache` are not used.
+        :param solver: the solver to verify with.
+        :param compile_queries: compiles the specification. Any exception that
+            it raises is propagated.
+        :param cache: the folder to compile the specification to, defaults to
+            a temporary folder that is deleted afterwards.
+        """
         self._temporary: Optional[tempfile.TemporaryDirectory[str]] = None
-        path = Path(specification)
-        if is_verification_cache(path):
-            folder = path
-        elif path.suffix == SPECIFICATION_FILE_EXTENSION:
-            if cache is None:
-                self._temporary = tempfile.TemporaryDirectory(
-                    prefix="vehicle-", ignore_cleanup_errors=True
-                )
-                folder = Path(self._temporary.name)
-            else:
-                folder = Path(cache)
-            try:
-                compile_queries_raising_errors(
-                    path,
-                    folder,
-                    self.solver.query_format,
-                    properties,
-                    networks,
-                    datasets,
-                    parameters,
-                )
-            except BaseException:
-                self._cleanup()
-                raise
-        else:
-            raise InvalidSpecificationError(str(specification))
-
-        self._process = SolverProcess(self.solver)
+        self._process = SolverProcess(solver)
         try:
+            path = Path(specification)
+            if is_verification_cache(path):
+                folder = path
+            elif path.suffix == SPECIFICATION_FILE_EXTENSION:
+                folder = self._make_folder(cache)
+                compile_queries(path, folder, solver.query_format)
+            else:
+                raise InvalidSpecificationError(str(specification))
             self.events: Iterator[ProgressEvent] = execute_verification(
                 folder, self._process
             )
         except BaseException:
             self._cleanup()
             raise
+
+    def _make_folder(self, cache: Optional[str | Path]) -> Path:
+        if cache is not None:
+            return Path(cache)
+        self._temporary = tempfile.TemporaryDirectory(
+            prefix="vehicle-", ignore_cleanup_errors=True
+        )
+        return Path(self._temporary.name)
+
+    def __enter__(self) -> "Verification":
+        return self
+
+    def __exit__(
+        self,
+        exc_type: Optional[Type[BaseException]],
+        exc: Optional[BaseException],
+        traceback: Optional[TracebackType],
+    ) -> None:
+        if exc_type is None:
+            self.finish()
+        else:
+            self.cancel()
 
     def finish(self) -> None:
         """Stops the worker process, once verification has finished."""
@@ -265,3 +277,32 @@ class Verification:
     def _cleanup(self) -> None:
         if self._temporary is not None:
             self._temporary.cleanup()
+
+
+def prepare_verification(
+    specification: str | Path,
+    solver: str | Path,
+    properties: Optional[Iterable[DeclarationName]],
+    networks: Mapping[DeclarationName, str | Path],
+    datasets: Mapping[DeclarationName, str | Path],
+    parameters: Mapping[DeclarationName, Any],
+    cache: Optional[str | Path],
+    timeout: Optional[int],
+    solver_args: Sequence[str],
+) -> Verification:
+    """
+    Finds the solver and prepares to verify the specification, raising any
+    errors. The parameters are as for `verify_iter`.
+    """
+    return Verification(
+        specification,
+        make_solver(solver, timeout, solver_args),
+        partial(
+            compile_queries_raising_errors,
+            properties=properties,
+            networks=networks,
+            datasets=datasets,
+            parameters=parameters,
+        ),
+        cache,
+    )

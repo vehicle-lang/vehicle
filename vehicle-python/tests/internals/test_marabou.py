@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
-from vehicle_lang.common.verify import (
+from vehicle_lang.common._verify import (
     MultiPropertyFinish,
     MultiPropertyStart,
     PropertyAddress,
@@ -30,18 +30,18 @@ from vehicle_lang.common.verify import (
     WitnessVariable,
     verify,
 )
-from vehicle_lang.common.verify._marabou import (
+from vehicle_lang.common._verify._marabou import (
     MarabouSolver,
     is_marabou,
     parse_marabou_output,
 )
-from vehicle_lang.common.verify._solver import (
+from vehicle_lang.common._verify._solver import (
     QueryResult,
     SolverAssignmentInvalid,
     SolverFailed,
     SolverTimedOut,
 )
-from vehicle_lang.common.verify._verify import make_solver
+from vehicle_lang.common._verify._verify import make_solver
 from vehicle_lang.compiler._haskell.data import DenseTensor
 
 from ..config import PYTHON_TEST_SPECS_PATH
