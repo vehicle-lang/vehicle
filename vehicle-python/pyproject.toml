@@ -92,11 +92,6 @@ test-extras = ["test", "tensorflow"]
 # Use a custom manylinux image with GHC 9.6.5 preinstalled.
 manylinux-x86_64-image = "wenkokke/manylinux_2_28_ghc965_x86_64"
 
-[[tool.cibuildwheel.overrides]]
-# There are no TensorFlow wheels for Python 3.13 or later on Intel Macs.
-select = "cp31{3,4}-macosx_x86_64"
-test-extras = ["test"]
-
 [tool.mypy]
 mypy_path = "src"
 python_version = "3.11"
