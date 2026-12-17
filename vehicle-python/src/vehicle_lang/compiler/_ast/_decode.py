@@ -180,6 +180,18 @@ class TaggedObjectDecoder(Decoder[_T]):
             for fld in fields(subcls_origin)
             if fld.init
         ]
+
+        # Reject unknown fields, so that a field added in Haskell but not in
+        # Python is an error rather than being silently ignored:
+        known_fields = {self.TAG, self.CONTENTS}
+        if self.CONTENTS not in value:
+            known_fields.update(fld_name for fld_name, _, _ in init_fields)
+        unknown_fields = [key for key in value if key not in known_fields]
+        if unknown_fields:
+            raise DecodeError(
+                value, subcls_origin, f"unknown fields {', '.join(unknown_fields)}"
+            )
+
         if len(init_fields) == 0:
             if self.CONTENTS in value and value[self.CONTENTS]:
                 raise DecodeError(
@@ -209,6 +221,13 @@ class TaggedObjectDecoder(Decoder[_T]):
             # Decode arguments by position:
             if not isinstance(value_args, List):
                 raise DecodeError(value, subcls_origin, "expected list")
+
+            if len(value_args) > len(init_fields):
+                raise DecodeError(
+                    value,
+                    subcls_origin,
+                    f"expected at most {len(init_fields)} values, found {len(value_args)}",
+                )
 
             args: List[Any] = []
 
