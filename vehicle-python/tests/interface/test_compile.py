@@ -16,7 +16,7 @@ NETWORKS = {"network": PYTHON_TEST_SPECS_PATH / "fake.onnx"}
 def test_compile_loss(tmp_path: Path) -> None:
     output = tmp_path / "loss.json"
     vcl.compile(SPEC, vcl.DL2DifferentiableLogic(), output)
-    assert json.loads(output.read_text())["tag"] == "Main"
+    assert json.loads(output.read_text(encoding="utf-8"))["tag"] == "Main"
 
 
 def test_compile_loss_inlines_logic_parameters(tmp_path: Path) -> None:
@@ -24,7 +24,7 @@ def test_compile_loss_inlines_logic_parameters(tmp_path: Path) -> None:
         output = tmp_path / "loss.json"
         logic = vcl.QLLAdditiveDifferentiableLogic(qllTemperature=temperature)
         vcl.compile(SPEC, logic, output)
-        return output.read_text()
+        return output.read_text(encoding="utf-8")
 
     assert compiled(2) != compiled(3)
 
@@ -40,7 +40,7 @@ def test_compile_queries(tmp_path: Path, query_format: vcl.QueryFormat) -> None:
 def test_compile_itp(tmp_path: Path, itp: vcl.ITP) -> None:
     output = tmp_path / "Output"
     vcl.compile(SPEC, itp, output, declarations=["bounded"], module_name="MyModule")
-    assert "bounded" in output.read_text()
+    assert "bounded" in output.read_text(encoding="utf-8")
 
 
 def test_compile_user_error(tmp_path: Path) -> None:

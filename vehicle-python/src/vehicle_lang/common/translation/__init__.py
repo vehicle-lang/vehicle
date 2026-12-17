@@ -147,7 +147,7 @@ class PythonTranslation(metaclass=ABCMeta):
                 VEHICLE_PATH / "generated_python" / (Path(path).stem + ".py")
             )
             python_code_path.parent.mkdir(exist_ok=True)
-            python_code_path.write_text(formatted_source_str)
+            python_code_path.write_text(formatted_source_str, encoding="utf-8")
 
             py_bytecode = self.compile(
                 formatted_source_str, path=str(python_code_path), mode="exec"

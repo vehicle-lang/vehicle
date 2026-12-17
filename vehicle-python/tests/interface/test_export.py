@@ -32,7 +32,7 @@ def test_export_to_file(tmp_path: Path, cache: Path) -> None:
         vcl.ITP.Agda, cache, output_file=output, module_name="MyModule"
     )
     assert result is None
-    assert "module MyModule" in output.read_text()
+    assert "module MyModule" in output.read_text(encoding="utf-8")
 
 
 def test_export_missing_cache(tmp_path: Path) -> None:
