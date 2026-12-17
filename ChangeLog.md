@@ -139,6 +139,8 @@ The fields are matched with the inputs (or outputs) of the network in the order 
 
 * Fixed an internal error when a property contains a non-linear constraint involving `exp` or `log`, or a power that is not rational (e.g. `2 ^ 0.5`). These are now reported as unsupported non-linear constraints.
 
+* Fixed an internal error when `reduceMin` or `reduceMax` is applied to a tensor that depends on a quantified variable or the output of a network, e.g. `f x ! 0 <= reduceMin x`.
+
 
 ### All ITP backends
 

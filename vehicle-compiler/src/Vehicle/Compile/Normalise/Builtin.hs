@@ -300,7 +300,8 @@ evalReduceTensor accessReductionOp accessLit accessOp2 op2 unit isIdempotent = g
     evalBop ds xs ys = exprToThunk $ mkExpr accessOp2 (TensorOp2Args ds xs ys)
 
     foldFn :: thunk builtin -> thunk builtin -> thunk builtin -> m (thunk builtin)
-    foldFn ds r y = evalBop ds r <$> evalFull ds y
+    -- The results of reducing the elements are scalars, regardless of the elements' dimensions.
+    foldFn ds r y = evalBop (exprToThunk IDimNil) r <$> evalFull ds y
 
 -----------------------------------------------------------------------------
 -- Individual builtin evaluation
