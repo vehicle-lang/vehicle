@@ -63,6 +63,19 @@ def test_package_namespaces() -> None:
         importlib.import_module(f"vehicle_lang.{name}")
 
 
+def test_common_exports_do_not_hide_modules() -> None:
+    """
+    An export with the same name as a submodule replaces it as an attribute of
+    the package, so `import vehicle_lang.common.x as x` would give the export.
+    """
+    import pkgutil
+
+    import vehicle_lang.common as core
+
+    modules = {module.name for module in pkgutil.iter_modules(core.__path__)}
+    assert modules.isdisjoint(core.__all__)
+
+
 def test_common_does_not_import_optional_frameworks() -> None:
     import subprocess
     import sys

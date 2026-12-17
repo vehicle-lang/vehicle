@@ -14,8 +14,8 @@ from pathlib import Path
 from typing import ClassVar, Collection, Optional, Tuple
 
 import pytest
-from vehicle_lang.common.verify._solver import QueryResult, Solver, SolverTimedOut
-from vehicle_lang.common.verify._worker import (
+from vehicle_lang.common._verify._solver import QueryResult, Solver, SolverTimedOut
+from vehicle_lang.common._verify._worker import (
     SolverProcess,
     VerificationCancelled,
     WorkerCrashed,

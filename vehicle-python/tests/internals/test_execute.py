@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import Collection, Dict, List, Optional, Union
 
 import pytest
-from vehicle_lang.common.validate import validate
-from vehicle_lang.common.verify._cache import property_result_path
-from vehicle_lang.common.verify._events import (
+from vehicle_lang.common._validate import validate
+from vehicle_lang.common._verify._cache import property_result_path
+from vehicle_lang.common._verify._events import (
     MultiPropertyFinish,
     MultiPropertyStart,
     ProgressEvent,
@@ -24,9 +24,13 @@ from vehicle_lang.common.verify._events import (
     VerificationFinish,
     VerificationStart,
 )
-from vehicle_lang.common.verify._execute import execute_verification
-from vehicle_lang.common.verify._integrity import AlteredResourcesError
-from vehicle_lang.common.verify._solver import QueryFailure, QueryResult, SolverTimedOut
+from vehicle_lang.common._verify._execute import execute_verification
+from vehicle_lang.common._verify._integrity import AlteredResourcesError
+from vehicle_lang.common._verify._solver import (
+    QueryFailure,
+    QueryResult,
+    SolverTimedOut,
+)
 from vehicle_lang.compiler._haskell.verification import (
     MetaNetwork,
     PropertyAddress,

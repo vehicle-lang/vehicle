@@ -72,7 +72,7 @@ _A = TypeVar("_A")
 
 
 class QuerySolver(Protocol):
-    """Something that can decide queries, e.g. `vehicle_lang.common.verify._solver.Solver`."""
+    """Something that can decide queries, e.g. `vehicle_lang.common._verify._solver.Solver`."""
 
     def verify(
         self,

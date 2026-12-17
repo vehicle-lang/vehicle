@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 import pytest
-from vehicle_lang.common.verify._solver import (
+from vehicle_lang.common._verify._solver import (
     QueryResult,
     SolverAssignmentInvalid,
     SolverFailed,
@@ -17,7 +17,7 @@ from vehicle_lang.common.verify._solver import (
     SolverTimedOut,
     command_line,
 )
-from vehicle_lang.common.verify._vnnlib import (
+from vehicle_lang.common._verify._vnnlib import (
     SolverNotSupportedError,
     VNNLibSolver,
     network_arguments,

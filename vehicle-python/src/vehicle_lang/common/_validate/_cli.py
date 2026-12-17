@@ -13,8 +13,8 @@ import argparse
 import sys
 from typing import NoReturn, Sequence
 
+from .._verify._integrity import ResourceIntegrityError
 from ..error import VehicleError
-from ..verify._integrity import ResourceIntegrityError
 from ._validate import validate
 
 

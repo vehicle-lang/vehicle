@@ -128,7 +128,7 @@ _SYS_PATH = "VEHICLE_WORKER_SYS_PATH"
 _BOOTSTRAP = f"""\
 import os, sys
 sys.path[:] = os.environ.pop({_SYS_PATH!r}).split(os.pathsep)
-from vehicle_lang.common.verify._worker import main
+from vehicle_lang.common._verify._worker import main
 main()
 """
 

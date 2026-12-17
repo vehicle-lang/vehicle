@@ -13,9 +13,8 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
-from vehicle_lang.common.error import VehicleUserError
-from vehicle_lang.common.validate import validate
-from vehicle_lang.common.verify import (
+from vehicle_lang.common._validate import validate
+from vehicle_lang.common._verify import (
     AlteredResourcesError,
     InvalidSpecificationError,
     MultiPropertyFinish,
@@ -41,6 +40,7 @@ from vehicle_lang.common.verify import (
     verify_async,
     verify_iter,
 )
+from vehicle_lang.common.error import VehicleUserError
 from vehicle_lang.compiler._haskell.data import DenseTensor
 from vehicle_lang.compiler.bindings import session
 

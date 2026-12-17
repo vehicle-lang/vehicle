@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import List, Set, Tuple
 
 import pytest
-from vehicle_lang.common.verify._cache import (
+from vehicle_lang.common._verify._cache import (
     VerificationCacheError,
     property_plan_path,
     property_result_path,
@@ -20,7 +20,7 @@ from vehicle_lang.common.verify._cache import (
     read_property_plan,
     read_property_plan_file,
 )
-from vehicle_lang.common.verify._integrity import (
+from vehicle_lang.common._verify._integrity import (
     AlteredResourcesError,
     MissingResourcesError,
     check_resources_integrity,

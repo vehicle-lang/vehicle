@@ -8,20 +8,20 @@ from pathlib import Path
 from typing import Collection, Dict, List, Union
 
 import pytest
-from vehicle_lang.common.verify._events import (
+from vehicle_lang.common._verify._events import (
     ProgressEvent,
     PropertyFinish,
     QueryFinish,
 )
-from vehicle_lang.common.verify._execute import execute_verification
-from vehicle_lang.common.verify._reconstruct import (
+from vehicle_lang.common._verify._execute import execute_verification
+from vehicle_lang.common._verify._reconstruct import (
     ReconstructionError,
     Witness,
     WitnessVariable,
     _child_variables,
     _number_of_slice_variables,
 )
-from vehicle_lang.common.verify._solver import QueryResult
+from vehicle_lang.common._verify._solver import QueryResult
 from vehicle_lang.compiler._haskell.data import DenseTensor, Identifier, TensorShape
 from vehicle_lang.compiler._haskell.resource import PlainTensor, RecordTensor
 from vehicle_lang.compiler._haskell.verification import (

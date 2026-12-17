@@ -10,12 +10,12 @@ from pathlib import Path
 from typing import Union
 
 from ...compiler._haskell.verification import PropertyAddress, multi_property_addresses
-from ..verify._cache import (
+from .._verify._cache import (
     VerificationCacheError,
     property_result_path,
     read_cache_index,
 )
-from ..verify._integrity import check_resources_integrity
+from .._verify._integrity import check_resources_integrity
 
 
 def validate(cache: Union[str, Path]) -> bool:
