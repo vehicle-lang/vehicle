@@ -4,9 +4,11 @@
 
 ### Availability
 
-* Dropped support for Python 3.10 as it is officially end-of-life. The minimum supported version is now Python 3.11.
+* **Breaking:** Dropped support for Python 3.10 as it is officially end-of-life. Python 3.11 is now the minimum supported version.
 
-* Dropped distribution for `musllinux` wheels as there are no TensorFlow or PyTorch `musllinux` wheels available. Vehicle can therefore no longer be installed from PyPI on Linux distributions based on musl, such as Alpine.
+* **Breaking:** Dropped distribution for `musllinux` wheels as there are no TensorFlow or PyTorch `musllinux` wheels available. Vehicle can therefore no longer be installed from PyPI on Linux distributions based on musl, such as Alpine.
+
+* Added support for Python 3.14. The free-threaded build is not currently supported.
 
 ### Language
 
