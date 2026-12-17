@@ -1,43 +1,52 @@
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from ...compiler.bindings import session
-from ..error import VehicleInternalError
-from ..typing import ExportTarget
+from ..typing import ITP
 
 
-def export_to_solver(
-    target: ExportTarget,
+def export_to_itp(
+    target: ITP,
+    cache: str | Path,
     output_file: Optional[str | Path] = None,
     module_name: Optional[str] = None,
-    cache: Optional[str | Path] = None,
-) -> str:
+) -> Optional[str]:
     """
-    Export a.vcl specification file to an interactive theorem prover.
+    Export a specification that has been verified to an interactive theorem
+    prover (ITP), using the results in its verification cache.
 
-    :param target: The target format to export to (only Agda supported currently).
-    :param output_file: Output location for the compiled file(s). Defaults to stdout if not provided.
-    :param module_name: Override the name of the exported module (for ITP targets).
-    :param cache: The location of the verification cache for ITP compilation.
+    The specification, networks, datasets and parameters are all read from the
+    cache. To export a specification that has not been verified, pass the ITP as
+    the target of `compile` instead.
+
+    :param target: The ITP to export to.
+    :param cache: The location of the verification cache.
+    :param output_file: The location to write the exported code to. If not provided then the code is returned instead.
+    :param module_name: Override the name of the exported module.
+
+    :returns: The exported code, or `None` if it was written to `output_file`.
+
+    :raises VehicleUserError: If the specification cannot be exported to the ITP.
+    :raises VehicleInternalError: If the verification cache cannot be read.
     """
-
-    args = ["export", "--target", str(target._vehicle_option_name())]
-
-    # Add output file if specified
+    # `--json` is needed for errors in the specification to be raised as a
+    # `VehicleUserError`.
+    args: List[str] = [
+        "--json",
+        "export",
+        "--target",
+        target._vehicle_option_name(),
+        "--cache",
+        str(cache),
+    ]
     if output_file is not None:
         args.extend(["--output", str(output_file)])
-
-    # Add module name if specified
     if module_name is not None:
         args.extend(["--module-name", module_name])
 
-    # Add cache if specified
-    if cache is not None:
-        args.extend(["--cache", str(cache)])
+    return session.execute_command(args)
 
-    # Call Vehicle
-    out = session.execute_command(args)
-    if not out:
-        raise VehicleInternalError("no output")
 
-    return out
+__all__ = [
+    "export_to_itp",
+]

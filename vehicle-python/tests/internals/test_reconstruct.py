@@ -63,7 +63,7 @@ def _property_witness(events: List[ProgressEvent], name: str) -> Witness:
     [finish] = [
         e
         for e in events
-        if isinstance(e, PropertyFinish) and e.propertyAddress.propertyName == name
+        if isinstance(e, PropertyFinish) and e.property_address.propertyName == name
     ]
     assert finish.witness is not None
     return finish.witness
@@ -150,7 +150,7 @@ p = exists (x : Input) . (forall i . 0 <= x ! i <= 1) and
     solver = AssigningSolver({"f_X[0]": Fraction(1, 4), "f_X[1]": 1, "f_Y[0]": 3})
     witness = _property_witness(list(execute_verification(cache, solver)), "p")
     # The types are as written in the specification.
-    assert {name: v.typeName for name, v in witness.items()} == {
+    assert {name: v.type_name for name, v in witness.items()} == {
         "x": "Input",
         "y": "Vec 1",
     }

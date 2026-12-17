@@ -75,7 +75,7 @@ class WitnessVariable:
     # `type Image = Tensor Real [28, 28]`. The type of a variable without a
     # type annotation is the type inferred for it, e.g. `Tensor Real [28, 28]`
     # or `Real`, and the type of a record variable is the name of the record.
-    typeName: str
+    type_name: str
     value: WitnessValue
 
 

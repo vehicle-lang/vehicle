@@ -133,23 +133,18 @@ class QueryFormat(Enum):
 
 class ITP(Enum):
     """
-    The ITPs supported by Vehicle.
+    The interactive theorem provers (ITPs) supported by Vehicle.
     """
 
     Agda = 1
     Rocq = 2
+    Isabelle = 3
+    Imandra = 4
 
     def _vehicle_option_name(self) -> str:
-        return {ITP.Agda: "Agda", ITP.Rocq: "Rocq"}[self]
-
-
-class ExportTarget(Enum):
-    """
-    The target to export to. Only Agda is currently supported.
-    """
-
-    Agda = 1
-    Rocq = 2
-
-    def _vehicle_option_name(self) -> str:
-        return {ExportTarget.Agda: "Agda", ExportTarget.Rocq: "Rocq"}[self]
+        return {
+            ITP.Agda: "Agda",
+            ITP.Rocq: "Rocq",
+            ITP.Isabelle: "Isabelle",
+            ITP.Imandra: "Imandra",
+        }[self]

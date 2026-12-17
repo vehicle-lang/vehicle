@@ -1,6 +1,5 @@
 from typing import List
 
-from ..compiler.bindings import session as session
 from ..compiler.bindings.session.error import VehicleSessionClosed, VehicleSessionUsed
 from ..compiler.compile import compile
 from ..compiler.list import list_entities
@@ -9,16 +8,15 @@ from ..compiler.typecheck import (
     typecheck,
     typecheck_with_typesystem,
 )
-from . import translation
 from ._version import VERSION
 from .error import VehicleError, VehicleInternalError, VehicleUserError
-from .export import export_to_solver
+from .export import export_to_itp
 from .typing import (
+    ITP,
     CustomDifferentiableLogic,
     DeclarationName,
     DifferentiableLogic,
     DL2DifferentiableLogic,
-    ExportTarget,
     QLLAdditiveDifferentiableLogic,
     QueryFormat,
     VehicleDifferentiableLogic,
@@ -51,8 +49,6 @@ __all__: List[str] = [
     "typecheck_with_typesystem",
     # Compile
     "compile",
-    # Loss helpers
-    "translation",
     # Verify
     "verify",
     "verify_async",
@@ -73,11 +69,9 @@ __all__: List[str] = [
     # Validate,
     "validate",
     # Export
-    "export_to_solver",
+    "export_to_itp",
     # List
     "list_entities",
-    # Session
-    "session",
     # Error types
     "VehicleError",
     "VehicleSessionClosed",
@@ -92,5 +86,5 @@ __all__: List[str] = [
     "QLLAdditiveDifferentiableLogic",
     "CustomDifferentiableLogic",
     "QueryFormat",
-    "ExportTarget",
+    "ITP",
 ]

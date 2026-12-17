@@ -48,12 +48,14 @@ In this case the properties in the specification are exported as assumptions
 Programmatic compilation
 ------------------------
 
-Use the Python helpers when your workflow already lives in ``vehicle_lang``. ``vehicle_lang.common.compile`` mirrors ``vehicle compile``, with the ``target`` argument determining whether the specification is compiled to a loss function, queries or an ITP. To check a verification cache as part of a script, use ``vehicle_lang.common.validate``.
+Use the Python helpers when your workflow already lives in ``vehicle_lang``. ``vehicle_lang.common.compile`` mirrors ``vehicle compile``, with the ``target`` argument determining whether the specification is compiled to a loss function, queries or an ITP. To export a specification from its verification cache, as ``vehicle export --cache`` does, use ``vehicle_lang.common.export_to_itp``. To check a verification cache as part of a script, use ``vehicle_lang.common.validate``.
 
-.. autoclass:: vehicle_lang.common.QueryFormat
+.. autoclass:: vehicle_lang.common.ITP
      :members:
 
 .. autofunction:: vehicle_lang.common.compile
+
+.. autofunction:: vehicle_lang.common.export_to_itp
 
 Command-line options
 --------------------

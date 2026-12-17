@@ -130,33 +130,33 @@ def _check_event_order(events: List[ProgressEvent]) -> None:
     for event in events[1:-1]:
         if isinstance(event, MultiPropertyStart):
             assert multi_property is None
-            multi_property = event.propertyName
+            multi_property = event.property_name
         elif isinstance(event, MultiPropertyFinish):
-            assert property is None and event.propertyName == multi_property
+            assert property is None and event.property_name == multi_property
             multi_property = None
         elif isinstance(event, PropertyStart):
-            assert multi_property == event.propertyAddress.propertyName
+            assert multi_property == event.property_address.propertyName
             assert property is None
-            property = event.propertyAddress
-            remaining = event.totalQueries
+            property = event.property_address
+            remaining = event.total_queries
         elif isinstance(event, PropertyFinish):
-            assert query is None and event.propertyAddress == property
+            assert query is None and event.property_address == property
             # Every query was either run or skipped.
             assert remaining == 0
             property = None
         elif isinstance(event, QueryStart):
-            assert query is None and event.queryAddress.property == property
-            query = event.queryAddress
+            assert query is None and event.query_address.property == property
+            query = event.query_address
             remaining -= 1
         elif isinstance(event, QuerySkipped):
-            assert query is None and event.queryAddress.property == property
+            assert query is None and event.query_address.property == property
             remaining -= 1
         elif isinstance(event, QueryFinish):
-            assert event.queryAddress == query
+            assert event.query_address == query
             query = None
         elif isinstance(event, QueryError):
             # Ends both the query and its property.
-            assert event.queryAddress == query
+            assert event.query_address == query
             query = None
             property = None
         else:
@@ -254,7 +254,7 @@ def test_conjunction(
     solver = FakeSolver({"c-query1.txt": answers[0], "c-query2.txt": answers[1]})
     events = _run(cache, solver)
     assert solver.queries == queries
-    skipped = [e.queryAddress for e in events if isinstance(e, QuerySkipped)]
+    skipped = [e.query_address for e in events if isinstance(e, QuerySkipped)]
     # The queries that were not run were skipped.
     expected = [QueryAddress(2, C)] if len(queries) == 1 else []
     assert skipped == expected
@@ -269,7 +269,7 @@ def test_query_failure(tmp_path: Path) -> None:
     solver = FakeSolver({"p-0-query1.txt": failure, "p-1-query1.txt": UNSAT})
     events = _run(cache, solver)
     error = QueryError(QueryAddress(1, P0), failure)
-    assert error.errorMessage == (
+    assert error.error_message == (
         "While verifying query 1 of property 'p!0': Verification timed out."
     )
     # The error takes the place of the property's `PropertyFinish` event, and
@@ -282,7 +282,7 @@ def test_query_failure(tmp_path: Path) -> None:
     # The remaining query of the property is not reported as skipped.
     assert not any(isinstance(e, QuerySkipped) for e in events)
     assert not any(
-        isinstance(e, PropertyFinish) and e.propertyAddress == P0 for e in events
+        isinstance(e, PropertyFinish) and e.property_address == P0 for e in events
     )
     assert PropertyFinish(P1, True) in events
     assert solver.queries == ["p-0-query1.txt", "p-1-query1.txt"]

@@ -167,9 +167,9 @@ The fields are matched with the inputs (or outputs) of the network in the order 
 
 * `QueryError` events now carry a structured `failure`, rather than only an error message.
 
-* Each variable in a `PropertyFinish` event's `witness` is now a `WitnessVariable` holding both its `value` and the name of its type as written in the specification, `typeName`, so type synonyms such as `Image` are preserved. A variable without a type annotation has the type inferred for it, e.g. `Tensor Real [28, 28]`. Verification plans compiled by earlier versions of Vehicle can no longer be read, and must be recompiled.
+* Each variable in a `PropertyFinish` event's `witness` is now a `WitnessVariable` holding both its `value` and the name of its type as written in the specification, `type_name`, so type synonyms such as `Image` are preserved. A variable without a type annotation has the type inferred for it, e.g. `Tensor Real [28, 28]`. Verification plans compiled by earlier versions of Vehicle can no longer be read, and must be recompiled.
 
-* `PropertyStart` events now carry `totalQueries`, the number of queries in the property, so that progress through a property can be shown.
+* `PropertyStart` events now carry `total_queries`, the number of queries in the property, so that progress through a property can be shown.
 
 * Added a `QuerySkipped` event, which is reported for each query that is not run because the result of its property was decided without it.
 

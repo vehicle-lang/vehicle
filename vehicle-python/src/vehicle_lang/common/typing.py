@@ -8,7 +8,6 @@ from ..compiler.typing import DeclarationName as DeclarationName
 from ..compiler.typing import DifferentiableLogic as DifferentiableLogic
 from ..compiler.typing import DL2DifferentiableLogic as DL2DifferentiableLogic
 from ..compiler.typing import Explicit as Explicit
-from ..compiler.typing import ExportTarget as ExportTarget
 from ..compiler.typing import LossMode as LossMode
 from ..compiler.typing import (
     QLLAdditiveDifferentiableLogic as QLLAdditiveDifferentiableLogic,

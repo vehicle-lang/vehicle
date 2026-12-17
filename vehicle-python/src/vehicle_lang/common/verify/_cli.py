@@ -362,8 +362,8 @@ class TextReporter:
         elif isinstance(event, MultiPropertyStart):
             self._counts = dict.fromkeys(["verified", "falsified", "unknown"], 0)
         elif isinstance(event, PropertyStart):
-            queries = event.totalQueries if self._terminal else None
-            self._property = _PropertyProgress(event.propertyAddress, queries)
+            queries = event.total_queries if self._terminal else None
+            self._property = _PropertyProgress(event.property_address, queries)
             self._show_progress()
         elif isinstance(event, QueryFinish):
             progress = self._current()
@@ -376,7 +376,7 @@ class TextReporter:
             )
             self._result("unknown", f"{self.solver_name} {cause}")
             if cause == "errored":
-                self.err.write(f"Error: {event.errorMessage}\n")
+                self.err.write(f"Error: {event.error_message}\n")
                 self.err.flush()
         elif isinstance(event, PropertyFinish):
             progress = self._current()
@@ -393,7 +393,7 @@ class TextReporter:
                     for status, count in self._counts.items()
                     if count
                 )
-                self._write(f"  {event.propertyName}: {counts}\n")
+                self._write(f"  {event.property_name}: {counts}\n")
 
     def _current(self) -> _PropertyProgress:
         assert self._property is not None, "no property is being verified"

@@ -6,7 +6,6 @@ from typing import Any, Dict
 
 import pytest
 import vehicle_lang.common as vcl
-from vehicle_lang.common.typing import ITP
 
 from ..config import PYTHON_TEST_SPECS_PATH
 
@@ -37,8 +36,8 @@ def test_compile_queries(tmp_path: Path, query_format: vcl.QueryFormat) -> None:
     assert (output / ".vcl-cache-index").is_file()
 
 
-@pytest.mark.parametrize("itp", list(ITP))  # type: ignore[untyped-decorator]
-def test_compile_itp(tmp_path: Path, itp: ITP) -> None:
+@pytest.mark.parametrize("itp", list(vcl.ITP))  # type: ignore[untyped-decorator]
+def test_compile_itp(tmp_path: Path, itp: vcl.ITP) -> None:
     output = tmp_path / "Output"
     vcl.compile(SPEC, itp, output, declarations=["bounded"], module_name="MyModule")
     assert "bounded" in output.read_text()
@@ -48,7 +47,7 @@ def test_compile_user_error(tmp_path: Path) -> None:
     spec = tmp_path / "spec.vcl"
     spec.write_text("p : Bool\np = undefinedName\n")
     with pytest.raises(vcl.VehicleUserError):
-        vcl.compile(spec, ITP.Agda, tmp_path / "Output")
+        vcl.compile(spec, vcl.ITP.Agda, tmp_path / "Output")
 
 
 @pytest.mark.parametrize(  # type: ignore[untyped-decorator]

@@ -5,7 +5,8 @@ def base_version(version: str) -> str:
 
 
 def test_main() -> None:
-    from vehicle_lang.common import VERSION, session
+    from vehicle_lang.common import VERSION
+    from vehicle_lang.compiler.bindings import session
 
     exc, out, err, log = session.check_output(["--version"])
     assert isinstance(exc, int) and exc == 0
@@ -23,12 +24,10 @@ def test_compiler_modules() -> None:
 
     compile_module = importlib.import_module("vehicle_lang.compiler.compile")
     list_module = importlib.import_module("vehicle_lang.compiler.list")
-    session_module = importlib.import_module("vehicle_lang.compiler.bindings.session")
     typecheck_module = importlib.import_module("vehicle_lang.compiler.typecheck")
 
     assert core.compile is compile_module.compile
     assert core.list_entities is list_module.list_entities
-    assert core.session is session_module
     assert core.typecheck is typecheck_module.typecheck
     assert (
         typecheck_module.typecheck(PYTHON_TEST_SPECS_PATH / "test_bounded.vcl") is None

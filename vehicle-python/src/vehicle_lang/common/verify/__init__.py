@@ -79,11 +79,11 @@ def verify_iter(
     It is guaranteed that:
         - The first event is a VerificationStart event.
         - The last event is a VerificationFinish event.
-        - For every MultiPropertyStart event, there is a corresponding MultiPropertyFinish event with the same propertyName.
+        - For every MultiPropertyStart event, there is a corresponding MultiPropertyFinish event with the same property_name.
         - For every PropertyStart event, there is a corresponding PropertyFinish or QueryError event with the same property.
           A QueryError event means that the property could not be decided, and its `failure` says why.
-        - For every QueryStart event, there is a corresponding QueryFinish or QueryError event with the same queryAddress.
-        - A PropertyStart event gives the number of queries in the property, `totalQueries`. If the property ends with a PropertyFinish event,
+        - For every QueryStart event, there is a corresponding QueryFinish or QueryError event with the same query_address.
+        - A PropertyStart event gives the number of queries in the property, `total_queries`. If the property ends with a PropertyFinish event,
           each of those queries has exactly one QueryStart event, if it was run, or QuerySkipped event, if its result was not needed, in between.
           If it ends with a QueryError event, the queries that had not yet been run or skipped are not reported.
         - Every event has a `timestamp`, the time at which it happened, as given by `time.time()`.
