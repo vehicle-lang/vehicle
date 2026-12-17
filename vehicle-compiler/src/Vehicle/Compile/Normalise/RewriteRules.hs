@@ -8,13 +8,13 @@ import Control.Applicative ((<|>))
 import Control.Monad.Trans.Maybe (MaybeT (..))
 import Data.Foldable (asum)
 import Data.Set qualified as Set
+import Vehicle.Compile.LowerNot (lowerNotStep)
 import Vehicle.Compile.Normalise.Builtin
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.Quote (unnormalise)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
-import Vehicle.Data.Builtin.Core (Negatable (..))
 import Vehicle.Data.Builtin.Core.BasicOperations (ComparisonOp (..))
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Builtin.Interface.Print (PrintableBuiltin)
@@ -412,105 +412,13 @@ rewriteNotTensor (TensorOp1Args dimensions tensor) =
     go :: Thunk builtin -> Thunk builtin -> m (ForcedValue builtin)
     go dims value = logRewrite getNameContext (mkNot dims) "not" value $ do
       rewrittenValue <- forceAndRewriteTensor value
-      case rewrittenValue of
-        (getExpr accessBoolTensorLiteral -> Just xs) ->
-          return $ mkExpr accessBoolTensorLiteral (mapTensor not xs)
-        (getExpr accessNotTensor -> Just args) ->
-          force $ tensorOp1Arg args
-        (getExpr accessCompareIndex -> Just (op, args)) ->
-          return $ mkExpr accessCompareIndex (neg op, args)
-        (getExpr accessCompareNat -> Just (op, args)) ->
-          return $ mkExpr accessCompareNat (neg op, args)
-        (getExpr accessCompareRatTensor -> Just (op, args)) ->
-          negateCompareRatTensor (op, args)
-        (getExpr accessQuantifyRatTensor -> Just (q, args)) ->
-          return $ mkExpr accessQuantifyRatTensor (neg q, negateQuantifierBody args)
-        (getExpr accessQuantifyRecord -> Just (q, args)) -> return $ mkExpr accessQuantifyRecord (neg q, negateRecordQuantifierBody args)
-        -- Recursive cases
-        (getExpr accessConstTensor -> Just args) ->
-          return $ mkExpr accessConstTensor $ mapConstTensorValue (mkNot $ Forced IDimNil) args
-        (getExpr accessStackTensor -> Just args) ->
-          return $ mkExpr accessStackTensor $ mapStackTensorElements (mkNot $ stackRemainingDims args) args
-        (getExpr accessOrTensor -> Just args) ->
-          return $ mkExpr accessAndTensor $ mapTensorOp2Args (mkNot dims) args
-        (getExpr accessAndTensor -> Just args) ->
-          return $ mkExpr accessOrTensor $ mapTensorOp2Args (mkNot dims) args
-        (getExpr accessImpliesTensor -> Just (TensorOp2Args _ xs ys)) ->
-          return $ mkExpr accessAndTensor $ TensorOp2Args dims xs (mkNot dims ys)
-        (getExpr accessIf -> Just args) ->
-          return $ mkExpr accessIf $ mapIfArgBranches (mkNot dims) args
-        (getExpr accessReduceOr -> Just args) ->
-          return $ mkExpr accessReduceAnd $ mapReductionArgs (mkNot $ tensorReductionDims args) args
-        (getExpr accessReduceAnd -> Just args) ->
-          return $ mkExpr accessReduceOr $ mapReductionArgs (mkNot $ tensorReductionDims args) args
-        (getExpr accessAtTensor -> Just args) ->
-          return $ mkExpr accessAtTensor $ mapAtTensorArg (mkNot $ Forced $ IDimCons (atFirstDim args) dims) args
-        (getExpr accessForeachTensor -> Just args) ->
-          mkExpr accessForeachTensor <$> negateForeachArgs args
-        _ -> do
-          evalResult <- evalOrReconstructNot $ TensorOp1Args dims value
-          forceThunk evalResult
+      maybeResult <- lowerNotStep (\ds x -> return $ mkNot ds x) dims rewrittenValue
+      forceThunk =<< case maybeResult of
+        Just result -> return result
+        Nothing -> evalOrReconstructNot $ TensorOp1Args dims value
 
     mkNot :: Thunk builtin -> Thunk builtin -> Thunk builtin
     mkNot dims value = Forced $ mkExpr accessNotTensor $ TensorOp1Args dims value
-
-negateCompareRatTensor ::
-  forall builtin m.
-  (MonadRewrite builtin m) =>
-  (ComparisonOp, TensorComparisonArgs (Thunk builtin)) ->
-  m (ForcedValue builtin)
-negateCompareRatTensor (op, TensorComparisonArgs pDims rDims xs ys) = do
-  fpDims <- forceThunk pDims
-  frDims <- forceThunk rDims
-  case (fpDims, frDims) of
-    (_, IDimNil) -> return $ mkExpr accessCompareRatTensor (neg op, TensorComparisonArgs pDims rDims xs ys)
-    (IDimNil, _) -> do
-      let pointwiseArgs =
-            TensorComparisonArgs
-              { tensorPointwiseDims = Forced frDims,
-                tensorReduceDims = Forced IDimNil,
-                tensorOp2Arg1 = xs,
-                tensorOp2Arg2 = ys
-              }
-      let pointwiseComparison = Forced $ mkExpr accessCompareRatTensor (neg op, pointwiseArgs)
-      return $ mkExpr accessReduceOr $ TensorReductionArgs (Forced frDims) pointwiseComparison
-    _ -> developerError "negation of mixed comparisons not yet implemented"
-
-negateQuantifierBody ::
-  (RewritableBuiltin builtin) =>
-  QuantifyRatTensorArgs (Thunk builtin) (Closure builtin) ->
-  QuantifyRatTensorArgs (Thunk builtin) (Closure builtin)
-negateQuantifierBody args = do
-  let Closure env body = quantifyBody args
-  let newBody = mkExpr accessNotTensor $ TensorOp1Args IDimNil body
-  args {quantifyBody = Closure env newBody}
-
-negateRecordQuantifierBody ::
-  (RewritableBuiltin builtin) =>
-  QuantifyRecordArgs (Thunk builtin) (Closure builtin) ->
-  QuantifyRecordArgs (Thunk builtin) (Closure builtin)
-negateRecordQuantifierBody (QuantifyRecordArgs typ binder (Closure env body)) = do
-  let newBody = mkExpr accessNotTensor $ TensorOp1Args IDimNil body
-  QuantifyRecordArgs
-    { quantifyRecordType = typ,
-      quantifyRecordBinder = binder,
-      quantifyRecordBody = Closure env newBody
-    }
-
-negateForeachArgs ::
-  (MonadRewrite builtin m) =>
-  ForeachTensorArgs (Thunk builtin) ->
-  m (ForeachTensorArgs (Thunk builtin))
-negateForeachArgs (ForeachTensorArgs t d ds fn) = do
-  forcedFn <- forceThunk fn
-  (binder, Closure env body) <- case forcedFn of
-    VLam binder closure -> return (binder, closure)
-    _ -> developerError "Malformed foreachTensor"
-  lv <- getBinderDepth
-  let ds' = unnormalise lv ds
-  let newBody = mkExpr accessNotTensor $ TensorOp1Args ds' body
-  let newFn = Forced $ VLam binder (Closure env newBody)
-  return $ ForeachTensorArgs t d ds newFn
 
 -----------------------------------------------------------------------------
 -- Foreach

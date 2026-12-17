@@ -151,7 +151,7 @@ notResult ::
   TensorOp1Args (Thunk Builtin) ->
   m (Thunk Builtin)
 notResult args = do
-  errorOrResult <- runExceptT $ lowerNot noUnblocking args
+  errorOrResult <- runExceptT $ lowerNot (unblockBoolExpr noUnblocking) args
   case errorOrResult of
     Left _ -> do
       declProv <- ask

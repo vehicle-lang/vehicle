@@ -1,0 +1,14 @@
+{
+  "name": "VNNLib",
+  "run": "vehicle compile queries -f VNNLibQueries -s spec.vcl -n f:network.onnx -o VNNLib.queries/",
+  "needs": ["spec.vcl", "network.onnx"],
+  "produces": [
+    "VNNLib.queries/direct.vcl-plan",
+    "VNNLib.queries/direct-query1.txt",
+    "VNNLib.queries/direct-query2.txt",
+    "VNNLib.queries/insideForallIn.vcl-plan",
+    "VNNLib.queries/insideForallIn-query1.txt",
+    "VNNLib.queries/insideForallIn-query2.txt"
+  ],
+  "sizeOnly": ".vcl-plan"
+}

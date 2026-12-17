@@ -6,7 +6,7 @@ f : Tensor Real -> Tensor Real
 
 @property;
 p_0 : Tensor Real;
-p_0 = search [] 0.0 1.0 (\q.x -> search [] 0.0 1.0 (\q.y -> DL2Loss.reduceDisjunction [] (DL2Loss.pointwiseLessEqualThan [] (f [q.x, q.y] ! 0) 0.0)))
+p_0 = search [] 0.0 1.0 (\q.x -> search [] 0.0 1.0 (\q.y -> DL2Loss.pointwiseLessEqualThan [] (f [q.x, q.y] ! 0) 0.0))
 
 @property;
 r_0 : Tensor Bool;
@@ -22,7 +22,7 @@ r_2 = False
 
 @property;
 p_0_bool : Tensor Bool;
-p_0_bool = \q.x -> \q.y -> ((0.0 <= q.x and q.x <= 1.0) and 0.0 <= q.y and q.y <= 1.0) and reduceOr (f [q.x, q.y] ! 0 <= 0.0)
+p_0_bool = \q.x -> \q.y -> ((0.0 <= q.x and q.x <= 1.0) and 0.0 <= q.y and q.y <= 1.0) and f [q.x, q.y] ! 0 <= 0.0
 
 @property;
 r_0_bool : Tensor Bool;
