@@ -16,11 +16,6 @@ if [ "${manylinux_image}" = '' ]; then
     echo "- wenkokke/manylinux2014_ghc944_x86_64"
     echo "- wenkokke/manylinux2014_ghc944_i686"
     echo
-    echo "musllinux_1_1 (Alpine 3.12 based)"
-    echo "Toolchain: GCC 9, GHC 9.4.8"
-    echo
-    echo "- wenkokke/musllinux_1_1_ghc944_x86_64"
-    echo
     echo "See: https://github.com/pypa/manylinux#readme"
     exit 1
 fi
