@@ -11,13 +11,11 @@ import Vehicle.Data.Variable.Free.Context.Class
 import Vehicle.Prelude
 import Vehicle.Prelude.Logging.Class
 
-type BlockingArgs expr builtin = [expr builtin]
-
-data BuiltinEvaluationResult expr thunk builtin
+data BuiltinEvaluationResult thunk builtin
   = -- The builtin was evaluated and was reduced to a simpler form.
     Evaluated (thunk builtin)
   | -- The builtin could not be evaluated.
-    Unevaluable (BlockingArgs expr builtin)
+    Unevaluable
 
 type EvalBuiltinFn meta builtin args m =
   ( MonadLogger m,
@@ -27,7 +25,7 @@ type EvalBuiltinFn meta builtin args m =
     HasLambdaConstructor (GenericForcedValue meta) (GenericThunk meta) (GenericClosure meta)
   ) =>
   args (GenericThunk meta builtin) ->
-  m (BuiltinEvaluationResult (GenericForcedValue meta) (GenericThunk meta) builtin)
+  m (BuiltinEvaluationResult (GenericThunk meta) builtin)
 
 data EvalScheme meta builtin m
   = forall args. (IsArgs args) => Eval (EvalBuiltinFn meta builtin args m)
@@ -42,21 +40,6 @@ class (Monad m, HasBuiltinConstructor expr thunk, Show (expr builtin)) => Normal
 instance (Monad m, Show builtin) => NormalisableExpr Expr Expr builtin m where
   force = return
   forceApp fun args = return $ normAppList fun args
-
-type TensorOpEvalData expr thunk args builtin =
-  ( Accessor (expr builtin) (args (thunk builtin)),
-    expr builtin -- The element type
-  )
-
-type TensorComparisonOpEvalData expr thunk builtin =
-  ( RatTensorComparisonAccessor expr thunk builtin,
-    expr builtin -- The element type
-  )
-
-class HasLiftableTensorOperations expr thunk builtin where
-  liftableTensorOp1s :: [TensorOpEvalData expr thunk TensorOp1Args builtin]
-  liftableTensorOp2s :: [TensorOpEvalData expr thunk TensorOp2Args builtin]
-  liftableTensorComparisons :: [TensorComparisonOpEvalData expr thunk builtin]
 
 data TensorLiteralAccessor expr builtin
   = forall a. (Eq a) => Wrapper (Accessor (expr builtin) (Tensor a))

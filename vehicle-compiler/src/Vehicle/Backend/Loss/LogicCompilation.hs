@@ -20,9 +20,9 @@ import Vehicle.Backend.Prelude (DifferentiableLogicID (..), logicIdentifier)
 import Vehicle.Compile.Dependency (createAdjacencyGraph, topologicalSort)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Force
+import Vehicle.Compile.Normalise.Unblock (noUnblocking, unblockBoolExpr)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly)
-import Vehicle.Compile.Unblock (noUnblocking, unblockBoolExpr)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Loss (ComparisonOp (..))
 import Vehicle.Data.Builtin.Standard (Builtin)

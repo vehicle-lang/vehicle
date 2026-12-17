@@ -23,7 +23,7 @@ import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Proxy (Proxy (..))
-import Vehicle.Compile.Normalise.Builtin (getDims)
+import Vehicle.Compile.Normalise.Evaluate (getDims)
 import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude

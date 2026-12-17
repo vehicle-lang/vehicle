@@ -2,8 +2,8 @@ module Vehicle.Compile.Normalise.TypedValue where
 
 import Data.List.NonEmpty (NonEmpty (..))
 import GHC.Stack (HasCallStack)
-import Vehicle.Compile.Normalise.Builtin (getDims)
 import Vehicle.Compile.Normalise.Core
+import Vehicle.Compile.Normalise.Evaluate (getDims)
 import Vehicle.Compile.Normalise.Force (forceThunk)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyVerbose)

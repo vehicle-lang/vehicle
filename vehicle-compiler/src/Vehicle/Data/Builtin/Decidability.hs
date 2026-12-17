@@ -6,8 +6,8 @@ where
 
 import Data.Hashable (Hashable)
 import GHC.Generics (Generic)
-import Vehicle.Compile.Normalise.Builtin
 import Vehicle.Compile.Normalise.Core
+import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Compile.Prelude (Expr, GenericExpr (..), normAppList)
 import Vehicle.Data.Builtin.Core.BasicOperations
 import Vehicle.Data.Builtin.Core.Derived (DerivedFunction (..))
@@ -294,7 +294,7 @@ evalBoolTensorToProp (TensorOp1Args _ value) = do
     Just (StandardBuiltinConstructor (BoolTensorLiteral t), []) -> do
       let op = if anyTensor not t then PropFalse else PropTrue
       Evaluated $ mkExpr accessBuiltinC (DecidabilityBuiltinFunction op, [])
-    _ -> Unevaluable [value]
+    _ -> Unevaluable
 
 evalBoolVectorToProp ::
   (MonadNormBuiltin m) =>
@@ -320,8 +320,8 @@ instance NormalisableBuiltin DecidabilityBuiltin where
     _ -> False
 
   isCast p e = case e of
-    DecidabilityBuiltinFunction BoolTensorToProp -> Just $ forceEvalSimpleBuiltin p e evalBoolTensorToProp
-    DecidabilityBuiltinFunction BoolVectorToProp -> Just $ forceEvalSimpleBuiltin p e evalBoolVectorToProp
+    DecidabilityBuiltinFunction BoolTensorToProp -> Just $ evalOrRebuildSpine p e evalBoolTensorToProp
+    DecidabilityBuiltinFunction BoolVectorToProp -> Just $ evalOrRebuildSpine p e evalBoolVectorToProp
     _ -> Nothing
 
 --------------------------------------------------------------------------------

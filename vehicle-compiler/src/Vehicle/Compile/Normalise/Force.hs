@@ -106,7 +106,7 @@ instance
         evalResult <- evalFn args
         case evalResult of
           Evaluated result -> forceThunk result
-          Unevaluable {} -> return $ mkExpr accessBuiltinC (b, spine)
+          Unevaluable -> return $ mkExpr accessBuiltinC (b, spine)
 
 -----------------------------------------------------------------------------
 -- Evaluation algorithm

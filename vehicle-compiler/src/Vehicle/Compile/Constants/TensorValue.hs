@@ -3,10 +3,10 @@
 module Vehicle.Compile.Constants.TensorValue where
 
 import Vehicle.Compile.Constants.TensorValue.Core
-import Vehicle.Compile.Normalise.Builtin
 import Vehicle.Compile.Normalise.Core
+import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Compile.Normalise.Force (forceThunk)
-import Vehicle.Compile.Normalise.RewriteRules (forceAndRewriteTensor)
+import Vehicle.Compile.Normalise.Simplify (simplifyTensor)
 import Vehicle.Compile.Normalise.TypedValue
   ( RatTensorValue (..),
     etaReduceTensor,
@@ -38,11 +38,11 @@ mkTensorConstantValue dims coeff thunk = do
   if coeff == 0
     then return $ TensorConstantValue dims 0 Nothing
     else do
-      forced <- forceAndRewriteTensor thunk
+      forced <- simplifyTensor thunk
       case toRatTensorValue forced of
         VRatTensorLiteral (ConstantTensor _ c) -> return $ TensorConstantValue dims (coeff * c) Nothing
         VRatConstTensor (ConstTensorArgs _ constVal _) -> do
-          c <- forceAndRewriteTensor constVal
+          c <- simplifyTensor constVal
           case c of
             IRatLiteral v -> return $ TensorConstantValue dims (coeff * v) Nothing
             _ -> return $ TensorConstantValue dims coeff (Just thunk)
@@ -204,7 +204,7 @@ foldConstant (TensorConstantValue dims c maybeValue) = case maybeValue of
 
 constThunk :: (MonadNorm Builtin m) => UnforcedDims Builtin -> ExtendedRational -> m (Thunk Builtin)
 constThunk dims value =
-  evalOrReconstructConst $
+  evalOrRebuildConst $
     ConstTensorArgs
       { constType = Forced IRatType,
         constValue = Forced $ IRatLiteral value,
@@ -213,7 +213,7 @@ constThunk dims value =
 
 negThunks :: (MonadNorm Builtin m) => UnforcedDims Builtin -> Thunk Builtin -> m (Thunk Builtin)
 negThunks dims x =
-  forceEvaluation accessNegRatTensor evalNegRatTensor $
+  evalOrRebuild accessNegRatTensor evalNegRatTensor $
     TensorOp1Args
       { tensorOp1Dims = dims,
         tensorOp1Arg = x
@@ -221,7 +221,7 @@ negThunks dims x =
 
 addThunks :: (MonadNorm Builtin m) => UnforcedDims Builtin -> Thunk Builtin -> Thunk Builtin -> m (Thunk Builtin)
 addThunks dims x y =
-  forceEvaluation accessAddRatTensor evalAddRatTensor $
+  evalOrRebuild accessAddRatTensor evalAddRatTensor $
     TensorOp2Args
       { tensorOp2Dims = dims,
         tensorOp2Arg1 = x,
@@ -230,7 +230,7 @@ addThunks dims x y =
 
 mulThunks :: (MonadNorm Builtin m) => UnforcedDims Builtin -> Thunk Builtin -> Thunk Builtin -> m (Thunk Builtin)
 mulThunks dims x y =
-  forceEvaluation accessMulRatTensor evalMulRatTensor $
+  evalOrRebuild accessMulRatTensor evalMulRatTensor $
     TensorOp2Args
       { tensorOp2Dims = dims,
         tensorOp2Arg1 = x,
@@ -239,7 +239,7 @@ mulThunks dims x y =
 
 divThunks :: (MonadNorm Builtin m) => UnforcedDims Builtin -> Thunk Builtin -> Thunk Builtin -> m (Thunk Builtin)
 divThunks dims x y =
-  forceEvaluation accessDivRatTensor evalDivRatTensor $
+  evalOrRebuild accessDivRatTensor evalDivRatTensor $
     TensorOp2Args
       { tensorOp2Dims = dims,
         tensorOp2Arg1 = x,
@@ -248,7 +248,7 @@ divThunks dims x y =
 
 minThunks :: (MonadNorm Builtin m) => UnforcedDims Builtin -> Thunk Builtin -> Thunk Builtin -> m (Thunk Builtin)
 minThunks dims x y =
-  forceEvaluation accessMinRatTensor evalMinRatTensor $
+  evalOrRebuild accessMinRatTensor evalMinRatTensor $
     TensorOp2Args
       { tensorOp2Dims = dims,
         tensorOp2Arg1 = x,
@@ -257,7 +257,7 @@ minThunks dims x y =
 
 maxThunks :: (MonadNorm Builtin m) => UnforcedDims Builtin -> Thunk Builtin -> Thunk Builtin -> m (Thunk Builtin)
 maxThunks dims x y =
-  forceEvaluation accessMaxRatTensor evalMaxRatTensor $
+  evalOrRebuild accessMaxRatTensor evalMaxRatTensor $
     TensorOp2Args
       { tensorOp2Dims = dims,
         tensorOp2Arg1 = x,
@@ -266,7 +266,7 @@ maxThunks dims x y =
 
 stackThunks :: (MonadNorm Builtin m) => UnforcedDims Builtin -> [Thunk Builtin] -> m (Thunk Builtin)
 stackThunks dims elements =
-  forceEvaluation accessStackTensor evalStackTensor $
+  evalOrRebuild accessStackTensor evalStackTensor $
     StackTensorArgs
       { stackType = Forced IRatType,
         stackFirstDim = Forced $ INatLiteral (length elements),

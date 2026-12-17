@@ -2,8 +2,8 @@
 
 module Vehicle.Data.Builtin.Standard.Normalise where
 
-import Vehicle.Compile.Normalise.Builtin
 import Vehicle.Compile.Normalise.Core
+import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Data.Builtin.Core as Syntax
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard.Core
@@ -64,71 +64,71 @@ instance NormalisableBuiltin Builtin where
       EnumToIndex e -> Eval (evalEnumToIndex e)
       EnumFromIndex e -> Eval (evalEnumFromIndex e)
     BuiltinCast c -> case c of
-      FromNat FromNatToNat -> Eval forcedEvalFromNatToNat
-      FromNat FromNatToIndex -> Eval forcedEvalFromNatToIndex
-      FromNat FromNatToRat -> Eval forcedEvalFromNatToRat
-      FromRat FromRatToRat -> Eval forcedEvalFromRatToRat
-      FromVectorToList -> Eval forcedEvalVectorToList
+      FromNat FromNatToNat -> Eval evalFromNatToNat
+      FromNat FromNatToIndex -> Eval evalFromNatToIndex
+      FromNat FromNatToRat -> Eval evalFromNatToRat
+      FromRat FromRatToRat -> Eval evalFromRatToRat
+      FromVectorToList -> Eval evalVectorToList
     DerivedFunction f -> Derived (identifierOf f)
     TypeClassOp {} -> TypeClassOperation
     _ -> None
 
   isCast p b = case b of
     BuiltinCast c -> Just $ case c of
-      FromNat FromNatToNat -> forceEvalSimpleBuiltin p b forcedEvalFromNatToNat
-      FromNat FromNatToIndex -> forceEvalSimpleBuiltin p b forcedEvalFromNatToIndex
-      FromNat FromNatToRat -> forceEvalSimpleBuiltin p b forcedEvalFromNatToRat
-      FromRat FromRatToRat -> forceEvalSimpleBuiltin p b forcedEvalFromRatToRat
-      FromVectorToList -> forceEvalSimpleBuiltin p b forcedEvalVectorToList
+      FromNat FromNatToNat -> evalOrRebuildSpine p b evalFromNatToNat
+      FromNat FromNatToIndex -> evalOrRebuildSpine p b evalFromNatToIndex
+      FromNat FromNatToRat -> evalOrRebuildSpine p b evalFromNatToRat
+      FromRat FromRatToRat -> evalOrRebuildSpine p b evalFromRatToRat
+      FromVectorToList -> evalOrRebuildSpine p b evalVectorToList
     BuiltinFunction StackTensor ->
       Just $
         -- Also force stacks to resolve as they are kind of cast.
-        forceEvalSimpleBuiltin p b evalStackTensor
+        evalOrRebuildSpine p b evalStackTensor
     _ -> Nothing
 
   isTypeClassOp = \case
     TypeClassOp {} -> True
     _ -> False
 
-forcedEvalFromNatToNat ::
+evalFromNatToNat ::
   (MonadNormBuiltin m) =>
   EvalSimple expr thunk FromNatToSimpleArgs Builtin m
-forcedEvalFromNatToNat (FromNatToSimpleArgs v _) = return $ Evaluated v
+evalFromNatToNat (FromNatToSimpleArgs v _) = return $ Evaluated v
 
-forcedEvalFromNatToIndex ::
+evalFromNatToIndex ::
   forall m expr thunk.
   (MonadNormBuiltin m, HasBuiltinConstructor expr thunk) =>
   EvalSimple expr thunk FromNatToIndexArgs Builtin m
-forcedEvalFromNatToIndex (FromNatToIndexArgs d value _) = do
+evalFromNatToIndex (FromNatToIndexArgs d value _) = do
   forcedValue <- force @expr value
   return $ case forcedValue of
     INatLiteral v -> Evaluated $ exprToThunk $ IIndexLiteral v d
-    _ -> Unevaluable [forcedValue]
+    _ -> Unevaluable
 
-forcedEvalFromNatToRat ::
+evalFromNatToRat ::
   forall m expr thunk.
   (MonadNormBuiltin m, HasBuiltinConstructor expr thunk) =>
   EvalSimple expr thunk FromNatToSimpleArgs Builtin m
-forcedEvalFromNatToRat (FromNatToSimpleArgs value _) = do
+evalFromNatToRat (FromNatToSimpleArgs value _) = do
   forcedValue <- force @expr value
   return $ case forcedValue of
     INatLiteral n -> Evaluated $ exprToThunk $ IRatLiteral $ Finite $ fromIntegral n
-    _ -> Unevaluable [forcedValue]
+    _ -> Unevaluable
 
-forcedEvalFromRatToRat ::
+evalFromRatToRat ::
   (MonadNormBuiltin m) =>
   EvalSimple expr thunk Op1Args Builtin m
-forcedEvalFromRatToRat (Op1Args x) = return $ Evaluated x
+evalFromRatToRat (Op1Args x) = return $ Evaluated x
 
-forcedEvalVectorToList ::
+evalVectorToList ::
   forall expr thunk m.
   (MonadNormBuiltin m, HasBuiltinConstructor expr thunk) =>
   EvalSimple expr thunk VectorToListArgs Builtin m
-forcedEvalVectorToList (VectorToListArgs t d xs) = do
+evalVectorToList (VectorToListArgs t d xs) = do
   d' <- force @expr d
   return $ case d' of
     INatLiteral n | n == length xs -> Evaluated $ exprToThunk $ mkListExpr t xs
-    _ -> Unevaluable [d']
+    _ -> Unevaluable
 
 -- | Evaluates a case expression whose scrutinee is a constructor, by finding
 -- the alternative whose pattern matches it (or the wildcard if there is none).
@@ -144,15 +144,15 @@ evalCase ::
 evalCase patterns (CaseArgs _ scrutinee alternativeArgs) = do
   forcedScrutinee <- force @expr scrutinee
   case constructorIndex forcedScrutinee of
-    Nothing -> return $ Unevaluable [forcedScrutinee]
+    Nothing -> return Unevaluable
     Just index -> findAlternative index patterns alternativeArgs
   where
-    findAlternative :: Int -> [CasePattern] -> [thunk Builtin] -> m (BuiltinEvaluationResult expr thunk Builtin)
+    findAlternative :: Int -> [CasePattern] -> [thunk Builtin] -> m (BuiltinEvaluationResult thunk Builtin)
     findAlternative index = \cases
       (CasePatternExpr : ps) (pat : body : args) -> do
         forcedPat <- force @expr pat
         case constructorIndex forcedPat of
-          Nothing -> return $ Unevaluable [forcedPat]
+          Nothing -> return Unevaluable
           Just patIndex
             | patIndex == index -> return $ Evaluated body
             | otherwise -> findAlternative index ps args
@@ -180,7 +180,7 @@ evalEnumToIndex e (Op1Args value) = do
   return $ case getExpr accessBuiltinC forcedValue of
     Just (BuiltinConstructor (EnumLiteral _ i), []) ->
       Evaluated $ exprToThunk $ IIndexLiteral i (exprToThunk $ INatLiteral (enumSize e))
-    _ -> Unevaluable [forcedValue]
+    _ -> Unevaluable
 
 -- | Converts an index to the constructor of the enum with that index.
 evalEnumFromIndex ::
@@ -192,33 +192,11 @@ evalEnumFromIndex e (Op1Args value) = do
   forcedValue <- force @expr value
   return $ case forcedValue of
     IIndexLiteral i _ -> Evaluated $ exprToThunk $ mkExpr accessBuiltinC (BuiltinConstructor (EnumLiteral e i), [])
-    _ -> Unevaluable [forcedValue]
+    _ -> Unevaluable
 
 instance (HasBuiltinConstructor expr thunk) => HasTensorLiterals expr Builtin where
   tensorLiterals =
     [ Wrapper accessBoolTensorLiteral,
       Wrapper accessNatTensorLiteral,
       Wrapper accessRatTensorLiteral
-    ]
-
-instance (HasBuiltinConstructor expr thunk) => HasLiftableTensorOperations expr thunk Builtin where
-  liftableTensorOp1s =
-    [ (accessNegRatTensor, IRatType),
-      (accessNotTensor, IBoolType)
-    ]
-
-  liftableTensorOp2s =
-    [ (accessAddRatTensor, IRatType),
-      (accessMulRatTensor, IRatType),
-      (accessSubRatTensor, IRatType),
-      (accessDivRatTensor, IRatType),
-      (accessMinRatTensor, IRatType),
-      (accessMaxRatTensor, IRatType),
-      (accessImpliesTensor, IBoolType),
-      (accessAndTensor, IBoolType),
-      (accessOrTensor, IBoolType)
-    ]
-
-  liftableTensorComparisons =
-    [ (accessCompareRatTensor, IRatType)
     ]

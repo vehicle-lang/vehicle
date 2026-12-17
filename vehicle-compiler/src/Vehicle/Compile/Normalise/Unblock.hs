@@ -1,5 +1,6 @@
-module Vehicle.Compile.Unblock
+module Vehicle.Compile.Normalise.Unblock
   ( unblockBoolExpr,
+    lowerNot,
     UnblockingActions (..),
     OperationUnblockingFunction,
     TypeUnblockingFunction,
@@ -21,18 +22,16 @@ module Vehicle.Compile.Unblock
     unblockRecordAcc,
     unblockSliceVariable,
     noUnblocking,
-    forceEval,
   )
 where
 
 import Control.Monad.Except (MonadError (..))
-import GHC.Stack (HasCallStack)
 import Vehicle.Compile.Error (BlockingReason (..))
-import Vehicle.Compile.LiftIf (unfoldIf)
-import Vehicle.Compile.Normalise.Builtin
-import Vehicle.Compile.Normalise.Core
+import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Compile.Normalise.Force
-import Vehicle.Compile.Normalise.RewriteRules (forceAndRewriteTensor)
+import Vehicle.Compile.Normalise.Simplify (simplifyTensor)
+import Vehicle.Compile.Normalise.Simplify.If (unfoldIf)
+import Vehicle.Compile.Normalise.Simplify.Not (lowerNotStep)
 import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
@@ -104,6 +103,36 @@ unblockBoolExpr actions expr = do
     elimIfTree elimIf return ifTree
 
 --------------------------------------------------------------------------------
+-- Not elimination
+
+-- | Pushes a `not` inwards until it is eliminated, unblocking the expression
+-- whenever it gets stuck. Negations in the bodies of binders are not eliminated,
+-- and neither are those of bound variables as they cannot be reduced further.
+lowerNot ::
+  forall m.
+  (MonadLogger m, MonadNameContext m, MonadFreeContext Builtin m) =>
+  -- | How to unblock an expression that the `not` cannot be pushed through.
+  (Thunk Builtin -> m (Thunk Builtin)) ->
+  TensorOp1Args (Thunk Builtin) ->
+  m (Thunk Builtin)
+lowerNot unblock (TensorOp1Args dimensions tensor) = go dimensions tensor
+  where
+    go :: Thunk Builtin -> Thunk Builtin -> m (Thunk Builtin)
+    go dims value = do
+      forcedValue <- forceThunk value
+      maybeResult <- lowerNotStep go dims forcedValue
+      result <- case (maybeResult, forcedValue) of
+        (Just result, _) -> return result
+        (Nothing, VBoundVar {}) -> return $ Forced $ mkExpr accessNotTensor $ TensorOp1Args dims (Forced forcedValue)
+        (Nothing, _) -> go dims =<< unblock (Forced forcedValue)
+
+      logDebugM MaxDetail $ do
+        ctx <- getNameContext
+        return $ "push-not:" <+> prettyFriendly (WithContext result ctx)
+
+      return result
+
+--------------------------------------------------------------------------------
 -- Main unblocking functions
 
 type TypeUnblockingFunction a m =
@@ -113,7 +142,7 @@ type TypeUnblockingFunction a m =
 
 unblockBoolTensorValue :: UnblockingActions m -> TypeUnblockingFunction (Thunk Builtin) m
 unblockBoolTensorValue actions value = showEntry value $ do
-  forcedValue <- forceAndRewriteTensor value
+  forcedValue <- simplifyTensor value
   case toBoolTensorValue forcedValue of
     -- Already unblocked
     VBoolTensorLiteral {} -> return $ IfLeaf $ Forced forcedValue
@@ -123,13 +152,13 @@ unblockBoolTensorValue actions value = showEntry value $ do
     -- Recursively unblock
     VBoolConstTensor args -> unblockConstTensor unblock actions args
     VBoolTensorCompareRatTensor (op, args) -> unblockCompareRatTensor actions op args
-    VBoolTensorAnd args -> unblockTensorOp2 unblock (forceEval evalAnd) args
-    VBoolTensorOr args -> unblockTensorOp2 unblock (forceEval evalOr) args
-    VBoolTensorNot args -> unblockTensorOp1 unblock (forceEval evalNot) args
+    VBoolTensorAnd args -> unblockTensorOp2 unblock (evalOrError evalAnd) args
+    VBoolTensorOr args -> unblockTensorOp2 unblock (evalOrError evalOr) args
+    VBoolTensorNot args -> unblockTensorOp1 unblock (evalOrError evalNot) args
     VBoolTensorImplies args -> unblock $ elimImplies args
     VBoolTensorIf args -> unblockIf unblock args
-    VBoolTensorReduceAnd args -> unblockReduceTensor unblock (forceEval evalReduceAndTensor) args
-    VBoolTensorReduceOr args -> unblockReduceTensor unblock (forceEval evalReduceOrTensor) args
+    VBoolTensorReduceAnd args -> unblockReduceTensor unblock (evalOrError evalReduceAndTensor) args
+    VBoolTensorReduceOr args -> unblockReduceTensor unblock (evalOrError evalReduceOrTensor) args
     VBoolTensorCompareIndex (op, args) -> unblockIndexOp2 (unblockIndexValue actions) (evalCompareIndex op) args
     VBoolTensorCompareNat (op, args) -> unblockOp2 (unblockNatValue actions) (evalCompareNat op) args
     VBoolTensorTensorAt args -> unblockAtTensor actions (return . IfLeaf) unblock (unblockIndexValue actions) args
@@ -155,18 +184,18 @@ unblockRatTensorValue actions@UnblockingActions {..} expr =
       VRatStackTensor {} -> return $ IfLeaf expr
       -- Recursively purify.
       VIfRatTensor args -> unblockIf unblock args
-      VNegRatTensor args -> unblockTensorOp1 unblock (forceEvaluation accessNegRatTensor evalNegRatTensor) args
-      VLogRatTensor args -> unblockTensorOp1 unblock (forceEvaluation accessLogRatTensor evalLogRatTensor) args
-      VExpRatTensor args -> unblockTensorOp1 unblock (forceEvaluation accessExpRatTensor evalExpRatTensor) args
-      VAddRatTensor args -> unblockTensorOp2 unblock (forceEvaluation accessAddRatTensor evalAddRatTensor) args
-      VSubRatTensor args -> unblockTensorOp2 unblock (forceEvaluation accessSubRatTensor evalSubRatTensor) args
-      VMulRatTensor args -> unblockTensorOp2 unblock (forceEvaluation accessMulRatTensor evalMulRatTensor) args
-      VDivRatTensor args -> unblockTensorOp2 unblock (forceEvaluation accessDivRatTensor evalDivRatTensor) args
-      VPowRatTensor args -> unblockTensorOp2 unblock (forceEvaluation accessPowRatTensor evalPowRatTensor) args
-      VReduceAddRatTensor args -> unblockReduceTensor unblock (forceEval evalReduceAddRatTensor) args
-      VReduceMulRatTensor args -> unblockReduceTensor unblock (forceEval evalReduceMulRatTensor) args
-      VReduceMinRatTensor args -> unblockReduceTensor unblock (forceEval evalReduceMinRatTensor) args
-      VReduceMaxRatTensor args -> unblockReduceTensor unblock (forceEval evalReduceMaxRatTensor) args
+      VNegRatTensor args -> unblockTensorOp1 unblock (evalOrRebuild accessNegRatTensor evalNegRatTensor) args
+      VLogRatTensor args -> unblockTensorOp1 unblock (evalOrRebuild accessLogRatTensor evalLogRatTensor) args
+      VExpRatTensor args -> unblockTensorOp1 unblock (evalOrRebuild accessExpRatTensor evalExpRatTensor) args
+      VAddRatTensor args -> unblockTensorOp2 unblock (evalOrRebuild accessAddRatTensor evalAddRatTensor) args
+      VSubRatTensor args -> unblockTensorOp2 unblock (evalOrRebuild accessSubRatTensor evalSubRatTensor) args
+      VMulRatTensor args -> unblockTensorOp2 unblock (evalOrRebuild accessMulRatTensor evalMulRatTensor) args
+      VDivRatTensor args -> unblockTensorOp2 unblock (evalOrRebuild accessDivRatTensor evalDivRatTensor) args
+      VPowRatTensor args -> unblockTensorOp2 unblock (evalOrRebuild accessPowRatTensor evalPowRatTensor) args
+      VReduceAddRatTensor args -> unblockReduceTensor unblock (evalOrError evalReduceAddRatTensor) args
+      VReduceMulRatTensor args -> unblockReduceTensor unblock (evalOrError evalReduceMulRatTensor) args
+      VReduceMinRatTensor args -> unblockReduceTensor unblock (evalOrError evalReduceMinRatTensor) args
+      VReduceMaxRatTensor args -> unblockReduceTensor unblock (evalOrError evalReduceMaxRatTensor) args
       VMinRatTensor args -> unblockMinRatTensor unblock args
       VMaxRatTensor args -> unblockMaxRatTensor unblock args
       VRatTensorBoundVar v spine -> unblockBoundVar unblock v spine
@@ -275,7 +304,7 @@ unblockOp2 unblock evalFn (Op2Args x y) = do
   forIfTreeM x' $ \x'' ->
     forIfTreeM y' $ \y'' ->
       IfLeaf <$> do
-        forceEval evalFn $ Op2Args x'' y''
+        evalOrError evalFn $ Op2Args x'' y''
 
 unblockIndexOp2 ::
   (MonadUnblock m) =>
@@ -288,7 +317,7 @@ unblockIndexOp2 unblock evalFn (IndexComparisonArgs n1 n2 x y) = do
   forIfTreeM x' $ \x'' ->
     forIfTreeM y' $ \y'' ->
       IfLeaf <$> do
-        forceEval evalFn $ IndexComparisonArgs n1 n2 x'' y''
+        evalOrError evalFn $ IndexComparisonArgs n1 n2 x'' y''
 
 unblockTensorOp1 ::
   (MonadUnblock m) =>
@@ -325,7 +354,7 @@ unblockCompareRatTensor actions op (TensorComparisonArgs pDims rDims xs ys) = do
   forIfTreeM xs' $ \xs'' ->
     forIfTreeM ys' $ \ys'' -> do
       IfLeaf
-        <$> forceEval (evalCompareRatTensor op) (TensorComparisonArgs pDims rDims xs'' ys'')
+        <$> evalOrError (evalCompareRatTensor op) (TensorComparisonArgs pDims rDims xs'' ys'')
 
 unblockTransposeTensor ::
   (MonadUnblock m) =>
@@ -334,7 +363,7 @@ unblockTransposeTensor ::
 unblockTransposeTensor unblock (TransposeTensorArgs t ds xs) = do
   xs' <- unblock xs
   forIfTreeM xs' $ \xs'' ->
-    IfLeaf <$> forceEvaluation accessTransposeTensor evalTransposeTensor (TransposeTensorArgs t ds xs'')
+    IfLeaf <$> evalOrRebuild accessTransposeTensor evalTransposeTensor (TransposeTensorArgs t ds xs'')
 
 unblockReduceTensor ::
   (MonadUnblock m) =>
@@ -366,7 +395,7 @@ unblockAtTensor actions unblock unblockTensor unblockIndex (AtTensorArgs tElem d
   forIfTreeM xs' $ \xs'' ->
     forIfTreeM i' $ \i'' ->
       unblock
-        =<< forceEval evalAtTensor (AtTensorArgs tElem d ds xs'' i'')
+        =<< evalOrError evalAtTensor (AtTensorArgs tElem d ds xs'' i'')
 
 unblockAtVector ::
   (MonadUnblock m) =>
@@ -380,7 +409,7 @@ unblockAtVector unblockElem unblockVector unblockIndex (AtVectorArgs tElem d xs 
   forIfTreeM xs' $ \xs'' ->
     forIfTreeM i' $ \i'' ->
       unblockElem
-        =<< forceEval evalAtVector (AtVectorArgs tElem d xs'' i'')
+        =<< evalOrError evalAtVector (AtVectorArgs tElem d xs'' i'')
 
 -- | Unblocks the record, projects the field out of each of the resulting
 -- records and then unblocks the projected field using the provided function
@@ -408,7 +437,7 @@ unblockForeachTensor actions (ForeachTensorArgs tElem d ds fn) = do
   d' <- unblockNatValue actions d
   forIfTreeM d' $ \d'' ->
     IfLeaf <$> do
-      let result = forceEval evalForeachTensor
+      let result = evalOrError evalForeachTensor
       result $ ForeachTensorArgs tElem d'' ds fn
 
 unblockRatTensorExtrema ::
@@ -442,7 +471,7 @@ unblockForeachVector actions (ForeachVectorArgs tElem d fn) = do
   d' <- unblockNatValue actions d
   forIfTreeM d' $ \d'' ->
     IfLeaf <$> do
-      forceEval evalForeachVector $ ForeachVectorArgs tElem d'' fn
+      evalOrError evalForeachVector $ ForeachVectorArgs tElem d'' fn
 
 unblockMapList ::
   (MonadUnblock m) =>
@@ -452,7 +481,7 @@ unblockMapList actions (MapListArgs t1 t2 f xs) = do
   xs' <- unblockListValue actions xs
   forIfTreeM xs' $ \xs'' ->
     IfLeaf <$> do
-      forceEval evalMapList $ MapListArgs t1 t2 f xs''
+      evalOrError evalMapList $ MapListArgs t1 t2 f xs''
 
 unblockFoldList ::
   (MonadUnblock m) =>
@@ -462,7 +491,7 @@ unblockFoldList actions (FoldListArgs t1 t2 f e xs) = do
   xs' <- unblockListValue actions xs
   forIfTreeM xs' $ \xs'' ->
     IfLeaf <$> do
-      forceEval evalFoldList $ FoldListArgs t1 t2 f e xs''
+      evalOrError evalFoldList $ FoldListArgs t1 t2 f e xs''
 
 unblockConstTensor ::
   (MonadUnblock m) =>
@@ -475,7 +504,7 @@ unblockConstTensor unblockValue actions (ConstTensorArgs t x ds) = do
   forIfTreeM x' $ \x'' ->
     forIfTreeM ds' $ \ds'' ->
       IfLeaf <$> do
-        evalOrReconstructConst $ ConstTensorArgs t x'' ds''
+        evalOrRebuildConst $ ConstTensorArgs t x'' ds''
 
 -- | Given a variable `x`:
 --   - if not a tensor variable errors
@@ -503,18 +532,7 @@ unblockSliceVariable unblock var = do
     _ -> developerError "mismatched children and shape"
 
 --------------------------------------------------------------------------------
--- Unblocking operations
-
-forceEval ::
-  (MonadNorm Builtin m, HasCallStack) =>
-  EvalSimple ForcedValue Thunk args Builtin m ->
-  args (Thunk Builtin) ->
-  m (Thunk Builtin)
-forceEval evalFn args = do
-  evalResult <- evalFn args
-  case evalResult of
-    Evaluated result -> return result
-    Unevaluable {} -> developerError "Unblocking evaluation results in unevaluable result"
+-- Utilities
 
 currentPass :: Doc a
 currentPass = "unblocking"

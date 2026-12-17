@@ -22,12 +22,12 @@ import Data.Set qualified as Set
 import Vehicle.Compile.Constants.TensorValue
 import Vehicle.Compile.Constants.TensorValue.Core
 import Vehicle.Compile.Error
-import Vehicle.Compile.Normalise.Builtin (evalCompareIndex, evalCompareNat, evalCompareRatTensor, forceEvaluation)
+import Vehicle.Compile.Normalise.Evaluate (evalCompareIndex, evalCompareNat, evalCompareRatTensor, evalOrRebuild)
 import Vehicle.Compile.Normalise.Force
-import Vehicle.Compile.Normalise.RewriteRules (forceAndRewriteTensor)
+import Vehicle.Compile.Normalise.Simplify (simplifyTensor)
 import Vehicle.Compile.Normalise.TypedValue
+import Vehicle.Compile.Normalise.Unblock (TypeUnblockingFunction, UnblockingActions (..), unblockRatTensorValue, unblockSliceVariable)
 import Vehicle.Compile.Prelude hiding (boundVariablesIn)
-import Vehicle.Compile.Unblock (TypeUnblockingFunction, UnblockingActions (..), unblockRatTensorValue, unblockSliceVariable)
 import Vehicle.Data.Assertion (Assertion, NormalisedRelation (..), comparisonToAssertion)
 import Vehicle.Data.Builtin.Interface (Accessor (..), applyAccessor)
 import Vehicle.Data.Builtin.Standard
@@ -58,7 +58,7 @@ purifyNatComparison ::
   m (MaybeTrivial (Thunk Builtin))
 purifyNatComparison (op, args) = do
   -- TODO: should actually traverse the whole expression trying to force evaluation
-  result <- forceThunk =<< forceEvaluation (applyAccessor accessCompareNat op) (evalCompareNat op) args
+  result <- forceThunk =<< evalOrRebuild (applyAccessor accessCompareNat op) (evalCompareNat op) args
   return $ case result of
     IBoolLiteral b -> Trivial b
     _ -> NonTrivial $ Forced result
@@ -71,7 +71,7 @@ purifyIndexComparison ::
   m (MaybeTrivial (Thunk Builtin))
 purifyIndexComparison (op, args) = do
   -- TODO: should actually traverse the whole expression trying to force evaluation
-  result <- forceThunk =<< forceEvaluation (applyAccessor accessCompareIndex op) (evalCompareIndex op) args
+  result <- forceThunk =<< evalOrRebuild (applyAccessor accessCompareIndex op) (evalCompareIndex op) args
   return $ case result of
     IBoolLiteral b -> Trivial b
     _ -> NonTrivial $ Forced result
@@ -84,7 +84,7 @@ purifyNotEqualRatTensorComparison ::
   m (MaybeTrivial (Thunk Builtin))
 purifyNotEqualRatTensorComparison args = do
   -- TODO: should actually traverse the whole expression trying to force evaluation
-  result <- forceThunk =<< forceEvaluation (applyAccessor accessCompareRatTensor Ne) (evalCompareRatTensor Ne) args
+  result <- forceThunk =<< evalOrRebuild (applyAccessor accessCompareRatTensor Ne) (evalCompareRatTensor Ne) args
   return $ case result of
     IBoolLiteral b -> Trivial b
     _ -> NonTrivial $ Forced result
@@ -163,7 +163,7 @@ compileLinearExpr ::
   m BranchingResult
 compileLinearExpr dims expr =
   logEntryAndExit expr $ do
-    forcedValue <- forceAndRewriteTensor expr
+    forcedValue <- simplifyTensor expr
     case toRatTensorValue forcedValue of
       ---------------------
       -- Handlable cases --

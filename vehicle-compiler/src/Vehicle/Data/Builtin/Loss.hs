@@ -7,8 +7,8 @@ where
 import Data.Hashable (Hashable (..))
 import GHC.Generics (Generic)
 import Prettyprinter (brackets)
-import Vehicle.Compile.Normalise.Builtin
 import Vehicle.Compile.Normalise.Core
+import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Data.AST.Expr.Scoped
 import Vehicle.Data.Builtin.Core.BasicOperations
 import Vehicle.Data.Builtin.Interface
@@ -445,25 +445,6 @@ instance (HasBuiltinConstructor expr thunk) => HasTensorLiterals expr (LossBuilt
       Wrapper accessRatTensorLiteral
     ]
 
-instance
-  (HasBuiltinConstructor expr thunk) =>
-  HasLiftableTensorOperations expr thunk (LossBuiltin mode)
-  where
-  liftableTensorOp1s =
-    [ (accessNegRatTensor, IRatType)
-    ]
-
-  liftableTensorOp2s =
-    [ (accessAddRatTensor, IRatType),
-      (accessMulRatTensor, IRatType),
-      (accessSubRatTensor, IRatType),
-      (accessDivRatTensor, IRatType),
-      (accessMinRatTensor, IRatType),
-      (accessMaxRatTensor, IRatType)
-    ]
-
-  liftableTensorComparisons = []
-
 instance NormalisableBuiltin (LossBuiltin mode) where
   evalScheme = \case
     StandardBuiltinFunction f -> case f of
@@ -521,22 +502,22 @@ instance NormalisableBuiltin (LossBuiltin mode) where
     _ -> False
 
   isCast p b = case b of
-    LossBuiltinCast FromBoolTensorToBoolTensor -> Just $ forceEvalSimpleBuiltin p b forcedEvalFromBoolTensorToBoolTensor
-    LossBuiltinCast FromBoolTensorToRatTensor -> Just $ forceEvalSimpleBuiltin p b forcedEvalFromBoolTensorToRatTensor
+    LossBuiltinCast FromBoolTensorToBoolTensor -> Just $ evalOrRebuildSpine p b evalFromBoolTensorToBoolTensor
+    LossBuiltinCast FromBoolTensorToRatTensor -> Just $ evalOrRebuildSpine p b evalFromBoolTensorToRatTensor
     _ -> Nothing
 
-forcedEvalFromBoolTensorToBoolTensor ::
+evalFromBoolTensorToBoolTensor ::
   (MonadNormBuiltin m) =>
   EvalSimple expr thunk TensorOp1Args (LossBuiltin mode) m
-forcedEvalFromBoolTensorToBoolTensor (TensorOp1Args _ value) = return $ Evaluated value
+evalFromBoolTensorToBoolTensor (TensorOp1Args _ value) = return $ Evaluated value
 
-forcedEvalFromBoolTensorToRatTensor ::
+evalFromBoolTensorToRatTensor ::
   (MonadNormBuiltin m) =>
   EvalSimple Expr Expr FromBoolTensorToRatTensorArgs (LossBuiltin mode) m
-forcedEvalFromBoolTensorToRatTensor (FromBoolTensorToRatTensorArgs dims tensor trueElement falseElement) = do
+evalFromBoolTensorToRatTensor (FromBoolTensorToRatTensorArgs dims tensor trueElement falseElement) = do
   let constTrueTensor = mkExpr accessConstTensor $ ConstTensorArgs IRatType trueElement dims
   let args = mkExpr accessSpine $ WhereTensorArgs dims constTrueTensor tensor falseElement
-  Evaluated <$> forceEvalSimpleBuiltin mempty (StandardBuiltinFunction WhereTensor) evalWhereTensor args
+  Evaluated <$> evalOrRebuildSpine mempty (StandardBuiltinFunction WhereTensor) evalWhereTensor args
 
 --------------------------------------------------------------------------------
 -- Printing
