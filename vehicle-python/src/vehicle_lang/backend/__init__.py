@@ -24,17 +24,17 @@ class Backend(ABC, Generic[Tensor]):
     """
 
     @abstractmethod
-    def translation(self) -> PythonTranslation:
+    def _translation(self) -> PythonTranslation:
         """The translation of specifications to Python code that uses the library."""
 
     @abstractmethod
-    def default_training_sampler(self) -> ABCSampler[Any, Tensor]:
+    def _default_training_sampler(self) -> ABCSampler[Any, Tensor]:
         """The sampler used when training for each variable without one."""
 
     @abstractmethod
-    def default_search_sampler(self) -> ABCSampler[Any, Tensor]:
+    def _default_search_sampler(self) -> ABCSampler[Any, Tensor]:
         """The sampler used when searching for each variable without one."""
 
     @abstractmethod
-    def initial_point(self, bound_var: BoundVarData) -> Tensor:
+    def _initial_point(self, bound_var: BoundVarData) -> Tensor:
         """A uniformly random starting point within the bound variable's bounds."""

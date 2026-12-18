@@ -72,19 +72,19 @@ def search(
         networks=networks,
         datasets=datasets,
         parameters=parameters,
-        translator=backend.translation(),
+        translator=backend._translation(),
     )
 
     search_samplers: Mapping[str, ABCSampler[Any, Tensor]]
     if samplers is None:
-        search_samplers = defaultdict(backend.default_search_sampler)
+        search_samplers = defaultdict(backend._default_search_sampler)
     else:
         search_samplers = samplers
 
     return search_properties(
         search_data,
         samplers=search_samplers,
-        initial_point=backend.initial_point,
+        initial_point=backend._initial_point,
         num_searches=num_searches,
     )
 

@@ -47,7 +47,7 @@ def load_loss_functions(
     """
 
     if samplers is None:
-        default_sampler = backend.default_training_sampler()
+        default_sampler = backend._default_training_sampler()
         sampler_losses: Mapping[str, Any] = defaultdict(
             lambda: default_sampler.get_loss
         )
@@ -62,7 +62,7 @@ def load_loss_functions(
         parameters=parameters,
     )
 
-    compiled_declarations: dict[str, Any] = backend.translation().compile_program(
+    compiled_declarations: dict[str, Any] = backend._translation().compile_program(
         path=specification,
         program=program,
         samplers=sampler_losses,
