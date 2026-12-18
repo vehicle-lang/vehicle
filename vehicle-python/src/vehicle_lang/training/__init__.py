@@ -20,7 +20,7 @@ __all__ = ["load_specification"]
 
 
 def load_specification(
-    path: str | Path,
+    specification: str | Path,
     *,
     backend: Backend,
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
@@ -58,7 +58,7 @@ def load_specification(
         sampler_losses = {k: s.get_loss for k, s in samplers.items()}
 
     program = load_ast(
-        path,
+        specification,
         mode=LossMode.Training,
         target=logic,
         declarations=declarations,
@@ -66,7 +66,7 @@ def load_specification(
     )
 
     compiled_declarations: dict[str, Any] = backend.translation().compile_program(
-        path=path,
+        path=specification,
         program=program,
         samplers=sampler_losses,
         declaration_context=declaration_context,

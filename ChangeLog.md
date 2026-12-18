@@ -204,6 +204,8 @@ f : Tensor Real [n] -> Tensor Real [1]
 
 * **Breaking:** `compile_specification` has been renamed to `compile`, and now returns nothing, as its output is written to `output_file`. It has also been fixed, as it previously always failed. Arguments that do not apply to the target, e.g. `module_name` when compiling to queries, now raise a `ValueError`.
 
+* **Breaking:** The argument giving the specification is now called `specification` in every function, as it already was in `verify`, `list_entities` and `typecheck`. It was previously called `path` in `load_specification`, `search` and `compile`, so calls that pass it by keyword must be updated.
+
 * **Breaking:** `vehicle_lang.validate` now returns whether every property in the verification cache has been verified, and raises a `ResourceIntegrityError` (a `MissingResourcesError` or an `AlteredResourcesError`) if the specification, networks or datasets have been moved or altered since, rather than returning the JSON output of `vehicle validate` as a string.
 
 * `vehicle validate` now reports a property whose queries have not been run as unverified, rather than failing.

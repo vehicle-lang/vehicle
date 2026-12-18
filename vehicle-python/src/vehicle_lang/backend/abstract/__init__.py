@@ -20,7 +20,7 @@ __all__ = ["load_ast", "PythonTranslation"]
 
 
 def load_ast(
-    path: str | Path,
+    specification: str | Path,
     *,
     mode: LossMode = LossMode.Training,
     declarations: Iterable[DeclarationName] = (),
@@ -43,7 +43,7 @@ def load_ast(
         mode._vehicle_option_name(),
         "--logic",
         target._vehicle_option_name(),
-        f"--specification={path}",
+        f"--specification={specification}",
         *[f"--declaration={declaration_name}" for declaration_name in declarations],
         *[
             f"--parameter={name}:{_format_parameter_value(name, value)}"

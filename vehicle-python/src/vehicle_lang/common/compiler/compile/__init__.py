@@ -7,7 +7,7 @@ from ..typing import ITP, DeclarationName, DifferentiableLogic, QueryFormat
 
 
 def compile(
-    path: str | Path,
+    specification: str | Path,
     target: DifferentiableLogic | QueryFormat | ITP,
     output_file: str | Path,
     declarations: Optional[Iterable[DeclarationName]] = None,
@@ -21,7 +21,7 @@ def compile(
     Compile a Vehicle specification to a loss function, to queries for a solver,
     or to code for an interactive theorem prover (ITP).
 
-    :param path: The path to the Vehicle specification file to compile.
+    :param specification: The path to the Vehicle specification file to compile.
     :param target: What to compile to: a differentiable logic for a loss function (written as JSON), a query format for queries (e.g. `QueryFormat.VNNLib`), or an ITP.
     :param output_file: The location to write the output to, which is a folder when compiling to queries.
     :param declarations: The names of the declarations to compile, defaults to all declarations.
@@ -65,7 +65,7 @@ def compile(
         "compile",
         *command,
         "--specification",
-        str(path),
+        str(specification),
         "--output",
         str(output_file),
     ]

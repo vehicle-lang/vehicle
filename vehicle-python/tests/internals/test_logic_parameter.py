@@ -29,7 +29,7 @@ from ..config import PYTHON_TEST_SPECS_PATH
 
 def test_loss_parameter() -> None:
     loss_fn = load_specification(
-        path=PYTHON_TEST_SPECS_PATH / "test_logic_parameters.vcl",
+        specification=PYTHON_TEST_SPECS_PATH / "test_logic_parameters.vcl",
         backend=vcl_tf.TensorFlowBackend(),
         logic=CustomDifferentiableLogic("capucciAdditive"),
     )["property"]
@@ -47,7 +47,7 @@ def test_loss_parameter_inlined() -> None:
     inlined, and so are no longer arguments of the loss functions.
     """
     loss_fn = load_specification(
-        path=PYTHON_TEST_SPECS_PATH / "test_logic_parameters.vcl",
+        specification=PYTHON_TEST_SPECS_PATH / "test_logic_parameters.vcl",
         backend=vcl_tf.TensorFlowBackend(),
         logic=CustomDifferentiableLogic("capucciAdditive"),
         parameters={"p": 1},
@@ -63,7 +63,7 @@ def test_custom_logic_parameter_inlined() -> None:
     are inlined, and so are no longer arguments of the loss functions.
     """
     loss_fn = load_specification(
-        path=PYTHON_TEST_SPECS_PATH / "test_logic_parameters.vcl",
+        specification=PYTHON_TEST_SPECS_PATH / "test_logic_parameters.vcl",
         backend=vcl_tf.TensorFlowBackend(),
         logic=CustomDifferentiableLogic("capucciAdditive", p=1),
     )["property"]
@@ -78,7 +78,7 @@ def test_builtin_logic_parameter_as_argument() -> None:
     `QLLAdditive` logic, it is an argument of the loss functions.
     """
     loss_fn = load_specification(
-        path=PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl",
+        specification=PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl",
         backend=vcl_tf.TensorFlowBackend(),
         logic=QLLAdditiveDifferentiableLogic(),
     )["property"]
@@ -95,12 +95,12 @@ def test_builtin_logic_parameter_inlined() -> None:
     """
     spec = PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl"
     inlined_loss_fn = load_specification(
-        path=spec,
+        specification=spec,
         backend=vcl_tf.TensorFlowBackend(),
         logic=QLLAdditiveDifferentiableLogic(qllTemperature=2),
     )["property"]
     argument_loss_fn = load_specification(
-        path=spec,
+        specification=spec,
         backend=vcl_tf.TensorFlowBackend(),
         logic=QLLAdditiveDifferentiableLogic(),
     )["property"]
@@ -119,7 +119,7 @@ def test_builtin_logic_parameter_not_needed_by_other_logics() -> None:
     when another logic is used.
     """
     loss_fn = load_specification(
-        path=PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl",
+        specification=PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl",
         backend=vcl_tf.TensorFlowBackend(),
         logic=DL2DifferentiableLogic(),
     )["property"]
@@ -134,7 +134,7 @@ def test_contradictory_parameter_values() -> None:
     """
     with pytest.raises(ValueError, match="qllTemperature"):
         load_specification(
-            path=PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl",
+            specification=PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl",
             backend=vcl_tf.TensorFlowBackend(),
             logic=QLLAdditiveDifferentiableLogic(qllTemperature=1),
             parameters={"qllTemperature": 2},
@@ -148,7 +148,7 @@ def test_non_constant_parameter_value() -> None:
     """
     with pytest.raises(TypeError, match="qllTemperature"):
         load_specification(
-            path=PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl",
+            specification=PYTHON_TEST_SPECS_PATH / "test_qll_additive.vcl",
             backend=vcl_tf.TensorFlowBackend(),
             logic=QLLAdditiveDifferentiableLogic(qllTemperature=tf.constant([1.0])),
         )

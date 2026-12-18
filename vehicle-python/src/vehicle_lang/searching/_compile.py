@@ -43,7 +43,7 @@ Binders = List[Binder]
 
 
 def search(
-    path: str | Path,
+    specification: str | Path,
     *,
     backend: Backend,
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
@@ -66,7 +66,7 @@ def search(
     """
 
     search_data = load_search_loss(
-        path,
+        specification,
         logic=logic,
         declarations=declarations,
         declaration_context=declaration_context,
@@ -91,7 +91,7 @@ def search(
 
 
 def load_search_loss(
-    path: str | Path,
+    specification: str | Path,
     *,
     logic: DifferentiableLogic,
     declarations: Iterable[DeclarationName],
@@ -117,7 +117,7 @@ def load_search_loss(
     # their values do not need to be numbers. They must not contradict each other.
     merge_parameters(logic, parameters)
     search_program = load_ast(
-        path,
+        specification,
         mode=LossMode.Search,
         target=logic,
         declarations=declarations,
@@ -134,14 +134,14 @@ def load_search_loss(
     )
 
     compiled_declarations = translator.compile_program(
-        path=path,
+        path=specification,
         program=restructured_program,
         samplers={},
         declaration_context=declaration_context,
     )
 
     search_bounds = translate_search_bounds(
-        path,
+        specification,
         quantifiers=quantifiers,
         declaration_context=declaration_context,
         translator=translator,
@@ -155,7 +155,7 @@ def load_search_loss(
 
 
 def translate_search_bounds(
-    path: str | Path,
+    specification: str | Path,
     quantifiers: dict[str, Quantifiers],
     declaration_context: dict[str, Any],
     translator: PythonTranslation,
@@ -168,17 +168,17 @@ def translate_search_bounds(
         for q in qs:
             dims = translator.compile_expression(
                 expression=q.dims,
-                path=path,
+                path=specification,
                 declaration_context=declaration_context,
             )
             lower_bound = translator.compile_expression(
                 expression=q.lower_bound,
-                path=path,
+                path=specification,
                 declaration_context=declaration_context,
             )
             upper_bound = translator.compile_expression(
                 expression=q.upper_bound,
-                path=path,
+                path=specification,
                 declaration_context=declaration_context,
             )
             bound_var = BoundVarData(

@@ -56,7 +56,7 @@ def test_lossdl2_exec_tf_mnist_robustness() -> None:
         return one_hot(0)
 
     robust_loss = load_specification(
-        path=MNIST_ROBUSTNESS,
+        specification=MNIST_ROBUSTNESS,
         backend=vcl_tf.TensorFlowBackend(),
         logic=DL2DifferentiableLogic(),
         samplers={"perturbation": ConstantTensorFlowSampler(tf.zeros((28, 28)))},
