@@ -1,0 +1,39 @@
+"""
+The tensor libraries that the properties of specifications can be compiled to,
+and the interface that each of them implements.
+"""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING, Any
+
+from .abstract import PythonTranslation
+from .abstract._samplers import ABCSampler
+
+if TYPE_CHECKING:
+    # Imported only for type checking, as `vehicle_lang.searching` imports `Backend`.
+    from ..searching._tree import BoundVarData
+
+
+class Backend(ABC):
+    """
+    A tensor library that the properties of a specification can be compiled to,
+    e.g. `vehicle_lang.backend.pytorch.PyTorchBackend()`.
+    """
+
+    @abstractmethod
+    def translation(self) -> PythonTranslation:
+        """The translation of specifications to Python code that uses the library."""
+
+    @abstractmethod
+    def default_training_sampler(self) -> ABCSampler[Any, Any]:
+        """The sampler used when training for each variable without one."""
+
+    @abstractmethod
+    def default_search_sampler(self) -> ABCSampler[Any, Any]:
+        """The sampler used when searching for each variable without one."""
+
+    @abstractmethod
+    def initial_point(self, bound_var: BoundVarData) -> Any:
+        """A uniformly random starting point within the bound variable's bounds."""

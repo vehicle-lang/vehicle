@@ -10,11 +10,11 @@ from enum import Enum
 from pathlib import Path
 from typing import List, Tuple
 
-from ..compiler._haskell.verification import (
+from .compiler._haskell.verification import (
     ResourceIntegrityInfo,
     ResourcesIntegrityInfo,
 )
-from .error import VehicleError
+from .compiler.error import VehicleError
 
 _CHUNK_SIZE = 1 << 20
 

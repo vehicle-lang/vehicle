@@ -130,26 +130,31 @@ for the ``verify`` command when ``specification`` is a ``.vcl`` file.
 Verifying from Python
 ---------------------
 
-The ``vehicle_lang.common.verify`` helper exposes the same functionality programmatically. Provide the ``specification`` path plus the same ``networks``, ``datasets`` and ``parameters`` dictionaries you would use on the CLI:
+The ``vehicle_lang.verification.verify`` helper exposes the same functionality programmatically. Provide the ``specification`` path plus the same ``networks``, ``datasets`` and ``parameters`` dictionaries you would use on the CLI:
 
 .. code-block:: python
 
-  import vehicle_lang.common as vcl
+  from vehicle_lang.verification import verify
 
-  result = vcl.verify(
+  for event in verify(
      specification="spec.vcl",
      networks={"controller": "controller.onnx"},
      solver="Marabou",
-  )
+  ):
+     print(event)
 
 All keyword arguments map directly to the CLI flags documented above.
-Problems that prevent verification from starting, such as a solver that cannot be found or a specification that cannot be compiled, are raised as a ``VehicleError``.
+``verify`` yields the progress events as verification proceeds, and closing the iterator early cancels verification.
+``verify_async`` does the same as an asynchronous iterator, without blocking the event loop.
+Problems that prevent verification from starting, such as a solver that cannot be found or a specification that cannot be compiled, are raised as a ``vehicle_lang.VehicleError``.
 A query that the solver fails to decide, for example because it crashes or times out, does not raise an exception: it is reported as a ``QueryError`` event, whose ``failure`` field says what went wrong, and the property is left undecided.
 
 The result of each property is reported as a ``PropertyFinish`` event, whose ``result`` is either ``Verified`` or ``Falsified``.
 Its ``evidence`` lists the quantified sub-properties that decided the property, of which there may be several, e.g. both parts of ``(exists x . ...) and (forall y . ...)`` are needed to show that it is true:
 
 .. code-block:: python
+
+  import vehicle_lang.verification as vcl
 
   for event in result:
      if isinstance(event, vcl.PropertyFinish):
@@ -175,7 +180,7 @@ For the common case of a property with a single quantifier, ``Verified.witness()
 They raise a ``ValueError`` if the property is not a single quantifier of that kind, and return ``None`` if it was decided without needing the solver.
 ``evidence`` is empty if the property was decided without needing the solver.
 
-.. autofunction:: vehicle_lang.common.verify
+.. autofunction:: vehicle_lang.verification.verify
 
 Advanced verification
 ---------------------
@@ -328,11 +333,11 @@ verification of the specification. It then prints the status of the cache:
   or its queries have not been run.
 - ``Status: unknown`` if any of the files have been moved or altered.
 
-The same check can be run from Python, where ``vehicle_lang.common.validate`` returns
+The same check can be run from Python, where ``vehicle_lang.validation.validate`` returns
 whether every property was verified, and raises a ``ResourceIntegrityError``
 if any of the files have been moved or altered.
 
-.. autofunction:: vehicle_lang.common.validate
+.. autofunction:: vehicle_lang.validation.validate
 
 .. note::
 

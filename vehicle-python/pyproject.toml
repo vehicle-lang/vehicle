@@ -103,7 +103,7 @@ python_version = "3.11"
 strict = true
 implicit_reexport = false
 ignore_missing_imports = true
-exclude = ['(^|/)src/vehicle_lang/compiler/bindings/binding\.py$']
+exclude = ['(^|/)src/vehicle_lang/common/compiler/bindings/binding\.py$']
 
 [[tool.mypy.overrides]]
 module = "vehicle_lang.common.pygments"
@@ -119,4 +119,4 @@ disable_error_code = ['name-defined']
 testpaths = ["tests"]
 
 [tool.setuptools.dynamic]
-version = { attr = "vehicle_lang.common._version.VERSION" }
+version = { attr = "vehicle_lang.VERSION" }

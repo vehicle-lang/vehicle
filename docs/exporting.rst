@@ -45,17 +45,15 @@ providing it directly, e.g.
 In this case the properties in the specification are exported as assumptions
 (e.g. postulates in Agda and axioms in Rocq) rather than proven facts.
 
-Programmatic compilation
-------------------------
+Exporting from Python
+---------------------
 
-Use the Python helpers when your workflow already lives in ``vehicle_lang``. ``vehicle_lang.common.compile`` mirrors ``vehicle compile``, with the ``target`` argument determining whether the specification is compiled to a loss function, queries or an ITP. To export a specification from its verification cache, as ``vehicle export --cache`` does, use ``vehicle_lang.common.export_to_itp``. To check a verification cache as part of a script, use ``vehicle_lang.common.validate``.
+To export a specification from its verification cache from Python, as ``vehicle export --cache`` does, use ``vehicle_lang.exporting.export``. To check a verification cache as part of a script, use ``vehicle_lang.validation.validate``.
 
-.. autoclass:: vehicle_lang.common.ITP
+.. autoclass:: vehicle_lang.exporting.ITP
      :members:
 
-.. autofunction:: vehicle_lang.common.compile
-
-.. autofunction:: vehicle_lang.common.export_to_itp
+.. autofunction:: vehicle_lang.exporting.export
 
 Command-line options
 --------------------

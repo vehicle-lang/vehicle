@@ -3,7 +3,8 @@
 ################
 
 import pytest
-from vehicle_lang.common.typing import DL2DifferentiableLogic
+from vehicle_lang.common import DL2DifferentiableLogic
+from vehicle_lang.training import load_specification
 
 tf = pytest.importorskip(
     "tensorflow",
@@ -16,9 +17,9 @@ tf = pytest.importorskip(
 
 from typing import Any, cast
 
-import vehicle_lang.tensorflow as vcl_tf
+import vehicle_lang.backend.tensorflow as vcl_tf
 from typing_extensions import TypeAlias
-from vehicle_lang.tensorflow.samplers import ConstantTensorFlowSampler
+from vehicle_lang.backend.tensorflow.samplers import ConstantTensorFlowSampler
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH
 
@@ -54,8 +55,9 @@ def test_lossdl2_exec_tf_mnist_robustness() -> None:
     def classifier(image: Any) -> LabelDistribution:
         return one_hot(0)
 
-    robust_loss = vcl_tf.load_specification(
+    robust_loss = load_specification(
         path=MNIST_ROBUSTNESS,
+        backend=vcl_tf.TensorFlowBackend(),
         logic=DL2DifferentiableLogic(),
         samplers={"perturbation": ConstantTensorFlowSampler(tf.zeros((28, 28)))},
     )["robust"]

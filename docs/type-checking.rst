@@ -72,14 +72,3 @@ The table below contains the full list of possible arguments:
     Optional. The name of a declaration in the specification to type-check.
     Can be provided multiple times. If not provided then all declarations
     in the specification are type-checked.
-
-Python interface
-----------------
-
-A specification can be type-checked via the Python interface using the
-:code:`vehicle_lang.common.typecheck` function:
-
-.. autofunction:: vehicle_lang.common.typecheck
-
-The compiler-facing modules are grouped under ``vehicle_lang.compiler``,
-including ``vehicle_lang.compiler.typecheck``.

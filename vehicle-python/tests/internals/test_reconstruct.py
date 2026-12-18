@@ -8,35 +8,39 @@ from pathlib import Path
 from typing import Collection, Dict, List, Union
 
 import pytest
-from vehicle_lang.common._verify._events import (
+from vehicle_lang.common.compiler._haskell.data import (
+    DenseTensor,
+    Identifier,
+    TensorShape,
+)
+from vehicle_lang.common.compiler._haskell.resource import PlainTensor, RecordTensor
+from vehicle_lang.common.compiler._haskell.verification import (
+    MetaNetwork,
+    NestedSliceVariable,
+    PropertyAddress,
+    QueryAddress,
+)
+from vehicle_lang.verification._events import (
     ProgressEvent,
     PropertyFinish,
     QueryFinish,
 )
-from vehicle_lang.common._verify._evidence import (
+from vehicle_lang.verification._evidence import (
     CounterexampleFound,
     Falsified,
     Verified,
     WitnessFound,
 )
-from vehicle_lang.common._verify._execute import execute_verification
-from vehicle_lang.common._verify._reconstruct import (
+from vehicle_lang.verification._execute import execute_verification
+from vehicle_lang.verification._reconstruct import (
     QuantifiedVariableAssignment,
     ReconstructionError,
     _child_variables,
     _number_of_slice_variables,
 )
-from vehicle_lang.common._verify._solver import (
+from vehicle_lang.verification._solver import (
     QueryResult,
     Satisfiable,
-)
-from vehicle_lang.compiler._haskell.data import DenseTensor, Identifier, TensorShape
-from vehicle_lang.compiler._haskell.resource import PlainTensor, RecordTensor
-from vehicle_lang.compiler._haskell.verification import (
-    MetaNetwork,
-    NestedSliceVariable,
-    PropertyAddress,
-    QueryAddress,
 )
 
 from ..config import PYTHON_TEST_SPECS_PATH

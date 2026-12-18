@@ -1,9 +1,9 @@
 # Specific to this project
 /build/
-/src/vehicle_lang/compiler/bindings/binding.py
-/src/vehicle_lang/compiler/bindings/binding_wrap.c
-/src/vehicle_lang/compiler/bindings/_binding*.so
-/src/vehicle_lang/compiler/bindings/_binding*.pyd
+/src/vehicle_lang/common/compiler/bindings/binding.py
+/src/vehicle_lang/common/compiler/bindings/binding_wrap.c
+/src/vehicle_lang/common/compiler/bindings/_binding*.so
+/src/vehicle_lang/common/compiler/bindings/_binding*.pyd
 /src/vehicle_lang/common/pygments/external/
 /src/vehicle_lang/common/pygments/setup.py
 /wheelhouse/

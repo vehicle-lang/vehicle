@@ -4,6 +4,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 import pytest
+from vehicle_lang.searching import search
+from vehicle_lang.training import load_specification
 
 SPEC = Path(__file__).parent / "data" / "test_batch_dims.vcl"
 
@@ -21,7 +23,7 @@ def record_shapes(model: Any) -> tuple[Callable[[Any], Any], set[tuple[int, ...]
 
 def test_pytorch_batch_dims() -> None:
     torch = pytest.importorskip("torch")
-    loss_pt = pytest.importorskip("vehicle_lang.pytorch")
+    loss_pt = pytest.importorskip("vehicle_lang.backend.pytorch")
 
     # Flattening only gives the right shape if there is a batch dimension.
     linear = torch.nn.Linear(2, 1, bias=False)
@@ -29,14 +31,16 @@ def test_pytorch_batch_dims() -> None:
         linear.weight.fill_(1.0)
     network, shapes = record_shapes(torch.nn.Sequential(torch.nn.Flatten(), linear))
 
-    loss = loss_pt.load_specification(SPEC)["p"](network)
+    loss = load_specification(SPEC, backend=loss_pt.PyTorchBackend())["p"](network)
     loss.backward()
     assert loss.shape == ()
     assert linear.weight.grad is not None
     assert shapes == {(1, 2)}
 
     shapes.clear()
-    [[counterexample]] = loss_pt.search(SPEC, networks={"f": network})["p"]
+    [[counterexample]] = search(
+        SPEC, backend=loss_pt.PyTorchBackend(), networks={"f": network}
+    )["p"]
     assert counterexample["x"].shape == (2,)
     assert float(counterexample["x"].sum()) > 0.5
     assert shapes == {(1, 2)}
@@ -44,7 +48,7 @@ def test_pytorch_batch_dims() -> None:
 
 def test_tensorflow_batch_dims() -> None:
     tf = pytest.importorskip("tensorflow")
-    loss_tf = pytest.importorskip("vehicle_lang.tensorflow")
+    loss_tf = pytest.importorskip("vehicle_lang.backend.tensorflow")
 
     # Dense layers require a batch dimension.
     model = tf.keras.Sequential(
@@ -56,14 +60,18 @@ def test_tensorflow_batch_dims() -> None:
     network, shapes = record_shapes(model)
 
     with tf.GradientTape() as tape:
-        loss = loss_tf.load_specification(SPEC)["p"](network)
+        loss = load_specification(SPEC, backend=loss_tf.TensorFlowBackend())["p"](
+            network
+        )
     [gradient] = tape.gradient(loss, model.trainable_variables)
     assert loss.shape == ()
     assert gradient is not None
     assert shapes == {(1, 2)}
 
     shapes.clear()
-    [[counterexample]] = loss_tf.search(SPEC, networks={"f": network})["p"]
+    [[counterexample]] = search(
+        SPEC, backend=loss_tf.TensorFlowBackend(), networks={"f": network}
+    )["p"]
     assert counterexample["x"].shape == (2,)
     assert float(tf.reduce_sum(counterexample["x"])) > 0.5
     assert shapes == {(1, 2)}

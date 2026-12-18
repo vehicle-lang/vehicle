@@ -20,16 +20,15 @@ author = "Matthew Daggitt, Wen Kokke, et al."
 
 
 def _read_vehicle_version() -> str:
-    # Read the version directly from `_version.py`, as importing `vehicle_lang`
-    # would require its dependencies to be installed.
+    # Read the version directly from `vehicle_lang/__init__.py`, as importing
+    # `vehicle_lang` would require its dependencies to be installed.
     version_file = os.path.join(
         os.path.dirname(__file__),
         os.path.pardir,
         "vehicle-python",
         "src",
         "vehicle_lang",
-        "common",
-        "_version.py",
+        "__init__.py",
     )
     with open(version_file, encoding="utf-8") as handle:
         for line in handle:
@@ -81,7 +80,7 @@ autodoc_typehints = "both"
 autodoc_typehints_description_target = "documented"
 
 autodoc_mock_imports = [
-    "vehicle_lang.compiler.bindings._binding",
+    "vehicle_lang.common.compiler.bindings._binding",
     "torch",
     "tensorflow",
     "jaxtyping",

@@ -53,9 +53,9 @@ foreign-library _binding
 
   if os(windows)
     options:      standalone
-    mod-def-file: src/vehicle_lang/compiler/bindings/binding.def
+    mod-def-file: src/vehicle_lang/common/compiler/bindings/binding.def
 
-  c-sources:          src/vehicle_lang/compiler/bindings/binding_wrap.c
+  c-sources:          src/vehicle_lang/common/compiler/bindings/binding_wrap.c
   hs-source-dirs:     src
   other-modules:      VehiclePythonBinding
   build-depends:

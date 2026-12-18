@@ -3,13 +3,11 @@ from pathlib import Path
 from typing import Dict
 
 import pytest
-import vehicle_lang.common as vcl
 from vehicle_lang.common._cache import read_cache_index
-from vehicle_lang.common._verify import PropertyAddress
-from vehicle_lang.compiler._haskell.decode import decode
-from vehicle_lang.compiler._haskell.verification import multi_property_addresses
-from vehicle_lang.compiler.bindings import session
-from vehicle_lang.compiler.list import (
+from vehicle_lang.common.compiler._haskell.decode import decode
+from vehicle_lang.common.compiler._haskell.verification import multi_property_addresses
+from vehicle_lang.common.compiler.bindings import session
+from vehicle_lang.common.compiler.list import (
     DatasetElementType,
     DatasetIndexType,
     DatasetListType,
@@ -36,7 +34,9 @@ from vehicle_lang.compiler.list import (
     SpecificationSummary,
     UniModal,
     UnknownResourceSummary,
+    list_entities,
 )
+from vehicle_lang.verification import PropertyAddress
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH
 
@@ -48,7 +48,7 @@ def test_golden_spec_list_decode(spec_path: Path) -> None:
     """
     Tests that the Python bindings for listing entities in a Vehicle specification works.
     """
-    vcl.list_entities(spec_path)
+    list_entities(spec_path)
 
 
 def test_property_addresses_match_verification(tmp_path: Path) -> None:
@@ -57,9 +57,7 @@ def test_property_addresses_match_verification(tmp_path: Path) -> None:
     verification, for a property with more than one dimension.
     """
     spec = HASKELL_GOLDEN_TESTS_PATH / "warnings/trivial/spec.vcl"
-    [summary] = [
-        p for p in vcl.list_entities(spec).properties if p.name == "multiProperty"
-    ]
+    [summary] = [p for p in list_entities(spec).properties if p.name == "multiProperty"]
     assert summary.dimensions == [3, 1]
 
     cache = tmp_path / "cache"
@@ -91,7 +89,7 @@ def test_resource_types() -> None:
     sizes that depend on parameters whose values are not provided.
     """
     spec = HASKELL_GOLDEN_TESTS_PATH / "features/list-resourceTypes/spec.vcl"
-    summary = vcl.list_entities(spec)
+    summary = list_entities(spec)
     networks = {n.name: n.networkType for n in summary.networks}
     datasets = {d.name: d.datasetType for d in summary.datasets}
     parameters = {p.name: p.parameterType for p in summary.parameters}
@@ -192,7 +190,7 @@ def test_list_resource_statuses() -> None:
     than raising an error.
     """
     folder = HASKELL_GOLDEN_TESTS_PATH / "features/list-resourceStatus"
-    summary = vcl.list_entities(
+    summary = list_entities(
         folder / "spec.vcl",
         networks={"f": folder / "fake.onnx"},
         datasets={"d": folder / "dataset-nat-4.idx", "e": folder / "dataset-nat-4.idx"},
@@ -233,7 +231,7 @@ def test_list_logics() -> None:
     the specification are listed.
     """
     folder = HASKELL_GOLDEN_TESTS_PATH / "features/loss-customLogicDeclaration"
-    summary = vcl.list_entities(folder / "spec.vcl")
+    summary = list_entities(folder / "spec.vcl")
     assert [(logic.name, logic.builtin) for logic in summary.logics] == [
         ("VehicleLoss", True),
         ("DL2Loss", True),
@@ -251,7 +249,7 @@ def test_list_dependencies() -> None:
     they are declared.
     """
     folder = HASKELL_GOLDEN_TESTS_PATH / "specifications/mnist-robustness"
-    summary = vcl.list_entities(folder / "spec.vcl")
+    summary = list_entities(folder / "spec.vcl")
     [robust] = summary.properties
     assert robust.dependencies == [
         "classifier",
@@ -263,7 +261,7 @@ def test_list_dependencies() -> None:
     ]
 
     folder = HASKELL_GOLDEN_TESTS_PATH / "features/logic-parameterised"
-    summary = vcl.list_entities(folder / "spec.vcl")
+    summary = list_entities(folder / "spec.vcl")
     logic_parameters = {
         logic.name: [
             (parameter.name, parameter.builtin) for parameter in logic.parameters

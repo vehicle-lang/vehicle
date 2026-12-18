@@ -1,9 +1,9 @@
 from pathlib import Path
 
 import pytest
-import vehicle_lang.common.translation as loss
-import vehicle_lang.common.typing as vcl_typing
-from vehicle_lang.compiler._haskell.program import Program
+import vehicle_lang.backend.abstract as loss
+import vehicle_lang.common as vcl_common
+from vehicle_lang.common.compiler._haskell.program import Program
 
 from ..config import PYTHON_TEST_SPECS_PATH
 
@@ -24,6 +24,6 @@ def test_lossdl2_load(specification_path: Path) -> None:
     if specification_path == PYTHON_TEST_SPECS_PATH / "test_quantifier_any.vcl":
         pytest.skip("Bounds-only quantifiers not yet supported in DL2 load")
     program = loss.load_ast(
-        specification_path, target=vcl_typing.DL2DifferentiableLogic()
+        specification_path, target=vcl_common.DL2DifferentiableLogic()
     )
     assert isinstance(program, Program)
