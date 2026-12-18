@@ -16,17 +16,16 @@ from ..common.compiler.typing import (
     LossMode,
 )
 
-__all__ = ["load_specification"]
+__all__ = ["load_loss_functions"]
 
 
-def load_specification(
+def load_loss_functions(
     specification: str | Path,
     *,
     backend: Backend,
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
     samplers: Mapping[str, ABCSampler[Any, Any]] | None = None,
     declarations: Iterable[DeclarationName] = (),
-    declaration_context: dict[str, Any] | None = None,
     parameters: Mapping[DeclarationName, Any] = {},
 ) -> dict[str, Any]:
     """
@@ -45,9 +44,6 @@ def load_specification(
         to the generated loss function instead, which allows their values to be
         changed between calls during training.
     """
-
-    # Copied, as compiling the program adds its declarations to the context.
-    declaration_context = dict(declaration_context or {})
 
     if samplers is None:
         default_sampler = backend.default_training_sampler()
@@ -69,7 +65,7 @@ def load_specification(
         path=specification,
         program=program,
         samplers=sampler_losses,
-        declaration_context=declaration_context,
+        declaration_context={},
     )
 
     # The logic and its parameters are also compiled, as the loss functions use

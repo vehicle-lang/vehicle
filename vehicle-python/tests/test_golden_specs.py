@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import vehicle_lang.backend.abstract as loss
 import vehicle_lang.common as vcl
-from vehicle_lang.training import load_specification
+from vehicle_lang.training import load_loss_functions
 
 from .config import HASKELL_GOLDEN_TESTS_PATH
 
@@ -31,7 +31,7 @@ def test_golden_spec_tensorflow_compile(spec_path: Path) -> None:
         "vehicle_lang.backend.tensorflow",
         reason="vehicle_lang[tensorflow] extra is not installed",
     )
-    output = load_specification(
+    output = load_loss_functions(
         spec_path,
         backend=loss_tf.TensorFlowBackend(),
         logic=vcl.DL2DifferentiableLogic(),
@@ -50,7 +50,7 @@ def test_golden_spec_pytorch_compile(spec_path: Path) -> None:
         "vehicle_lang.backend.pytorch",
         reason="vehicle_lang[pytorch] extra is not installed",
     )
-    output = load_specification(
+    output = load_loss_functions(
         spec_path,
         backend=loss_pt.PyTorchBackend(),
         logic=vcl.DL2DifferentiableLogic(),

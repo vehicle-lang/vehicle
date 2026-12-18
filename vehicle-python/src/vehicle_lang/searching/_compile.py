@@ -49,10 +49,9 @@ def search(
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
     samplers: Mapping[str, ABCSampler[Any, Any]] | None = None,
     declarations: Iterable[DeclarationName] = (),
-    declaration_context: dict[str, Any] | None = None,
-    networks: dict[DeclarationName, Any] | None = None,
-    datasets: dict[DeclarationName, Any] | None = None,
-    parameters: dict[DeclarationName, Any] | None = None,
+    networks: Mapping[DeclarationName, Any] | None = None,
+    datasets: Mapping[DeclarationName, Any] | None = None,
+    parameters: Mapping[DeclarationName, Any] | None = None,
     num_searches: int = 1,
 ) -> dict[str, SearchResults]:
     """
@@ -69,7 +68,6 @@ def search(
         specification,
         logic=logic,
         declarations=declarations,
-        declaration_context=declaration_context,
         networks=networks,
         datasets=datasets,
         parameters=parameters,
@@ -95,16 +93,13 @@ def load_search_loss(
     *,
     logic: DifferentiableLogic,
     declarations: Iterable[DeclarationName],
-    declaration_context: dict[str, Any] | None,
-    networks: dict[DeclarationName, Any] | None = None,
-    datasets: dict[DeclarationName, Any] | None = None,
-    parameters: dict[DeclarationName, Any] | None = None,
+    networks: Mapping[DeclarationName, Any] | None = None,
+    datasets: Mapping[DeclarationName, Any] | None = None,
+    parameters: Mapping[DeclarationName, Any] | None = None,
     translator: PythonTranslation,
 ) -> SearchData:
     """Load a specification for search."""
 
-    # Copied, as compiling the program adds its declarations to the context.
-    declaration_context = dict(declaration_context or {})
     if networks is None:
         networks = {}
     if datasets is None:
@@ -124,6 +119,10 @@ def load_search_loss(
         parameters={},
     )
     search_program = cast(SearchMain, search_program)
+
+    # The context that the generated code is run in, which is shared by the
+    # loss functions and the search bounds.
+    declaration_context: dict[str, Any] = {}
 
     quantifiers, restructured_program = restructure_search_loss(
         search_program.program,
@@ -193,9 +192,9 @@ def translate_search_bounds(
 def restructure_search_loss(
     program: Main,
     declaration_context: MutableMapping[str, Any],
-    networks: dict[DeclarationName, Any],
-    datasets: dict[DeclarationName, Any],
-    parameters: dict[DeclarationName, Any],
+    networks: Mapping[DeclarationName, Any],
+    datasets: Mapping[DeclarationName, Any],
+    parameters: Mapping[DeclarationName, Any],
 ) -> tuple[dict[str, Quantifiers], Main]:
     """
     Restructures loss ASTs for search to allow them to be evaluated at inputs.

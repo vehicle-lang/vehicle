@@ -4,7 +4,7 @@ from typing import Any, Tuple
 
 import pytest
 import vehicle_lang.common as vcl
-from vehicle_lang.training import load_specification
+from vehicle_lang.training import load_loss_functions
 
 from ..config import PYTHON_TEST_SPECS_PATH
 
@@ -52,7 +52,7 @@ def test_empty_sampling_domain_rejection_pytorch() -> None:
                 "_get_loss_and_input() should not be called with an empty domain."
             )
 
-    declarations = load_specification(
+    declarations = load_loss_functions(
         SPEC_PATH,
         backend=loss_pt.PyTorchBackend(),
         logic=vcl.DL2DifferentiableLogic(),
@@ -95,7 +95,7 @@ def test_empty_sampling_domain_rejection_tensorflow() -> None:
                 "_get_loss_and_input() should not be called with an empty domain."
             )
 
-    declarations = load_specification(
+    declarations = load_loss_functions(
         SPEC_PATH,
         backend=loss_tf.TensorFlowBackend(),
         logic=vcl.DL2DifferentiableLogic(),

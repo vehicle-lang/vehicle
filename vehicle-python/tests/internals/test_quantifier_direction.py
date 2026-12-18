@@ -8,7 +8,7 @@ rather than searching, so only the aggregation is under test.
 from typing import TYPE_CHECKING, Any, Callable, Sequence
 
 import pytest
-from vehicle_lang.training import load_specification
+from vehicle_lang.training import load_loss_functions
 
 from ..config import PYTHON_TEST_SPECS_PATH
 
@@ -45,7 +45,7 @@ class FixedPointSampler(PyTorchSampler):
 
 
 def _loss(logic: Any, property_name: str) -> float:
-    declarations = load_specification(
+    declarations = load_loss_functions(
         SPEC,
         backend=PyTorchBackend(),
         logic=logic,

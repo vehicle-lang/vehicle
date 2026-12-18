@@ -1,11 +1,11 @@
-"""Test that loss functions from load_specification are trainable with autodiff."""
+"""Test that loss functions from load_loss_functions are trainable with autodiff."""
 
 from pathlib import Path
 from typing import Any, Tuple
 
 import pytest
 import vehicle_lang.common as vcl
-from vehicle_lang.training import load_specification
+from vehicle_lang.training import load_loss_functions
 
 
 def require_tensorflow() -> Tuple[Any, Any]:
@@ -36,7 +36,7 @@ def test_constraint_only_training_tensorflow() -> None:
     """Test that training with ONLY constraint loss (no task loss) actually enforces the constraint."""
     tf, loss_tf = require_tensorflow()
     spec_path = Path(__file__).parent / "data" / "test_trainable.vcl"
-    declarations = load_specification(
+    declarations = load_loss_functions(
         spec_path,
         backend=loss_tf.TensorFlowBackend(),
         logic=vcl.VehicleDifferentiableLogic(),
@@ -111,7 +111,7 @@ def test_constraint_only_training_pytorch() -> None:
     """Test that training with ONLY constraint loss (no task loss) actually enforces the constraint."""
     torch, loss_pt = require_pytorch()
     spec_path = Path(__file__).parent / "data" / "test_trainable.vcl"
-    declarations = load_specification(
+    declarations = load_loss_functions(
         spec_path,
         backend=loss_pt.PyTorchBackend(),
         logic=vcl.VehicleDifferentiableLogic(),
@@ -179,7 +179,7 @@ def test_tensorflow_combined_loss() -> None:
     """Test that TensorFlow can train with combined task + constraint loss."""
     tf, loss_tf = require_tensorflow()
     spec_path = Path(__file__).parent / "data" / "test_trainable.vcl"
-    declarations = load_specification(
+    declarations = load_loss_functions(
         spec_path,
         backend=loss_tf.TensorFlowBackend(),
         logic=vcl.VehicleDifferentiableLogic(),
@@ -263,7 +263,7 @@ def test_pytorch_combined_loss() -> None:
     """Test that PyTorch can train with combined task + constraint loss."""
     torch, loss_pt = require_pytorch()
     spec_path = Path(__file__).parent / "data" / "test_trainable.vcl"
-    declarations = load_specification(
+    declarations = load_loss_functions(
         spec_path,
         backend=loss_pt.PyTorchBackend(),
         logic=vcl.VehicleDifferentiableLogic(),
@@ -345,7 +345,7 @@ def test_pytorch_multi_step_training() -> None:
     """Test multi-step training converges with combined loss."""
     torch, loss_pt = require_pytorch()
     spec_path = Path(__file__).parent / "data" / "test_trainable.vcl"
-    declarations = load_specification(
+    declarations = load_loss_functions(
         spec_path,
         backend=loss_pt.PyTorchBackend(),
         logic=vcl.VehicleDifferentiableLogic(),
