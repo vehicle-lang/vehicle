@@ -594,6 +594,11 @@ collectSyntaxTokensFromDeclAnnOpt = \case
       [ mkTokFrom tk (SemanticTokenTypes_Parameter, []),
         mkNumberTok n
       ]
+  BatchDimsAnnOption tk n ->
+    return
+      [ mkTokFrom tk (SemanticTokenTypes_Parameter, []),
+        mkNumberTok n
+      ]
   TypeAnnOption name expr ->
     mkTokFrom name (SemanticTokenTypes_Parameter, [])
       <:> collect expr

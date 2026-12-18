@@ -62,17 +62,14 @@ def test_constraint_only_training_tensorflow() -> None:
         ]
     )
 
-    def network(x: Any) -> Any:
-        return tf.reshape(model(tf.reshape(x, [1, 1])), [1])
-
     # Verify initial constraint violation
-    initial_constraint_loss = constraint_loss_fn(network)
+    initial_constraint_loss = constraint_loss_fn(model)
     print(f"\nInitial constraint loss: {initial_constraint_loss.numpy()}")
 
     # Sample some outputs to verify they violate constraint
     test_inputs = [0.0, 0.5, 1.0]
     initial_outputs = [
-        network(tf.constant(x, dtype=tf.float32))[0].numpy() for x in test_inputs
+        model(tf.constant([[x]], dtype=tf.float32))[0, 0].numpy() for x in test_inputs
     ]
     print(f"Initial outputs at {test_inputs}: {initial_outputs}")
     assert all(out > 5.0 for out in initial_outputs), (
@@ -84,7 +81,7 @@ def test_constraint_only_training_tensorflow() -> None:
     # Train ONLY on constraint loss (no task loss)
     for step in range(50):
         with tf.GradientTape() as tape:
-            loss = constraint_loss_fn(network)
+            loss = constraint_loss_fn(model)
 
         grads = tape.gradient(loss, model.trainable_variables)
         optimizer.apply_gradients(zip(grads, model.trainable_variables))
@@ -93,9 +90,9 @@ def test_constraint_only_training_tensorflow() -> None:
             print(f"Step {step}, constraint loss: {loss.numpy()}")
 
     # After training, check if constraint is satisfied
-    final_constraint_loss = constraint_loss_fn(network)
+    final_constraint_loss = constraint_loss_fn(model)
     final_outputs = [
-        network(tf.constant(x, dtype=tf.float32))[0].numpy() for x in test_inputs
+        model(tf.constant([[x]], dtype=tf.float32))[0, 0].numpy() for x in test_inputs
     ]
     print(f"Final constraint loss: {final_constraint_loss.numpy()}")
     print(f"Final outputs at {test_inputs}: {final_outputs}")
@@ -133,17 +130,14 @@ def test_constraint_only_training_pytorch() -> None:
         model[2].weight.data.uniform_(1.0, 2.0)
         model[2].bias.data.fill_(10.0)
 
-    def network(x: Any) -> Any:
-        return model(x.reshape(1, 1)).reshape(1)
-
     # Verify initial constraint violation
-    initial_constraint_loss = constraint_loss_fn(network)
+    initial_constraint_loss = constraint_loss_fn(model)
     print(f"\nInitial constraint loss: {initial_constraint_loss.item()}")
 
     test_inputs = [0.0, 0.5, 1.0]
     with torch.no_grad():
         initial_outputs = [
-            network(torch.tensor(x, dtype=torch.float32))[0].item() for x in test_inputs
+            model(torch.tensor([[x]], dtype=torch.float32)).item() for x in test_inputs
         ]
     print(f"Initial outputs at {test_inputs}: {initial_outputs}")
     assert all(out > 5.0 for out in initial_outputs), (
@@ -155,7 +149,7 @@ def test_constraint_only_training_pytorch() -> None:
     # Train ONLY on constraint loss (no task loss)
     for step in range(50):
         optimizer.zero_grad()
-        loss = constraint_loss_fn(network)
+        loss = constraint_loss_fn(model)
         loss.backward()
         optimizer.step()
 
@@ -163,10 +157,10 @@ def test_constraint_only_training_pytorch() -> None:
             print(f"Step {step}, constraint loss: {loss.item()}")
 
     # After training, check if constraint is satisfied
-    final_constraint_loss = constraint_loss_fn(network)
+    final_constraint_loss = constraint_loss_fn(model)
     with torch.no_grad():
         final_outputs = [
-            network(torch.tensor(x, dtype=torch.float32))[0].item() for x in test_inputs
+            model(torch.tensor([[x]], dtype=torch.float32)).item() for x in test_inputs
         ]
     print(f"Final constraint loss: {final_constraint_loss.item()}")
     print(f"Final outputs at {test_inputs}: {final_outputs}")
@@ -211,9 +205,6 @@ def test_tensorflow_combined_loss() -> None:
         ]
     )
 
-    def network(x: Any) -> Any:
-        return tf.reshape(model(tf.reshape(x, [1, 1])), [1])
-
     # Training data: learn to approximate y = 2*x
     train_x_values = [0.0, 0.25, 0.5, 0.75, 1.0]
     train_y_values = [0.0, 0.5, 1.0, 1.5, 2.0]
@@ -225,12 +216,12 @@ def test_tensorflow_combined_loss() -> None:
     with tf.GradientTape() as tape:
         task_loss_sum = tf.constant(0.0)
         for x_val, y_val in zip(train_x_values, train_y_values):
-            x_input = tf.constant(x_val, dtype=tf.float32)
-            pred = network(x_input)[0]
+            x_input = tf.constant([[x_val]], dtype=tf.float32)
+            pred = model(x_input)[0, 0]
             task_loss_sum = task_loss_sum + (pred - y_val) ** 2
         task_loss = task_loss_sum / len(train_x_values)
 
-        constraint_loss = constraint_loss_fn(network)
+        constraint_loss = constraint_loss_fn(model)
         combined_loss = alpha * task_loss + (1.0 - alpha) * constraint_loss
 
     # Check that losses are finite
@@ -251,11 +242,11 @@ def test_tensorflow_combined_loss() -> None:
     # Recompute losses after training
     task_loss_sum_after = tf.constant(0.0)
     for x_val, y_val in zip(train_x_values, train_y_values):
-        x_input = tf.constant(x_val, dtype=tf.float32)
-        pred = network(x_input)[0]
+        x_input = tf.constant([[x_val]], dtype=tf.float32)
+        pred = model(x_input)[0, 0]
         task_loss_sum_after = task_loss_sum_after + (pred - y_val) ** 2
     task_loss_after = task_loss_sum_after / len(train_x_values)
-    constraint_loss_after = constraint_loss_fn(network)
+    constraint_loss_after = constraint_loss_fn(model)
     combined_loss_after = (
         alpha * task_loss_after + (1.0 - alpha) * constraint_loss_after
     )
@@ -289,9 +280,6 @@ def test_pytorch_combined_loss() -> None:
         model[2].weight.data.uniform_(0.5, 1.5)
         model[2].bias.data.zero_()
 
-    def network(x: Any) -> Any:
-        return model(x.reshape(1, 1)).reshape(1)
-
     # Training data: learn to approximate y = 2*x
     train_x_values = [0.0, 0.25, 0.5, 0.75, 1.0]
     train_y_values = [0.0, 0.5, 1.0, 1.5, 2.0]
@@ -304,12 +292,12 @@ def test_pytorch_combined_loss() -> None:
     # Compute initial losses
     task_loss_sum = torch.tensor(0.0)
     for x_val, y_val in zip(train_x_values, train_y_values):
-        x_input = torch.tensor(x_val, dtype=torch.float32)
-        pred = network(x_input)[0]
+        x_input = torch.tensor([[x_val]], dtype=torch.float32)
+        pred = model(x_input)[0, 0]
         task_loss_sum = task_loss_sum + (pred - y_val) ** 2
     task_loss = task_loss_sum / len(train_x_values)
 
-    constraint_loss = constraint_loss_fn(network)
+    constraint_loss = constraint_loss_fn(model)
     combined_loss = alpha * task_loss + (1.0 - alpha) * constraint_loss
 
     # Check that losses are finite
@@ -335,11 +323,11 @@ def test_pytorch_combined_loss() -> None:
     # Recompute losses after training (without no_grad so FGSM works)
     task_loss_sum_after = torch.tensor(0.0)
     for x_val, y_val in zip(train_x_values, train_y_values):
-        x_input = torch.tensor(x_val, dtype=torch.float32)
-        pred = network(x_input)[0]
+        x_input = torch.tensor([[x_val]], dtype=torch.float32)
+        pred = model(x_input)[0, 0]
         task_loss_sum_after = task_loss_sum_after + (pred - y_val) ** 2
     task_loss_after = task_loss_sum_after / len(train_x_values)
-    constraint_loss_after = constraint_loss_fn(network)
+    constraint_loss_after = constraint_loss_fn(model)
     combined_loss_after = (
         alpha * task_loss_after + (1.0 - alpha) * constraint_loss_after
     )
@@ -374,9 +362,6 @@ def test_pytorch_multi_step_training() -> None:
     torch.nn.init.uniform_(linear2.weight, 0.5, 1.5)
     torch.nn.init.zeros_(linear2.bias)
 
-    def network(x: Any) -> Any:
-        return model(x.reshape(1, 1)).reshape(1)
-
     # Training data: learn to approximate y = 2*x
     train_x_values = [0.0, 0.25, 0.5, 0.75, 1.0]
     train_y_values = [0.0, 0.5, 1.0, 1.5, 2.0]
@@ -387,11 +372,11 @@ def test_pytorch_multi_step_training() -> None:
     # Store initial loss (compute with gradients so FGSM works)
     task_loss_sum = torch.tensor(0.0)
     for x_val, y_val in zip(train_x_values, train_y_values):
-        x_input = torch.tensor(x_val, dtype=torch.float32)
-        pred = network(x_input)[0]
+        x_input = torch.tensor([[x_val]], dtype=torch.float32)
+        pred = model(x_input)[0, 0]
         task_loss_sum = task_loss_sum + (pred - y_val) ** 2
     initial_task_loss = task_loss_sum / len(train_x_values)
-    initial_constraint_loss = constraint_loss_fn(network)
+    initial_constraint_loss = constraint_loss_fn(model)
     initial_combined_loss = (
         alpha * initial_task_loss + (1.0 - alpha) * initial_constraint_loss
     ).detach()
@@ -403,12 +388,12 @@ def test_pytorch_multi_step_training() -> None:
 
         task_loss_sum = torch.tensor(0.0)
         for x_val, y_val in zip(train_x_values, train_y_values):
-            x_input = torch.tensor(x_val, dtype=torch.float32)
-            pred = network(x_input)[0]
+            x_input = torch.tensor([[x_val]], dtype=torch.float32)
+            pred = model(x_input)[0, 0]
             task_loss_sum = task_loss_sum + (pred - y_val) ** 2
         task_loss = task_loss_sum / len(train_x_values)
 
-        constraint_loss = constraint_loss_fn(network)
+        constraint_loss = constraint_loss_fn(model)
         combined_loss = alpha * task_loss + (1.0 - alpha) * constraint_loss
 
         combined_loss.backward()
@@ -417,11 +402,11 @@ def test_pytorch_multi_step_training() -> None:
     # Check final loss is lower than initial (compute with gradients so FGSM works)
     task_loss_sum = torch.tensor(0.0)
     for x_val, y_val in zip(train_x_values, train_y_values):
-        x_input = torch.tensor(x_val, dtype=torch.float32)
-        pred = network(x_input)[0]
+        x_input = torch.tensor([[x_val]], dtype=torch.float32)
+        pred = model(x_input)[0, 0]
         task_loss_sum = task_loss_sum + (pred - y_val) ** 2
     final_task_loss = task_loss_sum / len(train_x_values)
-    final_constraint_loss = constraint_loss_fn(network)
+    final_constraint_loss = constraint_loss_fn(model)
     final_combined_loss = (
         alpha * final_task_loss + (1.0 - alpha) * final_constraint_loss
     ).detach()

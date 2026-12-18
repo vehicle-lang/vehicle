@@ -21,6 +21,8 @@ module Vehicle.Compile.Error
     InvalidResource,
     UninferableParameter,
     NetworkSizeInferenceFailure (..),
+    NetworkMismatch (..),
+    ShapeMismatch (..),
     UnboundedIndices,
     ParseLocation,
     MonadFrontend,
@@ -203,15 +205,36 @@ data UnboundedNetworkInput = UnboundedNetworkInput
   }
   deriving stock (Show)
 
+-- | The ways in which the type of a network may not match the network's file.
+data NetworkMismatch
+  = -- | The numbers of inputs (or outputs) in the specification and the file.
+    NetworkTensorCountMismatch InputOrOutput Int Int
+  | -- | The shape in the file is not compatible with that in the specification.
+    NetworkShapeMismatch InputOrOutput ONNXShape ShapeMismatch
+  deriving stock (Show)
+
+-- | The ways in which the shape of a tensor in a network's file may not be
+-- compatible with the dimensions of the tensor in the specification.
+data ShapeMismatch
+  = -- | The shape is not that of the tensor with some redundant dimensions added
+    -- to the start. Only occurs if the number of batch dimensions was not declared.
+    IncompatibleShape
+  | -- | The shape does not have the right number of dimensions, given the
+    -- declared number of batch dimensions and the number in the type.
+    UnexpectedDimensionCount Int Int
+  | -- | One of the batch dimensions has a fixed size other than 1.
+    UnsupportedBatchSize Int
+  | -- | The sizes of a dimension in the specification and the file.
+    UnexpectedDimensionSize Int Int
+  deriving stock (Show)
+
 -- | The reasons why the value of an inferable parameter that is used in the type
 -- of a network could not be inferred from the network's file.
 data NetworkSizeInferenceFailure
   = -- | The file is not valid, or does not contain the shape of the tensor.
     NetworkShapeNotFound
-  | -- | The numbers of inputs (or outputs) in the specification and the file.
-    NetworkTensorCountMismatch InputOrOutput Int Int
-  | -- | The shape in the file is not compatible with that in the specification.
-    NetworkShapeMismatch InputOrOutput ONNXShape
+  | -- | The type in the specification does not match the file.
+    NetworkFileMismatch NetworkMismatch
   | -- | The size of the dimension is not fixed by the shape in the file.
     NetworkDimensionNotFixed InputOrOutput ONNXShape
   | -- | The parameter is only used as part of a larger expression.
@@ -229,6 +252,7 @@ data ResourceError
   | -- Unsupported networks
     NetworkTypeHasVariableSizeTensor DeclProvenance (Forced.GluedType Builtin) Text InputOrOutput
   | NetworkTypeHasImplicitSizeTensor DeclProvenance (Forced.GluedType Builtin) Identifier InputOrOutput NetworkSizeInferenceFailure
+  | NetworkTypeDoesNotMatchFile DeclProvenance (Forced.GluedType Builtin) FilePath NetworkMismatch
   | -- Unsupported datasets
     DatasetVariableSizeTensor DeclProvenance (Forced.GluedType Builtin) (Thunk Builtin)
   | DatasetDimensionSizeMismatch DeclProvenance FilePath Int Int Int
@@ -254,6 +278,7 @@ data BackendError
     ResourceError ResourceError
   | -- Query backend
     NoPropertiesFound
+  | OutputFolderNotAVerificationCache FilePath
   | UnsupportedAlternatingQuantifiers QueryFormatID DeclProvenance (Diagnosis (Quantifier, Provenance, PolarityProvenance))
   | DuplicateQuantifierNames DeclProvenance Name
   | UnsupportedNonLinearConstraint QueryFormatID DeclProvenance (Diagnosis NonLinearityProof)

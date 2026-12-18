@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 1, Columns 10-15: unknown option 'infer' for '@network' annotation.
+Fix: the only supported option is 'batchDims'.

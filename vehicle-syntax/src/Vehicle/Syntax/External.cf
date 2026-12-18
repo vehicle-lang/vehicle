@@ -146,6 +146,7 @@ position token TokIsTensorType {"IsTensorType"};
 position token TokAnnNameOpt  {"name"};
 position token TokAnnInferOpt {"infer"};
 position token TokAnnDefaultOpt {"default"};
+position token TokAnnBatchDimsOpt {"batchDims"};
 
 -- NOTE: As order matters don't declare tokens after these ones!
 position token Name         (letter (letter | digit | '_')*) ;
@@ -478,6 +479,7 @@ separator Expr ",";
 NameAnnOption.    DeclAnnOption ::= TokAnnNameOpt "=" Name;
 InferAnnOption.   DeclAnnOption ::= TokAnnInferOpt "=" Boolean;
 DefaultAnnOption. DeclAnnOption ::= TokAnnDefaultOpt "=" Natural;
+BatchDimsAnnOption. DeclAnnOption ::= TokAnnBatchDimsOpt "=" Natural;
 TypeAnnOption.    DeclAnnOption ::= Name "=" Expr;
 
 separator DeclAnnOption ",";

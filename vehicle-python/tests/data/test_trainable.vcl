@@ -1,4 +1,4 @@
-@network
+@network(batchDims=1)
 network : Tensor Real [1] -> Tensor Real [1]
 
 @property

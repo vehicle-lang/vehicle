@@ -1,9 +1,11 @@
 module Vehicle.Compile.ExpandResources.Network
-  ( checkNetwork,
-    inferNetworkSizes,
+  ( LoadedNetwork,
+    loadNetwork,
+    checkNetwork,
   )
 where
 
+import Control.Monad (forM_)
 import Control.Monad.Except (MonadError (..))
 import Data.ByteString (ByteString)
 import Data.List.NonEmpty qualified as NonEmpty
@@ -18,6 +20,7 @@ import Vehicle.Compile.Resource (DimsSummary (..), NetworkIOType, NetworkType (.
 import Vehicle.Compile.Resource.Extract (getNetworkType, summariseDims)
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue
+import Vehicle.Data.Tensor (HasShape (..), TensorShape)
 import Vehicle.Data.Variable.Bound.Context.Name (runFreshNameBoundContextT)
 import Vehicle.Verify.Core (NetworkContextInfo (..))
 
@@ -25,19 +28,46 @@ import Vehicle.Verify.Core (NetworkContextInfo (..))
 -- Network typing
 
 -- | Calculates the type of the network, throwing an error if any of its sizes
--- are not known. Any reasons why the values of inferable parameters could not be
--- inferred from the network's file are used to explain the error.
+-- are not known, or if it does not match the network's file. The latter is only
+-- checked if the number of batch dimensions was declared, as otherwise it is
+-- ambiguous which dimensions in the file correspond to those in the type. Any
+-- reasons why the values of inferable parameters could not be inferred from the
+-- network's file are used to explain the error.
 checkNetwork ::
   forall m.
   (MonadExpandResources m) =>
   DeclProvenance ->
   Type Builtin ->
-  FilePath ->
-  [(Identifier, NetworkSizeInferenceFailure)] ->
+  LoadedNetwork ->
   m NetworkContextInfo
-checkNetwork decl networkType filePath failures = do
-  typ <- runFreshNameBoundContextT $ getNetworkType (tensorDimensions decl networkType failures) networkType
-  return $ NetworkContextInfo filePath typ
+checkNetwork decl networkType network@LoadedNetwork {..} = do
+  typ <- runFreshNameBoundContextT $ getNetworkType (tensorDimensions decl networkType inferenceFailures) networkType
+  case (declaredBatchDims, networkSignature) of
+    (Just _, Just ONNXSignature {..}) -> do
+      checkTensors Input (networkInputType typ) onnxInputs
+      checkTensors Output (networkOutputType typ) onnxOutputs
+    _ -> return ()
+  return $ NetworkContextInfo networkFile typ
+  where
+    checkTensors :: InputOrOutput -> NetworkIOType TensorShape -> [Maybe ONNXShape] -> m ()
+    checkTensors io expected actual = do
+      let expectedShapes = fmap (fmap KnownDim . shapeOf . snd) (modalityComponents expected)
+      case alignTensors io expectedShapes actual of
+        Left mismatch -> throwError [mismatchError decl networkType network mismatch]
+        Right tensors -> forM_ tensors $ \(sizes, maybeShape) ->
+          forM_ maybeShape $ \shape ->
+            case alignShape declaredBatchDims shape sizes of
+              Left mismatch -> throwError [mismatchError decl networkType network (NetworkShapeMismatch io shape mismatch)]
+              Right _ -> return ()
+
+mismatchError :: DeclProvenance -> Type Builtin -> LoadedNetwork -> NetworkMismatch -> ResourceError
+mismatchError decl networkType LoadedNetwork {..} =
+  NetworkTypeDoesNotMatchFile decl (gluedNetworkType networkType) networkFile
+
+gluedNetworkType :: Type Builtin -> GluedType Builtin
+gluedNetworkType networkType =
+  -- This is a hack...
+  Glued networkType (Unforced emptyBoundEnv networkType)
 
 -- | Calculates the dimensions of an input or output tensor of a network,
 -- throwing an error if any of them are not known.
@@ -58,11 +88,6 @@ tensorDimensions decl networkType failures io dims = do
     KnownDims sizes -> traverse knownSize sizes
     OpaqueDims text params -> variableSizeError text params
   where
-    gluedType :: GluedType Builtin
-    gluedType =
-      -- This is a hack...
-      Glued networkType (Unforced emptyBoundEnv networkType)
-
     knownSize :: SizeSummary -> m Int
     knownSize = \case
       KnownSize n -> return n
@@ -76,33 +101,55 @@ tensorDimensions decl networkType failures io dims = do
       case filter ((`elem` params) . nameOf) (Map.keys inferableParams) of
         inferableIdent : _ -> do
           let failure = fromMaybe NetworkSizeNotADimension (lookup inferableIdent failures)
-          throwError [NetworkTypeHasImplicitSizeTensor decl gluedType inferableIdent io failure]
-        [] -> throwError [NetworkTypeHasVariableSizeTensor decl gluedType text io]
+          throwError [NetworkTypeHasImplicitSizeTensor decl (gluedNetworkType networkType) inferableIdent io failure]
+        [] -> throwError [NetworkTypeHasVariableSizeTensor decl (gluedNetworkType networkType) text io]
 
 --------------------------------------------------------------------------------
 -- Inferring the values of parameters
 
--- | Infers the values of the inferable parameters that are used as the sizes of
--- a network's dimensions from the contents of the network's file, throwing an
--- error if they contradict values that have already been inferred. Returns the
--- parameters that could not be inferred, along with the reasons why.
---
--- The contents are only decoded if the type uses an inferable parameter.
+-- | A network whose file has been read, but whose type has not yet been checked.
+data LoadedNetwork = LoadedNetwork
+  { networkFile :: FilePath,
+    declaredBatchDims :: DeclaredBatchDimensions,
+    -- | The shapes in the file, or `Nothing` if it is not a valid ONNX file.
+    -- Lazy, so that the file is only decoded if the shapes are needed.
+    networkSignature :: Maybe ONNXSignature,
+    -- | The parameters that could not be inferred from the file.
+    inferenceFailures :: [(Identifier, NetworkSizeInferenceFailure)]
+  }
+
+-- | Reads the contents of a network's file, and infers the values of the
+-- inferable parameters that are used as the sizes of the network's dimensions.
+-- Throws an error if they contradict values that have already been inferred.
+loadNetwork ::
+  (MonadExpandResources m) =>
+  DeclProvenance ->
+  DeclaredBatchDimensions ->
+  Type Builtin ->
+  FilePath ->
+  ByteString ->
+  m LoadedNetwork
+loadNetwork decl declaredBatchDims networkType networkFile contents = do
+  let network = LoadedNetwork {networkSignature = readONNXSignature contents, inferenceFailures = [], ..}
+  failures <- inferNetworkSizes decl networkType network
+  return $ network {inferenceFailures = failures}
+
+-- | Returns the parameters that could not be inferred, along with the reasons why.
 inferNetworkSizes ::
   forall m.
   (MonadExpandResources m) =>
   DeclProvenance ->
   Type Builtin ->
-  ByteString ->
+  LoadedNetwork ->
   m [(Identifier, NetworkSizeInferenceFailure)]
-inferNetworkSizes decl networkType contents = do
+inferNetworkSizes decl networkType network@LoadedNetwork {..} = do
   NetworkType inputType outputType <-
     runFreshNameBoundContextT $ getNetworkType (const getResourceDims) networkType
   let inputs = tensorSizes inputType
   let outputs = tensorSizes outputType
   case concatMap (concatMap inferableSizes) (inputs <> outputs) of
     [] -> return []
-    params -> case readONNXSignature contents of
+    params -> case networkSignature of
       Nothing -> return [(param, NetworkShapeNotFound) | param <- params]
       Just ONNXSignature {..} -> do
         inputFailures <- inferTensors Input inputs onnxInputs
@@ -114,23 +161,30 @@ inferNetworkSizes decl networkType contents = do
       [[ResourceDims]] ->
       [Maybe ONNXShape] ->
       m [(Identifier, NetworkSizeInferenceFailure)]
-    inferTensors io expected actual
-      | length expected /= length actual = do
-          let failure = NetworkTensorCountMismatch io (length expected) (length actual)
-          return [(param, failure) | param <- concatMap inferableSizes (concat expected)]
-      | otherwise =
-          concat <$> sequence [inferTensor io sizes shape | (tensor, shape) <- zip expected actual, sizes <- tensor]
+    inferTensors io expected actual = case alignTensors io expected actual of
+      Left mismatch -> noteMismatch mismatch (concatMap inferableSizes (concat expected))
+      Right tensors -> concat <$> sequence [inferTensor io sizes shape | (tensor, shape) <- tensors, sizes <- tensor]
 
     inferTensor ::
       InputOrOutput ->
       ResourceDims ->
       Maybe ONNXShape ->
       m [(Identifier, NetworkSizeInferenceFailure)]
-    inferTensor io expected = \case
-      Nothing -> return [(param, NetworkShapeNotFound) | param <- inferableSizes expected]
-      Just shape -> case alignShape shape =<< expected of
-        Nothing -> return [(param, NetworkShapeMismatch io shape) | param <- inferableSizes expected]
-        Just dims -> catMaybes <$> traverse (inferDimension io shape) dims
+    inferTensor io maybeSizes maybeShape = case (maybeSizes, maybeShape) of
+      -- The number of dimensions in the type is not known, and so it has no inferable sizes.
+      (Nothing, _) -> return []
+      (Just _, Nothing) -> return [(param, NetworkShapeNotFound) | param <- inferableSizes maybeSizes]
+      (Just sizes, Just shape) -> case alignShape declaredBatchDims shape sizes of
+        Left mismatch -> noteMismatch (NetworkShapeMismatch io shape mismatch) (inferableSizes maybeSizes)
+        Right dims -> catMaybes <$> traverse (inferDimension io shape) dims
+
+    -- If the number of batch dimensions was declared then any mismatch is an
+    -- error. Otherwise the file is not checked against the type, and so it is
+    -- only a problem if the parameters are not inferred from something else.
+    noteMismatch :: NetworkMismatch -> [Identifier] -> m [(Identifier, NetworkSizeInferenceFailure)]
+    noteMismatch mismatch params = case declaredBatchDims of
+      Just _ -> throwError [mismatchError decl networkType network mismatch]
+      Nothing -> return [(param, NetworkFileMismatch mismatch) | param <- params]
 
     inferDimension ::
       InputOrOutput ->
@@ -148,28 +202,36 @@ inferNetworkSizes decl networkType contents = do
 inferableSizes :: ResourceDims -> [Identifier]
 inferableSizes sizes = [param | InferableDim param <- fromMaybe [] sizes]
 
+-- | Pairs up the tensors in the specification with those in the network's file.
+alignTensors :: InputOrOutput -> [a] -> [b] -> Either NetworkMismatch [(a, b)]
+alignTensors io expected actual
+  | length expected /= length actual = Left $ NetworkTensorCountMismatch io (length expected) (length actual)
+  | otherwise = Right $ zip expected actual
+
 -- | Pairs up the dimensions of a tensor in the specification with those in the
--- network's file, or returns `Nothing` if they are not compatible.
+-- network's file.
 --
--- The types in the specification do not include the batch dimension (or any
--- other redundant dimensions), and so the file may have extra dimensions at the
--- start of its shape, provided that they are either not fixed or of size 1.
-alignShape :: ONNXShape -> [ResourceDim] -> Maybe [(ResourceDim, ONNXDimension)]
-alignShape shape sizes
-  | length shape < length sizes = Nothing
-  | all isRedundant extraDims && all isCompatible dims = Just dims
-  | otherwise = Nothing
+-- The types in the specification do not include the batch dimensions, and so
+-- the file should have that many extra dimensions at the start of its shape. If
+-- the number was not declared then there may be any number of them. Either way
+-- they must be either not fixed or of size 1.
+alignShape :: DeclaredBatchDimensions -> ONNXShape -> [ResourceDim] -> Either ShapeMismatch [(ResourceDim, ONNXDimension)]
+alignShape declaredBatchDims shape sizes = case declaredBatchDims of
+  Nothing
+    | numExtraDims < 0 || not (null fixedBatchSizes) || not (null unexpectedSizes) -> Left IncompatibleShape
+    | otherwise -> Right dims
+  Just numBatchDims
+    | numExtraDims /= numBatchDims -> Left $ UnexpectedDimensionCount numBatchDims (length sizes)
+    | size : _ <- fixedBatchSizes -> Left $ UnsupportedBatchSize size
+    | (expected, actual) : _ <- unexpectedSizes -> Left $ UnexpectedDimensionSize expected actual
+    | otherwise -> Right dims
   where
-    (extraDims, remainingDims) = splitAt (length shape - length sizes) shape
+    numExtraDims = length shape - length sizes
+    (batchDims, remainingDims) = splitAt numExtraDims shape
     dims = zip sizes remainingDims
 
-    isRedundant = \case
-      FixedDimension n -> n == 1
-      FreeDimension {} -> True
-
-    isCompatible = \case
-      (KnownDim expected, FixedDimension actual) -> expected == actual
-      _ -> True
+    fixedBatchSizes = [size | FixedDimension size <- batchDims, size /= 1]
+    unexpectedSizes = [(expected, actual) | (KnownDim expected, FixedDimension actual) <- dims, expected /= actual]
 
 -- | The sizes of each of the tensors in the input or output of a network. There
 -- may be several sets of sizes for a single tensor, one for each of the fields

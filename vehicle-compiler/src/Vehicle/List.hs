@@ -226,8 +226,7 @@ data ResourceStatus
   = -- | No value was provided for the resource (or, for an inferable
     -- parameter, its value could not be inferred).
     NotProvided
-  | -- | The value provided for the resource is valid. Note that the contents
-    -- of network files are not currently checked against their types.
+  | -- | The value provided for the resource is valid.
     Provided
   | -- | The value of the inferable parameter was inferred from the values of
     -- other resources.
@@ -372,7 +371,7 @@ searchDecl decl = do
     DefAbstract p ident sort typ -> do
       let normType = Unforced emptyBoundEnv typ
       case sort of
-        NetworkDef -> addNetwork p ident typ
+        NetworkDef {} -> addNetwork p ident typ
         DatasetDef -> addDataset p ident normType
         ParameterDef s -> addParameter p ident normType s
         BuiltinDef -> return ()

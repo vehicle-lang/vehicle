@@ -1,0 +1,5 @@
+{
+  "name": "Marabou",
+  "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -n f:network.onnx",
+  "needs": ["spec.vcl", "network.onnx"]
+}
