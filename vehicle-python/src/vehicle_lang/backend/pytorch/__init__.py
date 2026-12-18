@@ -26,7 +26,7 @@ __all__ = [
 ]
 
 
-class PyTorchBackend(Backend):
+class PyTorchBackend(Backend[torch.Tensor]):
     """Compiles the properties of a specification to PyTorch."""
 
     def translation(self) -> PyTorchTranslation:

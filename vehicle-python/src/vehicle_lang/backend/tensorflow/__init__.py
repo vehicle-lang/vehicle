@@ -26,7 +26,7 @@ __all__ = [
 ]
 
 
-class TensorFlowBackend(Backend):
+class TensorFlowBackend(Backend[tf.Tensor]):
     """Compiles the properties of a specification to TensorFlow."""
 
     def translation(self) -> TensorFlowTranslation:

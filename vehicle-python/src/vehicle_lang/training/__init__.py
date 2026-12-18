@@ -8,6 +8,7 @@ from typing import Any, Iterable, Mapping
 
 from ..backend import Backend
 from ..backend.abstract import load_ast
+from ..backend.abstract._builtins import Tensor
 from ..backend.abstract._samplers import ABCSampler
 from ..common.compiler.typing import (
     DeclarationName,
@@ -22,9 +23,9 @@ __all__ = ["load_loss_functions"]
 def load_loss_functions(
     specification: str | Path,
     *,
-    backend: Backend,
+    backend: Backend[Tensor],
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
-    samplers: Mapping[str, ABCSampler[Any, Any]] | None = None,
+    samplers: Mapping[str, ABCSampler[Any, Tensor]] | None = None,
     declarations: Iterable[DeclarationName] = (),
     parameters: Mapping[DeclarationName, Any] = {},
 ) -> dict[str, Any]:

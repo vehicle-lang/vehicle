@@ -11,6 +11,7 @@ from typing import (
 
 from ..backend import Backend
 from ..backend.abstract import PythonTranslation, load_ast
+from ..backend.abstract._builtins import Tensor
 from ..backend.abstract._samplers import ABCSampler
 from ..backend.abstract._translation import py_identifier
 from ..common.compiler._haskell.error import VehicleUserError
@@ -45,9 +46,9 @@ Binders = List[Binder]
 def search(
     specification: str | Path,
     *,
-    backend: Backend,
+    backend: Backend[Tensor],
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
-    samplers: Mapping[str, ABCSampler[Any, Any]] | None = None,
+    samplers: Mapping[str, ABCSampler[Any, Tensor]] | None = None,
     declarations: Iterable[DeclarationName] = (),
     networks: Mapping[DeclarationName, Any] | None = None,
     datasets: Mapping[DeclarationName, Any] | None = None,
@@ -74,7 +75,7 @@ def search(
         translator=backend.translation(),
     )
 
-    search_samplers: Mapping[str, ABCSampler[Any, Any]]
+    search_samplers: Mapping[str, ABCSampler[Any, Tensor]]
     if samplers is None:
         search_samplers = defaultdict(backend.default_search_sampler)
     else:
