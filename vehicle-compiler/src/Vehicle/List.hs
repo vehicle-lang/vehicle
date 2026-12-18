@@ -22,7 +22,7 @@ import Data.Text qualified as Text
 import GHC.Generics
 import Vehicle.Backend.Loss.LogicCompilation (findAvailableLogics)
 import Vehicle.Compile.Dependency (createAdjacencyGraph, topologicalSort)
-import Vehicle.Compile.Error (BackendError (MultiPropertyTraveralError), MultiPropertyTraveralError (..), ResourceError (NetworkTypeHasImplicitSizeTensor), VehicleError)
+import Vehicle.Compile.Error (BackendError (MultiPropertyTraveralError), MultiPropertyTraveralError (..), VehicleError)
 import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources)
 import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Compile.Normalise.Force (forceThunk)
@@ -247,17 +247,11 @@ resourceStatuses ExpandedResourcesResult {..} = do
   let uninferableStatuses = [(ident, NotProvided) | (ident, _) <- uninferableParameters]
   let invalidStatuses =
         [ (ident, Invalid (formatError <$> NonEmpty.toList errs))
-          | (_, (ident, _), errs) <- invalidResources,
-            not (all isUninferredNetworkSize errs)
+          | (_, (ident, _), errs) <- invalidResources
         ]
+  -- The unchecked resources are reported as provided, as the missing values of
+  -- the inferable parameters may come from another resource.
   Map.fromList $ missingStatuses <> uninferableStatuses <> invalidStatuses
-  where
-    -- TODO the sizes of networks cannot yet be inferred, and so a network whose
-    -- type depends on an inferable parameter whose value is not known is
-    -- reported as provided, as the file itself cannot be checked anyway.
-    isUninferredNetworkSize = \case
-      NetworkTypeHasImplicitSizeTensor {} -> True
-      _ -> False
 
 lookupResourceStatus :: ResourceStatuses -> Identifier -> ResourceStatus -> ResourceStatus
 lookupResourceStatus statuses ident defaultStatus =

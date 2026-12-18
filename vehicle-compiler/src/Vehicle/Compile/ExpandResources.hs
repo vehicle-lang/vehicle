@@ -8,12 +8,11 @@ where
 import Control.Monad
 import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.IO.Class
-import Control.Monad.State (gets)
-import Control.Monad.Writer.Strict (MonadWriter (..), WriterT (..))
+import Data.IDX (IDXData)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
-import Data.Maybe (catMaybes, fromMaybe)
+import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Set qualified as Set
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core
@@ -23,6 +22,8 @@ import Vehicle.Compile.ExpandResources.Parameter
 import Vehicle.Compile.Normalise.Quote
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print.Warning ()
+import Vehicle.Compile.Resource (SizeSummary (..))
+import Vehicle.Compile.Resource.Extract (summariseSize)
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue (GenericThunk (..), Thunk)
 import Vehicle.Data.Code.Interface
@@ -44,6 +45,10 @@ data ExpandedResourcesResult = ExpandedResourcesResult
     -- of declaration. Their declarations are left as they were in the program,
     -- as if their values had not been provided.
     invalidResources :: [InvalidResource],
+    -- | The resources whose provided values could not be checked, as their types
+    -- depend on inferable parameters whose values could not be inferred, in
+    -- order of declaration. Their declarations are also left as they were.
+    uncheckedResources :: [InvalidResource],
     -- | The provided resources that do not correspond to any declaration.
     unusedResources :: Resources
   }
@@ -58,39 +63,177 @@ expandResources ::
   Resources ->
   Prog Builtin ->
   m ExpandedResourcesResult
-expandResources resources prog =
+expandResources resources (Main decls) =
   logCompilerSection2 MinDetail "expansion of external resources" $ do
     logDebug MidDetail $ "Provided resources:" <> lineIndent (pretty resources)
 
-    errorOrResult <- runExceptT $ runExpandResourcesT resources (readResourcesInProg prog)
-    (progWithoutResources, ExpandResourcesState {..}) <- case errorOrResult of
+    errorOrResult <-
+      runExceptT $
+        runExpandResourcesT resources $ do
+          -- Expands the resources in two passes over the program. The first infers the
+          -- values of the inferable parameters, which only requires the shapes of the
+          -- networks and datasets. The second then checks the resources against their
+          -- types. This ensures it does not matter in what order the resources are declared.
+          loadedDecls <- loadResourcesInDecls decls
+          expandResourcesInDecls loadedDecls
+
+    (finalDecls, ExpandResourcesState {..}) <- case errorOrResult of
       Left errs -> throwError $ fmap ResourceError errs
       Right result -> return result
 
-    checkForUnusedResources unusedResources
+    warnIfUnusedResource unusedResources
 
-    (finalProg, uninferableParameters) <- fillInInferableParametersInProg inferableParamCtx progWithoutResources
     integrityInfo <-
       generateResourcesIntegrityInfo
         (specification resources)
         (Map.elems networkIntegrityInfo)
         (Map.elems datasetIntegrityInfo)
         (parameters resources)
+
     return $
       ExpandedResourcesResult
-        { expandedProg = finalProg,
+        { expandedProg = Main finalDecls,
           networkContext = networkCtx,
           integrityInfo = integrityInfo,
           missingResources = missingResources,
-          uninferableParameters = uninferableParameters,
-          invalidResources = reverse invalidResources,
+          uninferableParameters = uninferredParameters finalDecls,
+          invalidResources = inDeclarationOrder decls invalidResources,
+          uncheckedResources = inDeclarationOrder decls uncheckedResources,
           unusedResources = unusedResources
         }
 
--- | The errors for all the resources whose provided values are invalid.
+-- | The errors for all the resources whose provided values are invalid, or whose
+-- types are not fully known. Parameters are an exception to the latter, as the
+-- backends that need their values also need those of the inferable parameters.
 resourceErrors :: ExpandedResourcesResult -> [ResourceError]
 resourceErrors ExpandedResourcesResult {..} =
-  concatMap (\(_, _, errs) -> NonEmpty.toList errs) invalidResources
+  concatMap (\(_, _, errs) -> NonEmpty.toList errs) (invalidResources <> unchecked)
+  where
+    unchecked = filter (\(resourceType, _, _) -> resourceType /= Parameter) uncheckedResources
+
+--------------------------------------------------------------------------------
+-- Pass 1 - loading the resources and inferring the values of parameters
+
+-- | The value of a resource that has been loaded by the first pass, but not yet
+-- checked against the type of the resource.
+data LoadedValue
+  = -- | The string value of the parameter.
+    LoadedParameter String
+  | -- | The filepath and contents of the dataset.
+    LoadedDataset FilePath IDXData
+  | -- | The filepath and any potential parameters that may not be able to be inferred.
+    LoadedNetwork FilePath [(Identifier, NetworkSizeInferenceFailure)]
+
+-- | A resource that has been loaded, along with its declared type.
+type LoadedResource = (DeclProvenance, Type Builtin, LoadedValue)
+
+-- | A declaration, along with the resource to be checked, if it is one.
+type LoadedDecl = (Decl Builtin, Maybe LoadedResource)
+
+loadResourcesInDecls :: (MonadIO m, MonadExpandResources m) => [Decl Builtin] -> m [LoadedDecl]
+loadResourcesInDecls = \case
+  [] -> return []
+  decl : decls -> do
+    loadedDecl@(newDecl, _) <- loadResourceInDecl decl
+    (loadedDecl :) <$> addDeclToContext newDecl (loadResourcesInDecls decls)
+
+loadResourceInDecl :: (MonadIO m, MonadExpandResources m) => Decl Builtin -> m LoadedDecl
+loadResourceInDecl decl = case decl of
+  DefAbstract p ident defType typ -> case defType of
+    BuiltinDef -> return (decl, Nothing)
+    ParameterDef Inferable -> do
+      noteInferableParameter p ident typ
+      return (decl, Nothing)
+    ParameterDef NonInferable -> do
+      isIndex <- isIndexParameter typ
+      if isIndex
+        then load Parameter $ return . LoadedParameter
+        else -- The types of the networks and datasets may depend on the values of
+        -- these parameters, and so they must be substituted in immediately.
+          loadAndExpandParameter decl typ
+    DatasetDef -> load Dataset $ \file -> do
+      idxData <- readDatasetFile (ident, p) file
+      inferDatasetSizes (ident, p) typ idxData
+      return $ LoadedDataset file idxData
+    NetworkDef -> load Network $ \file -> do
+      contents <- readResourceFile (ident, p) Network file
+      LoadedNetwork file <$> inferNetworkSizes (ident, p) typ contents
+    where
+      load resourceType loadValue = do
+        maybeValue <- findResourceValue resourceType (ident, p)
+        maybeLoadedValue <- recoverFromErrors resourceType (ident, p) $ traverse loadValue maybeValue
+        return (decl, ((ident, p),typ,) <$> maybeLoadedValue)
+  _ -> return (decl, Nothing)
+
+loadAndExpandParameter ::
+  (MonadExpandResources m) =>
+  Decl Builtin ->
+  Type Builtin ->
+  m LoadedDecl
+loadAndExpandParameter decl typ = do
+  let declProv = (identifierOf decl, provenanceOf decl)
+  maybeString <- findResourceValue Parameter declProv
+  maybeNewDecl <-
+    recoverFromErrors Parameter declProv $
+      traverse (expandParameter declProv typ) maybeString
+  return (fromMaybe decl maybeNewDecl, Nothing)
+
+expandParameter ::
+  (MonadExpandResources m) =>
+  DeclProvenance ->
+  Type Builtin ->
+  String ->
+  m (Decl Builtin)
+expandParameter decl@(ident, p) typ string =
+  mkFunctionDefFromResource p ident typ
+    <$> parseParameterValue decl typ string
+
+--------------------------------------------------------------------------------
+-- Pass 2 - checking the resources and expanding their declarations
+
+-- | Replaces the declarations of the resources with their definitions. If a
+-- resource does not have one, e.g. because its value is invalid, then its
+-- declaration is left as it is.
+expandResourcesInDecls ::
+  (MonadExpandResources m) =>
+  [LoadedDecl] ->
+  m [Decl Builtin]
+expandResourcesInDecls = \case
+  [] -> return []
+  (decl, maybeResource) : decls -> do
+    maybeNewDecl <- case maybeResource of
+      Just resource -> expandLoadedResource resource
+      Nothing -> getInferredDefinition (identifierOf decl)
+    let newDecl = fromMaybe decl maybeNewDecl
+    (newDecl :) <$> addDeclToContext newDecl (expandResourcesInDecls decls)
+
+-- | Checks the value of the resource against its type, returning its definition.
+-- Networks do not have one, so they are only noted in the state.
+expandLoadedResource :: (MonadExpandResources m) => LoadedResource -> m (Maybe (Decl Builtin))
+expandLoadedResource (decl@(ident, p), typ, value) = case value of
+  LoadedParameter string ->
+    recoverFromErrors Parameter decl $
+      Just <$> expandParameter decl typ string
+  LoadedDataset file idxData ->
+    recoverFromErrors Dataset decl $
+      Just . mkFunctionDefFromResource p ident typ <$> parseDataset decl typ file idxData
+  LoadedNetwork file failures ->
+    recoverFromErrors Network decl $ do
+      noteNetwork ident =<< checkNetwork decl typ file failures
+      return Nothing
+
+-- | The definition of an inferable parameter, if its value has been inferred.
+getInferredDefinition :: (MonadExpandResources m) => Identifier -> m (Maybe (Decl Builtin))
+getInferredDefinition ident = do
+  inferableParams <- getInferableParameterContext
+  case Map.lookup ident inferableParams of
+    Just (_, declType, Just ((_, inferProv), _, value)) -> do
+      logDebug MaxDetail $ "Inferred the value of" <+> quotePretty ident
+      return $ Just $ mkFunctionDefFromResource inferProv ident declType (Forced $ INatLiteral value)
+    _ -> return Nothing
+
+--------------------------------------------------------------------------------
+-- Utils
 
 mkFunctionDefFromResource ::
   Provenance ->
@@ -103,189 +246,65 @@ mkFunctionDefFromResource p ident typ normValue = do
   let body = unnormalise 0 normValue
   DefFunction p ident sort typ body
 
--- | The definitions of the inferable parameters whose values have been
--- inferred so far.
-solvedInferableParameters :: InferableParameterContext -> Map Identifier (Decl Builtin)
-solvedInferableParameters = Map.mapMaybeWithKey $ \ident -> \case
-  (_, declType, Just ((_, inferProv), _, v)) ->
-    Just $ mkFunctionDefFromResource inferProv ident declType (Forced $ INatLiteral v)
-  _ -> Nothing
-
---------------------------------------------------------------------------------
--- 1st pass - reading in resources
-
--- | Goes through the program finding all
--- the resources, comparing the data against the type in the spec, and making
--- note of the values for implicit parameters.
-readResourcesInProg :: (MonadIO m, MonadExpandResources m) => Prog Builtin -> m (Prog Builtin)
-readResourcesInProg (Main ds) = do
-  decls <- readResourcesInDecls ds
-  -- Now that all the resources have been read, the values of all the inferable
-  -- parameters that can be inferred are known, and so the parameters whose
-  -- types depend on them can be checked.
-  deferredParams <- gets deferredParameters
-  maybeCheckedParams <- traverse readDeferredParameter (reverse deferredParams)
-  let checkedParamDecls = Map.fromList (catMaybes maybeCheckedParams)
-  -- Replace the declarations of the deferred parameters whose values were
-  -- successfully checked with their definitions.
-  let replaceIfChecked decl = Map.findWithDefault decl (identifierOf decl) checkedParamDecls
-  return $ Main $ fmap replaceIfChecked decls
-
-readDeferredParameter ::
-  (MonadExpandResources m) =>
-  DeferredParameter ->
-  m (Maybe (Identifier, Decl Builtin))
-readDeferredParameter (decl@(ident, p), typ, sizeIdent, value) =
-  recoverFromInvalidResource Parameter decl $ do
-    maybeValue <- parseDeferredIndexValue decl sizeIdent value
-    forM maybeValue $ \parameterValue -> do
-      noteNonInferableParameter ident parameterValue
-      return (ident, mkFunctionDefFromResource p ident typ parameterValue)
-
--- | If the value provided for the resource is invalid then the errors are
--- recorded, and `Nothing` is returned as if no value were provided. Any changes
--- to the state made whilst reading it are discarded.
-recoverFromInvalidResource ::
+-- | If processing the resource fails, then records the errors and returns `Nothing`.
+-- Any changes to the state made whilst processing it are discarded.
+recoverFromErrors ::
   (MonadExpandResources m) =>
   ExternalResource ->
   DeclProvenance ->
   m (Maybe a) ->
   m (Maybe a)
-recoverFromInvalidResource resourceType decl action =
+recoverFromErrors resourceType decl action =
   action `catchError` \errs -> do
-    noteInvalidResource resourceType decl errs
+    unchecked <- and <$> traverse isUnknownInferableSize errs
+    if unchecked
+      then noteUncheckedResource resourceType decl errs
+      else noteInvalidResource resourceType decl errs
     return Nothing
 
-readResourcesInDecls :: (MonadIO m, MonadExpandResources m) => [Decl Builtin] -> m [Decl Builtin]
-readResourcesInDecls = \case
-  [] -> return []
-  decl : decls -> do
-    solvedBefore <- solvedInferableParameters <$> getInferableParameterContext
-    newDecl <- readResourceInDecl decl
-    solvedAfter <- solvedInferableParameters <$> getInferableParameterContext
-    -- Any inferable parameters whose values were inferred while reading this
-    -- declaration are added to the context as definitions, so that they are
-    -- reduced when normalising the types of subsequent declarations.
-    let newlySolved = Map.elems $ Map.difference solvedAfter solvedBefore
-    decls' <-
-      addDeclToContext newDecl $
-        foldr addDeclToContext (readResourcesInDecls decls) newlySolved
-    return $ newDecl : decls'
+-- | Whether the error is due to a size that depends on an inferable parameter
+-- whose value has not been inferred.
+isUnknownInferableSize :: (MonadExpandResources m) => ResourceError -> m Bool
+isUnknownInferableSize = \case
+  NetworkTypeHasImplicitSizeTensor {} -> return True
+  DatasetVariableSizeTensor _ _ size -> dependsOnInferable size
+  DatasetTypeVariableSizeIndex _ _ size -> dependsOnInferable (Forced size)
+  ParameterTypeVariableSizeIndex _ _ size -> dependsOnInferable (Forced size)
+  _ -> return False
+  where
+    dependsOnInferable size = do
+      summary <- summariseSize size
+      inferableParams <- getInferableParameterContext
+      return $ case summary of
+        KnownSize {} -> False
+        OpaqueSize _ params -> any ((`elem` params) . nameOf) (Map.keys inferableParams)
 
-readResourceInDecl :: (MonadIO m, MonadExpandResources m) => Decl Builtin -> m (Decl Builtin)
-readResourceInDecl decl = case decl of
-  DefAbstract p ident defType declType -> do
-    maybeNewDecl <- case defType of
-      BuiltinDef {} -> return Nothing
-      ParameterDef sort -> recoverFromInvalidResource Parameter (ident, p) $ readParameter p ident declType sort
-      DatasetDef -> recoverFromInvalidResource Dataset (ident, p) $ readDataset p ident declType
-      NetworkDef -> recoverFromInvalidResource Network (ident, p) $ readNetwork p ident declType
-    -- If the resource was invalid, then the declaration is left as it is.
-    return $ fromMaybe decl maybeNewDecl
-  _ -> return decl
-
-readParameter ::
-  (MonadIO m, MonadExpandResources m) =>
-  Provenance ->
-  Identifier ->
-  Type Builtin ->
-  ParameterSort ->
-  m (Maybe (Decl Builtin))
-readParameter p ident typ = \case
-  Inferable -> do
-    noteInferableParameter p ident typ
-    return Nothing
-  NonInferable -> do
-    maybeParameterString <- findNonInferableParameterValue p ident
-    case maybeParameterString of
-      Nothing -> return Nothing
-      Just parameterString -> do
-        parsedValue <- parseParameterValue (ident, p) typ parameterString
-        case parsedValue of
-          ParsedValue parameterValue -> do
-            noteNonInferableParameter ident parameterValue
-            return $ Just $ mkFunctionDefFromResource p ident typ parameterValue
-          DeferredIndexValue sizeIdent -> do
-            -- The declaration is replaced once its value has been checked.
-            noteDeferredParameter ((ident, p), typ, sizeIdent, parameterString)
-            return Nothing
-
-readDataset ::
-  (MonadIO m, MonadExpandResources m) =>
-  Provenance ->
-  Identifier ->
-  Type Builtin ->
-  m (Maybe (Decl Builtin))
-readDataset p ident typ = do
-  maybeFile <- findDatasetValue p ident
-  forM maybeFile $ \file -> do
-    datasetExpr <- parseDataset (ident, p) typ file
-    return $ mkFunctionDefFromResource p ident typ datasetExpr
-
-readNetwork ::
-  (MonadIO m, MonadExpandResources m) =>
-  Provenance ->
-  Identifier ->
-  Type Builtin ->
-  m (Maybe (Decl Builtin))
-readNetwork p ident typ = do
-  maybeFile <- findNetworkValue p ident
-  case maybeFile of
-    Nothing -> return Nothing
-    Just file -> do
-      -- We doen't currently use the contents of the network itself, but reading it
-      -- here both checks that it exists and generates its integrity hash.
-      _ <- readResourceFile (ident, p) Network file
-      networkType <- checkNetwork (ident, p) typ file
-      noteNetwork ident networkType
-      return Nothing
-
---------------------------------------------------------------------------------
--- 2nd pass - reading in resources
-
-fillInInferableParametersInProg ::
-  (MonadLogger m) =>
-  InferableParameterContext ->
-  Prog Builtin ->
-  m (Prog Builtin, [UninferableParameter])
-fillInInferableParametersInProg ctx prog =
-  runWriterT (traverseDecls (fillInInferableParametersInDecl ctx) prog)
-
-fillInInferableParametersInDecl ::
-  (MonadLogger m, MonadWriter [UninferableParameter] m) =>
-  InferableParameterContext ->
-  Decl Builtin ->
-  m (Decl Builtin)
-fillInInferableParametersInDecl ctx decl = case decl of
-  DefAbstract p ident (ParameterDef Inferable) _declType -> do
-    case Map.lookup ident (solvedInferableParameters ctx) of
-      Just inferredDecl -> do
-        logDebug MaxDetail $ "Inferred the value of" <+> quotePretty ident
-        return inferredDecl
-      _ -> do
-        tell [(ident, p)]
-        return decl
-  _ -> return decl
-
---------------------------------------------------------------------------------
--- Warnings
-
-checkForUnusedResources ::
+warnIfUnusedResource ::
   (MonadLogger m) =>
   Resources ->
   m ()
-checkForUnusedResources Resources {..} = do
-  warnIfUnusedResources Parameter parameters
-  warnIfUnusedResources Dataset datasets
-  warnIfUnusedResources Network networks
+warnIfUnusedResource Resources {..} = do
+  warnIfUnusedResourceType Parameter parameters
+  warnIfUnusedResourceType Dataset datasets
+  warnIfUnusedResourceType Network networks
 
-warnIfUnusedResources ::
+warnIfUnusedResourceType ::
   (MonadLogger m) =>
   ExternalResource ->
   Map Name b ->
   m ()
-warnIfUnusedResources resourceType notFound = do
+warnIfUnusedResourceType resourceType notFound = do
   let unusedNames = Map.keysSet notFound
   when (Set.size unusedNames > 0) $
     logWarning $
       UnusedResources resourceType unusedNames
+
+-- | The inferable parameters that have not been replaced by a definition.
+uninferredParameters :: [Decl Builtin] -> [UninferableParameter]
+uninferredParameters decls =
+  [(ident, p) | DefAbstract p ident (ParameterDef Inferable) _ <- decls]
+
+inDeclarationOrder :: [Decl Builtin] -> [InvalidResource] -> [InvalidResource]
+inDeclarationOrder decls resources = do
+  let resourcesByIdent = Map.fromList [(ident, resource) | resource@(_, (ident, _), _) <- resources]
+  mapMaybe ((`Map.lookup` resourcesByIdent) . identifierOf) decls

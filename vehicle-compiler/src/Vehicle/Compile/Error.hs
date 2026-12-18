@@ -20,6 +20,7 @@ module Vehicle.Compile.Error
     MissingResource,
     InvalidResource,
     UninferableParameter,
+    NetworkSizeInferenceFailure (..),
     UnboundedIndices,
     ParseLocation,
     MonadFrontend,
@@ -38,6 +39,7 @@ import Data.Set (Set)
 import Data.Text (Text)
 import Data.Void (Void)
 import GHC.Generics (Generic)
+import Vehicle.Compile.ExpandResources.Network.ONNX (ONNXShape)
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Resource (IOModality, NetworkBaseType, NetworkName, TensorRepresentation)
@@ -201,6 +203,21 @@ data UnboundedNetworkInput = UnboundedNetworkInput
   }
   deriving stock (Show)
 
+-- | The reasons why the value of an inferable parameter that is used in the type
+-- of a network could not be inferred from the network's file.
+data NetworkSizeInferenceFailure
+  = -- | The file is not valid, or does not contain the shape of the tensor.
+    NetworkShapeNotFound
+  | -- | The numbers of inputs (or outputs) in the specification and the file.
+    NetworkTensorCountMismatch InputOrOutput Int Int
+  | -- | The shape in the file is not compatible with that in the specification.
+    NetworkShapeMismatch InputOrOutput ONNXShape
+  | -- | The size of the dimension is not fixed by the shape in the file.
+    NetworkDimensionNotFixed InputOrOutput ONNXShape
+  | -- | The parameter is only used as part of a larger expression.
+    NetworkSizeNotADimension
+  deriving stock (Show)
+
 -- | Errors thrown whilst reading in and checking the external resources
 -- (networks, datasets and parameters) provided for a specification.
 data ResourceError
@@ -211,7 +228,7 @@ data ResourceError
   | UnableToParseResource DeclProvenance ExternalResource String
   | -- Unsupported networks
     NetworkTypeHasVariableSizeTensor DeclProvenance (Forced.GluedType Builtin) Text InputOrOutput
-  | NetworkTypeHasImplicitSizeTensor DeclProvenance (Forced.GluedType Builtin) Identifier InputOrOutput
+  | NetworkTypeHasImplicitSizeTensor DeclProvenance (Forced.GluedType Builtin) Identifier InputOrOutput NetworkSizeInferenceFailure
   | -- Unsupported datasets
     DatasetVariableSizeTensor DeclProvenance (Forced.GluedType Builtin) (Thunk Builtin)
   | DatasetDimensionSizeMismatch DeclProvenance FilePath Int Int Int

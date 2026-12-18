@@ -67,7 +67,23 @@ Unlike normal parameters, inferable parameters cannot be passed in at the
 command line using the ``--parameter`` option.
 Instead the compiler will try to automatically infer their value.
 
-For example, in the code above if the datasets passed in at compile time both
-have 20 training samples then the compiler will deduce that the value of ``n`` is 20.
-If the datasets are of different sizes then compilation will fail with a
-suitable error.
+The value can also be inferred from a network, by using the parameter as a
+dimension of one of the network's input or output tensors:
+
+.. code-block:: agda
+
+   @parameter(infer=True)
+   inputSize : Nat
+
+   @network
+   classifier : Tensor Real [inputSize] -> Tensor Real [10]
+
+The compiler reads the size from the shape stored in the network's ONNX file.
+The shape in the file may have extra dimensions at the start that are not in the
+specification, as long as each is either of size 1 or not fixed (e.g. the batch
+size). For example, if the input of ``classifier`` has shape ``[batch_size, 50]``
+or ``[1, 1, 50]`` then the compiler will deduce that the value of ``inputSize`` is
+50, but compilation will fail if it has shape ``[1, 28, 28]``.
+
+The loss backend cannot currently infer the values of parameters, and so they must
+be passed as arguments to the loss functions.

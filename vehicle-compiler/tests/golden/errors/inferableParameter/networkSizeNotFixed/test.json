@@ -1,0 +1,8 @@
+{
+  "name": "Marabou",
+  "run": "vehicle compile queries -s networkSizeNotFixed.vcl -f MarabouQueries -n f:network.onnx",
+  "needs": [
+    "networkSizeNotFixed.vcl",
+    "network.onnx"
+  ]
+}

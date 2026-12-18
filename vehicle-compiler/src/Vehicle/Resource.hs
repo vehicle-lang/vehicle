@@ -69,6 +69,12 @@ data Resources = Resources
     parameters :: ParameterValues
   }
 
+lookupResource :: ExternalResource -> Name -> Resources -> Maybe String
+lookupResource resourceType name Resources {..} = case resourceType of
+  Network -> Map.lookup name networks
+  Dataset -> Map.lookup name datasets
+  Parameter -> Map.lookup name parameters
+
 deleteResource :: ExternalResource -> Name -> Resources -> Resources
 deleteResource resourceType name Resources {..} = case resourceType of
   Network -> Resources {networks = Map.delete name networks, ..}

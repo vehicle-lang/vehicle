@@ -1,0 +1,8 @@
+{
+  "name": "List",
+  "run": "vehicle list -s spec.vcl -d d:dataset-nat-4.idx -j",
+  "needs": [
+    "spec.vcl",
+    "dataset-nat-4.idx"
+  ]
+}
