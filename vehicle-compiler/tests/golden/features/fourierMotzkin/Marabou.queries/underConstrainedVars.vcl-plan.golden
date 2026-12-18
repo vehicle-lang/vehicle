@@ -5,592 +5,595 @@
     "contents": {
       "tag": "Query",
       "contents": {
-        "witnessPredicate": "underConstrainedVars#witness0",
-        "tag": "QuerySetPlan",
-        "querySetVariables": {
-          "vehicleVariableCtx": [
-            "f₀[output]!0",
-            "f₀[output]",
-            "f₀[input]!0",
-            "f₀[input]",
-            "x!4",
-            "x!3",
-            "x!2",
-            "x!1",
-            "x!0",
-            "x"
-          ],
-          "userVariables": [
-            [
-              0,
-              {
-                "userVariableType": "Tensor Real [5]",
-                "userVariableRep": {
-                  "tag": "PlainTensor",
-                  "contents": [
-                    [],
-                    [
-                      5
+        "tag": "QuerySet",
+        "querySet": {
+          "witnessPredicate": "underConstrainedVars#witness0",
+          "tag": "QuerySetPlan",
+          "querySetVariables": {
+            "vehicleVariableCtx": [
+              "f₀[output]!0",
+              "f₀[output]",
+              "f₀[input]!0",
+              "f₀[input]",
+              "x!4",
+              "x!3",
+              "x!2",
+              "x!1",
+              "x!0",
+              "x"
+            ],
+            "userVariables": [
+              [
+                0,
+                {
+                  "userVariableType": "Tensor Real [5]",
+                  "userVariableRep": {
+                    "tag": "PlainTensor",
+                    "contents": [
+                      [],
+                      [
+                        5
+                      ]
                     ]
-                  ]
-                },
-                "tag": "UserVariableInfo"
-              }
-            ]
-          ],
-          "tag": "QuerySetVariables"
-        },
-        "partitions": {
-          "unDisjunctAll": [
-            {
-              "tag": "PartitionPlan",
-              "partitionSteps": [
-                {
-                  "tag": "SolveInequalities",
-                  "contents": [
-                    5,
-                    {
-                      "upperBounds": [
-                        {
-                          "upperBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": 10,
-                                  "denominator": 1
-                                }
-                              ]
-                            },
-                            "coefficients": []
-                          },
-                          "upperBoundRel": "Strict",
-                          "tag": "UpperBound"
-                        }
-                      ],
-                      "tag": "SliceBounds",
-                      "lowerBounds": [
-                        {
-                          "tag": "LowerBound",
-                          "lowerBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": 0,
-                                  "denominator": 1
-                                }
-                              ]
-                            },
-                            "coefficients": []
-                          },
-                          "lowerBoundRel": "Strict"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "tag": "SolveInequalities",
-                  "contents": [
-                    4,
-                    {
-                      "upperBounds": [
-                        {
-                          "upperBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": -5,
-                                  "denominator": 4
-                                }
-                              ]
-                            },
-                            "coefficients": [
-                              [
-                                7,
-                                {
-                                  "numerator": 1,
-                                  "denominator": 2
-                                }
-                              ]
-                            ]
-                          },
-                          "upperBoundRel": "Strict",
-                          "tag": "UpperBound"
-                        },
-                        {
-                          "upperBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": 15,
-                                  "denominator": 4
-                                }
-                              ]
-                            },
-                            "coefficients": []
-                          },
-                          "upperBoundRel": "Strict",
-                          "tag": "UpperBound"
-                        },
-                        {
-                          "upperBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": 10,
-                                  "denominator": 1
-                                }
-                              ]
-                            },
-                            "coefficients": []
-                          },
-                          "upperBoundRel": "Strict",
-                          "tag": "UpperBound"
-                        }
-                      ],
-                      "tag": "SliceBounds",
-                      "lowerBounds": [
-                        {
-                          "tag": "LowerBound",
-                          "lowerBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": -9,
-                                  "denominator": 1
-                                }
-                              ]
-                            },
-                            "coefficients": []
-                          },
-                          "lowerBoundRel": "Strict"
-                        },
-                        {
-                          "tag": "LowerBound",
-                          "lowerBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": 0,
-                                  "denominator": 1
-                                }
-                              ]
-                            },
-                            "coefficients": []
-                          },
-                          "lowerBoundRel": "Strict"
-                        },
-                        {
-                          "tag": "LowerBound",
-                          "lowerBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": 2,
-                                  "denominator": 1
-                                }
-                              ]
-                            },
-                            "coefficients": []
-                          },
-                          "lowerBoundRel": "NonStrict"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "tag": "SolveInequalities",
-                  "contents": [
-                    3,
-                    {
-                      "upperBounds": [
-                        {
-                          "upperBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": 10,
-                                  "denominator": 1
-                                }
-                              ]
-                            },
-                            "coefficients": []
-                          },
-                          "upperBoundRel": "Strict",
-                          "tag": "UpperBound"
-                        }
-                      ],
-                      "tag": "SliceBounds",
-                      "lowerBounds": [
-                        {
-                          "tag": "LowerBound",
-                          "lowerBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": 0,
-                                  "denominator": 1
-                                }
-                              ]
-                            },
-                            "coefficients": []
-                          },
-                          "lowerBoundRel": "Strict"
-                        },
-                        {
-                          "tag": "LowerBound",
-                          "lowerBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": 1,
-                                  "denominator": 1
-                                }
-                              ]
-                            },
-                            "coefficients": [
-                              [
-                                4,
-                                {
-                                  "numerator": -1,
-                                  "denominator": 1
-                                }
-                              ]
-                            ]
-                          },
-                          "lowerBoundRel": "NonStrict"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "tag": "SolveInequalities",
-                  "contents": [
-                    2,
-                    {
-                      "upperBounds": [
-                        {
-                          "upperBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": 0,
-                                  "denominator": 1
-                                }
-                              ]
-                            },
-                            "coefficients": [
-                              [
-                                7,
-                                {
-                                  "numerator": 1,
-                                  "denominator": 1
-                                }
-                              ]
-                            ]
-                          },
-                          "upperBoundRel": "Strict",
-                          "tag": "UpperBound"
-                        },
-                        {
-                          "upperBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": 10,
-                                  "denominator": 1
-                                }
-                              ]
-                            },
-                            "coefficients": []
-                          },
-                          "upperBoundRel": "Strict",
-                          "tag": "UpperBound"
-                        }
-                      ],
-                      "tag": "SliceBounds",
-                      "lowerBounds": [
-                        {
-                          "tag": "LowerBound",
-                          "lowerBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": 0,
-                                  "denominator": 1
-                                }
-                              ]
-                            },
-                            "coefficients": []
-                          },
-                          "lowerBoundRel": "Strict"
-                        },
-                        {
-                          "tag": "LowerBound",
-                          "lowerBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": -10,
-                                  "denominator": 1
-                                }
-                              ]
-                            },
-                            "coefficients": [
-                              [
-                                7,
-                                {
-                                  "numerator": 1,
-                                  "denominator": 1
-                                }
-                              ]
-                            ]
-                          },
-                          "lowerBoundRel": "Strict"
-                        },
-                        {
-                          "tag": "LowerBound",
-                          "lowerBoundValue": {
-                            "tag": "Sparse",
-                            "constantValue": {
-                              "tag": "ConstantTensor",
-                              "contents": [
-                                [],
-                                {
-                                  "numerator": 5,
-                                  "denominator": 2
-                                }
-                              ]
-                            },
-                            "coefficients": [
-                              [
-                                4,
-                                {
-                                  "numerator": 2,
-                                  "denominator": 1
-                                }
-                              ]
-                            ]
-                          },
-                          "lowerBoundRel": "NonStrict"
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "tag": "SolveEquality",
-                  "contents": [
-                    {
-                      "tag": "NestedSliceVariable",
-                      "nestedTensorRep": {
-                        "tag": "PlainTensor",
-                        "contents": [
-                          [],
-                          []
-                        ]
-                      },
-                      "nestedStartingVariable": 1
-                    },
-                    {
-                      "tag": "Sparse",
-                      "constantValue": {
-                        "tag": "ConstantTensor",
-                        "contents": [
-                          [],
+                  },
+                  "tag": "UserVariableInfo"
+                }
+              ]
+            ],
+            "tag": "QuerySetVariables"
+          },
+          "partitions": {
+            "unDisjunctAll": [
+              {
+                "tag": "PartitionPlan",
+                "partitionSteps": [
+                  {
+                    "tag": "SolveInequalities",
+                    "contents": [
+                      5,
+                      {
+                        "upperBounds": [
                           {
-                            "numerator": 0,
-                            "denominator": 1
-                          }
-                        ]
-                      },
-                      "coefficients": [
-                        [
-                          2,
-                          {
-                            "numerator": -1,
-                            "denominator": 1
+                            "upperBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": 10,
+                                    "denominator": 1
+                                  }
+                                ]
+                              },
+                              "coefficients": []
+                            },
+                            "upperBoundRel": "Strict",
+                            "tag": "UpperBound"
                           }
                         ],
-                        [
-                          7,
+                        "tag": "SliceBounds",
+                        "lowerBounds": [
                           {
-                            "numerator": 1,
-                            "denominator": 1
+                            "tag": "LowerBound",
+                            "lowerBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": 0,
+                                    "denominator": 1
+                                  }
+                                ]
+                              },
+                              "coefficients": []
+                            },
+                            "lowerBoundRel": "Strict"
                           }
                         ]
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "tag": "ReconstructTensorVariable",
-                  "contents": [
-                    {
-                      "tag": "NestedSliceVariable",
-                      "nestedTensorRep": {
-                        "tag": "PlainTensor",
-                        "contents": [
-                          [],
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "SolveInequalities",
+                    "contents": [
+                      4,
+                      {
+                        "upperBounds": [
+                          {
+                            "upperBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": -5,
+                                    "denominator": 4
+                                  }
+                                ]
+                              },
+                              "coefficients": [
+                                [
+                                  7,
+                                  {
+                                    "numerator": 1,
+                                    "denominator": 2
+                                  }
+                                ]
+                              ]
+                            },
+                            "upperBoundRel": "Strict",
+                            "tag": "UpperBound"
+                          },
+                          {
+                            "upperBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": 15,
+                                    "denominator": 4
+                                  }
+                                ]
+                              },
+                              "coefficients": []
+                            },
+                            "upperBoundRel": "Strict",
+                            "tag": "UpperBound"
+                          },
+                          {
+                            "upperBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": 10,
+                                    "denominator": 1
+                                  }
+                                ]
+                              },
+                              "coefficients": []
+                            },
+                            "upperBoundRel": "Strict",
+                            "tag": "UpperBound"
+                          }
+                        ],
+                        "tag": "SliceBounds",
+                        "lowerBounds": [
+                          {
+                            "tag": "LowerBound",
+                            "lowerBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": -9,
+                                    "denominator": 1
+                                  }
+                                ]
+                              },
+                              "coefficients": []
+                            },
+                            "lowerBoundRel": "Strict"
+                          },
+                          {
+                            "tag": "LowerBound",
+                            "lowerBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": 0,
+                                    "denominator": 1
+                                  }
+                                ]
+                              },
+                              "coefficients": []
+                            },
+                            "lowerBoundRel": "Strict"
+                          },
+                          {
+                            "tag": "LowerBound",
+                            "lowerBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": 2,
+                                    "denominator": 1
+                                  }
+                                ]
+                              },
+                              "coefficients": []
+                            },
+                            "lowerBoundRel": "NonStrict"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "SolveInequalities",
+                    "contents": [
+                      3,
+                      {
+                        "upperBounds": [
+                          {
+                            "upperBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": 10,
+                                    "denominator": 1
+                                  }
+                                ]
+                              },
+                              "coefficients": []
+                            },
+                            "upperBoundRel": "Strict",
+                            "tag": "UpperBound"
+                          }
+                        ],
+                        "tag": "SliceBounds",
+                        "lowerBounds": [
+                          {
+                            "tag": "LowerBound",
+                            "lowerBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": 0,
+                                    "denominator": 1
+                                  }
+                                ]
+                              },
+                              "coefficients": []
+                            },
+                            "lowerBoundRel": "Strict"
+                          },
+                          {
+                            "tag": "LowerBound",
+                            "lowerBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": 1,
+                                    "denominator": 1
+                                  }
+                                ]
+                              },
+                              "coefficients": [
+                                [
+                                  4,
+                                  {
+                                    "numerator": -1,
+                                    "denominator": 1
+                                  }
+                                ]
+                              ]
+                            },
+                            "lowerBoundRel": "NonStrict"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "SolveInequalities",
+                    "contents": [
+                      2,
+                      {
+                        "upperBounds": [
+                          {
+                            "upperBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": 0,
+                                    "denominator": 1
+                                  }
+                                ]
+                              },
+                              "coefficients": [
+                                [
+                                  7,
+                                  {
+                                    "numerator": 1,
+                                    "denominator": 1
+                                  }
+                                ]
+                              ]
+                            },
+                            "upperBoundRel": "Strict",
+                            "tag": "UpperBound"
+                          },
+                          {
+                            "upperBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": 10,
+                                    "denominator": 1
+                                  }
+                                ]
+                              },
+                              "coefficients": []
+                            },
+                            "upperBoundRel": "Strict",
+                            "tag": "UpperBound"
+                          }
+                        ],
+                        "tag": "SliceBounds",
+                        "lowerBounds": [
+                          {
+                            "tag": "LowerBound",
+                            "lowerBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": 0,
+                                    "denominator": 1
+                                  }
+                                ]
+                              },
+                              "coefficients": []
+                            },
+                            "lowerBoundRel": "Strict"
+                          },
+                          {
+                            "tag": "LowerBound",
+                            "lowerBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": -10,
+                                    "denominator": 1
+                                  }
+                                ]
+                              },
+                              "coefficients": [
+                                [
+                                  7,
+                                  {
+                                    "numerator": 1,
+                                    "denominator": 1
+                                  }
+                                ]
+                              ]
+                            },
+                            "lowerBoundRel": "Strict"
+                          },
+                          {
+                            "tag": "LowerBound",
+                            "lowerBoundValue": {
+                              "tag": "Sparse",
+                              "constantValue": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "numerator": 5,
+                                    "denominator": 2
+                                  }
+                                ]
+                              },
+                              "coefficients": [
+                                [
+                                  4,
+                                  {
+                                    "numerator": 2,
+                                    "denominator": 1
+                                  }
+                                ]
+                              ]
+                            },
+                            "lowerBoundRel": "NonStrict"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "SolveEquality",
+                    "contents": [
+                      {
+                        "tag": "NestedSliceVariable",
+                        "nestedTensorRep": {
+                          "tag": "PlainTensor",
+                          "contents": [
+                            [],
+                            []
+                          ]
+                        },
+                        "nestedStartingVariable": 1
+                      },
+                      {
+                        "tag": "Sparse",
+                        "constantValue": {
+                          "tag": "ConstantTensor",
+                          "contents": [
+                            [],
+                            {
+                              "numerator": 0,
+                              "denominator": 1
+                            }
+                          ]
+                        },
+                        "coefficients": [
                           [
-                            5
+                            2,
+                            {
+                              "numerator": -1,
+                              "denominator": 1
+                            }
+                          ],
+                          [
+                            7,
+                            {
+                              "numerator": 1,
+                              "denominator": 1
+                            }
                           ]
                         ]
-                      },
-                      "nestedStartingVariable": 0
-                    },
-                    "OneDimension"
-                  ]
-                }
-              ],
-              "partitionQueries": {
-                "unDisjunctAll": [
+                      }
+                    ]
+                  },
                   {
-                    "tag": "QueryPlan",
-                    "queryVariableMapping": {
-                      "y0": 9,
-                      "x0": 7
-                    },
-                    "querySteps": [
+                    "tag": "ReconstructTensorVariable",
+                    "contents": [
                       {
-                        "tag": "ReconstructTensorVariable",
-                        "contents": [
-                          {
-                            "tag": "NestedSliceVariable",
-                            "nestedTensorRep": {
-                              "tag": "PlainTensor",
-                              "contents": [
-                                [],
-                                [
-                                  1
-                                ]
-                              ]
-                            },
-                            "nestedStartingVariable": 6
-                          },
-                          "AllDimensions"
-                        ]
-                      },
-                      {
-                        "tag": "ReconstructTensorVariable",
-                        "contents": [
-                          {
-                            "tag": "NestedSliceVariable",
-                            "nestedTensorRep": {
-                              "tag": "PlainTensor",
-                              "contents": [
-                                [],
-                                [
-                                  1
-                                ]
-                              ]
-                            },
-                            "nestedStartingVariable": 8
-                          },
-                          "AllDimensions"
-                        ]
-                      }
-                    ],
-                    "queryAddress": {
-                      "tag": "QueryAddress",
-                      "queryID": 1,
-                      "property": {
-                        "tag": "PropertyAddress",
-                        "propertyName": "underConstrainedVars",
-                        "propertyIndices": []
-                      }
-                    },
-                    "metaNetwork": [
-                      [
-                        "f",
-                        {
-                          "tag": "NetworkContextInfo",
-                          "networkType": {
-                            "tag": "NetworkType",
-                            "networkOutputType": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "PlainTensor",
-                                "contents": [
-                                  [],
-                                  [
-                                    1
-                                  ]
-                                ]
-                              }
-                            },
-                            "networkInputType": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "PlainTensor",
-                                "contents": [
-                                  [],
-                                  [
-                                    1
-                                  ]
-                                ]
-                              }
-                            }
-                          },
-                          "networkFilepath": "fake.onnx"
+                        "tag": "NestedSliceVariable",
+                        "nestedTensorRep": {
+                          "tag": "PlainTensor",
+                          "contents": [
+                            [],
+                            [
+                              5
+                            ]
+                          ]
                         },
-                        1
-                      ]
+                        "nestedStartingVariable": 0
+                      },
+                      "OneDimension"
                     ]
                   }
                 ],
-                "tag": "DisjunctAll"
+                "partitionQueries": {
+                  "unDisjunctAll": [
+                    {
+                      "tag": "QueryPlan",
+                      "queryVariableMapping": {
+                        "y0": 9,
+                        "x0": 7
+                      },
+                      "querySteps": [
+                        {
+                          "tag": "ReconstructTensorVariable",
+                          "contents": [
+                            {
+                              "tag": "NestedSliceVariable",
+                              "nestedTensorRep": {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
+                                    1
+                                  ]
+                                ]
+                              },
+                              "nestedStartingVariable": 6
+                            },
+                            "AllDimensions"
+                          ]
+                        },
+                        {
+                          "tag": "ReconstructTensorVariable",
+                          "contents": [
+                            {
+                              "tag": "NestedSliceVariable",
+                              "nestedTensorRep": {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
+                                    1
+                                  ]
+                                ]
+                              },
+                              "nestedStartingVariable": 8
+                            },
+                            "AllDimensions"
+                          ]
+                        }
+                      ],
+                      "queryAddress": {
+                        "tag": "QueryAddress",
+                        "queryID": 1,
+                        "property": {
+                          "tag": "PropertyAddress",
+                          "propertyName": "underConstrainedVars",
+                          "propertyIndices": []
+                        }
+                      },
+                      "metaNetwork": [
+                        [
+                          "f",
+                          {
+                            "tag": "NetworkContextInfo",
+                            "networkType": {
+                              "tag": "NetworkType",
+                              "networkOutputType": {
+                                "tag": "UniModal",
+                                "contents": {
+                                  "tag": "PlainTensor",
+                                  "contents": [
+                                    [],
+                                    [
+                                      1
+                                    ]
+                                  ]
+                                }
+                              },
+                              "networkInputType": {
+                                "tag": "UniModal",
+                                "contents": {
+                                  "tag": "PlainTensor",
+                                  "contents": [
+                                    [],
+                                    [
+                                      1
+                                    ]
+                                  ]
+                                }
+                              }
+                            },
+                            "networkFilepath": "fake.onnx"
+                          },
+                          1
+                        ]
+                      ]
+                    }
+                  ],
+                  "tag": "DisjunctAll"
+                }
               }
-            }
-          ],
-          "tag": "DisjunctAll"
+            ],
+            "tag": "DisjunctAll"
+          }
         },
         "negated": false
       }

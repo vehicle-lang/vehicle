@@ -4,6 +4,7 @@ module Vehicle.Verify.Specification
     QueryID,
     QuerySet (..),
     Property,
+    querySetToProperty,
     MultiProperty (..),
     multiPropertyAddresses,
     Specification (..),
@@ -28,7 +29,7 @@ import Data.Map (Map)
 import Data.Text (Text)
 import GHC.Generics (Generic)
 import Vehicle.Compile.Constants.Rational
-import Vehicle.Compile.Prelude (Name, Pretty (..), jsonOptions)
+import Vehicle.Compile.Prelude (Name, Pretty (..), jsonOptions, xor)
 import Vehicle.Compile.Resource (TensorRepresentation)
 import Vehicle.Data.Builtin.Core.BasicOperations (IsNegated)
 import Vehicle.Data.Code.BooleanExpr
@@ -68,13 +69,20 @@ data CompilationStep
 --------------------------------------------------------------------------------
 -- Query set
 
+-- | A query set arises from a single top-level quantifier, and is
+-- parameterised by what the backend stores for it. A `forall` is compiled to
+-- the negation of an `exists`, i.e. to a query set that looks for a
+-- counterexample, so the result of the query set is negated.
 data QuerySet a = QuerySet
   { -- | Whether or not the result of the query set is negated.
     negated :: !IsNegated,
-    queries :: !(DisjunctAll a)
+    querySet :: !a
   }
   deriving stock (Show, Generic, Functor, Foldable, Traversable)
-  deriving anyclass (NFData, ToJSON, FromJSON)
+  deriving anyclass (NFData, FromJSON)
+
+instance (ToJSON a) => ToJSON (QuerySet a) where
+  toJSON = genericToJSON jsonOptions
 
 --------------------------------------------------------------------------------
 -- Property expression
@@ -84,8 +92,16 @@ data QuerySet a = QuerySet
 -- e.g. (forall ....) or (exists (...) and (forall ...)).
 --
 -- This type captures this boolean structure, and is parameterised by the type
--- of data stored at the position of each query.
+-- of data stored for each query set.
 type Property a = MaybeTrivial (BooleanExpr (QuerySet a))
+
+-- | The property consisting of a single query set, whose result is negated if
+-- the first argument is true. If the query set is trivial then so is the
+-- property, with its value negated accordingly.
+querySetToProperty :: IsNegated -> MaybeTrivial a -> Property a
+querySetToProperty isNegated = \case
+  Trivial b -> Trivial (b `xor` isNegated)
+  NonTrivial a -> NonTrivial (Query (QuerySet isNegated a))
 
 --------------------------------------------------------------------------------
 -- MultiProperty
@@ -152,7 +168,7 @@ instance ToJSON PropertyVerificationPlan where
   toJSON = genericToJSON jsonOptions
 
 -- | The boolean structure of a property, with a plan for each query set.
-type GenericPropertyPlan witnessPredicate = MaybeTrivial (BooleanExpr (GenericQuerySetPlan witnessPredicate))
+type GenericPropertyPlan witnessPredicate = Property (GenericQuerySetPlan witnessPredicate)
 
 type PropertyPlan = GenericPropertyPlan Name
 
@@ -160,9 +176,7 @@ type PropertyPlan = GenericPropertyPlan Name
 -- It is parameterised by its witness predicate, which is constructed during
 -- compilation and then replaced by its name once it has been exported.
 data GenericQuerySetPlan witnessPredicate = QuerySetPlan
-  { -- | Whether or not the result of the query set should be negated.
-    negated :: !IsNegated,
-    querySetVariables :: !QuerySetVariables,
+  { querySetVariables :: !QuerySetVariables,
     partitions :: !(DisjunctAll PartitionPlan),
     -- | The query set's witness predicate, or once it has been exported its
     -- name in the specification's witness predicates: a function that takes

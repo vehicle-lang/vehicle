@@ -34,6 +34,7 @@ from .data import (
     MaybeTrivial,
     NonTrivial,
     Query,
+    QuerySet,
     RatTensor,
     TensorShape,
     boolean_expr_children,
@@ -264,11 +265,9 @@ class QuerySetVariables:
 class QuerySetPlan:
     """
     The queries arising from a single top-level quantifier. The query set is
-    satisfied if any of the queries in any of its partitions are SAT, and the
-    result should be negated if `negated` is true.
+    satisfied if any of the queries in any of its partitions are SAT.
     """
 
-    negated: bool
     querySetVariables: QuerySetVariables
     partitions: DisjunctAll[PartitionPlan]
     # The name of the query set's witness predicate in the specification's
@@ -279,7 +278,7 @@ class QuerySetPlan:
     witnessPredicate: str
 
 
-PropertyPlan: TypeAlias = MaybeTrivial[BooleanExpr[QuerySetPlan]]
+PropertyPlan: TypeAlias = MaybeTrivial[BooleanExpr[QuerySet[QuerySetPlan]]]
 
 
 @haskell
@@ -297,10 +296,10 @@ def query_set_query_plans(query_set: QuerySetPlan) -> List[QueryPlan]:
     ]
 
 
-def query_plans(expr: BooleanExpr[QuerySetPlan]) -> List[QueryPlan]:
+def query_plans(expr: BooleanExpr[QuerySet[QuerySetPlan]]) -> List[QueryPlan]:
     """The plans for all the queries in a property, in order."""
     if isinstance(expr, Query):
-        return query_set_query_plans(expr.value)
+        return query_set_query_plans(expr.value.querySet)
     return [q for child in boolean_expr_children(expr) for q in query_plans(child)]
 
 

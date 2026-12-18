@@ -10,14 +10,16 @@ import Control.Monad.Reader (MonadReader (..), ReaderT (..))
 import Control.Monad.State (StateT (..))
 import Data.Foldable (traverse_)
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Map qualified as Map
 import Data.Maybe (maybeToList)
 import Data.Proxy (Proxy (..))
+import Data.Text qualified as Text
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, removeDirectoryRecursive)
 import Vehicle.Backend.Solver.QueryCompilation (compilePartitionsToQueries)
 import Vehicle.Backend.Solver.UserVariableElimination (eliminateExistless, eliminateExists)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Backend.Solver.UserVariableElimination.Error
-import Vehicle.Backend.Solver.WitnessPredicate (WitnessPredicate, WitnessPredicates, constructWitnessPredicate, exportWitnessPredicates, witnessPredicatesToJSON)
+import Vehicle.Backend.WitnessPredicate (WitnessPredicate, WitnessPredicates, exportWitnessPredicates, mkWitnessPredicate, removeDiscardedQuantifiers, witnessPredicatesToJSON)
 import Vehicle.Compile.Erase.Enums (eraseEnums)
 import Vehicle.Compile.Erase.Records (RecordCtx, eraseRecordQuantifier, eraseTensorRecords)
 import Vehicle.Compile.Error
@@ -34,14 +36,17 @@ import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly, prettyFriendlyEmptyCtx)
 import Vehicle.Compile.Print.Warning ()
 import Vehicle.Compile.Property (traverseMultiProperty)
+import Vehicle.Compile.Resource (TensorRepresentation)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.BooleanExpr
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.MaybeTrivial (MaybeTrivial (..), andTrivial, orTrivial)
+import Vehicle.Data.Tensor (TensorShape, shapeOf)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Bound.Context.Tensor
+import Vehicle.Data.Variable.Bound.Level (UserSliceVariable, toLv)
 import Vehicle.Data.Variable.Free.Context
 import Vehicle.Prelude.Warning (CompileWarning (..))
 import Vehicle.Verify.Core
@@ -208,10 +213,9 @@ compileSingleProperty CompilationSettings {..} prov propertyAddress expr =
               ..
             }
 
-    (queries, witnessPredicates) <-
-      flip runReaderT propertyMetaData $ do
-        plan <- runSupplyT [1 :: QueryID ..] $ compileQueries expr
-        exportWitnessPredicates plan
+    plan <- runReaderT (runSupplyT [1 :: QueryID ..] $ compileQueries expr) propertyMetaData
+    let witnessPredicatePrefix = Text.pack (calculatePropertyFilePrefix propertyAddress)
+    (queries, witnessPredicates) <- exportWitnessPredicates prov witnessPredicatePrefix plan
 
     -- Warn if trivial.
     case queries of
@@ -318,11 +322,11 @@ compileQuantifiedQuerySet ::
   QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin) ->
   m (GenericPropertyPlan WitnessPredicate)
 compileQuantifiedQuerySet isPropertyNegated args =
-  fmap Query
+  querySetToProperty isPropertyNegated
     <$> runFreshTensorBoundContextT
       ( logCompilerSection2 MaxDetail "compilation of query set" $ do
           (compiledBody, globalCtx) <- runStateT (eliminateExists args) emptyGlobalCtx
-          compileQuerySetPartitions globalCtx isPropertyNegated compiledBody
+          compileQuerySetPartitions globalCtx compiledBody
       )
 
 -- | We only need this because we can't evaluate networks in the compiler.
@@ -331,34 +335,40 @@ compileUnquantifiedQuerySet ::
   Thunk Builtin ->
   m (GenericPropertyPlan WitnessPredicate)
 compileUnquantifiedQuerySet value =
-  fmap Query
+  querySetToProperty False
     <$> runFreshTensorBoundContextT
       ( do
           let subsectionDoc = "compilation of set of unquantified queries:" <+> prettyFriendlyEmptyCtx value
           logCompilerSection2 MaxDetail subsectionDoc $ do
             (compiledValue, globalCtx) <- runStateT (eliminateExistless value) emptyGlobalCtx
-            compileQuerySetPartitions globalCtx False compiledValue
+            compileQuerySetPartitions globalCtx compiledValue
       )
 
 compileQuerySetPartitions ::
   (MonadPropertyStructure m, MonadSupply QueryID m, MonadTensorBoundContext m, MonadReadableNameContext m, MonadStdIO m, MonadError (NonEmpty BackendError) m) =>
   GlobalCtx ->
-  IsNegated ->
   CompiledBoolExpr ->
   m (MaybeTrivial (GenericQuerySetPlan WitnessPredicate))
-compileQuerySetPartitions globalCtx isPropertyNegated CompiledBoolExpr {..} = do
+compileQuerySetPartitions globalCtx CompiledBoolExpr {..} = do
   logDebugM MaxDetail $ do
     witnessConditionDoc <- prettyFriendlyInCtx witnessCondition
     return $ "witness-condition" <+> witnessConditionDoc
   case compiledPartitions of
-    Trivial b -> return $ Trivial (b `xor` isPropertyNegated)
+    Trivial b -> return $ Trivial b
     NonTrivial partitions -> do
       propertyMetaData <- ask
       maybePartitionPlans <- runReaderT (compilePartitionsToQueries partitions) (propertyMetaData, globalCtx)
       case maybePartitionPlans of
-        Trivial b -> return $ Trivial (b `xor` isPropertyNegated)
+        Trivial b -> return $ Trivial b
         NonTrivial partitionPlans -> do
-          witnessPredicate <- constructWitnessPredicate (userTensorVariables globalCtx) witnessCondition
+          -- The witness condition only refers to the user variables, as it is
+          -- built from the expression written by the user.
+          nameCtx <- getNameContext
+          let ctxLv = boundCtxLv nameCtx
+          condition <- removeDiscardedQuantifiers ctxLv witnessCondition
+          let userVariables = Map.toList (userTensorVariables globalCtx)
+          let witnessVariables = [(toLv userVar, userVariableBinder nameCtx userVar info) | (userVar, info) <- userVariables]
+          let witnessPredicate = mkWitnessPredicate ctxLv witnessVariables condition
           -- The variable context can no longer change at this point, so it can
           -- be shared between all queries in the set.
           vehicleVariableCtx <- getCompleteNamedCtx
@@ -367,7 +377,17 @@ compileQuerySetPartitions globalCtx isPropertyNegated CompiledBoolExpr {..} = do
                   { vehicleVariableCtx = vehicleVariableCtx,
                     userVariables = userTensorVariables globalCtx
                   }
-          return $ NonTrivial $ QuerySetPlan isPropertyNegated querySetVariables partitionPlans witnessPredicate
+          return $ NonTrivial $ QuerySetPlan querySetVariables partitionPlans witnessPredicate
+
+-- | The binder for a user variable, whose type is the tensor that represents
+-- it, as records have been erased.
+userVariableBinder :: NamedBoundCtx -> UserSliceVariable -> UserVariableInfo -> Binder Builtin
+userVariableBinder nameCtx userVar UserVariableInfo {..} = do
+  let name = lookupLvInBoundCtx (toLv userVar) nameCtx
+  mkExplicitBinder (tensorType userVariableRep) (fmap (mempty,) name)
+  where
+    tensorType :: TensorRepresentation () TensorShape -> Type Builtin
+    tensorType rep = ITensorType IRatType (mkDims (shapeOf rep))
 
 topLevelUnblockingActions :: (Monad m) => UnblockingActions m
 topLevelUnblockingActions =

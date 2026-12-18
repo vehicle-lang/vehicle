@@ -1,15 +1,16 @@
--- | Constructs the witness predicates, which decide whether the values that
--- the solver returns for the user variables of a query set are a witness for
--- it, from the witness conditions built while compiling the query sets (see
--- `witnessCondition`).
+-- | Witness predicates, which decide whether the values of the variables of a
+-- query set are a witness for it, i.e. a witness for an `exists` or a
+-- counterexample for a `forall`. They are used to check the results of the
+-- backends, e.g. the assignments returned by a solver.
 --
 -- The witness predicates of all the properties in a specification are written
 -- out as a single program, `WitnessPredicates`, which contains them as
--- top-level declarations along with the declarations that they use. The plan
--- of each query set refers to its witness predicate by name.
-module Vehicle.Backend.Solver.WitnessPredicate
+-- top-level declarations along with the declarations that they use. Each query
+-- set refers to its witness predicate by name.
+module Vehicle.Backend.WitnessPredicate
   ( WitnessPredicate,
-    constructWitnessPredicate,
+    mkWitnessPredicate,
+    removeDiscardedQuantifiers,
     WitnessPredicates,
     exportWitnessPredicates,
     witnessPredicatesToJSON,
@@ -18,11 +19,10 @@ where
 
 import Control.Monad (unless)
 import Control.Monad.Except (MonadError (..))
-import Control.Monad.Reader (MonadReader (..))
-import Control.Monad.State (StateT, evalStateT, execStateT, gets, lift, modify)
+import Control.Monad.State (StateT (..), evalStateT, execStateT, get, gets, lift, modify, put)
 import Control.Monad.Writer (execWriter, tell)
+import Data.Bifunctor (Bifunctor (..))
 import Data.Foldable (traverse_)
-import Data.Functor.Compose (Compose (..))
 import Data.List (elemIndex)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map (Map)
@@ -33,9 +33,8 @@ import Data.Monoid (Any (..))
 import Data.Proxy (Proxy (..))
 import Data.Set (Set)
 import Data.Set qualified as Set
+import Data.Text (Text)
 import Data.Text qualified as Text
-import Data.Traversable (mapAccumL)
-import Vehicle.Backend.Solver.UserVariableElimination.Core (MonadPropertyStructure, PropertyMetaData (..))
 import Vehicle.Compile.Erase.DerivedBuiltins (eraseDerivedBuiltinsInExpr)
 import Vehicle.Compile.Erase.Instances (eraseStdlibInstanceOps)
 import Vehicle.Compile.Erase.TypeSynonyms (eraseTypeSynonymsInExpr)
@@ -46,53 +45,41 @@ import Vehicle.Compile.Normalise.Simplify (simplifyTensor)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendlyEmptyCtx, prettyVerbose)
 import Vehicle.Compile.Print.Error (prettyCompileErrors)
-import Vehicle.Compile.Resource (TensorRepresentation)
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue
-import Vehicle.Data.Code.Interface (mkDims, pattern IBoolType, pattern IRatType, pattern ITensorType)
+import Vehicle.Data.Code.Interface (pattern IBoolType)
 import Vehicle.Data.Code.JSON (JDecl, JProg, convertToJSONDecls)
 import Vehicle.Data.Code.JSON qualified as JSON (JProg (..))
-import Vehicle.Data.Tensor (TensorShape, shapeOf)
-import Vehicle.Data.Variable.Bound.Context.Name (NamedBoundCtx, getNameContext)
 import Vehicle.Data.Variable.Bound.Context.Tensor.Class (MonadTensorBoundContext (..))
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..))
-import Vehicle.Verify.Core (calculatePropertyFilePrefix)
-import Vehicle.Verify.Specification (GenericPropertyPlan, PropertyPlan, UserVariableInfo (..))
+import Vehicle.Verify.Specification (Property)
 
 --------------------------------------------------------------------------------
 -- Construction
 
--- | The witness predicate of a query set: a closed function that takes the values
--- of the user variables, in the order in which they are bound, and evaluates
--- whether they are a true witness for the query set.
+-- | The witness predicate of a query set: a closed function that takes the
+-- values of the variables of the query set, in the order in which they are
+-- bound, and evaluates whether they are a true witness for the query set.
 data WitnessPredicate = WitnessPredicate
   { witnessPredicateArity :: Int,
     witnessPredicateType :: Type Builtin,
     witnessPredicateBody :: Expr Builtin
   }
 
--- | Constructs the witness predicate of a query set from its witness condition,
--- which only refers to the user variables, as it is built from the expression
--- written by the user (see `witnessCondition`).
-constructWitnessPredicate ::
-  (MonadTensorBoundContext m, MonadNorm Builtin m) =>
-  Map UserSliceVariable UserVariableInfo ->
-  Thunk Builtin ->
-  m WitnessPredicate
-constructWitnessPredicate userVariables witnessCondition = do
-  nameCtx <- getNameContext
-  let ctxLv = boundCtxLv nameCtx
-  body <- removeDiscardedQuantifiers ctxLv witnessCondition
-  let userVariableLevels = fmap toLv (Map.keys userVariables)
-  let binders = fmap (userVariableBinder nameCtx) (Map.toList userVariables)
-  return
-    WitnessPredicate
-      { witnessPredicateArity = length binders,
-        witnessPredicateType = foldr (Pi mempty) IBoolType binders,
-        witnessPredicateBody = foldr (Lam mempty) (bindUserVariables ctxLv userVariableLevels body) binders
-      }
+-- | The witness predicate whose arguments are the variables with the given
+-- levels and binders, in order, and whose body is the condition. The
+-- condition lives in the context at the given level, and must only refer to
+-- those variables.
+mkWitnessPredicate :: Lv -> [(Lv, Binder Builtin)] -> Expr Builtin -> WitnessPredicate
+mkWitnessPredicate ctxLv variables condition = do
+  let binders = fmap snd variables
+  WitnessPredicate
+    { witnessPredicateArity = length binders,
+      witnessPredicateType = foldr (Pi mempty) IBoolType binders,
+      witnessPredicateBody = foldr (Lam mempty) (bindVariables ctxLv (fmap fst variables) condition) binders
+    }
 
 -- | Quotes the witness condition, removing the quantifiers that it still
 -- contains. As every quantifier that was not discarded by normalisation has
@@ -188,24 +175,14 @@ removeDiscardedQuantifiers initialLv initialValue =
         || isJust (getExpr accessQuantifyRecordBuiltin b)
 
 -- | Re-indexes an expression in the context at the given level, which only
--- refers to the user variables of the context, so that it lives in the
--- context that consists of only the user variables, in the same order.
-bindUserVariables :: Lv -> [Lv] -> Expr Builtin -> Expr Builtin
-bindUserVariables ctxLv userVariableLevels = substituteDB 0 $ \ix -> do
+-- refers to the variables at the given levels of the context, so that it lives
+-- in the context that consists of only those variables, in the same order.
+bindVariables :: Lv -> [Lv] -> Expr Builtin -> Expr Builtin
+bindVariables ctxLv variableLevels = substituteDB 0 $ \ix -> do
   let level = dbIndexToLevel ctxLv ix
-  case elemIndex level userVariableLevels of
-    Just position -> Left $ dbLevelToIndex (Lv (length userVariableLevels)) (Lv position)
-    Nothing -> developerError $ "Witness predicate refers to non-user variable" <+> pretty level
-
--- | The binder for a user variable, whose type is the tensor that represents
--- it, as records have been erased.
-userVariableBinder :: NamedBoundCtx -> (UserSliceVariable, UserVariableInfo) -> Binder Builtin
-userVariableBinder nameCtx (userVar, UserVariableInfo {..}) = do
-  let name = lookupLvInBoundCtx (toLv userVar) nameCtx
-  mkExplicitBinder (tensorType userVariableRep) (fmap (mempty,) name)
-  where
-    tensorType :: TensorRepresentation () TensorShape -> Type Builtin
-    tensorType rep = ITensorType IRatType (mkDims (shapeOf rep))
+  case elemIndex level variableLevels of
+    Just position -> Left $ dbLevelToIndex (Lv (length variableLevels)) (Lv position)
+    Nothing -> developerError $ "Witness predicate refers to a variable that is not one of its arguments:" <+> pretty level
 
 --------------------------------------------------------------------------------
 -- Export
@@ -228,34 +205,50 @@ instance Semigroup WitnessPredicates where
 instance Monoid WitnessPredicates where
   mempty = WitnessPredicates [] []
 
--- | Exports the witness predicates in the plan of a property, replacing each
--- with its name, and returns them along with the declarations that they use.
+type MonadExport m =
+  ( MonadLogger m,
+    MonadFreeContext Builtin m,
+    MonadError (NonEmpty BackendError) m
+  )
+
+-- | Exports the witness predicates of the query sets of a property, replacing
+-- each with its name, and returns them along with the declarations that they
+-- use. Each query set contains a single witness predicate.
 --
--- Witness predicates are named after the property, followed by a `#`, which
--- cannot occur in the name of a declaration written by the user, and the
+-- Witness predicates are named after the given prefix, followed by a `#`,
+-- which cannot occur in the name of a declaration written by the user, and the
 -- number of witness predicates in the property before it.
 exportWitnessPredicates ::
-  (MonadPropertyStructure m, MonadError (NonEmpty BackendError) m) =>
-  GenericPropertyPlan WitnessPredicate ->
-  m (PropertyPlan, WitnessPredicates)
-exportWitnessPredicates plan = do
-  -- `Compose` traverses the witness predicates of the query sets in order.
-  let numbered = snd $ mapAccumL (\index predicate -> (index + 1, (index, predicate))) 0 (Compose (Compose plan))
-  exported <- traverse (uncurry exportWitnessPredicate) numbered
-  return (getCompose (getCompose (fmap fst exported)), foldMap snd exported)
+  (MonadExport m, Traversable querySet) =>
+  DeclProvenance ->
+  Text ->
+  Property (querySet WitnessPredicate) ->
+  m (Property (querySet Name), WitnessPredicates)
+exportWitnessPredicates prov prefix property = do
+  -- The first three `traverse`s reach the query sets, in order, and the last
+  -- the witness predicate within each one.
+  (exported, (_, witnessPredicates)) <-
+    runStateT ((traverse . traverse . traverse . traverse) export property) (0, mempty)
+  return (exported, witnessPredicates)
+  where
+    export predicate = do
+      (index, previous) <- get
+      (name, new) <- lift $ exportWitnessPredicate prov prefix index predicate
+      put (index + 1, previous <> new)
+      return name
 
 -- | Exports the witness predicate with the given number, and returns its name
 -- along with its declaration and the declarations that it uses.
 exportWitnessPredicate ::
-  (MonadPropertyStructure m, MonadError (NonEmpty BackendError) m) =>
+  (MonadExport m) =>
+  DeclProvenance ->
+  Text ->
   Int ->
   WitnessPredicate ->
   m (Name, WitnessPredicates)
-exportWitnessPredicate index WitnessPredicate {..} =
+exportWitnessPredicate (propertyIdent, p) prefix index WitnessPredicate {..} =
   logCompilerSection2 MaxDetail "export of witness predicate" $ do
-    PropertyMetaData {..} <- ask
-    let (propertyIdent, p) = propertyProvenance
-    let name = Text.pack (calculatePropertyFilePrefix propertyAddress) <> "#witness" <> Text.pack (show index)
+    let name = prefix <> "#witness" <> Text.pack (show index)
     let ident = Identifier (modulePath propertyIdent) name
     typ <- eraseTypeSynonymsInExpr witnessPredicateType
     body <- eraseExpr witnessPredicateBody
@@ -314,10 +307,10 @@ collectDeclarations expr = do
     visit ident = do
       visited <- gets (Set.member ident . fst)
       unless visited $ do
-        modify $ \(seen, decls) -> (Set.insert ident seen, decls)
+        modify $ first (Set.insert ident)
         decl <- lift $ eraseDecl =<< getDeclEntry (Proxy @Builtin) ident
         traverse_ visit (foldMap freeVarsIn (declExprs decl))
-        modify $ \(seen, decls) -> (seen, decl : decls)
+        modify $ second (decl :)
 
 eraseDecl :: (MonadLogger m, MonadFreeContext Builtin m) => Decl Builtin -> m (Decl Builtin)
 eraseDecl = \case

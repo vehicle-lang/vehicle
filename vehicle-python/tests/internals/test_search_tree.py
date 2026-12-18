@@ -1,0 +1,59 @@
+"""Tests the decoding of the boolean trees that the search backend outputs."""
+
+from pathlib import Path
+
+import vehicle_lang.common as vcl_common
+from vehicle_lang.backend.abstract import load_ast
+from vehicle_lang.common.compiler._haskell.data import (
+    Conjunct,
+    ConjunctAll,
+    DisjunctAll,
+    NonTrivial,
+    Query,
+    QuerySet,
+    Trivial,
+)
+from vehicle_lang.common.compiler._haskell.program import SearchMain
+from vehicle_lang.common.compiler.typing import LossMode
+
+SPECIFICATION = """
+@network
+f : Tensor Real [1] -> Tensor Real [1]
+
+@property
+p : Bool
+p = (forall x . -1 <= x <= 1 => f [x] ! 0 >= 0)
+    and (exists y . 0 <= y <= 1 and f [y] ! 0 >= 1)
+
+@property
+t : Bool
+t = forall (i : Index 2) . i >= 0
+"""
+
+
+def test_search_trees(tmp_path: Path) -> None:
+    specification = tmp_path / "spec.vcl"
+    specification.write_text(SPECIFICATION)
+    program = load_ast(
+        specification,
+        mode=LossMode.Search,
+        target=vcl_common.DL2DifferentiableLogic(),
+    )
+    assert isinstance(program, SearchMain)
+    trees = {tree.name: tree.booleanExpression for tree in program.trees}
+
+    # The `forall` is compiled to a negated query set that looks for a
+    # counterexample, and the `exists` to one that looks for a witness.
+    assert trees["p"] == NonTrivial(
+        Conjunct(
+            ConjunctAll(
+                (
+                    Query(QuerySet(True, DisjunctAll(("p_0",)))),
+                    Query(QuerySet(False, DisjunctAll(("p_1",)))),
+                )
+            )
+        )
+    )
+
+    # A property decided during compilation.
+    assert trees["t"] == Trivial(True)

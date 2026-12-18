@@ -12,6 +12,7 @@ from typing import Generic, Literal, Sequence
 from typing_extensions import Self, TypeAlias
 from typing_extensions import TypeVar as TypingTypeVar
 
+from .data import BooleanExpr, DisjunctAll, MaybeTrivial, QuerySet
 from .decode import JsonValue, decode, haskell
 from .provenance import Provenance
 
@@ -584,42 +585,16 @@ class DefAbstract(Declaration):
 
 @haskell
 @dataclass(frozen=True)
-class BooleanExpression(AST):
-    def __init__(self) -> None:
-        raise TypeError("Cannot instantiate abstract class BooleanExpression")
-
-
-@haskell
-@dataclass(frozen=True)
-class Conjunct(BooleanExpression):
-    conjunct_all: Sequence[BooleanExpression]
-
-
-@haskell
-@dataclass(frozen=True)
-class Disjunct(BooleanExpression):
-    disjunct_all: Sequence[BooleanExpression]
-
-
-@haskell
-@dataclass(frozen=True)
-class NonTrivialQuery(BooleanExpression):
-    negated: bool
-    disjunct_all: Sequence[Name]
-
-
-@haskell
-@dataclass(frozen=True)
-class TrivialQuery(BooleanExpression):
-    boolean_value: bool
-
-
-@haskell
-@dataclass(frozen=True)
 class BooleanTree(AST):
+    """
+    The boolean structure of a property, as the Haskell type
+    `Vehicle.Backend.LossSearch.BooleanTree`. Each query set is a disjunction
+    of the names of the declarations to search.
+    """
+
     provenance: Provenance = field(repr=False)
     name: Name
-    boolean_expression: BooleanExpression
+    booleanExpression: MaybeTrivial[BooleanExpr[QuerySet[DisjunctAll[Name]]]]
 
 
 ################################################################################

@@ -26,7 +26,7 @@ import Vehicle.Data.MaybeTrivial
 import Vehicle.Data.Variable.Bound.Context.Name (prettyFriendlyInCtx)
 import Vehicle.Data.Variable.Bound.Context.Name.Class
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext)
-import Vehicle.Verify.Specification (Property, QuerySet (..))
+import Vehicle.Verify.Specification (Property, querySetToProperty)
 
 -- | A lifted quantifier, i.e. the quantifier and its arguments without its body.
 type QuantifierData = (Quantifier, QuantifyRatTensorArgs (Thunk Builtin) ())
@@ -48,7 +48,7 @@ compileHardBooleanTree ::
   forall m.
   (MonadLiftQuantifiers m) =>
   Thunk Builtin ->
-  m (Property LiftedData)
+  m (Property (DisjunctAll LiftedData))
 compileHardBooleanTree value = do
   forcedValue <- forceThunk value
   case toBoolValue forcedValue of
@@ -63,15 +63,9 @@ compileHardBooleanTree value = do
         Forall -> do
           let negatedBody = negateQuantifierBody args
           let existsExpr = Forced $ mkExpr accessQuantifyRatTensor (Exists, negatedBody)
-          leafDisjunction <- liftQuantifiers (existsExpr, [])
-          case leafDisjunction of
-            NonTrivial disjuncts -> return $ NonTrivial $ Query $ QuerySet True disjuncts
-            Trivial bool -> return $ Trivial $ not bool
-        Exists -> do
-          leafDisjunction <- liftQuantifiers (Forced forcedValue, [])
-          case leafDisjunction of
-            NonTrivial disjuncts -> return $ NonTrivial $ Query $ QuerySet False disjuncts
-            Trivial bool -> return $ Trivial bool
+          querySetToProperty True <$> liftQuantifiers (existsExpr, [])
+        Exists ->
+          querySetToProperty False <$> liftQuantifiers (Forced forcedValue, [])
     VQuantifyRecord args -> compileHardBooleanTree =<< eraseRecordQuantifier mempty args
     VBoolIf args -> compileHardBooleanTree =<< unfoldIf args
     VImplies args -> compileHardBooleanTree $ elimImplies args
@@ -86,7 +80,7 @@ compileHardBooleanTree value = do
     VBoolParameter {} -> unblock
     VBoolBoundVar {} -> unblock
   where
-    unblock :: m (Property LiftedData)
+    unblock :: m (Property (DisjunctAll LiftedData))
     unblock = do
       errorOrResult <- runExceptT $ unblockBoolExpr noUnblocking value
       case errorOrResult of
