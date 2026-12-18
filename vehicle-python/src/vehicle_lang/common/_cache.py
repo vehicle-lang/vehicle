@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Type, TypeVar
 
 from .compiler._haskell.decode import DecodeError, JsonValue, decode
+from .compiler._haskell.program import Program
 from .compiler._haskell.verification import (
     PropertyAddress,
     PropertyPlan,
@@ -25,6 +26,7 @@ from .compiler.error import VehicleError
 _T = TypeVar("_T")
 
 CACHE_INDEX_FILE_NAME = ".vcl-cache-index"
+WITNESS_PREDICATES_FILE_NAME = ".vcl-witness-predicates"
 PROPERTY_PLAN_FILE_EXTENSION = ".vcl-plan"
 PROPERTY_RESULT_FILE_EXTENSION = ".vcl-result"
 
@@ -55,6 +57,14 @@ class VerificationCacheError(VehicleError):
 def cache_index_path(cache: Path) -> Path:
     """The location of the index of a verification cache."""
     return cache / CACHE_INDEX_FILE_NAME
+
+
+def witness_predicates_path(cache: Path) -> Path:
+    """
+    The location of the program containing the functions that check the
+    results of the verifier for each query set.
+    """
+    return cache / WITNESS_PREDICATES_FILE_NAME
 
 
 def _property_file_prefix(address: PropertyAddress) -> str:
@@ -110,6 +120,15 @@ def read_cache_index(cache: Path) -> SpecificationCacheIndex:
     :raises VerificationCacheError: if it cannot be read or decoded.
     """
     return _read_json_file(cache_index_path(cache), SpecificationCacheIndex)
+
+
+def read_witness_predicates(cache: Path) -> Program:
+    """
+    Reads the witness predicates from the verification cache in the given folder.
+
+    :raises VerificationCacheError: if it cannot be read or decoded.
+    """
+    return _read_json_file(witness_predicates_path(cache), Program)
 
 
 def read_property_plan(cache: Path, address: PropertyAddress) -> PropertyPlan:

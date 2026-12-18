@@ -5,6 +5,7 @@
     "contents": {
       "tag": "Query",
       "contents": {
+        "witnessPredicate": "multiProperty-1-0#witness0",
         "tag": "QuerySetPlan",
         "querySetVariables": {
           "vehicleVariableCtx": [

@@ -23,9 +23,11 @@ import Vehicle.Compile.Prelude
 import Vehicle.Compile.Resource (IOModality (..), NetworkIOType, NetworkName, TensorRepresentation (..), networkInputType)
 import Vehicle.Data.Assertion
 import Vehicle.Data.Bound (BoundedValue, Domain)
+import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.BooleanExpr
 import Vehicle.Data.Code.ForcedValue
+import Vehicle.Data.Code.Interface (TensorOp2Args (..), accessAndTensor, accessOrTensor)
 import Vehicle.Data.Code.LinearExpr
 import Vehicle.Data.Hashing ()
 import Vehicle.Data.MaybeTrivial
@@ -346,3 +348,36 @@ mkSingletonPartitions (steps, maybeAssertion) =
 mkTrivialPartition :: LinearAssertion -> MaybeTrivial Partitions
 mkTrivialPartition assertion =
   mkSingletonPartitions (mempty, NonTrivial $ Query assertion)
+
+--------------------------------------------------------------------------------
+-- Compiled boolean expressions
+
+-- | The result of compiling a boolean expression in the body of a quantifier.
+data CompiledBoolExpr = CompiledBoolExpr
+  { -- | The partitions the expression compiles to.
+    compiledPartitions :: !(MaybeTrivial Partitions),
+    -- | Whether compiling the expression eliminated a quantifier.
+    eliminatedQuantifier :: !Bool,
+    -- | An expression that is used to check the witnesses and counterexamples
+    -- returned by the solver. It is the original expression with each
+    -- existential quantifier that was eliminated replaced by its body. If it
+    -- evaluates to true for some values of the user variables, then those
+    -- values are a witness for the original expression.
+    witnessCondition :: !(Thunk Builtin)
+  }
+
+andCompiledBoolExprs :: Thunk Builtin -> CompiledBoolExpr -> CompiledBoolExpr -> CompiledBoolExpr
+andCompiledBoolExprs dims x y =
+  CompiledBoolExpr
+    { compiledPartitions = andTrivial andPartitions (compiledPartitions x) (compiledPartitions y),
+      eliminatedQuantifier = eliminatedQuantifier x || eliminatedQuantifier y,
+      witnessCondition = Forced $ mkExpr accessAndTensor $ TensorOp2Args dims (witnessCondition x) (witnessCondition y)
+    }
+
+orCompiledBoolExprs :: Thunk Builtin -> CompiledBoolExpr -> CompiledBoolExpr -> CompiledBoolExpr
+orCompiledBoolExprs dims x y =
+  CompiledBoolExpr
+    { compiledPartitions = orTrivial orPartitions (compiledPartitions x) (compiledPartitions y),
+      eliminatedQuantifier = eliminatedQuantifier x || eliminatedQuantifier y,
+      witnessCondition = Forced $ mkExpr accessOrTensor $ TensorOp2Args dims (witnessCondition x) (witnessCondition y)
+    }

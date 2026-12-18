@@ -1,23 +1,26 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 module Vehicle.Verify.Specification.IO
-  ( writeSpecificationCache,
+  ( writeSpecificationCacheIndex,
+    writeWitnessPredicates,
     readSpecificationCacheIndex,
     writeVerificationQuery,
     writePropertyVerificationPlan,
     specificationCacheIndexFileName,
+    witnessPredicatesFileName,
     propertyPlanFileName,
   )
 where
 
 import Control.Exception (IOException, catch, try)
 import Control.Monad.IO.Class (MonadIO (..))
-import Data.Aeson (decode)
+import Data.Aeson (ToJSON, decode)
 import Data.Aeson.Encode.Pretty (encodePretty')
 import Data.ByteString.Lazy qualified as BIO
 import System.FilePath ((<.>), (</>))
 import Vehicle.Backend.Prelude (writeResultToFile)
 import Vehicle.Compile.Prelude
+import Vehicle.Data.Code.JSON (JProg)
 import Vehicle.Verify.Core
 import Vehicle.Verify.QueryFormat
 import Vehicle.Verify.Specification
@@ -25,25 +28,23 @@ import Vehicle.Verify.Specification
 --------------------------------------------------------------------------------
 -- Verification plan output
 
-writeSpecificationCache ::
-  (MonadStdIO m) =>
+writeSpecificationCacheIndex ::
+  (MonadLogger m, MonadStdIO m) =>
   FilePath ->
   SpecificationCacheIndex ->
   m ()
-writeSpecificationCache folder plan = do
-  let planText = encodePretty' prettyJSONConfig plan
-  let planFile = specificationCacheIndexFileName folder
+writeSpecificationCacheIndex folder =
+  writeJSONFile "cache index" (specificationCacheIndexFileName folder)
 
-  errorOr <- liftIO $ try @IOException (BIO.writeFile planFile planText)
-
-  case errorOr of
-    Left err ->
-      fatalError $
-        "Unable to write the verification plan to file"
-          <+> quotePretty planFile
-          <> line
-          <> indent 2 ("error:" <+> pretty (show err))
-    Right () -> return ()
+-- | Writes the program containing the functions that check the results of the
+-- solver for each query set, and the declarations they use.
+writeWitnessPredicates ::
+  (MonadLogger m, MonadStdIO m) =>
+  FilePath ->
+  JProg ->
+  m ()
+writeWitnessPredicates folder =
+  writeJSONFile "witness predicates" (witnessPredicatesFileName folder)
 
 readSpecificationCacheIndex ::
   (MonadStdIO m) =>
@@ -78,19 +79,27 @@ writePropertyVerificationPlan ::
   PropertyAddress ->
   PropertyVerificationPlan ->
   m ()
-writePropertyVerificationPlan folder propertyAddress plan = do
-  let planFile = propertyPlanFileName folder propertyAddress
-  let planText = encodePretty' prettyJSONConfig plan
+writePropertyVerificationPlan folder propertyAddress =
+  writeJSONFile "verification plan" (propertyPlanFileName folder propertyAddress)
 
-  logDebug MinDetail $ "Creating file:" <+> pretty planFile
+writeJSONFile ::
+  (MonadLogger m, MonadStdIO m, ToJSON a) =>
+  Doc () ->
+  FilePath ->
+  a ->
+  m ()
+writeJSONFile description file value = do
+  logDebug MinDetail $ "Creating file:" <+> pretty file
 
-  errorOr <- liftIO $ try @IOException (BIO.writeFile planFile planText)
+  errorOr <- liftIO $ try @IOException (BIO.writeFile file (encodePretty' prettyJSONConfig value))
 
   case errorOr of
     Left err ->
       fatalError $
-        "Unable to write the verification plan to file"
-          <+> quotePretty planFile
+        "Unable to write the"
+          <+> description
+          <+> "to file"
+          <+> quotePretty file
           <> line
           <> indent 2 ("error:" <+> pretty (show err))
     Right () -> return ()
@@ -111,6 +120,12 @@ specificationCacheIndexFileName folder =
   folder
     </> ""
       <.> specificationCacheIndexFileExtension
+
+witnessPredicatesFileName :: FilePath -> FilePath
+witnessPredicatesFileName folder =
+  folder
+    </> ""
+      <.> witnessPredicatesFileExtension
 
 propertyPlanFileName :: FilePath -> PropertyAddress -> FilePath
 propertyPlanFileName folder propertyAddress =
