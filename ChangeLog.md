@@ -10,8 +10,6 @@
 
 * Added support for Python 3.14. The free-threaded build is not currently supported.
 
-* Dropped distribution for `musllinux` wheels as there are no TensorFlow or PyTorch `musllinux` wheels available. Vehicle can therefore no longer be installed from PyPI on Linux distributions based on musl, such as Alpine.
-
 ### Language
 
 * Added the `@tensor` annotation for records, which allows tensors whose indices each have their own meaning
