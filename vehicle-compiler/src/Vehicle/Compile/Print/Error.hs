@@ -610,6 +610,17 @@ backendErrorDetails = \case
         problem = "No properties found in file.",
         fix = Just $ "an expression is labelled as a property by giving it type" <+> squotes (pretty BoolType) <+> "."
       }
+  OutputFolderNotAVerificationCache folder ->
+    VehicleUserError
+      { provenance = Nothing,
+        problem =
+          "The output folder"
+            <+> quotePretty folder
+            <+> "already exists but is not a verification cache. Vehicle"
+            <+> "deletes the contents of the output folder before writing the"
+            <+> "cache to it, and so will not overwrite a folder it did not create.",
+        fix = Just "either choose a different output folder, or delete or empty this one."
+      }
   UnsupportedLossOperation (_, p) maybeLocalProvenance op ->
     VehicleUserError
       { provenance = Just (fromMaybe p maybeLocalProvenance),

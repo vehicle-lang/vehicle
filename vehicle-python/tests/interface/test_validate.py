@@ -19,6 +19,7 @@ from vehicle_lang.common._validate import (
     validate,
 )
 from vehicle_lang.common._validate._cli import main
+from vehicle_lang.common.error import VehicleUserError
 from vehicle_lang.compiler._haskell.verification import PropertyAddress
 from vehicle_lang.compiler.bindings import session
 
@@ -38,8 +39,14 @@ def _compile(tmp_path: Path) -> Tuple[Path, Path, Path]:
     network = tmp_path / "net.onnx"
     shutil.copy(PYTHON_TEST_SPECS_PATH / "fake.onnx", network)
     cache = tmp_path / "cache"
+    _compile_to(spec, network, cache)
+    return spec, network, cache
+
+
+def _compile_to(spec: Path, network: Path, cache: Path) -> None:
     session.execute_command(
         [
+            "--json",
             "compile",
             "queries",
             "--format",
@@ -52,7 +59,6 @@ def _compile(tmp_path: Path) -> Tuple[Path, Path, Path]:
             str(cache),
         ]
     )
-    return spec, network, cache
 
 
 def _record(cache: Path, address: PropertyAddress, verified: bool) -> None:
@@ -88,6 +94,38 @@ def test_not_yet_verified(tmp_path: Path) -> None:
     # Only compiled, so the properties have no results.
     _, _, cache = _compile(tmp_path)
     assert not validate(cache)
+
+
+def test_recompiled(verified_cache: Tuple[Path, Path, Path]) -> None:
+    # Recompiling into the cache must remove the results of the previous
+    # verification, as they are not results for the new queries (#1498).
+    spec, network, cache = verified_cache
+    extra = cache / "extra.txt"
+    extra.write_text("")
+    _compile_to(spec, network, cache)
+    assert not validate(cache)
+    assert not property_result_path(cache, P0).exists()
+    assert not extra.exists()
+
+
+def test_compile_to_empty_folder(tmp_path: Path) -> None:
+    spec, network, _ = _compile(tmp_path)
+    cache = tmp_path / "empty"
+    cache.mkdir()
+    _compile_to(spec, network, cache)
+    assert not validate(cache)
+
+
+def test_compile_to_non_cache_folder(tmp_path: Path) -> None:
+    # A non-empty folder that is not a verification cache is not deleted.
+    spec, network, _ = _compile(tmp_path)
+    folder = tmp_path / "folder"
+    folder.mkdir()
+    file = folder / "file.txt"
+    file.write_text("contents")
+    with pytest.raises(VehicleUserError, match="not a verification cache"):
+        _compile_to(spec, network, folder)
+    assert file.read_text() == "contents"
 
 
 def test_missing_network(verified_cache: Tuple[Path, Path, Path]) -> None:

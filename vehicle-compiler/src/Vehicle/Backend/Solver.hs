@@ -3,15 +3,16 @@ module Vehicle.Backend.Solver
   )
 where
 
-import Control.Monad (when)
+import Control.Monad (unless, when)
 import Control.Monad.Except (MonadError (..))
 import Control.Monad.IO.Class (MonadIO (..))
 import Control.Monad.Reader (MonadReader (..), ReaderT (..))
 import Control.Monad.State (StateT (..))
+import Data.Foldable (traverse_)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (maybeToList)
 import Data.Proxy (Proxy (..))
-import System.Directory (createDirectoryIfMissing)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, removeDirectoryRecursive)
 import Vehicle.Backend.Solver.QueryCompilation (compilePartitionsToQueries)
 import Vehicle.Backend.Solver.UserVariableElimination (eliminateExistless, eliminateExists)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
@@ -61,11 +62,6 @@ compileToQueries ::
   Maybe FilePath ->
   m ()
 compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
-  -- Create the verification folder if required.
-  case maybeVerificationFolder of
-    Nothing -> return ()
-    Just folder -> liftIO $ createDirectoryIfMissing True folder
-
   -- Expand out the external resources in the specification (datasets, networks etc.)
   expandedResources@ExpandedResourcesResult {..} <- expandResources resources typedProg
 
@@ -97,6 +93,9 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
             outputLocation = maybeVerificationFolder
           }
 
+  -- Create a fresh verification folder if required.
+  traverse_ prepareVerificationFolder maybeVerificationFolder
+
   -- Perform the actual compilation
   properties <- compileProg settings tensorRecordFreeProg
 
@@ -110,6 +109,23 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
     Just folder -> do
       let verificationPlan = SpecificationCacheIndex integrityInfo properties
       writeSpecificationCache folder verificationPlan
+
+-- | Creates an empty verification folder. If the folder already contains a
+-- verification cache then the cache is deleted, as otherwise the results of
+-- an earlier verification would be left in it and could be mistaken for those
+-- of the new queries. To avoid deleting the user's files, any other non-empty
+-- folder is rejected.
+prepareVerificationFolder :: (MonadIO m, MonadBackend m) => FilePath -> m ()
+prepareVerificationFolder folder = do
+  exists <- liftIO $ doesPathExist folder
+  when exists $ do
+    isDirectory <- liftIO $ doesDirectoryExist folder
+    isEmpty <- if isDirectory then liftIO $ null <$> listDirectory folder else return False
+    isCache <- liftIO $ doesFileExist (specificationCacheIndexFileName folder)
+    if isCache
+      then liftIO $ removeDirectoryRecursive folder
+      else unless isEmpty $ throwError [OutputFolderNotAVerificationCache folder]
+  liftIO $ createDirectoryIfMissing True folder
 
 --------------------------------------------------------------------------------
 -- Getting properties

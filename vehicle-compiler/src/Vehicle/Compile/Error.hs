@@ -254,6 +254,7 @@ data BackendError
     ResourceError ResourceError
   | -- Query backend
     NoPropertiesFound
+  | OutputFolderNotAVerificationCache FilePath
   | UnsupportedAlternatingQuantifiers QueryFormatID DeclProvenance (Diagnosis (Quantifier, Provenance, PolarityProvenance))
   | DuplicateQuantifierNames DeclProvenance Name
   | UnsupportedNonLinearConstraint QueryFormatID DeclProvenance (Diagnosis NonLinearityProof)
