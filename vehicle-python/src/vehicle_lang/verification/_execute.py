@@ -40,6 +40,7 @@ from ..common.compiler._haskell.data import (
     DisjunctAll,
     NonTrivial,
     Query,
+    QuerySet,
     Trivial,
 )
 from ..common.compiler._haskell.verification import (
@@ -165,10 +166,10 @@ def _verify_property(
 
 
 def _verify_boolean_expr(
-    cache: Path, solver: QuerySolver, expr: BooleanExpr[QuerySetPlan]
+    cache: Path, solver: QuerySolver, expr: BooleanExpr[QuerySet[QuerySetPlan]]
 ) -> Generator[ProgressEvent, None, PropertyResult]:
     if isinstance(expr, Query):
-        query_set: QuerySetPlan = expr.value
+        query_set: QuerySet[QuerySetPlan] = expr.value
         return (yield from _verify_query_set(cache, solver, query_set))
     if isinstance(expr, Conjunct):
         # The first false conjunct is enough to show that the conjunction is
@@ -199,13 +200,14 @@ def _verify_boolean_expr(
 
 
 def _verify_query_set(
-    cache: Path, solver: QuerySolver, query_set: QuerySetPlan
+    cache: Path, solver: QuerySolver, query_set: QuerySet[QuerySetPlan]
 ) -> Generator[ProgressEvent, None, PropertyResult]:
     # The query set is satisfiable if any of the queries in any of its
     # partitions are, so stop at the first satisfiable query.
-    variables = query_set.querySetVariables
+    plan = query_set.querySet
+    variables = plan.querySetVariables
     satisfiable = yield from _until_satisfiable(
-        query_set.partitions,
+        plan.partitions,
         lambda partition: _verify_partition(cache, solver, variables, partition),
         lambda partition: partition.partitionQueries.unDisjunctAll,
     )
@@ -216,7 +218,7 @@ def _verify_query_set(
         if query_set.negated:
             return Falsified((CounterexampleFound(address, values),))
         return Verified((WitnessFound(address, values),))
-    queries = tuple(q.queryAddress for q in query_set_query_plans(query_set))
+    queries = tuple(q.queryAddress for q in query_set_query_plans(plan))
     names = tuple(
         variables.variable_name(v) for v, _ in variables.ordered_user_variables()
     )

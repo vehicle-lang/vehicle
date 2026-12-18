@@ -5,14 +5,17 @@ from typing import Any, Callable, Mapping, Sequence, cast
 
 from ..backend.abstract._samplers import ABCSampler
 from ..backend.abstract._translation import py_identifier
-from ..common.compiler._haskell.program import (
-    BooleanExpression,
-    BooleanTree,
+from ..common.compiler._haskell.data import (
+    BooleanExpr,
     Conjunct,
     Disjunct,
-    NonTrivialQuery,
-    TrivialQuery,
+    DisjunctAll,
+    NonTrivial,
+    Query,
+    QuerySet,
+    Trivial,
 )
+from ..common.compiler._haskell.program import BooleanTree, Name
 
 
 @dataclass
@@ -97,24 +100,23 @@ def search_tree(
     """
 
     def traverse_boolean_expr(
-        node: BooleanExpression,
+        node: BooleanExpr[QuerySet[DisjunctAll[Name]]],
     ) -> tuple[bool, Sequence[dict[str, Any]]]:
 
-        if isinstance(node, NonTrivialQuery):
-            return search_query(node)
+        if isinstance(node, Query):
+            return search_query(node.value)
 
         elif isinstance(node, Conjunct):
             return traverse_conjunct(node)
 
-        elif isinstance(node, Disjunct):
+        else:
+            node = cast(Disjunct[QuerySet[DisjunctAll[Name]]], node)
             return traverse_disjunct(node)
 
-        else:
-            node = cast(TrivialQuery, node)
-            return (node.boolean_value, [])
-
-    def search_query(node: NonTrivialQuery) -> tuple[bool, Sequence[dict[str, Any]]]:
-        for query_disjunct in node.disjunct_all:
+    def search_query(
+        node: QuerySet[DisjunctAll[Name]],
+    ) -> tuple[bool, Sequence[dict[str, Any]]]:
+        for query_disjunct in node.querySet.unDisjunctAll:
             loss_fn = _with_variable_names(declarations[query_disjunct])
             bool_fn = _with_variable_names(declarations[f"{query_disjunct}_bool"])
             bound_var_data = bound_vars[query_disjunct]
@@ -145,9 +147,11 @@ def search_tree(
         else:
             return (False, [])
 
-    def traverse_conjunct(node: Conjunct) -> tuple[bool, Sequence[dict[str, Any]]]:
+    def traverse_conjunct(
+        node: Conjunct[QuerySet[DisjunctAll[Name]]],
+    ) -> tuple[bool, Sequence[dict[str, Any]]]:
         new_samples_after_conjunct: list[dict[str, Any]] = []
-        for conjunct in node.conjunct_all:
+        for conjunct in node.conjuncts.unConjunctAll:
             boolean_result, samples = traverse_boolean_expr(conjunct)
 
             # After traversing into the current conjunct, if the boolean result propagated up is False,
@@ -160,9 +164,11 @@ def search_tree(
                 new_samples_after_conjunct += samples
         return (True, new_samples_after_conjunct)
 
-    def traverse_disjunct(node: Disjunct) -> tuple[bool, Sequence[dict[str, Any]]]:
+    def traverse_disjunct(
+        node: Disjunct[QuerySet[DisjunctAll[Name]]],
+    ) -> tuple[bool, Sequence[dict[str, Any]]]:
         new_samples_after_disjunct: list[dict[str, Any]] = []
-        for disjunct in node.disjunct_all:
+        for disjunct in node.disjuncts.unDisjunctAll:
             boolean_result, samples = traverse_boolean_expr(disjunct)
 
             # After traversing into the current disjunct, if the boolean result propagated up is True,
@@ -175,7 +181,11 @@ def search_tree(
                 new_samples_after_disjunct += samples
         return (False, new_samples_after_disjunct)
 
-    _, samples = traverse_boolean_expr(boolean_tree.boolean_expression)
+    property = boolean_tree.booleanExpression
+    if isinstance(property, Trivial):
+        return []
+    assert isinstance(property, NonTrivial)
+    _, samples = traverse_boolean_expr(property.value)
     return samples
 
 

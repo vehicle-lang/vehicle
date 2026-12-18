@@ -34,6 +34,7 @@ from vehicle_lang.common.compiler._haskell.data import (
     DenseTensor,
     NonTrivial,
     Query,
+    QuerySet,
     Trivial,
     boolean_expr_children,
     tensor_values,
@@ -110,9 +111,9 @@ def _compile_queries(
     return spec, onnx, cache
 
 
-def _query_sets(expr: BooleanExpr[QuerySetPlan]) -> List[QuerySetPlan]:
+def _query_sets(expr: BooleanExpr[QuerySet[QuerySetPlan]]) -> List[QuerySetPlan]:
     if isinstance(expr, Query):
-        return [expr.value]
+        return [expr.value.querySet]
     return [q for child in boolean_expr_children(expr) for q in _query_sets(child)]
 
 
@@ -148,14 +149,14 @@ def test_decode_golden_plan(plan_file: Path) -> None:
     assert [q.queryAddress.queryID for q in queries] == list(range(1, len(queries) + 1))
 
     # Every query refers only to variables within its query set.
-    def check(expr: BooleanExpr[QuerySetPlan]) -> None:
+    def check(expr: BooleanExpr[QuerySet[QuerySetPlan]]) -> None:
         if not isinstance(expr, Query):
             children = boolean_expr_children(expr)
             assert children
             for child in children:
                 check(child)
             return
-        query_set: QuerySetPlan = expr.value
+        query_set: QuerySetPlan = expr.value.querySet
         variables = query_set.querySetVariables
         context_size = len(variables.vehicleVariableCtx)
         assert all(0 <= v < context_size for v, _ in variables.userVariables)
@@ -185,8 +186,8 @@ def test_decode_golden_plan_details() -> None:
     )
     assert isinstance(plan, NonTrivial)
     assert isinstance(plan.value, Query)
-    query_set: QuerySetPlan = plan.value.value
-    assert query_set.negated
+    assert plan.value.value.negated
+    query_set: QuerySetPlan = plan.value.value.querySet
 
     # The user variables `x1` and `x2` are the outermost variables.
     variables = query_set.querySetVariables
@@ -237,7 +238,7 @@ def test_decode_golden_record_plan() -> None:
     # The user variable `x` is recorded as a record, so that its value can be
     # reconstructed as one.
     assert isinstance(plan.value, Query)
-    query_set: QuerySetPlan = plan.value.value
+    query_set: QuerySetPlan = plan.value.value.querySet
     variables = query_set.querySetVariables
     [(variable, user_variable)] = variables.userVariables
     assert variables.variable_name(variable) == "x"

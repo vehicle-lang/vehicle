@@ -202,7 +202,7 @@ library
     Vehicle.Backend.Solver.UserVariableElimination.EliminateExists
     Vehicle.Backend.Solver.UserVariableElimination.LinearExpr
     Vehicle.Backend.Solver.UserVariableElimination.PurifyAssertion
-    Vehicle.Backend.Solver.WitnessPredicate
+    Vehicle.Backend.WitnessPredicate
     Vehicle.Compile.Arity
     Vehicle.Compile.CapitaliseTypeNames
     Vehicle.Compile.Constants.TensorValue

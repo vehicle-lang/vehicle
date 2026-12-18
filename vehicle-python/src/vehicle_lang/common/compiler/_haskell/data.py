@@ -60,6 +60,19 @@ class Disjunct(BooleanExpr[_T]):
     disjuncts: DisjunctAll[BooleanExpr[_T]]
 
 
+@haskell
+@dataclass(frozen=True)
+class QuerySet(Generic[_T]):
+    """
+    A query set, which arises from a single top-level quantifier. A `forall` is
+    compiled to the negation of an `exists`, i.e. to a query set that looks for
+    a counterexample, so the result of the query set is negated.
+    """
+
+    negated: bool
+    querySet: _T
+
+
 def boolean_expr_children(expr: BooleanExpr[_T]) -> Tuple[BooleanExpr[_T], ...]:
     """The immediate children of a conjunction or disjunction."""
     if isinstance(expr, Conjunct):

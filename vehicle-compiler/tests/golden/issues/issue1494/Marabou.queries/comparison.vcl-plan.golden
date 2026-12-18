@@ -5,191 +5,194 @@
     "contents": {
       "tag": "Query",
       "contents": {
-        "witnessPredicate": "comparison#witness0",
-        "tag": "QuerySetPlan",
-        "querySetVariables": {
-          "vehicleVariableCtx": [
-            "f₀[output]!1",
-            "f₀[output]!0",
-            "f₀[output]",
-            "f₀[input]!1",
-            "f₀[input]!0",
-            "f₀[input]",
-            "x!1",
-            "x!0",
-            "x"
-          ],
-          "userVariables": [
-            [
-              0,
-              {
-                "userVariableType": "Tensor Real [2]",
-                "userVariableRep": {
-                  "tag": "PlainTensor",
-                  "contents": [
-                    [],
-                    [
-                      2
-                    ]
-                  ]
-                },
-                "tag": "UserVariableInfo"
-              }
-            ]
-          ],
-          "tag": "QuerySetVariables"
-        },
-        "partitions": {
-          "unDisjunctAll": [
-            {
-              "tag": "PartitionPlan",
-              "partitionSteps": [
+        "tag": "QuerySet",
+        "querySet": {
+          "witnessPredicate": "comparison#witness0",
+          "tag": "QuerySetPlan",
+          "querySetVariables": {
+            "vehicleVariableCtx": [
+              "f₀[output]!1",
+              "f₀[output]!0",
+              "f₀[output]",
+              "f₀[input]!1",
+              "f₀[input]!0",
+              "f₀[input]",
+              "x!1",
+              "x!0",
+              "x"
+            ],
+            "userVariables": [
+              [
+                0,
                 {
-                  "tag": "SolveEquality",
-                  "contents": [
-                    {
-                      "tag": "NestedSliceVariable",
-                      "nestedTensorRep": {
-                        "tag": "PlainTensor",
-                        "contents": [
-                          [],
+                  "userVariableType": "Tensor Real [2]",
+                  "userVariableRep": {
+                    "tag": "PlainTensor",
+                    "contents": [
+                      [],
+                      [
+                        2
+                      ]
+                    ]
+                  },
+                  "tag": "UserVariableInfo"
+                }
+              ]
+            ],
+            "tag": "QuerySetVariables"
+          },
+          "partitions": {
+            "unDisjunctAll": [
+              {
+                "tag": "PartitionPlan",
+                "partitionSteps": [
+                  {
+                    "tag": "SolveEquality",
+                    "contents": [
+                      {
+                        "tag": "NestedSliceVariable",
+                        "nestedTensorRep": {
+                          "tag": "PlainTensor",
+                          "contents": [
+                            [],
+                            [
+                              2
+                            ]
+                          ]
+                        },
+                        "nestedStartingVariable": 0
+                      },
+                      {
+                        "tag": "Sparse",
+                        "constantValue": {
+                          "tag": "ConstantTensor",
+                          "contents": [
+                            [
+                              2
+                            ],
+                            {
+                              "numerator": 0,
+                              "denominator": 1
+                            }
+                          ]
+                        },
+                        "coefficients": [
                           [
-                            2
+                            3,
+                            {
+                              "numerator": 1,
+                              "denominator": 1
+                            }
                           ]
                         ]
-                      },
-                      "nestedStartingVariable": 0
-                    },
-                    {
-                      "tag": "Sparse",
-                      "constantValue": {
-                        "tag": "ConstantTensor",
-                        "contents": [
-                          [
-                            2
-                          ],
-                          {
-                            "numerator": 0,
-                            "denominator": 1
-                          }
-                        ]
-                      },
-                      "coefficients": [
-                        [
-                          3,
-                          {
-                            "numerator": 1,
-                            "denominator": 1
-                          }
-                        ]
-                      ]
-                    }
-                  ]
-                }
-              ],
-              "partitionQueries": {
-                "unDisjunctAll": [
-                  {
-                    "tag": "QueryPlan",
-                    "queryVariableMapping": {
-                      "y1": 8,
-                      "y0": 7,
-                      "x1": 5,
-                      "x0": 4
-                    },
-                    "querySteps": [
-                      {
-                        "tag": "ReconstructTensorVariable",
-                        "contents": [
-                          {
-                            "tag": "NestedSliceVariable",
-                            "nestedTensorRep": {
-                              "tag": "PlainTensor",
-                              "contents": [
-                                [],
-                                [
-                                  2
-                                ]
-                              ]
-                            },
-                            "nestedStartingVariable": 3
-                          },
-                          "AllDimensions"
-                        ]
-                      },
-                      {
-                        "tag": "ReconstructTensorVariable",
-                        "contents": [
-                          {
-                            "tag": "NestedSliceVariable",
-                            "nestedTensorRep": {
-                              "tag": "PlainTensor",
-                              "contents": [
-                                [],
-                                [
-                                  2
-                                ]
-                              ]
-                            },
-                            "nestedStartingVariable": 6
-                          },
-                          "AllDimensions"
-                        ]
                       }
-                    ],
-                    "queryAddress": {
-                      "tag": "QueryAddress",
-                      "queryID": 1,
-                      "property": {
-                        "tag": "PropertyAddress",
-                        "propertyName": "comparison",
-                        "propertyIndices": []
-                      }
-                    },
-                    "metaNetwork": [
-                      [
-                        "f",
-                        {
-                          "tag": "NetworkContextInfo",
-                          "networkType": {
-                            "tag": "NetworkType",
-                            "networkOutputType": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "PlainTensor",
-                                "contents": [
-                                  [],
-                                  [
-                                    2
-                                  ]
-                                ]
-                              }
-                            },
-                            "networkInputType": {
-                              "tag": "UniModal",
-                              "contents": {
-                                "tag": "PlainTensor",
-                                "contents": [
-                                  [],
-                                  [
-                                    2
-                                  ]
-                                ]
-                              }
-                            }
-                          },
-                          "networkFilepath": "network.onnx"
-                        },
-                        1
-                      ]
                     ]
                   }
                 ],
-                "tag": "DisjunctAll"
+                "partitionQueries": {
+                  "unDisjunctAll": [
+                    {
+                      "tag": "QueryPlan",
+                      "queryVariableMapping": {
+                        "y1": 8,
+                        "y0": 7,
+                        "x1": 5,
+                        "x0": 4
+                      },
+                      "querySteps": [
+                        {
+                          "tag": "ReconstructTensorVariable",
+                          "contents": [
+                            {
+                              "tag": "NestedSliceVariable",
+                              "nestedTensorRep": {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
+                                    2
+                                  ]
+                                ]
+                              },
+                              "nestedStartingVariable": 3
+                            },
+                            "AllDimensions"
+                          ]
+                        },
+                        {
+                          "tag": "ReconstructTensorVariable",
+                          "contents": [
+                            {
+                              "tag": "NestedSliceVariable",
+                              "nestedTensorRep": {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
+                                    2
+                                  ]
+                                ]
+                              },
+                              "nestedStartingVariable": 6
+                            },
+                            "AllDimensions"
+                          ]
+                        }
+                      ],
+                      "queryAddress": {
+                        "tag": "QueryAddress",
+                        "queryID": 1,
+                        "property": {
+                          "tag": "PropertyAddress",
+                          "propertyName": "comparison",
+                          "propertyIndices": []
+                        }
+                      },
+                      "metaNetwork": [
+                        [
+                          "f",
+                          {
+                            "tag": "NetworkContextInfo",
+                            "networkType": {
+                              "tag": "NetworkType",
+                              "networkOutputType": {
+                                "tag": "UniModal",
+                                "contents": {
+                                  "tag": "PlainTensor",
+                                  "contents": [
+                                    [],
+                                    [
+                                      2
+                                    ]
+                                  ]
+                                }
+                              },
+                              "networkInputType": {
+                                "tag": "UniModal",
+                                "contents": {
+                                  "tag": "PlainTensor",
+                                  "contents": [
+                                    [],
+                                    [
+                                      2
+                                    ]
+                                  ]
+                                }
+                              }
+                            },
+                            "networkFilepath": "network.onnx"
+                          },
+                          1
+                        ]
+                      ]
+                    }
+                  ],
+                  "tag": "DisjunctAll"
+                }
               }
-            }
-          ],
-          "tag": "DisjunctAll"
+            ],
+            "tag": "DisjunctAll"
+          }
         },
         "negated": true
       }

@@ -5,6 +5,7 @@ module Vehicle.Backend.LossSearch
 where
 
 import Control.Monad.Reader
+import Data.Aeson (ToJSON (..), genericToJSON)
 import Data.List.NonEmpty (fromList, toList)
 import Data.Maybe (fromMaybe, maybeToList)
 import Data.Proxy (Proxy (..))
@@ -33,12 +34,19 @@ import Vehicle.Data.Variable.Bound.Context.Tensor.Instance (runFreshTensorBoundC
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..), runFreshFreeContextT)
 import Vehicle.Verify.Specification (Property, QuerySet (..))
 
--- Represents a property that has been converted into a tree structure with fixed Conjuncts/Disjuncts
--- and leaves corresponding to expressions which need to be searched to find a counter-example or
--- witness for the overall property
-data BooleanTree
-  = BooleanTree Provenance Identifier (Property Name)
+-- | A property that has been converted into a tree structure with fixed
+-- conjuncts/disjuncts, whose query sets are disjunctions of the names of the
+-- declarations which need to be searched to find a counter-example or witness
+-- for the overall property.
+data BooleanTree = BooleanTree
+  { provenance :: Provenance,
+    name :: Name,
+    booleanExpression :: Property (DisjunctAll Name)
+  }
   deriving stock (Show, Generic)
+
+instance ToJSON BooleanTree where
+  toJSON = genericToJSON jsonOptions
 
 type MonadSearch m =
   ( MonadBackend m,
@@ -101,7 +109,7 @@ reconstructProperty ::
   Identifier ->
   DefFunctionSort ->
   Type Builtin ->
-  Property LiftedData ->
+  Property (DisjunctAll LiftedData) ->
   m (BooleanTree, [Decl Builtin], [Decl Builtin])
 reconstructProperty p ident sort typ = \case
   NonTrivial expr -> do
@@ -109,10 +117,10 @@ reconstructProperty p ident sort typ = \case
     let expr' = fmap (\(e, _, _) -> e) reconstructed
     let boolDecls = foldMap (\(_, b, _) -> b) reconstructed
     let domainExtractedDecls = foldMap (\(_, _, d) -> d) reconstructed
-    let booleanTree = BooleanTree p ident (NonTrivial expr')
+    let booleanTree = BooleanTree p (nameOf ident) (NonTrivial expr')
     return (booleanTree, boolDecls, domainExtractedDecls)
   Trivial bool -> do
-    let booleanTree = BooleanTree p ident (Trivial bool)
+    let booleanTree = BooleanTree p (nameOf ident) (Trivial bool)
     return (booleanTree, [], [])
 
 reconstructQuerySet ::
@@ -123,8 +131,8 @@ reconstructQuerySet ::
   Identifier ->
   DefFunctionSort ->
   Type Builtin ->
-  QuerySet LiftedData ->
-  m (QuerySet Name, [Decl Builtin], [Decl Builtin])
+  QuerySet (DisjunctAll LiftedData) ->
+  m (QuerySet (DisjunctAll Name), [Decl Builtin], [Decl Builtin])
 reconstructQuerySet p ident sort typ (QuerySet negated (DisjunctAll liftedData)) = do
   reconstructedDisjuncts <- traverse (reconstructQueryDisjunct p ident sort typ) liftedData
   let (domainExtractedNames, boolDecls, domainExtractedDecls) = unzip3 $ toList reconstructedDisjuncts
