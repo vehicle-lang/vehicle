@@ -156,8 +156,10 @@ class DimensionType(BuiltinType):
 
 @haskell
 @dataclass(frozen=True)
-class DimensionsType(BuiltinType):
-    """Dimensions type: DimensionsType"""
+class ListType(BuiltinType):
+    """List type: ListType base_type"""
+
+    base_type: BuiltinType
 
 
 @haskell
@@ -443,19 +445,6 @@ class Dimension(Expression):
 
 @haskell
 @dataclass(frozen=True)
-class DimensionNil(Expression):
-    pass
-
-
-@haskell
-@dataclass(frozen=True)
-class DimensionCons(Expression):
-    e1: Expression
-    e2: Expression
-
-
-@haskell
-@dataclass(frozen=True)
 class DimensionIndex(Expression):
     i: int
 
@@ -513,6 +502,49 @@ class ForeachVector(Expression):
 
     size: Expression
     function: Expression
+
+
+@haskell
+@dataclass(frozen=True)
+class ListNil(Expression):
+    pass
+
+
+@haskell
+@dataclass(frozen=True)
+class ListCons(Expression):
+    x: Expression
+    xs: Expression
+
+
+@haskell
+@dataclass(frozen=True)
+class FoldList(Expression):
+    """Right fold: FoldList function initial list"""
+
+    function: Expression
+    initial: Expression
+    xs: Expression
+
+
+@haskell
+@dataclass(frozen=True)
+class MapList(Expression):
+    function: Expression
+    xs: Expression
+
+
+@haskell
+@dataclass(frozen=True)
+class ReverseList(Expression):
+    xs: Expression
+
+
+@haskell
+@dataclass(frozen=True)
+class AppendList(Expression):
+    xs: Expression
+    ys: Expression
 
 
 ################################################################################

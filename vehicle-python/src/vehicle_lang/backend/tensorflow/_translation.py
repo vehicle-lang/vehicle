@@ -245,14 +245,6 @@ class TensorFlowBuiltins(
         return tf.transpose(xs)
 
     @override
-    def DimensionCons(self, head: int, tail: Sequence[int]) -> tuple[int, ...]:
-        return (head, *tail)
-
-    @override
-    def DimensionNil(self) -> tuple[int, ...]:
-        return ()
-
-    @override
     def ConstTensor(self, value: float, shape: Sequence[int]) -> tf.Tensor:
         return _tf_constant(value=float(value), shape=shape, dtype=self.dtype_rat)
 
