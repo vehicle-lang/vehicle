@@ -22,6 +22,7 @@ import Vehicle.Backend.ITP.Core (unsupportedBuiltinFeature)
 import Vehicle.Backend.ITP.Imandra
 import Vehicle.Backend.ITP.Isabelle
 import Vehicle.Backend.ITP.Rocq
+import Vehicle.Backend.Loss.BatchDimensions (makeBatchDimensionsExplicit)
 import Vehicle.Backend.Loss.JSON
 import Vehicle.Backend.Loss.LogicCompilation (findLogicDeclaration)
 import Vehicle.Backend.LossSearch (convertToSearchTree)
@@ -256,7 +257,8 @@ compileToTrainingLoss ::
   m ()
 compileToTrainingLoss roots differentiableLogicID outputFile typedProg outputAsJSON = do
   lossTensorProg <- convertToLossTensors roots differentiableLogicID typedProg
-  hoistedProg <- hoistInferableParameters lossTensorProg
+  batchedProg <- makeBatchDimensionsExplicit lossTensorProg
+  hoistedProg <- hoistInferableParameters batchedProg
   functionalisedProg <- functionaliseResources hoistedProg
   jsonProg <- convertToJSONProg functionalisedProg
   let outputText
@@ -277,7 +279,7 @@ compileToSearchLoss roots differentiableLogicID outputFile typedProg outputAsJSO
   (booleanTrees, boolDecls, domainExtractedProg) <- convertToSearchTree typedProg
   -- boolDecls are not converted into loss
   lossTensorProg <- convertToLossTensors roots differentiableLogicID domainExtractedProg
-  let searchProg = Main (programDeclarations lossTensorProg ++ boolDecls)
+  searchProg <- makeBatchDimensionsExplicit $ Main (programDeclarations lossTensorProg ++ boolDecls)
   jsonSearchProg <- convertToJSONSearchProg (booleanTrees, searchProg)
   let outputText
         | outputAsJSON = prettyAsJSON jsonSearchProg

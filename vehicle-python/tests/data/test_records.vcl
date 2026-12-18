@@ -21,7 +21,7 @@ record Scaled t where
 @parameter
 flag : Bool
 
-@network
+@network(batchDims=1)
 f : Tensor Real [2] -> Tensor Real [2]
 
 pairOf : Tensor Real [2] -> Pair

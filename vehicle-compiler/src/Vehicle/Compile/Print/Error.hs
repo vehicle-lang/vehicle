@@ -24,6 +24,7 @@ import Data.These (These (..))
 import Prettyprinter (brackets, fill, punctuate, surround)
 import System.FilePath
 import Vehicle.Compile.Error
+import Vehicle.Compile.ExpandResources.Network.ONNX (ONNXDimension (..), ONNXShape)
 import Vehicle.Compile.Normalise.Evaluate (getDimsExprs)
 import Vehicle.Compile.Normalise.Force (forceThunk)
 import Vehicle.Compile.Normalise.Quote (unnormalise)
@@ -33,6 +34,7 @@ import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error.Property (propertyTraversalErrorDetails)
 import Vehicle.Compile.Print.Error.Typing
 import Vehicle.Compile.Resource (IOModality (..), NetworkBaseType, NetworkName, TensorRepresentation (..), TensorSlicePath (..))
+import Vehicle.Compile.Sugar.Core (pattern BatchDimsOption)
 import Vehicle.Data.Builtin.Linearity
 import Vehicle.Data.Builtin.Polarity
 import Vehicle.Data.Builtin.Standard.Core
@@ -159,7 +161,7 @@ resourceErrorDetails = \case
     VehicleUserError
       { provenance = Just $ provenanceOf networkType,
         problem =
-          unsupportedAnnotationTypeDescription (pretty NetworkDef) ident networkType
+          unsupportedAnnotationTypeDescription (pretty (NetworkDef Nothing)) ident networkType
             <+> "as the size of the"
             <+> pretty io
             <+> "tensor"
@@ -176,7 +178,7 @@ resourceErrorDetails = \case
     VehicleUserError
       { provenance = Just p,
         problem =
-          unsupportedAnnotationTypeDescription (pretty NetworkDef) ident networkType
+          unsupportedAnnotationTypeDescription (pretty (NetworkDef Nothing)) ident networkType
             <+> "as the size of the"
             <+> pretty io
             <+> "tensor depends on the inferable parameter"
@@ -196,29 +198,75 @@ resourceErrorDetails = \case
       inferenceFailure = case failure of
         NetworkShapeNotFound ->
           "its file does not contain the shape of the tensor"
-        NetworkTensorCountMismatch tensorIO expected actual ->
-          "the specification has"
-            <+> pretty expected
-            <+> pretty tensorIO
-            <+> "tensor(s) but the file has"
-            <+> pretty actual
-        NetworkShapeMismatch tensorIO shape ->
-          "its type is not compatible with the shape"
-            <+> prettyShape shape
-            <+> "of the"
-            <+> pretty tensorIO
-            <+> "tensor in the file"
+        NetworkFileMismatch mismatch -> prettyNetworkMismatch mismatch
         NetworkDimensionNotFixed tensorIO shape ->
           "the shape"
-            <+> prettyShape shape
+            <+> prettyONNXShape shape
             <+> "of the"
             <+> pretty tensorIO
             <+> "tensor in the file does not fix the size of that dimension"
         NetworkSizeNotADimension ->
           "the parameter is not itself the size of one of the network's dimensions"
-
-      -- Unlike the instance for lists, never splits the shape over several lines.
-      prettyShape shape = brackets $ hcat $ punctuate ", " $ fmap pretty shape
+  NetworkTypeDoesNotMatchFile (ident, p) networkType file mismatch ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          annotationTypeDescription (pretty (NetworkDef Nothing)) ident networkType
+            <> "does not match the file"
+              <+> quotePretty file
+            <> ", as"
+              <+> prettyNetworkMismatch mismatch
+            <> ".",
+        fix = Just $ case mismatch of
+          NetworkTensorCountMismatch io _ _ ->
+            "provide a different file, or change the"
+              <+> pretty io
+              <+> "type of the network so that it has the same number of tensors as the file."
+              <+> "The type of several tensors is a record with one field for each of them."
+          NetworkShapeMismatch io shape shapeMismatch -> case shapeMismatch of
+            UnexpectedDimensionCount batchDims typeDims -> do
+              let actualBatchDims = length shape - typeDims
+              let unexpectedDims = take (actualBatchDims - batchDims) (drop batchDims shape)
+              if actualBatchDims < 0
+                then
+                  "remove the additional dimensions from the"
+                    <+> pretty io
+                    <+> "type of the network, or provide a different file."
+                else
+                  if not (null unexpectedDims) && all (== FixedDimension 1) unexpectedDims
+                    then
+                      "if the network has"
+                        <+> prettyCount actualBatchDims "batch dimension"
+                        <> ", then set"
+                          <+> quotePretty BatchDimsOption
+                          <+> "to"
+                          <+> pretty actualBatchDims
+                        <> ". Otherwise add"
+                          <+> prettyCount (length unexpectedDims) "dimension"
+                          <+> "of size 1 to the start of the"
+                          <+> pretty io
+                          <+> "type of the network, e.g. for the colour channel of a greyscale image."
+                    else
+                      "if the"
+                        <+> pretty io
+                        <+> "type of the network is correct, then set"
+                        <+> quotePretty BatchDimsOption
+                        <+> "to"
+                        <+> pretty actualBatchDims
+                        <> ". Otherwise change the type to match the file."
+            UnsupportedBatchSize {} ->
+              "if this is a batch dimension, then export the network again with a batch size that is either 1 or not fixed."
+                <+> "Otherwise reduce"
+                <+> quotePretty BatchDimsOption
+                <+> "and add the dimension to the"
+                <+> pretty io
+                <+> "type of the network."
+            UnexpectedDimensionSize {} -> changeTypeToMatch io
+            IncompatibleShape -> changeTypeToMatch io
+      }
+    where
+      changeTypeToMatch io =
+        "change the" <+> pretty io <+> "type of the network to match the file, or provide a different file."
   -- Dataset errors
   DatasetVariableSizeTensor (ident, p) datasetType variableDim ->
     VehicleUserError
@@ -881,7 +929,7 @@ parseErrorDetails = \case
             "either provide a definition for"
               <+> prettyIdentName name
               <+> "or mark it as an external resource by adding an appropriate annotation, i.e."
-              <+> pretty NetworkDef
+              <+> pretty (NetworkDef Nothing)
               <> ","
                 <+> pretty DatasetDef
                 <+> "or"
@@ -1071,7 +1119,7 @@ parseErrorDetails = \case
             <+> quotePretty currentOrder,
         fix = Just "split chained orders into a conjunction"
       }
-  InvalidAnnotationOption p annotationName parameterName suggestions ->
+  InvalidAnnotationOption p annotationName parameterName allowedOptions ->
     VehicleUserError
       { provenance = Just p,
         problem =
@@ -1081,9 +1129,10 @@ parseErrorDetails = \case
             <+> quotePretty annotationName
             <+> "annotation.",
         fix =
-          case suggestions of
+          case allowedOptions of
             [] -> Nothing
-            (s : _) -> Just $ "did you mean" <+> quotePretty s <> "?"
+            [option] -> Just $ "the only supported option is" <+> quotePretty option <> "."
+            options -> Just $ "the supported options are" <+> commaSep (fmap quotePretty options) <> "."
       }
   InvalidAnnotationOptionValue p parameterName parameterValue ->
     VehicleUserError
@@ -1102,8 +1151,9 @@ parseErrorDetails = \case
           "the annotation"
             <+> quotePretty annotation
             <+> "has multiple copies of the option"
-            <+> quotePretty name,
-        fix = Just $ "remove all but one of the instances of" <+> quotePretty name
+            <+> quotePretty name
+            <> ".",
+        fix = Just $ "remove all but one of the instances of" <+> quotePretty name <> "."
       }
   MissingAnnotationOption p annotation name ->
     VehicleUserError
@@ -1365,6 +1415,55 @@ prettyOrdinal object argNo argTotal
       8 -> "eighth"
       9 -> "ninth"
       _ -> developerError "Cannot convert ordinal"
+
+-- | Explains a mismatch, phrased so that it can follow "as".
+prettyNetworkMismatch :: NetworkMismatch -> Doc a
+prettyNetworkMismatch = \case
+  NetworkTensorCountMismatch io expected actual ->
+    "the specification has"
+      <+> prettyCount expected (pretty io <+> "tensor")
+      <+> "but the file has"
+      <+> pretty actual
+  NetworkShapeMismatch io shape mismatch -> case mismatch of
+    IncompatibleShape ->
+      "its type is not compatible with the shape"
+        <+> prettyONNXShape shape
+        <+> "of the"
+        <+> pretty io
+        <+> "tensor in the file"
+    UnexpectedDimensionCount batchDims typeDims ->
+      shapeInFile
+        <> ", which has"
+          <+> prettyCount (length shape) "dimension"
+          <+> "instead of the expected"
+          <+> pretty (batchDims + typeDims)
+          <+> parens
+            ( prettyCount batchDims "batch dimension"
+                <+> "plus the"
+                <+> prettyCount typeDims "dimension"
+                <+> "in the type"
+            )
+    UnsupportedBatchSize size ->
+      shapeInFile
+        <> ", where one of the batch dimensions has size"
+          <+> pretty size
+        <> ". Batch dimensions must either have size 1 or not have a fixed size"
+    UnexpectedDimensionSize expected actual ->
+      shapeInFile
+        <> ", where one of the dimensions has size"
+          <+> pretty actual
+          <+> "instead of the expected"
+          <+> pretty expected
+    where
+      shapeInFile = "the" <+> pretty io <+> "tensor in the file has shape" <+> prettyONNXShape shape
+
+-- | Assumes that the plural is formed by adding an "s".
+prettyCount :: Int -> Doc a -> Doc a
+prettyCount n object = pretty n <+> object <> (if n == 1 then "" else "s")
+
+-- | Unlike the instance for lists, never splits the shape over several lines.
+prettyONNXShape :: ONNXShape -> Doc a
+prettyONNXShape shape = brackets $ hcat $ punctuate ", " $ fmap pretty shape
 
 supportedNetworkTypeDescription :: Doc a
 supportedNetworkTypeDescription =

@@ -1,0 +1,38 @@
+DL2Loss : DifferentiableTensorLogic;
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \dims -> \x -> const 1.0 dims / x, pointwiseConjunction = \dims -> \x -> \y -> x + y, pointwiseDisjunction = \dims -> \x -> \y -> x * y, pointwiseLessThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseLessEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseGreaterThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseGreaterEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseEqual = \dims -> \x -> \y -> max (x - y) (y - x), pointwiseNotEqual = \dims -> \x -> \y -> const 1.0 dims / max (x - y) (y - x), reduceConjunction = \dims -> \xs -> reduceAdd xs, reduceDisjunction = \dims -> \xs -> reduceMul xs} 
+
+@network;
+f : Tensor Real -> Tensor Real
+
+@network;
+g : Tensor Real -> Tensor Real
+
+@network;
+h : Tensor Real -> Tensor Real
+
+@network;
+k : Tensor Real -> Tensor Real
+
+@property;
+applied_0 : Tensor Real;
+applied_0 = search [2] (const 0.0 [2]) (const 1.0 [2]) (\x -> DL2Loss.pointwiseGreaterThan [] (f [x] ! 0 ! 0) (g [[x]] ! 0 ! 0 ! 0))
+
+@property;
+applied_1 : Tensor Real;
+applied_1 = search [2] (const 0.0 [2]) (const 1.0 [2]) (\x -> DL2Loss.pointwiseGreaterThan [] (h x ! 0) (k x ! 0))
+
+@property;
+unapplied_0 : Tensor Real;
+unapplied_0 = search [2] (const 0.0 [2]) (const 1.0 [2]) (\x -> DL2Loss.pointwiseGreaterThan [] (g [[x]] ! 0 ! 0 ! 0) 1.0)
+
+@property;
+applied_0_bool : Tensor Bool;
+applied_0_bool = \x -> reduceAnd (foreach i. 0.0 <= x ! i and x ! i <= 1.0) and f [x] ! 0 ! 0 > g [[x]] ! 0 ! 0 ! 0
+
+@property;
+applied_1_bool : Tensor Bool;
+applied_1_bool = \x -> reduceAnd (foreach i. 0.0 <= x ! i and x ! i <= 1.0) and h x ! 0 > k x ! 0
+
+@property;
+unapplied_0_bool : Tensor Bool;
+unapplied_0_bool = \x -> reduceAnd (foreach i. 0.0 <= x ! i and x ! i <= 1.0) and g [[x]] ! 0 ! 0 ! 0 > 1.0

@@ -39,9 +39,6 @@ Each callable returned by ``load_specification`` has a signature that mirrors th
    )
    optimizer = torch.optim.Adam(model.parameters(), lr=1e-2)
 
-   def network(x: torch.Tensor) -> torch.Tensor:
-       return model(x.reshape(1, 1)).reshape(1)
-
    alpha = 0.5  # Blend task and constraint losses
 
    for epoch in range(num_epochs):
@@ -51,7 +48,7 @@ Each callable returned by ``load_specification`` has a signature that mirrors th
            preds = model(x_batch)
            task_loss = torch.nn.functional.mse_loss(preds, y_batch)
 
-           constraint_loss = constraint_loss_fn(network)
+           constraint_loss = constraint_loss_fn(model)
            total_loss = alpha * task_loss + (1.0 - alpha) * constraint_loss
 
            total_loss.backward()

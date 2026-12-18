@@ -41,7 +41,7 @@ instance Pretty ExternalResource where
 -- | The type of resource introduced by an abstract declaration, if any.
 resourceTypeOf :: DefAbstractSort -> Maybe ExternalResource
 resourceTypeOf = \case
-  NetworkDef -> Just Network
+  NetworkDef {} -> Just Network
   DatasetDef -> Just Dataset
   ParameterDef {} -> Just Parameter
   BuiltinDef -> Nothing

@@ -1,0 +1,4 @@
+Error in file 'spec.vcl' at Line 3, Columns 1-2: The type of @network 'f':
+  Tensor Real [3] -> Tensor Real [5]
+does not match the file 'network.onnx', as the output tensor in the file has shape [batch_size, 6], where one of the dimensions has size 6 instead of the expected 5.
+Fix: change the output type of the network to match the file, or provide a different file.

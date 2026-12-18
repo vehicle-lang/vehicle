@@ -15,37 +15,14 @@ class DesugarableBuiltin builtin where
   elabNatLiteral :: Provenance -> Int -> Expr builtin
   elabDecimalLiteral :: Provenance -> ExtendedRational -> Expr builtin
 
-{-
-  foreachBuiltin :: Expr builtin
-  forallBuiltin :: Expr builtin
-  existsBuiltin :: Expr builtin
-  forallInBuiltin :: Expr builtin
-  existsInBuiltin :: Expr builtin
-
-  addBuiltin :: Expr builtin
-  subBuiltin :: Expr builtin
-  mulBuiltin :: Expr builtin
-  divBuiltin :: Expr builtin
-  negBuiltin :: Expr builtin
-
-  ifBuiltin :: Expr builtin
-  implBuiltin :: Expr builtin
-  andBuiltin :: Expr builtin
-  orBuiltin :: Expr builtin
-  notBuiltin :: Expr builtin
-  neBuiltin :: Expr builtin
-  compBuiltin :: ComparisonOp -> Expr builtin
-  compPointBuiltin :: ComparisonOp -> Expr builtin
-
-  vecLitBuiltin :: Expr builtin
-  consBuiltin :: Expr builtin
-  atBuiltin :: Expr builtin
-  -}
 pattern InferableOption :: Text
 pattern InferableOption = "infer"
 
 pattern DefaultOption :: Text
 pattern DefaultOption = "default"
+
+pattern BatchDimsOption :: Text
+pattern BatchDimsOption = "batchDims"
 
 tokType :: Int -> B.Expr
 tokType l = B.Type (mkToken B.TokType ("Type" <> pack (show l)))

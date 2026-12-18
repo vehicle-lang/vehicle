@@ -182,6 +182,7 @@ library
   other-modules:
     Paths_vehicle
     Vehicle.Backend.ITP.Core
+    Vehicle.Backend.Loss.BatchDimensions
     Vehicle.Backend.Loss.Core
     Vehicle.Backend.Loss.Domain
     Vehicle.Backend.Loss.LiftQuantifier

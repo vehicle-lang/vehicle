@@ -77,7 +77,7 @@ instance Pretty SummarisedCompileWarning where
         <+> "consist only of direct bounds, and"
         <+> quotePretty quantifierName
         <+> "is not related to a"
-        <+> pretty NetworkDef
+        <+> pretty (NetworkDef Nothing)
         <+> "declaration in any way."
     UnusedPolymorphicDeclarationsSummary names ->
       "The polymorphic"

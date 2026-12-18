@@ -254,7 +254,7 @@ convertDecl decl = flip runReaderT (identifierOf decl, provenanceOf decl) $ case
   S.DefAbstract _ ident sort typ -> do
     typ' <- convertTypeValue typ
     return $ Just $ case sort of
-      NetworkDef -> DefAbstract (nameOf ident) Network typ'
+      NetworkDef {} -> DefAbstract (nameOf ident) Network typ'
       DatasetDef -> DefAbstract (nameOf ident) Dataset typ'
       ParameterDef _ -> DefAbstract (nameOf ident) Parameter typ'
       BuiltinDef -> developerError "DefAbstractSort BuiltinDef is not yet implemented"
@@ -746,7 +746,7 @@ fromJDecl = \case
       typ' <- fromJType typ
       let ident = Identifier userModulePath name
       case sort of
-        Network -> return $ S.DefAbstract mempty ident NetworkDef typ'
+        Network -> return $ S.DefAbstract mempty ident (NetworkDef Nothing) typ'
         Dataset -> return $ S.DefAbstract mempty ident DatasetDef typ'
         Parameter -> return $ S.DefAbstract mempty ident (ParameterDef Inferable) typ'
         Builtin -> developerError "DefAbstractSort BuiltinDef is not yet implemented"

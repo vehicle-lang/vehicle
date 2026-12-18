@@ -39,11 +39,6 @@ def require_tensorflow() -> Tuple[Any, Any]:
     return tf_module, loss_module
 
 
-def unbatched(model: Any) -> Any:
-    """Wraps a Keras model so that it can be applied to a single unbatched input."""
-    return lambda x: model(x[None, :])[0]
-
-
 def test_pytorch_search_bounded() -> None:
     torch, loss_pt = require_pytorch()
 
@@ -194,7 +189,7 @@ def test_tensorflow_search_bounded() -> None:
         spec_path,
         logic=VehicleDifferentiableLogic(),
         declarations=declarations,
-        networks={"network": unbatched(model)},
+        networks={"network": model},
         num_searches=5,
     )
 
@@ -228,7 +223,9 @@ def test_tensorflow_search_andGate() -> None:
         spec_path,
         logic=VehicleDifferentiableLogic(),
         declarations=declarations,
-        networks={"andGate": unbatched(model)},
+        # The specification does not declare that the network has a batch dimension,
+        # so it has to be added to the input and removed from the output.
+        networks={"andGate": lambda x: model(x[None, :])[0]},
         num_searches=5,
     )
 
@@ -275,7 +272,7 @@ def test_tensorflow_search_increasing() -> None:
         spec_path,
         logic=VehicleDifferentiableLogic(),
         declarations=declarations,
-        networks={"f": unbatched(model)},
+        networks={"f": model},
         num_searches=5,
     )
 

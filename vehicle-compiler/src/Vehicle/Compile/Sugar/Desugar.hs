@@ -14,7 +14,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map (insert, lookup)
-import Data.Maybe (mapMaybe)
+import Data.Maybe (listToMaybe, mapMaybe)
 import Data.Semigroup (sconcat)
 import Data.Set (Set)
 import Data.Set qualified as Set (fromList, notMember, toList)
@@ -167,8 +167,9 @@ parseAnnotation (tkName, opts) = case tkSymbol tkName of
     validateEmptyOpts tkName opts
     return $ AbstractDeclAnn V.BuiltinDef
   "@network" -> do
-    validateEmptyOpts tkName opts
-    return $ AbstractDeclAnn V.NetworkDef
+    let allowedOptions = Set.fromList [BatchDimsOption]
+    optsList <- validateOpts tkName allowedOptions opts
+    return $ AbstractDeclAnn $ elabNetworkOptions optsList
   "@dataset" -> do
     validateEmptyOpts tkName opts
     return $ AbstractDeclAnn V.DatasetDef
@@ -368,6 +369,7 @@ validateOpts token allowedNames (B.DeclAnnWithOpts opts) = do
         B.InferAnnOption tk value -> mkEntry tk (B.Literal $ B.BoolLiteral value)
         B.TypeAnnOption tk expr -> mkEntry tk expr
         B.DefaultAnnOption tk value -> mkEntry tk (B.Literal $ B.NatLiteral value)
+        B.BatchDimsAnnOption tk value -> mkEntry tk (B.Literal $ B.NatLiteral value)
 
       let nameTxt = name
       value' <- elabExpr value
@@ -379,6 +381,10 @@ validateOpts token allowedNames (B.DeclAnnWithOpts opts) = do
 
 validateEmptyOpts :: (MonadElab m, IsToken token) => token -> B.DeclAnnOpts -> m ()
 validateEmptyOpts name opts = do _ <- validateOpts name mempty opts; return ()
+
+elabNetworkOptions :: [B.DeclAnnOption] -> V.DefAbstractSort
+elabNetworkOptions opts =
+  V.NetworkDef $ listToMaybe [readNatLiteral value | B.BatchDimsAnnOption _ value <- opts]
 
 elabParameterOptions :: (MonadElab m) => [B.DeclAnnOption] -> m V.DefAbstractSort
 elabParameterOptions opts =
@@ -750,7 +756,7 @@ mkBinders elab folded modalities visibility names typ = case names of
     mk f name = mkBinder elab f modalities visibility (These name typ)
 
 elabLetDecl :: (MonadElab m, DesugarableBuiltin Builtin) => B.LetDecl -> m (V.Binder Builtin, V.Expr Builtin)
-elabLetDecl (B.LDecl b e) = bitraverse (elabSingleNameBinder) elabExpr (b, e)
+elabLetDecl (B.LDecl b e) = bitraverse elabSingleNameBinder elabExpr (b, e)
 
 -- | Elaborates a case expression to the `Case` builtin applied to the
 -- scrutinee and then, for each alternative, its pattern (unless it is a

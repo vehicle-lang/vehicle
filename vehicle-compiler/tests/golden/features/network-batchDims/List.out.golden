@@ -1,0 +1,245 @@
+{
+  "unknownResources": [],
+  "types": [],
+  "tag": "SpecificationSummary",
+  "properties": [
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          19,
+          1,
+          19,
+          2
+        ]
+      },
+      "name": "p",
+      "dimensions": [],
+      "dependencies": [
+        "inputSize",
+        "outputSize",
+        "f"
+      ]
+    },
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          23,
+          1,
+          23,
+          2
+        ]
+      },
+      "name": "q",
+      "dimensions": [],
+      "dependencies": [
+        "g"
+      ]
+    }
+  ],
+  "parameters": [
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "Inferred"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          4,
+          1,
+          4,
+          10
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "inputSize",
+      "inferable": true
+    },
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "Inferred"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          7,
+          1,
+          7,
+          11
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "outputSize",
+      "inferable": true
+    }
+  ],
+  "networks": [
+    {
+      "typeText": "Tensor Real [inputSize] -> Tensor Real [outputSize]",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          11,
+          1,
+          11,
+          2
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 6
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 3
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "name": "f"
+    },
+    {
+      "typeText": "Tensor Real [1, 3] -> Tensor Real [2, 2]",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          16,
+          1,
+          16,
+          2
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 2
+                  },
+                  {
+                    "tag": "KnownSize",
+                    "contents": 2
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 1
+                  },
+                  {
+                    "tag": "KnownSize",
+                    "contents": 3
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "name": "g"
+    }
+  ],
+  "logics": [
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "VehicleLoss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "DL2Loss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [
+        {
+          "typeText": "Real",
+          "tag": "LogicParameterSummary",
+          "parameterType": {
+            "tag": "ParameterRealType"
+          },
+          "name": "qllTemperature",
+          "builtin": true
+        }
+      ],
+      "name": "QLLAdditive",
+      "builtin": true
+    }
+  ],
+  "datasets": []
+}
