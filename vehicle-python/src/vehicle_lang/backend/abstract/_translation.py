@@ -234,12 +234,8 @@ class PythonTranslation(metaclass=ABCMeta):
                 return self.translate_WhereTensor(expression)
             case vcl.Dimension():
                 return self.translate_Dimension(expression)
-            case vcl.DimensionCons():
-                return self.translate_DimensionCons(expression)
             case vcl.DimensionIndex():
                 return self.translate_DimensionIndex(expression)
-            case vcl.DimensionNil():
-                return self.translate_DimensionNil(expression)
             case vcl.ConstTensor():
                 return self.translate_ConstTensor(expression)
             case vcl.Transpose():
@@ -256,6 +252,18 @@ class PythonTranslation(metaclass=ABCMeta):
                 return self.translate_AtVector(expression)
             case vcl.ForeachVector():
                 return self.translate_ForeachVector(expression)
+            case vcl.ListNil():
+                return self.translate_ListNil(expression)
+            case vcl.ListCons():
+                return self.translate_ListCons(expression)
+            case vcl.FoldList():
+                return self.translate_FoldList(expression)
+            case vcl.MapList():
+                return self.translate_MapList(expression)
+            case vcl.ReverseList():
+                return self.translate_ReverseList(expression)
+            case vcl.AppendList():
+                return self.translate_AppendList(expression)
             case _:
                 raise NotImplementedError(type(expression).__name__)
 
@@ -554,21 +562,9 @@ class PythonTranslation(metaclass=ABCMeta):
         """Translate Dimension to constant."""
         return py.Constant(value=expression.value, **asdict(MISSING))
 
-    def translate_DimensionCons(self, expression: vcl.DimensionCons) -> py.expr:
-        """Translate DimensionCons to builtin call."""
-        return py_app(
-            py_builtin("DimensionCons"),
-            self.translate_expression(expression.e1),
-            self.translate_expression(expression.e2),
-        )
-
     def translate_DimensionIndex(self, expression: vcl.DimensionIndex) -> py.expr:
         """Translate DimensionIndex to constant."""
         return py.Constant(value=expression.i, **asdict(MISSING))
-
-    def translate_DimensionNil(self, expression: vcl.DimensionNil) -> py.expr:
-        """Translate DimensionNil to empty tuple."""
-        return py_tuple([])
 
     def translate_ConstTensor(self, expression: vcl.ConstTensor) -> py.expr:
         """Translate ConstTensor to builtin call."""
@@ -626,6 +622,51 @@ class PythonTranslation(metaclass=ABCMeta):
             py_builtin("ForeachVector"),
             self.translate_expression(expression.size),
             self.translate_expression(expression.function),
+        )
+
+    def translate_ListNil(self, expression: vcl.ListNil) -> py.expr:
+        """Translate ListNil to builtin call."""
+        return py.Call(
+            func=py_builtin("ListNil"), args=[], keywords=[], **asdict(MISSING)
+        )
+
+    def translate_ListCons(self, expression: vcl.ListCons) -> py.expr:
+        """Translate ListCons to builtin call."""
+        return py_app(
+            py_builtin("ListCons"),
+            self.translate_expression(expression.x),
+            self.translate_expression(expression.xs),
+        )
+
+    def translate_FoldList(self, expression: vcl.FoldList) -> py.expr:
+        """Translate FoldList to builtin call."""
+        return py_app(
+            py_builtin("FoldList"),
+            self.translate_expression(expression.function),
+            self.translate_expression(expression.initial),
+            self.translate_expression(expression.xs),
+        )
+
+    def translate_MapList(self, expression: vcl.MapList) -> py.expr:
+        """Translate MapList to builtin call."""
+        return py_app(
+            py_builtin("MapList"),
+            self.translate_expression(expression.function),
+            self.translate_expression(expression.xs),
+        )
+
+    def translate_ReverseList(self, expression: vcl.ReverseList) -> py.expr:
+        """Translate ReverseList to builtin call."""
+        return py_app(
+            py_builtin("ReverseList"), self.translate_expression(expression.xs)
+        )
+
+    def translate_AppendList(self, expression: vcl.AppendList) -> py.expr:
+        """Translate AppendList to builtin call."""
+        return py_app(
+            py_builtin("AppendList"),
+            self.translate_expression(expression.xs),
+            self.translate_expression(expression.ys),
         )
 
 

@@ -116,8 +116,8 @@ data JType
   | RatType
   | TensorType JType
   | VectorType JType
+  | ListType JType
   | DimensionType
-  | DimensionsType
   | DimensionIndexType
   | TypeVar Name [JExpr]
   deriving stock (Show, Generic)
@@ -173,10 +173,15 @@ data JExpr
     VectorLiteral [JExpr]
   | AtVector JExpr JExpr
   | ForeachVector JExpr JExpr
+  | -- Lists
+    ListNil
+  | ListCons JExpr JExpr
+  | FoldList JExpr JExpr JExpr
+  | MapList JExpr JExpr
+  | ReverseList JExpr
+  | AppendList JExpr JExpr
   | -- Dimensions
     Dimension Int
-  | DimensionNil
-  | DimensionCons JExpr JExpr
   | DimensionIndex Int
   | Transpose JExpr
   deriving stock (Show, Generic)
@@ -398,7 +403,7 @@ convertVectorType spine = case spine of
 
 convertListType :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JType
 convertListType spine = case spine of
-  (fmap argExpr -> [_t]) -> return DimensionsType
+  (fmap argExpr -> [t]) -> ListType <$> convertTypeValue t
   _ -> arityError B.ListType 1 spine
 
 --------------------------------------------------------------------------------
@@ -520,13 +525,13 @@ convertBuiltin b spine = case b of
     B.AtVector -> convertAtVector spine
     B.SearchRatTensor -> convertSearch spine
     B.WhereTensor -> convertWhere spine
+    B.FoldList -> convertFoldList spine
+    B.MapList -> convertMapList spine
+    B.ReverseList -> convertReverseList spine
+    B.AppendList -> convertAppendList spine
     -- Dimension operations, not yet converted
     B.Add B.AddNat -> unsupportedError b
     B.Mul B.MulNat -> unsupportedError b
-    B.MapList -> unsupportedError b
-    B.FoldList -> unsupportedError b
-    B.ReverseList -> unsupportedError b
-    B.AppendList -> unsupportedError b
     B.Iterate -> unsupportedError b
   _ -> dependentTypesError b
 
@@ -550,12 +555,32 @@ convertNonNullaryOp op arity f spine =
 convertNil :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
 convertNil = convertNonNullaryOp B.Nil 1 $
   \(NilArgs _t) ->
-    return DimensionNil
+    return ListNil
 
 convertCons :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
 convertCons = convertNonNullaryOp B.Cons 3 $
   \(ConsArgs _t v ds) ->
-    DimensionCons <$> convertExpr v <*> convertExpr ds
+    ListCons <$> convertExpr v <*> convertExpr ds
+
+convertFoldList :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
+convertFoldList = convertNonNullaryOp B.FoldList 5 $
+  \(FoldListArgs _a _b f e xs) ->
+    FoldList <$> convertExpr f <*> convertExpr e <*> convertExpr xs
+
+convertMapList :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
+convertMapList = convertNonNullaryOp B.MapList 4 $
+  \(MapListArgs _a _b f xs) ->
+    MapList <$> convertExpr f <*> convertExpr xs
+
+convertReverseList :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
+convertReverseList = convertNonNullaryOp B.ReverseList 2 $
+  \(ReverseListArgs _t xs) ->
+    ReverseList <$> convertExpr xs
+
+convertAppendList :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
+convertAppendList = convertNonNullaryOp B.AppendList 3 $
+  \(AppendListArgs _t xs ys) ->
+    AppendList <$> convertExpr xs <*> convertExpr ys
 
 convertTensorOp1 ::
   (MonadJSONExpr m) =>
@@ -762,7 +787,7 @@ fromJType = \case
   TensorType t -> toType B.TensorType [t]
   VectorType t -> toType B.VectorType [t]
   DimensionType -> toType B.NatType []
-  DimensionsType -> toType B.ListType [DimensionType]
+  ListType t -> toType B.ListType [t]
   DimensionIndexType -> toType B.IndexType []
   TypeVar name spine -> do
     nameCtx <- getNameContext
@@ -830,8 +855,12 @@ fromJExpr = \case
   SearchRatTensor _name dims lower upper lambda -> toFunction B.SearchRatTensor [dims, lower, upper, lambda]
   WhereTensor input cond value -> toFunction B.WhereTensor [input, cond, value]
   Dimension d -> toConstructor (B.NatLiteral d) []
-  DimensionNil -> toConstructor B.Nil []
-  DimensionCons e1 e2 -> toConstructor B.Cons [e1, e2]
+  ListNil -> toConstructor B.Nil []
+  ListCons e1 e2 -> toConstructor B.Cons [e1, e2]
+  FoldList f e xs -> toFunction B.FoldList [f, e, xs]
+  MapList f xs -> toFunction B.MapList [f, xs]
+  ReverseList xs -> toFunction B.ReverseList [xs]
+  AppendList xs ys -> toFunction B.AppendList [xs, ys]
   DimensionIndex i -> toConstructor (B.IndexLiteral i) []
   AtTensor xs i -> toFunction B.AtTensor [xs, i]
   ForeachTensor _n fn -> toFunction B.ForeachTensor [fn]

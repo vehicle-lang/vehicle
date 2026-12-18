@@ -1,6 +1,6 @@
 from abc import ABCMeta, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Callable, Generic, Sequence
+from typing import Any, Callable, Generic, Sequence, final
 
 from typing_extensions import TypeAlias, TypeVar
 
@@ -129,15 +129,6 @@ class ABCBuiltins(
     ) -> Tensor: ...
 
     @abstractmethod
-    def DimensionCons(self, head: Index, tail: Sequence[Index]) -> Sequence[Index]: ...
-
-    @abstractmethod
-    def DimensionNil(self) -> Sequence[Index]:
-        # Use tuple as the default empty sequence type
-        # Concrete implementations can override this if needed
-        return ()
-
-    @abstractmethod
     def Transpose(self, xs: Tensor) -> Tensor: ...
 
     @abstractmethod
@@ -163,6 +154,44 @@ class ABCBuiltins(
 
     @abstractmethod
     def DenseTensor(self, values: Sequence[Rat], shape: Sequence[Index]) -> Tensor: ...
+
+    # Lists are represented as Python tuples, whatever the training framework,
+    # so their operations are shared by every backend. Functions passed to them
+    # are curried, as Vehicle lambdas are translated to one-argument lambdas.
+
+    @final
+    def ListNil(self) -> tuple[Any, ...]:
+        return ()
+
+    @final
+    def ListCons(self, x: Any, xs: tuple[Any, ...]) -> tuple[Any, ...]:
+        return (x, *xs)
+
+    @final
+    def FoldList(
+        self,
+        function: Callable[[Any], Callable[[Any], Any]],
+        initial: Any,
+        xs: tuple[Any, ...],
+    ) -> Any:
+        result = initial
+        for x in reversed(xs):
+            result = function(x)(result)
+        return result
+
+    @final
+    def MapList(
+        self, function: Callable[[Any], Any], xs: tuple[Any, ...]
+    ) -> tuple[Any, ...]:
+        return tuple(function(x) for x in xs)
+
+    @final
+    def ReverseList(self, xs: tuple[Any, ...]) -> tuple[Any, ...]:
+        return tuple(reversed(xs))
+
+    @final
+    def AppendList(self, xs: tuple[Any, ...], ys: tuple[Any, ...]) -> tuple[Any, ...]:
+        return (*xs, *ys)
 
 
 AnyBuiltins: TypeAlias = ABCBuiltins[Any, Any, Any, Any]

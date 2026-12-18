@@ -241,14 +241,6 @@ class PyTorchBuiltins(
         return torch.where(condition=condition, input=input, other=false_value)
 
     @override
-    def DimensionCons(self, head: int, tail: Sequence[int]) -> tuple[int, ...]:
-        return (head, *tail)
-
-    @override
-    def DimensionNil(self) -> tuple[int, ...]:
-        return ()
-
-    @override
     def ConstTensor(self, value: float, shape: Sequence[int]) -> torch.Tensor:
         return torch.full(size=shape, fill_value=float(value), dtype=self.dtype_rat)
 
