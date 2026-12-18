@@ -253,6 +253,10 @@ class QuerySetVariables:
         """The name of the variable at the given level."""
         return self.vehicleVariableCtx[-1 - variable]
 
+    def ordered_user_variables(self) -> List[Tuple[SliceVariable, UserVariableInfo]]:
+        """The user variables, in the order in which they are bound."""
+        return sorted(self.userVariables, key=lambda pair: pair[0])
+
 
 @haskell
 @dataclass(frozen=True)
@@ -277,15 +281,19 @@ class PropertyVerificationPlan:
     propertyPlan: PropertyPlan
 
 
+def query_set_query_plans(query_set: QuerySetPlan) -> List[QueryPlan]:
+    """The plans for all the queries in a query set, in order."""
+    return [
+        query
+        for partition in query_set.partitions.unDisjunctAll
+        for query in partition.partitionQueries.unDisjunctAll
+    ]
+
+
 def query_plans(expr: BooleanExpr[QuerySetPlan]) -> List[QueryPlan]:
     """The plans for all the queries in a property, in order."""
     if isinstance(expr, Query):
-        query_set: QuerySetPlan = expr.value
-        return [
-            query
-            for partition in query_set.partitions.unDisjunctAll
-            for query in partition.partitionQueries.unDisjunctAll
-        ]
+        return query_set_query_plans(expr.value)
     return [q for child in boolean_expr_children(expr) for q in query_plans(child)]
 
 

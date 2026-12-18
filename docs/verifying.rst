@@ -146,6 +146,35 @@ All keyword arguments map directly to the CLI flags documented above.
 Problems that prevent verification from starting, such as a solver that cannot be found or a specification that cannot be compiled, are raised as a ``VehicleError``.
 A query that the solver fails to decide, for example because it crashes or times out, does not raise an exception: it is reported as a ``QueryError`` event, whose ``failure`` field says what went wrong, and the property is left undecided.
 
+The result of each property is reported as a ``PropertyFinish`` event, whose ``result`` is either ``Verified`` or ``Falsified``.
+Its ``evidence`` lists the quantified sub-properties that decided the property, of which there may be several, e.g. both parts of ``(exists x . ...) and (forall y . ...)`` are needed to show that it is true:
+
+.. code-block:: python
+
+  for event in result:
+     if isinstance(event, vcl.PropertyFinish):
+        print(event.property_address, event.verified)
+        for evidence in event.result.evidence:
+           if isinstance(evidence, (vcl.WitnessFound, vcl.CounterexampleFound)):
+              for name, variable in evidence.variables.items():
+                 print(name, variable.type_name, variable.value)
+
+The other kinds of evidence are ``NoWitnessExists`` and ``NoCounterexampleExists``.
+
+For the common case of a property with a single quantifier, ``Verified.witness()`` gives the witness of an ``exists``, and ``Falsified.counterexample()`` the counterexample to a ``forall``:
+
+.. code-block:: python
+
+  # For a property `forall x . ...`.
+  if isinstance(event.result, vcl.Falsified):
+     counterexample = event.result.counterexample()
+     if counterexample is not None:
+        for name, variable in counterexample.variables.items():
+           print(name, variable.value)
+
+They raise a ``ValueError`` if the property is not a single quantifier of that kind, and return ``None`` if it was decided without needing the solver.
+``evidence`` is empty if the property was decided without needing the solver.
+
 .. autofunction:: vehicle_lang.common.verify
 
 Advanced verification

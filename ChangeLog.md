@@ -168,8 +168,9 @@ f : Tensor Real [n] -> Tensor Real [1]
 
 * Fixed an internal error when `reduceMin` or `reduceMax` is applied to a tensor that depends on a quantified variable or the output of a network, e.g. `f x ! 0 <= reduceMin x`.
 
-* Fixed a soundness bug where compiling a specification into an existing verification cache left the results of the previous verification in it, so `vehicle validate` could report the new properties as verified before they had been. The existing cache is now deleted before the new one is written. To avoid deleting other files, compiling into a non-empty folder that is not a verification cache is now an error.
+* Fixed a bug where the parts of a conjunction bracketed to the left, e.g. `(a and b) and c`, were not verified in the order in which they are written.
 
+* Fixed a soundness bug where compiling a specification into an existing verification cache left the results of the previous verification in it, so `vehicle validate` could report the new properties as verified before they had been. The existing cache is now deleted before the new one is written. To avoid deleting other files, compiling into a non-empty folder that is not a verification cache is now an error.
 
 ### All ITP backends
 
@@ -187,22 +188,23 @@ f : Tensor Real [n] -> Tensor Real [1]
 
 * Fixed a bug where `not`, `and` and `or` were missing necessary brackets in the generated code, which could change the meaning of a property, e.g. `not (a and b)` was previously output as `\<not> a \<and> b`.
 
-#### Other API changes
+### Other API changes
 
 * **Breaking:** `compile_specification` has been renamed to `compile`, and now returns nothing, as its output is written to `output_file`. It has also been fixed, as it previously always failed. Arguments that do not apply to the target, e.g. `module_name` when compiling to queries, now raise a `ValueError`.
 
 * **Breaking:** `vehicle_lang.validate` now returns whether every property in the verification cache has been verified, and raises a `ResourceIntegrityError` (a `MissingResourcesError` or an `AlteredResourcesError`) if the specification, networks or datasets have been moved or altered since, rather than returning the JSON output of `vehicle validate` as a string.
 
+* `vehicle validate` now reports a property whose queries have not been run as unverified, rather than failing.
+
+* **Breaking:** `PropertyFinish` events now carry a `result`, which is either `Verified` or `Falsified`, in place of the `verified` field, which is now a read-only property. The `evidence` of the result lists every quantified sub-property that was needed to decide the property, so e.g. `(exists x . ...) and (exists y . ...)` has a witness for both `x` and `y`. Each is either a `WitnessFound` or `CounterexampleFound`, with the quantified variables and their values, or a `NoWitnessExists` or `NoCounterexampleExists`. For the common case of a single quantifier, `Verified.witness()` and `Falsified.counterexample()` give the `WitnessFound` or `CounterexampleFound` directly. `QueryFinish` events carry the solver's raw satisfying assignment to the variables of the query, if any, in an `assignment` field.
 
 * Added `vehicle_lang.verify_iter` and `vehicle_lang.verify_async`, which yield the progress events of a verification as they happen, rather than returning them all at the end as `verify` does. Closing the iterator early cancels the verification and stops the solver.
 
 * `verify`, `verify_iter` and `verify_async` take a new `timeout` argument, the time limit in seconds for each query. The `solver_args` argument is now a sequence of strings that comes after `cache`, so it should be passed by keyword.
 
-* `PropertyFinish` events now carry the witness or counterexample found, if any, in a `witness` field mapping the names of the quantified variables in the specification to their values. `QueryFinish` events carry the solver's raw satisfying assignment to the variables of the query, if any, in an `assignment` field.
+* `vehicle verify` now prints every witness and counterexample needed to decide a property, rather than only the last one found.
 
 * `QueryError` events now carry a structured `failure`, rather than only an error message.
-
-* Each variable in a `PropertyFinish` event's `witness` is now a `WitnessVariable` holding both its `value` and the name of its type as written in the specification, `type_name`, so type synonyms such as `Image` are preserved. A variable without a type annotation has the type inferred for it, e.g. `Tensor Real [28, 28]`. Verification plans compiled by earlier versions of Vehicle can no longer be read, and must be recompiled.
 
 * `PropertyStart` events now carry `total_queries`, the number of queries in the property, so that progress through a property can be shown.
 
@@ -211,8 +213,6 @@ f : Tensor Real [n] -> Tensor Real [1]
 * Every progress event now has a `timestamp`, the time at which it happened as given by `time.time()`, so that the time spent on a property or query can be measured from its start and finish events.
 
 * Problems that prevent verification from starting are raised as exceptions, including the new `SolverNotFoundError` if the solver cannot be found, and `SolverNotSupportedError` if it does not implement the VNN-LIB 2.0 solver interface.
-
-* `vehicle validate` now reports a property whose queries have not been run as unverified, rather than failing.
 
 ## v0.30.0
 

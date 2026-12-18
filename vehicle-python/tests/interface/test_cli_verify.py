@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import pytest
 from vehicle_lang.__main__ import find_command
@@ -117,6 +117,37 @@ def test_witness_without_variables(
     assert exit_code == 0
     assert out.endswith("trivial: verified - vnnlibTestSolver found a witness\n")
     assert validate(cache)
+
+
+def test_multiple_quantifiers(
+    test_solver: TestSolver, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    def sat(query: int, x: float) -> Dict[str, Any]:
+        assignments = {"f_X": [x], "f_Y": [9.0]}
+        match = f"p-query{query}.txt"
+        return {"match": match, "result": "sat", "assignments": assignments}
+
+    test_solver.configure([sat(1, 0.5), sat(3, 5.5), {"match": "*", "result": "unsat"}])
+    spec = tmp_path / "spec.vcl"
+    spec.write_text(
+        "@network\nf : Real -> Real\n\n"
+        "@property\np : Bool\n"
+        "p = (exists x . 0 < x < 1 and f x >= 1) and\n"
+        "  (forall x . 0 < x < 1 => f x <= 2) and\n"
+        "  (exists x . 5 < x < 6 and f x >= 3) and\n"
+        "  (forall x . 0 < x < 1 => f x <= 4)\n"
+    )
+    args = ["-s", str(spec), "-v", test_solver.executable, "-n", f"f:{NETWORK}"]
+    _, out, _ = _run(capsys, args)
+    assert out == (
+        "Verifying properties:\n"
+        "  p: verified - decided by 4 sub-properties\n"
+        "    vnnlibTestSolver found a witness\n"
+        "      x: 0.5\n"
+        "    vnnlibTestSolver found a witness\n"
+        "      x: 5.5\n"
+        "    vnnlibTestSolver proved no counterexample exists for 2 sub-properties\n"
+    )
 
 
 def test_no_sat_print(

@@ -147,7 +147,7 @@ conjunct (x : xs) = NonTrivial $ Conjunct (ConjunctAll (fmap Query (x :| xs)))
 
 andBoolExpr :: BooleanExpr a -> BooleanExpr a -> BooleanExpr a
 andBoolExpr (Conjunct (ConjunctAll xs)) (Conjunct (ConjunctAll ys)) = Conjunct (ConjunctAll (xs <> ys))
-andBoolExpr (Conjunct (ConjunctAll xs)) y = Conjunct (ConjunctAll ([y] <> xs))
+andBoolExpr (Conjunct (ConjunctAll xs)) y = Conjunct (ConjunctAll (xs <> [y]))
 andBoolExpr x (Conjunct (ConjunctAll ys)) = Conjunct (ConjunctAll ([x] <> ys))
 andBoolExpr x y = Conjunct $ ConjunctAll [x, y]
 

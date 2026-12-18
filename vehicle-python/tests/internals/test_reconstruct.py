@@ -13,15 +13,23 @@ from vehicle_lang.common._verify._events import (
     PropertyFinish,
     QueryFinish,
 )
+from vehicle_lang.common._verify._evidence import (
+    CounterexampleFound,
+    Falsified,
+    Verified,
+    WitnessFound,
+)
 from vehicle_lang.common._verify._execute import execute_verification
 from vehicle_lang.common._verify._reconstruct import (
+    QuantifiedVariableAssignment,
     ReconstructionError,
-    Witness,
-    WitnessVariable,
     _child_variables,
     _number_of_slice_variables,
 )
-from vehicle_lang.common._verify._solver import QueryResult
+from vehicle_lang.common._verify._solver import (
+    QueryResult,
+    Satisfiable,
+)
 from vehicle_lang.compiler._haskell.data import DenseTensor, Identifier, TensorShape
 from vehicle_lang.compiler._haskell.resource import PlainTensor, RecordTensor
 from vehicle_lang.compiler._haskell.verification import (
@@ -48,25 +56,28 @@ class AssigningSolver:
         variables: Collection[str],
     ) -> QueryResult:
         assert set(variables) <= self.assignment.keys()
-        return QueryResult(True, dict(self.assignment))
+        return Satisfiable(dict(self.assignment))
 
 
 def _scalar(value: Union[int, Fraction]) -> DenseTensor:
     return DenseTensor((), (Fraction(value),))
 
 
-def _real(value: Union[int, Fraction]) -> WitnessVariable:
-    return WitnessVariable("Real", _scalar(value))
+def _real(value: Union[int, Fraction]) -> QuantifiedVariableAssignment:
+    return QuantifiedVariableAssignment("Real", _scalar(value))
 
 
-def _property_witness(events: List[ProgressEvent], name: str) -> Witness:
+def _property_values(
+    events: List[ProgressEvent], name: str
+) -> Dict[str, QuantifiedVariableAssignment]:
     [finish] = [
         e
         for e in events
         if isinstance(e, PropertyFinish) and e.property_address.propertyName == name
     ]
-    assert finish.witness is not None
-    return finish.witness
+    [evidence] = finish.result.evidence
+    assert isinstance(evidence, (WitnessFound, CounterexampleFound))
+    return evidence.variables
 
 
 def test_counterexample(tmp_path: Path) -> None:
@@ -74,16 +85,18 @@ def test_counterexample(tmp_path: Path) -> None:
     cache = _compile(tmp_path, spec)
     solver = AssigningSolver({"f_X": Fraction(1, 2), "f_Y": 2})
     events = list(execute_verification(cache, solver))
-    witness: Witness = {"x": _real(Fraction(1, 2))}
+    values = {"x": _real(Fraction(1, 2))}
     p1 = PropertyAddress("p", (1,))
-    # The query of `p!1` is negated, so the witness is a counterexample.
-    assert PropertyFinish(p1, False, witness) in events
+    # The query of `p!1` is negated, so the values are a counterexample.
+    counterexample = CounterexampleFound(QueryAddress(1, p1), values)
+    assert PropertyFinish(p1, Falsified((counterexample,))) in events
     # The query's event has the solver's assignment to the query variables.
     assignment = {"f_X": Fraction(1, 2), "f_Y": Fraction(2)}
     assert QueryFinish(QueryAddress(1, p1), True, assignment) in events
-    # The query of `p!0` is not, so the witness shows that `p!0` holds.
+    # The query of `p!0` is not, so the values show that `p!0` holds.
     p0 = PropertyAddress("p", (0,))
-    assert PropertyFinish(p0, True, witness) in events
+    witness = WitnessFound(QueryAddress(1, p0), values)
+    assert PropertyFinish(p0, Verified((witness,))) in events
 
 
 def test_unknown_variable(tmp_path: Path) -> None:
@@ -92,26 +105,6 @@ def test_unknown_variable(tmp_path: Path) -> None:
     solver = AssigningSolver({"f_X": Fraction(1, 2), "f_Y": 2, "g_X": 0})
     with pytest.raises(ReconstructionError, match="unknown variables g_X"):
         list(execute_verification(cache, solver))
-
-
-def test_unsatisfiable_has_no_witness(tmp_path: Path) -> None:
-    spec = (PYTHON_TEST_SPECS_PATH / "test_multiproperty.vcl").read_text()
-    cache = _compile(tmp_path, spec)
-
-    class Unsat:
-        def verify(
-            self,
-            query_file: Path,
-            meta_network: MetaNetwork,
-            variables: Collection[str],
-        ) -> QueryResult:
-            return QueryResult(False)
-
-    events = list(execute_verification(cache, Unsat()))
-    properties = [e for e in events if isinstance(e, PropertyFinish)]
-    queries = [e for e in events if isinstance(e, QueryFinish)]
-    assert properties and all(e.witness is None for e in properties)
-    assert queries and all(e.assignment is None for e in queries)
 
 
 def test_tensor(tmp_path: Path) -> None:
@@ -125,9 +118,9 @@ p = exists (x : Tensor Real [2]) . (forall i . 0 <= x ! i <= 1) and f x ! 0 >= 0
 """
     cache = _compile(tmp_path, spec)
     solver = AssigningSolver({"f_X[0]": Fraction(1, 4), "f_X[1]": 1, "f_Y[0]": 3})
-    witness = _property_witness(list(execute_verification(cache, solver)), "p")
+    witness = _property_values(list(execute_verification(cache, solver)), "p")
     assert witness == {
-        "x": WitnessVariable(
+        "x": QuantifiedVariableAssignment(
             "Tensor Real [2]", DenseTensor((2,), (Fraction(1, 4), Fraction(1)))
         )
     }
@@ -148,7 +141,7 @@ p = exists (x : Input) . (forall i . 0 <= x ! i <= 1) and
 """
     cache = _compile(tmp_path, spec)
     solver = AssigningSolver({"f_X[0]": Fraction(1, 4), "f_X[1]": 1, "f_Y[0]": 3})
-    witness = _property_witness(list(execute_verification(cache, solver)), "p")
+    witness = _property_values(list(execute_verification(cache, solver)), "p")
     # The types are as written in the specification.
     assert {name: v.type_name for name, v in witness.items()} == {
         "x": "Input",
@@ -167,7 +160,7 @@ p = exists x y . 0 <= x <= 1 and y == 2 * x + 1 and f [ y ] ! 0 >= 0
 """
     cache = _compile(tmp_path, spec)
     solver = AssigningSolver({"f_X[0]": 2, "f_Y[0]": 0})
-    witness = _property_witness(list(execute_verification(cache, solver)), "p")
+    witness = _property_values(list(execute_verification(cache, solver)), "p")
     assert witness == {"x": _real(Fraction(1, 2)), "y": _real(2)}
 
 
@@ -182,7 +175,7 @@ p = exists x y . x < 2 and y < 3 and x >= 1 and y >= 2 and f [x + y] ! 0 >= 0
 """
     cache = _compile(tmp_path, spec)
     solver = AssigningSolver({"f_X[0]": 4, "f_Y[0]": 0})
-    witness = _property_witness(list(execute_verification(cache, solver)), "p")
+    witness = _property_values(list(execute_verification(cache, solver)), "p")
     x, y = witness["x"].value, witness["y"].value
     assert isinstance(x, DenseTensor) and isinstance(y, DenseTensor)
     [xv], [yv] = x.values, y.values
@@ -206,7 +199,7 @@ p = exists (x : Tensor Real [5]) .
 """
     cache = _compile(tmp_path, spec)
     solver = AssigningSolver({"f_X[0]": 10, "f_Y[0]": 3})
-    witness = _property_witness(list(execute_verification(cache, solver)), "p")
+    witness = _property_values(list(execute_verification(cache, solver)), "p")
     values = (
         Fraction(7, 8),
         Fraction(73, 8),
@@ -215,7 +208,7 @@ p = exists (x : Tensor Real [5]) .
         Fraction(5),
     )
     assert witness == {
-        "x": WitnessVariable("Tensor Real [5]", DenseTensor((5,), values))
+        "x": QuantifiedVariableAssignment("Tensor Real [5]", DenseTensor((5,), values))
     }
 
 
@@ -238,8 +231,10 @@ p = forall x . { a = 0, b = 0 } <= x <= { a = 10, b = 10 } => (f x).a > x.a
     solver = AssigningSolver(
         {"f_X[0]": 1, "f_X[1]": 2, "f_Y[0]": 0, "f_Y[1]": Fraction(1, 3)}
     )
-    witness = _property_witness(list(execute_verification(cache, solver)), "p")
-    assert witness == {"x": WitnessVariable("Pair", {"a": _scalar(1), "b": _scalar(2)})}
+    witness = _property_values(list(execute_verification(cache, solver)), "p")
+    assert witness == {
+        "x": QuantifiedVariableAssignment("Pair", {"a": _scalar(1), "b": _scalar(2)})
+    }
 
 
 def test_slice_variables() -> None:

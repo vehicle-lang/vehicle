@@ -15,12 +15,14 @@ from ..error import VehicleError
 from ._solver import (
     QueryResult,
     QueryVariableAssignment,
+    Satisfiable,
     Solver,
     SolverAssignmentInvalid,
     SolverFailed,
     SolverFailureKind,
     SolverReturnedUnknown,
     SolverTimedOut,
+    Unsatisfiable,
     check_assignment_complete,
     parse_value,
 )
@@ -160,14 +162,14 @@ class VNNLibSolver(Solver):
 
         status = response.status
         if status == vnnlib.solver.VerificationResult.Unsat:
-            return QueryResult(satisfiable=False)
+            return Unsatisfiable()
         if status == vnnlib.solver.VerificationResult.TimedOut:
             raise SolverTimedOut(command)
         if status == vnnlib.solver.VerificationResult.Unknown:
             raise SolverReturnedUnknown(command)
         if response.assignments is None:
-            return QueryResult(satisfiable=True)
+            raise SolverAssignmentInvalid(command, "is missing")
 
         assignment = _flatten_assignment(response.assignments, command)
         check_assignment_complete(assignment, variables, command)
-        return QueryResult(satisfiable=True, assignment=assignment)
+        return Satisfiable(assignment)

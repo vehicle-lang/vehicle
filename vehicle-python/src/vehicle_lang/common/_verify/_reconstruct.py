@@ -56,7 +56,7 @@ from ..error import VehicleInternalError
 from ._solver import QueryVariableAssignment
 
 ################################################################################
-# Witnesses
+# Values of the quantified variables
 
 # The value of a variable of a record type, given by the value of each field.
 RecordValue: TypeAlias = Dict[str, DenseTensor]
@@ -67,8 +67,8 @@ WitnessValue: TypeAlias = Union[DenseTensor, RecordValue]
 
 
 @dataclass(frozen=True)
-class WitnessVariable:
-    """The value of a quantified variable in a witness, and its type."""
+class QuantifiedVariableAssignment:
+    """A quantified variable assignment in a witness or counterexample."""
 
     # The name of the variable's type as it would be written in the
     # specification, e.g. `Image` for a variable declared as `x : Image`, where
@@ -77,11 +77,6 @@ class WitnessVariable:
     # or `Real`, and the type of a record variable is the name of the record.
     type_name: str
     value: WitnessValue
-
-
-# The values of the user variables of a property, keyed by their names, in the
-# order in which the variables are bound.
-Witness: TypeAlias = Dict[str, WitnessVariable]
 
 
 @dataclass(eq=False)
@@ -366,12 +361,12 @@ def _user_variable_value(
     return record
 
 
-def reconstruct_witness(
+def reconstruct_variables(
     variables: QuerySetVariables,
     query_variable_mapping: Mapping[str, SliceVariable],
     steps: Sequence[CompilationStep],
     query_assignment: QueryVariableAssignment,
-) -> Witness:
+) -> Dict[str, QuantifiedVariableAssignment]:
     """
     Reconstructs the values of the user variables of a query set.
 
@@ -382,6 +377,8 @@ def reconstruct_witness(
         partition.
     :param query_assignment: the values that the solver assigned to the query
         variables.
+    :returns: the user variables, keyed by their names, in the order in which
+        they are bound.
     :raises ReconstructionError: if the values cannot be reconstructed.
     """
     unknown = query_assignment.keys() - query_variable_mapping.keys()
@@ -394,18 +391,16 @@ def reconstruct_witness(
         query_variable_mapping[name]: _scalar(value)
         for name, value in query_assignment.items()
     }
-
     for step in steps:
         _apply_step(assignment, step)
 
-    witness: Witness = {}
-    for variable, user_variable in sorted(
-        variables.userVariables, key=lambda pair: pair[0]
-    ):
-        if variable in assignment:
-            name = variables.variable_name(variable)
-            value = _user_variable_value(
-                name, user_variable.userVariableRep, assignment[variable]
+    result: Dict[str, QuantifiedVariableAssignment] = {}
+    for variable, info in variables.ordered_user_variables():
+        name = variables.variable_name(variable)
+        if variable not in assignment:
+            raise ReconstructionError(
+                f"the compilation steps do not give a value for the variable {name}"
             )
-            witness[name] = WitnessVariable(user_variable.userVariableType, value)
-    return witness
+        value = _user_variable_value(name, info.userVariableRep, assignment[variable])
+        result[name] = QuantifiedVariableAssignment(info.userVariableType, value)
+    return result

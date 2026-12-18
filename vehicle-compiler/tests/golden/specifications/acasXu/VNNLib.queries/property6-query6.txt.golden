@@ -13,7 +13,7 @@
 )
 
 ; Assertions
-(assert (<= (+ (- acasXu_Y[0]) acasXu_Y[3]) 0.0))
+(assert (<= (+ (- acasXu_Y[0]) acasXu_Y[2]) 0.0))
 
 ; Input bounds
 (assert (and (<= -0.1292891090423325 acasXu_X[0]) (<= acasXu_X[0] 0.6715771228489404)))

@@ -11,10 +11,12 @@ from typing import Optional, Tuple
 import pytest
 from vehicle_lang.common._verify._solver import (
     QueryResult,
+    Satisfiable,
     SolverAssignmentInvalid,
     SolverFailed,
     SolverReturnedUnknown,
     SolverTimedOut,
+    Unsatisfiable,
     command_line,
 )
 from vehicle_lang.common._verify._vnnlib import (
@@ -101,7 +103,7 @@ def test_network_arguments() -> None:
 
 
 def test_unsat(test_solver: TestSolver, query: Path) -> None:
-    assert _verify(test_solver, query, result="unsat") == QueryResult(False)
+    assert _verify(test_solver, query, result="unsat") == Unsatisfiable()
 
 
 def test_sat(test_solver: TestSolver, query: Path) -> None:
@@ -111,8 +113,7 @@ def test_sat(test_solver: TestSolver, query: Path) -> None:
         result="sat",
         assignments={"f_X": [0.5, -0.25], "f_Y": [2.0]},
     )
-    assert result == QueryResult(
-        True,
+    assert result == Satisfiable(
         {
             "f_X[0]": Fraction(1, 2),
             "f_X[1]": Fraction(-1, 4),
@@ -138,6 +139,7 @@ def test_incomplete_assignment(test_solver: TestSolver, query: Path) -> None:
         solver.verify(query, _meta_network(), VARIABLES)
     # Variables that are not needed may be left out.
     result = solver.verify(query, _meta_network(), VARIABLES[:2])
+    assert isinstance(result, Satisfiable)
     assert result.assignment == {"f_X[0]": Fraction(1, 2), "f_X[1]": Fraction(1, 1000)}
 
 
