@@ -8,12 +8,12 @@ def base_version(version: str) -> str:
 
 
 def test_main() -> None:
-    from vehicle_lang import VERSION
+    from vehicle_lang import __version__
     from vehicle_lang.common.compiler.bindings import session
 
     exc, out, err, log = session.check_output(["--version"])
     assert isinstance(exc, int) and exc == 0
-    assert isinstance(out, str) and base_version(out) == base_version(VERSION)
+    assert isinstance(out, str) and base_version(out) == base_version(__version__)
     assert err is None
     assert log is None
 

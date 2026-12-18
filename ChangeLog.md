@@ -105,8 +105,8 @@ Only the properties of the specification itself are compiled, not those of the m
 
 ### Loss backend
 
-* **Breaking:** `load_specification` and `search` are now defined once, in `vehicle_lang.training` and `vehicle_lang.searching` respectively, rather than separately for PyTorch and TensorFlow, and the library that they use is passed to them via a new `backend` argument, e.g.
-  `load_specification("spec.vcl", backend=PyTorchBackend())`, where `PyTorchBackend` is imported from `vehicle_lang.backend.pytorch`, or `TensorFlowBackend` from `vehicle_lang.backend.tensorflow`.
+* **Breaking:** `load_specification` has been renamed to `load_loss_functions`, and it and `search` are now defined once, in `vehicle_lang.training` and `vehicle_lang.searching` respectively, rather than separately for PyTorch and TensorFlow, and the library that they use is passed to them via a new `backend` argument, e.g.
+  `load_loss_functions("spec.vcl", backend=PyTorchBackend())`, where `PyTorchBackend` is imported from `vehicle_lang.backend.pytorch`, or `TensorFlowBackend` from `vehicle_lang.backend.tensorflow`.
 
 * Gradient-based counter-example and witness search via `search` is now available for TensorFlow in `vehicle_lang.loss.tensorflow`, as well as the existing PyTorch implementation in `vehicle_lang.loss.pytorch`.
 
@@ -118,15 +118,15 @@ Only the properties of the specification itself are compiled, not those of the m
   It depends on the parameter `qllTemperature`, whose value only needs to be provided when `QLLAdditive` is the selected logic.
   Its value can be fixed when creating the logic in Python, e.g. `QLLAdditiveDifferentiableLogic(qllTemperature=1)`, or otherwise passed to the loss functions when they are called, e.g. `loss_fn(qllTemperature=1, ...)`.
 
-* `load_specification` in `vehicle_lang.loss.pytorch` and `vehicle_lang.loss.tensorflow` now accepts parameter values via a new `parameters` argument, which are inlined into the loss functions so that they are no longer arguments of them.
+* `load_loss_functions` now accepts parameter values via a new `parameters` argument, which are inlined into the loss functions so that they are no longer arguments of them.
   The values of the parameters of a logic can also be provided when creating it, e.g. `CustomDifferentiableLogic("myLogic", p=1)`.
   Parameters whose values need to change during training should not be provided, and instead passed to the loss functions when they are called.
 
 * `search` now gives a clear error if no value is provided for a network, dataset or parameter, rather than a `KeyError`.
 
-* Fixed a bug where `load_specification` and `search` failed if a declaration in the specification had the name of a Python keyword, e.g. `pass`.
+* Fixed a bug where `load_loss_functions` and `search` failed if a declaration in the specification had the name of a Python keyword, e.g. `pass`.
 
-* `load_specification` now only returns the declarations in the specification, and no longer also returns modules used by the generated code (e.g. `torch`) and the differentiable logic. Neither it nor `search` modify the `declaration_context` passed to them any more.
+* `load_loss_functions` now only returns the declarations in the specification, and no longer also returns modules used by the generated code (e.g. `torch`) and the differentiable logic.
 
 * Fixed a bug where `search` could miss counter-examples to comparisons between tensors, e.g. for `forall x . f x <= [1, 2]` it only searched for an `x` that violated the comparison for every element of the tensor, rather than for any element.
 
@@ -196,13 +196,15 @@ f : Tensor Real [n] -> Tensor Real [1]
 * **Breaking:** The Python interface is now split into a module for each functionality:
   - `verify`, `verify_async`, their progress events and their errors from `vehicle_lang.verification`;
   - `validate` from `vehicle_lang.validation`;
-  - `load_specification` from `vehicle_lang.training`;
+  - `load_loss_functions` from `vehicle_lang.training`;
   - `search` from `vehicle_lang.searching`;
   - `export` and `ITP` from `vehicle_lang.exporting`;
   - `Backend` from `vehicle_lang.backend`;
-  - `VERSION`, `VehicleError`, `VehicleUserError` and `VehicleInternalError` from `vehicle_lang`.
+  - `__version__` (previously `VERSION`), `VehicleError`, `VehicleUserError` and `VehicleInternalError` from `vehicle_lang`.
 
 * **Breaking:** `compile_specification` has been renamed to `compile`, and now returns nothing, as its output is written to `output_file`. It has also been fixed, as it previously always failed. Arguments that do not apply to the target, e.g. `module_name` when compiling to queries, now raise a `ValueError`.
+
+* **Breaking:** The argument giving the specification is now called `specification` in every function, as it already was in `verify`, `list_entities` and `typecheck`. It was previously called `path` in `load_loss_functions`, `search` and `compile`, so calls that pass it by keyword must be updated.
 
 * **Breaking:** `vehicle_lang.validate` now returns whether every property in the verification cache has been verified, and raises a `ResourceIntegrityError` (a `MissingResourcesError` or an `AlteredResourcesError`) if the specification, networks or datasets have been moved or altered since, rather than returning the JSON output of `vehicle validate` as a string.
 

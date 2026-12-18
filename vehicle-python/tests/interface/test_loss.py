@@ -13,7 +13,7 @@ from vehicle_lang.backend.tensorflow.samplers import (
     ConstantTensorFlowSampler,
     TensorFlowSampler,
 )
-from vehicle_lang.training import load_specification
+from vehicle_lang.training import load_loss_functions
 
 from ..config import PYTHON_TEST_SPECS_PATH
 
@@ -146,7 +146,7 @@ def test_loss_function_exec(
 ) -> None:
     print(f"Exec {specification_filename}")
     specification_path = PYTHON_TEST_SPECS_PATH / specification_filename
-    actual_declarations = load_specification(
+    actual_declarations = load_loss_functions(
         specification_path,
         backend=loss_tf.TensorFlowBackend(),
         logic=vcl.DL2DifferentiableLogic(),

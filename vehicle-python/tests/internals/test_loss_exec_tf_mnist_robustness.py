@@ -4,7 +4,7 @@
 
 import pytest
 from vehicle_lang.common import DL2DifferentiableLogic
-from vehicle_lang.training import load_specification
+from vehicle_lang.training import load_loss_functions
 
 tf = pytest.importorskip(
     "tensorflow",
@@ -55,8 +55,8 @@ def test_lossdl2_exec_tf_mnist_robustness() -> None:
     def classifier(image: Any) -> LabelDistribution:
         return one_hot(0)
 
-    robust_loss = load_specification(
-        path=MNIST_ROBUSTNESS,
+    robust_loss = load_loss_functions(
+        specification=MNIST_ROBUSTNESS,
         backend=vcl_tf.TensorFlowBackend(),
         logic=DL2DifferentiableLogic(),
         samplers={"perturbation": ConstantTensorFlowSampler(tf.zeros((28, 28)))},

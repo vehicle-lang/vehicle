@@ -8,6 +8,7 @@ from typing import Any, Iterable, Mapping
 
 from ..backend import Backend
 from ..backend.abstract import load_ast
+from ..backend.abstract._builtins import Tensor
 from ..backend.abstract._samplers import ABCSampler
 from ..common.compiler.typing import (
     DeclarationName,
@@ -16,18 +17,17 @@ from ..common.compiler.typing import (
     LossMode,
 )
 
-__all__ = ["load_specification"]
+__all__ = ["load_loss_functions"]
 
 
-def load_specification(
-    path: str | Path,
+def load_loss_functions(
+    specification: str | Path,
     *,
-    backend: Backend,
+    backend: Backend[Tensor],
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
-    samplers: Mapping[str, ABCSampler[Any, Any]] | None = None,
+    samplers: Mapping[str, ABCSampler[Any, Tensor]] | None = None,
     declarations: Iterable[DeclarationName] = (),
-    declaration_context: dict[str, Any] | None = None,
-    parameters: Mapping[DeclarationName, Any] = {},
+    parameters: Mapping[DeclarationName, Any] | None = None,
 ) -> dict[str, Any]:
     """
     Load the loss functions of a specification.
@@ -46,11 +46,8 @@ def load_specification(
         changed between calls during training.
     """
 
-    # Copied, as compiling the program adds its declarations to the context.
-    declaration_context = dict(declaration_context or {})
-
     if samplers is None:
-        default_sampler = backend.default_training_sampler()
+        default_sampler = backend._default_training_sampler()
         sampler_losses: Mapping[str, Any] = defaultdict(
             lambda: default_sampler.get_loss
         )
@@ -58,18 +55,18 @@ def load_specification(
         sampler_losses = {k: s.get_loss for k, s in samplers.items()}
 
     program = load_ast(
-        path,
+        specification,
         mode=LossMode.Training,
         target=logic,
         declarations=declarations,
         parameters=parameters,
     )
 
-    compiled_declarations: dict[str, Any] = backend.translation().compile_program(
-        path=path,
+    compiled_declarations: dict[str, Any] = backend._translation().compile_program(
+        path=specification,
         program=program,
         samplers=sampler_losses,
-        declaration_context=declaration_context,
+        declaration_context={},
     )
 
     # The logic and its parameters are also compiled, as the loss functions use

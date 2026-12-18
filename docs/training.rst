@@ -3,7 +3,7 @@ Training with a specification
 Vehicle compiles each ``@property`` in your specification into a callable loss function,
 written using either PyTorch or TensorFlow.
 
-Loss functions are loaded with ``load_specification`` from ``vehicle_lang.training``, and
+Loss functions are loaded with ``load_loss_functions`` from ``vehicle_lang.training``, and
 counter-examples and witnesses are searched for with ``search`` from ``vehicle_lang.searching``.
 The differentiable logics that they can be compiled with live in ``vehicle_lang.common``. Which library the loss functions use is chosen by passing a
 backend to them via ``backend``: either ``vehicle_lang.backend.pytorch.PyTorchBackend()`` or
@@ -17,15 +17,15 @@ The ``vehicle_lang.backend.onnx`` namespace is reserved for future ONNX-specific
 Loading declarations
 --------------------
 
-Feed a ``.vcl`` file to ``load_specification``, along with the backend to compile it for. Each property becomes a callable entry whose signature mirrors the ``@network`` declarations referenced inside that property:
+Feed a ``.vcl`` file to ``load_loss_functions``, along with the backend to compile it for. Each property becomes a callable entry whose signature mirrors the ``@network`` declarations referenced inside that property:
 
 .. code-block:: python
 
    import vehicle_lang.common as vcl
    from vehicle_lang.backend.pytorch import PyTorchBackend
-   from vehicle_lang.training import load_specification
+   from vehicle_lang.training import load_loss_functions
 
-   declarations = load_specification(
+   declarations = load_loss_functions(
        "spec.vcl",
        backend=PyTorchBackend(),
        logic=vcl.VehicleDifferentiableLogic(),  # optional, defaults to DL2
@@ -33,7 +33,7 @@ Feed a ``.vcl`` file to ``load_specification``, along with the backend to compil
 
    constraint_loss_fn = declarations["output_bounded"]
 
-Each callable returned by ``load_specification`` has a signature that mirrors the ``@network`` declarations referenced inside that property. Pass a Python callable for each network so the loss function can evaluate (and differentiate through) your model. A typical PyTorch training step looks like this:
+Each callable returned by ``load_loss_functions`` has a signature that mirrors the ``@network`` declarations referenced inside that property. Pass a Python callable for each network so the loss function can evaluate (and differentiate through) your model. A typical PyTorch training step looks like this:
 
 .. code-block:: python
 
@@ -69,9 +69,9 @@ TensorFlow works the same way—load the declarations with ``TensorFlowBackend()
 
    import vehicle_lang.common as vcl
    from vehicle_lang.backend.tensorflow import TensorFlowBackend
-   from vehicle_lang.training import load_specification
+   from vehicle_lang.training import load_loss_functions
 
-   declarations = load_specification(
+   declarations = load_loss_functions(
        "spec.vcl",
        backend=TensorFlowBackend(),
        logic=vcl.VehicleDifferentiableLogic(),
@@ -100,11 +100,11 @@ There are two ways of giving a value to a ``@parameter`` used by a property,
 depending on whether the value needs to change while the loss functions are used.
 
 **Fixed values.** If the value of a parameter will not change, pass it to
-``load_specification`` via ``parameters``:
+``load_loss_functions`` via ``parameters``:
 
 .. code-block:: python
 
-   declarations = load_specification(
+   declarations = load_loss_functions(
        "spec.vcl",
        backend=PyTorchBackend(),
        parameters={"epsilon": 0.1},
@@ -120,12 +120,12 @@ not, for example, a tensor. To use a different value, load the specification aga
 
 **Changing values.** If the value of a parameter needs to change while the loss
 functions are used, e.g. to follow a schedule during training, or if it is a
-tensor, do not pass it to ``load_specification``. The loss functions then take the
+tensor, do not pass it to ``load_loss_functions``. The loss functions then take the
 parameter as an argument, and so its value can be different in every call:
 
 .. code-block:: python
 
-   declarations = load_specification("spec.vcl", backend=PyTorchBackend())
+   declarations = load_loss_functions("spec.vcl", backend=PyTorchBackend())
    constraint_loss_fn = declarations["output_bounded"]
    for epoch in range(num_epochs):
        loss = constraint_loss_fn(model, epsilon=schedule(epoch))
@@ -140,7 +140,7 @@ in both places.
 Logic selection
 ---------------
 
-By default, Vehicle compiles properties into loss functions using the ``DL2`` differentiable logic. You can select a different logic by passing the ``logic`` argument to ``load_specification``. Available options are:
+By default, Vehicle compiles properties into loss functions using the ``DL2`` differentiable logic. You can select a different logic by passing the ``logic`` argument to ``load_loss_functions``. Available options are:
 
 - ``vehicle_lang.common.DL2DifferentiableLogic()`` (default)
 - ``vehicle_lang.common.VehicleDifferentiableLogic()``
@@ -156,8 +156,8 @@ The ``logics`` field of the output of ``vehicle list``
 lists all the logics that can be selected, along with the parameters each depends on.
 
 
-Custom samplers and declaration context
----------------------------------------
+Custom samplers
+---------------
 
 Properties with quantifiers like `forall` or `exists` need to explore the input space to find satisfying or violating examples. The strategy used to find these examples can be customised by passing different samplers to the backend.
 
@@ -166,13 +166,11 @@ Pass a ``samplers`` dictionary if you want to override the default implementatio
 .. code-block:: python
 
    custom = {"images": MySampler()}
-   context = {"model": model, "epsilon": 0.1}
 
-   declarations = load_specification(
+   declarations = load_loss_functions(
        "spec.vcl",
        backend=PyTorchBackend(),
        samplers=custom,
-       declaration_context=context,
        declarations=["output_bounded"],
    )
 
@@ -284,7 +282,7 @@ record that is not annotated with ``@tensor``) are not yet supported when traini
 Loss API reference
 ------------------
 
-.. autofunction:: vehicle_lang.training.load_specification
+.. autofunction:: vehicle_lang.training.load_loss_functions
 
 .. autofunction:: vehicle_lang.searching.search
 

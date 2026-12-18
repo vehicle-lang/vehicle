@@ -9,6 +9,7 @@ from ..common.compiler.typing import ITP as ITP
 
 def export(
     target: ITP,
+    *,
     cache: str | Path,
     output_file: Optional[str | Path] = None,
     module_name: Optional[str] = None,

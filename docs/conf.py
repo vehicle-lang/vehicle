@@ -32,7 +32,7 @@ def _read_vehicle_version() -> str:
     )
     with open(version_file, encoding="utf-8") as handle:
         for line in handle:
-            if line.startswith("VERSION"):
+            if line.startswith("__version__"):
                 return line.split("=", 1)[1].strip().strip('"')
     raise RuntimeError(f"Could not find the version of Vehicle in {version_file}")
 

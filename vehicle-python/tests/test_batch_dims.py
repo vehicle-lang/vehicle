@@ -5,7 +5,7 @@ from typing import Any, Callable
 
 import pytest
 from vehicle_lang.searching import search
-from vehicle_lang.training import load_specification
+from vehicle_lang.training import load_loss_functions
 
 SPEC = Path(__file__).parent / "data" / "test_batch_dims.vcl"
 
@@ -31,7 +31,7 @@ def test_pytorch_batch_dims() -> None:
         linear.weight.fill_(1.0)
     network, shapes = record_shapes(torch.nn.Sequential(torch.nn.Flatten(), linear))
 
-    loss = load_specification(SPEC, backend=loss_pt.PyTorchBackend())["p"](network)
+    loss = load_loss_functions(SPEC, backend=loss_pt.PyTorchBackend())["p"](network)
     loss.backward()
     assert loss.shape == ()
     assert linear.weight.grad is not None
@@ -60,7 +60,7 @@ def test_tensorflow_batch_dims() -> None:
     network, shapes = record_shapes(model)
 
     with tf.GradientTape() as tape:
-        loss = load_specification(SPEC, backend=loss_tf.TensorFlowBackend())["p"](
+        loss = load_loss_functions(SPEC, backend=loss_tf.TensorFlowBackend())["p"](
             network
         )
     [gradient] = tape.gradient(loss, model.trainable_variables)

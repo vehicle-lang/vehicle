@@ -26,20 +26,20 @@ __all__ = [
 ]
 
 
-class PyTorchBackend(Backend):
+class PyTorchBackend(Backend[torch.Tensor]):
     """Compiles the properties of a specification to PyTorch."""
 
-    def translation(self) -> PyTorchTranslation:
+    def _translation(self) -> PyTorchTranslation:
         return PyTorchTranslation()
 
-    def default_training_sampler(self) -> PyTorchSampler:
+    def _default_training_sampler(self) -> PyTorchSampler:
         return DefaultPyTorchSampler()
 
-    def default_search_sampler(self) -> PyTorchSampler:
+    def _default_search_sampler(self) -> PyTorchSampler:
         # By default, we only optimise each bound variable for one trajectory with 10 steps
         return DefaultPyTorchSampler(num_samples=1, num_steps=10)
 
-    def initial_point(self, bound_var: BoundVarData) -> torch.Tensor:
+    def _initial_point(self, bound_var: BoundVarData) -> torch.Tensor:
         lower_bound: torch.Tensor = bound_var.lower_bound
         upper_bound: torch.Tensor = bound_var.upper_bound
         range_size = upper_bound - lower_bound

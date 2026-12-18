@@ -20,12 +20,12 @@ __all__ = ["load_ast", "PythonTranslation"]
 
 
 def load_ast(
-    path: str | Path,
+    specification: str | Path,
     *,
     mode: LossMode = LossMode.Training,
     declarations: Iterable[DeclarationName] = (),
     target: DifferentiableLogic = VehicleDifferentiableLogic(),
-    parameters: Mapping[DeclarationName, Any] = {},
+    parameters: Mapping[DeclarationName, Any] | None = None,
 ) -> vcl.Program:
     """
     Compile a specification to the AST of its loss functions.
@@ -34,7 +34,7 @@ def load_ast(
     provided when creating the logic, are inlined into the loss functions. Any
     other parameters remain arguments of the loss functions.
     """
-    parameter_values = merge_parameters(target, parameters)
+    parameter_values = merge_parameters(target, parameters or {})
     args = [
         "--json",
         "compile",
@@ -43,7 +43,7 @@ def load_ast(
         mode._vehicle_option_name(),
         "--logic",
         target._vehicle_option_name(),
-        f"--specification={path}",
+        f"--specification={specification}",
         *[f"--declaration={declaration_name}" for declaration_name in declarations],
         *[
             f"--parameter={name}:{_format_parameter_value(name, value)}"

@@ -84,11 +84,11 @@ class DefaultPyTorchSampler(PyTorchSampler):
         unbounded_search_distance: float = 10.0,
     ):
         """
-        Initialize the FGSM sampler.
+        Initialize the PGD sampler.
 
         Args:
             num_samples: Number of independent random starting points (default: 10)
-            num_steps: Number of FGSM iterations per starting point (default: 5)
+            num_steps: Number of PGD iterations per starting point (default: 5)
             seed: Random seed for reproducibility (default: None)
             unbounded_search_distance: How far to search along a dimension the domain leaves
                 unbounded: from the opposite bound, or from the origin when the dimension

@@ -119,4 +119,4 @@ disable_error_code = ['name-defined']
 testpaths = ["tests"]
 
 [tool.setuptools.dynamic]
-version = { attr = "vehicle_lang.VERSION" }
+version = { attr = "vehicle_lang.__version__" }

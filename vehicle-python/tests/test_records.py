@@ -6,7 +6,7 @@ from typing import Any, List, Tuple
 import pytest
 import vehicle_lang.common as vcl
 from vehicle_lang.searching import search
-from vehicle_lang.training import load_specification
+from vehicle_lang.training import load_loss_functions
 
 SPEC_PATH = Path(__file__).parent / "data" / "test_records.vcl"
 
@@ -55,7 +55,7 @@ def parameter_values(property_name: str, flag: Any) -> List[Any]:
 @pytest.mark.parametrize("tensor_flag", [False, True])  # type: ignore[untyped-decorator]
 def test_records_training_pytorch(property_name: str, tensor_flag: bool) -> None:
     torch, loss_pt = require_pytorch()
-    declarations = load_specification(
+    declarations = load_loss_functions(
         SPEC_PATH, backend=loss_pt.PyTorchBackend(), logic=vcl.DL2DifferentiableLogic()
     )
 
@@ -75,7 +75,7 @@ def test_records_training_pytorch(property_name: str, tensor_flag: bool) -> None
 @pytest.mark.parametrize("tensor_flag", [False, True])  # type: ignore[untyped-decorator]
 def test_records_training_tensorflow(property_name: str, tensor_flag: bool) -> None:
     tf, loss_tf = require_tensorflow()
-    declarations = load_specification(
+    declarations = load_loss_functions(
         SPEC_PATH,
         backend=loss_tf.TensorFlowBackend(),
         logic=vcl.DL2DifferentiableLogic(),

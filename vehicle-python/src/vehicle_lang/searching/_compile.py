@@ -11,6 +11,7 @@ from typing import (
 
 from ..backend import Backend
 from ..backend.abstract import PythonTranslation, load_ast
+from ..backend.abstract._builtins import Tensor
 from ..backend.abstract._samplers import ABCSampler
 from ..backend.abstract._translation import py_identifier
 from ..common.compiler._haskell.error import VehicleUserError
@@ -43,16 +44,15 @@ Binders = List[Binder]
 
 
 def search(
-    path: str | Path,
+    specification: str | Path,
     *,
-    backend: Backend,
+    backend: Backend[Tensor],
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
-    samplers: Mapping[str, ABCSampler[Any, Any]] | None = None,
+    samplers: Mapping[str, ABCSampler[Any, Tensor]] | None = None,
     declarations: Iterable[DeclarationName] = (),
-    declaration_context: dict[str, Any] | None = None,
-    networks: dict[DeclarationName, Any] | None = None,
-    datasets: dict[DeclarationName, Any] | None = None,
-    parameters: dict[DeclarationName, Any] | None = None,
+    networks: Mapping[DeclarationName, Any] | None = None,
+    datasets: Mapping[DeclarationName, Any] | None = None,
+    parameters: Mapping[DeclarationName, Any] | None = None,
     num_searches: int = 1,
 ) -> dict[str, SearchResults]:
     """
@@ -66,45 +66,41 @@ def search(
     """
 
     search_data = load_search_loss(
-        path,
+        specification,
         logic=logic,
         declarations=declarations,
-        declaration_context=declaration_context,
         networks=networks,
         datasets=datasets,
         parameters=parameters,
-        translator=backend.translation(),
+        translator=backend._translation(),
     )
 
-    search_samplers: Mapping[str, ABCSampler[Any, Any]]
+    search_samplers: Mapping[str, ABCSampler[Any, Tensor]]
     if samplers is None:
-        search_samplers = defaultdict(backend.default_search_sampler)
+        search_samplers = defaultdict(backend._default_search_sampler)
     else:
         search_samplers = samplers
 
     return search_properties(
         search_data,
         samplers=search_samplers,
-        initial_point=backend.initial_point,
+        initial_point=backend._initial_point,
         num_searches=num_searches,
     )
 
 
 def load_search_loss(
-    path: str | Path,
+    specification: str | Path,
     *,
     logic: DifferentiableLogic,
     declarations: Iterable[DeclarationName],
-    declaration_context: dict[str, Any] | None,
-    networks: dict[DeclarationName, Any] | None = None,
-    datasets: dict[DeclarationName, Any] | None = None,
-    parameters: dict[DeclarationName, Any] | None = None,
+    networks: Mapping[DeclarationName, Any] | None = None,
+    datasets: Mapping[DeclarationName, Any] | None = None,
+    parameters: Mapping[DeclarationName, Any] | None = None,
     translator: PythonTranslation,
 ) -> SearchData:
     """Load a specification for search."""
 
-    # Copied, as compiling the program adds its declarations to the context.
-    declaration_context = dict(declaration_context or {})
     if networks is None:
         networks = {}
     if datasets is None:
@@ -117,13 +113,17 @@ def load_search_loss(
     # their values do not need to be numbers. They must not contradict each other.
     merge_parameters(logic, parameters)
     search_program = load_ast(
-        path,
+        specification,
         mode=LossMode.Search,
         target=logic,
         declarations=declarations,
         parameters={},
     )
     search_program = cast(SearchMain, search_program)
+
+    # The context that the generated code is run in, which is shared by the
+    # loss functions and the search bounds.
+    declaration_context: dict[str, Any] = {}
 
     quantifiers, restructured_program = restructure_search_loss(
         search_program.program,
@@ -134,14 +134,14 @@ def load_search_loss(
     )
 
     compiled_declarations = translator.compile_program(
-        path=path,
+        path=specification,
         program=restructured_program,
         samplers={},
         declaration_context=declaration_context,
     )
 
     search_bounds = translate_search_bounds(
-        path,
+        specification,
         quantifiers=quantifiers,
         declaration_context=declaration_context,
         translator=translator,
@@ -155,7 +155,7 @@ def load_search_loss(
 
 
 def translate_search_bounds(
-    path: str | Path,
+    specification: str | Path,
     quantifiers: dict[str, Quantifiers],
     declaration_context: dict[str, Any],
     translator: PythonTranslation,
@@ -168,17 +168,17 @@ def translate_search_bounds(
         for q in qs:
             dims = translator.compile_expression(
                 expression=q.dims,
-                path=path,
+                path=specification,
                 declaration_context=declaration_context,
             )
             lower_bound = translator.compile_expression(
                 expression=q.lower_bound,
-                path=path,
+                path=specification,
                 declaration_context=declaration_context,
             )
             upper_bound = translator.compile_expression(
                 expression=q.upper_bound,
-                path=path,
+                path=specification,
                 declaration_context=declaration_context,
             )
             bound_var = BoundVarData(
@@ -193,9 +193,9 @@ def translate_search_bounds(
 def restructure_search_loss(
     program: Main,
     declaration_context: MutableMapping[str, Any],
-    networks: dict[DeclarationName, Any],
-    datasets: dict[DeclarationName, Any],
-    parameters: dict[DeclarationName, Any],
+    networks: Mapping[DeclarationName, Any],
+    datasets: Mapping[DeclarationName, Any],
+    parameters: Mapping[DeclarationName, Any],
 ) -> tuple[dict[str, Quantifiers], Main]:
     """
     Restructures loss ASTs for search to allow them to be evaluated at inputs.

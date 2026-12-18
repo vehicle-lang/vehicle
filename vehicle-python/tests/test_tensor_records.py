@@ -12,7 +12,7 @@ from typing import Any, Callable, Dict, Tuple
 import pytest
 import vehicle_lang.common as vcl
 from vehicle_lang.searching import search
-from vehicle_lang.training import load_specification
+from vehicle_lang.training import load_loss_functions
 
 SPEC_PATH = Path(__file__).parent / "data" / "test_tensor_records.vcl"
 
@@ -73,7 +73,7 @@ def loss_arguments(
 @pytest.mark.parametrize("property_name", PROPERTIES)  # type: ignore[untyped-decorator]
 def test_tensor_records_training_pytorch(property_name: str) -> None:
     torch, loss_pt = require_pytorch()
-    declarations = load_specification(
+    declarations = load_loss_functions(
         SPEC_PATH, backend=loss_pt.PyTorchBackend(), logic=vcl.DL2DifferentiableLogic()
     )
 
@@ -105,7 +105,7 @@ def test_tensor_records_training_pytorch(property_name: str) -> None:
 @pytest.mark.parametrize("property_name", PROPERTIES)  # type: ignore[untyped-decorator]
 def test_tensor_records_training_tensorflow(property_name: str) -> None:
     tf, loss_tf = require_tensorflow()
-    declarations = load_specification(
+    declarations = load_loss_functions(
         SPEC_PATH,
         backend=loss_tf.TensorFlowBackend(),
         logic=vcl.DL2DifferentiableLogic(),
@@ -150,7 +150,7 @@ def test_tensor_records_training_tensorflow(property_name: str) -> None:
 def test_tensor_records_dataset_value_pytorch() -> None:
     """The fields of a `@tensor` record in a dataset are the rows of its tensor."""
     torch, loss_pt = require_pytorch()
-    declarations = load_specification(
+    declarations = load_loss_functions(
         SPEC_PATH, backend=loss_pt.PyTorchBackend(), logic=vcl.DL2DifferentiableLogic()
     )
 
