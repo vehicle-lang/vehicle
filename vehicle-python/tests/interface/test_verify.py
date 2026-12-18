@@ -19,10 +19,12 @@ from vehicle_lang.common._verify import (
     InvalidSpecificationError,
     MultiPropertyFinish,
     MultiPropertyStart,
+    NoCounterexampleExists,
     ProgressEvent,
     PropertyAddress,
     PropertyFinish,
     PropertyStart,
+    QuantifiedVariableAssignment,
     QueryAddress,
     QueryError,
     QueryFinish,
@@ -34,8 +36,8 @@ from vehicle_lang.common._verify import (
     SolverTimedOut,
     VerificationFinish,
     VerificationStart,
-    Witness,
-    WitnessVariable,
+    Verified,
+    WitnessFound,
     verify,
     verify_async,
     verify_iter,
@@ -65,7 +67,10 @@ RULES: List[Dict[str, Any]] = [
     {"match": "*", "result": "unsat"},
 ]
 
-WITNESS: Witness = {"x": WitnessVariable("Real", DenseTensor((), (Fraction(1, 2),)))}
+WITNESS = WitnessFound(
+    QueryAddress(1, P0),
+    {"x": QuantifiedVariableAssignment("Real", DenseTensor((), (Fraction(1, 2),)))},
+)
 
 EVENTS: List[ProgressEvent] = [
     VerificationStart(),
@@ -77,11 +82,13 @@ EVENTS: List[ProgressEvent] = [
     ),
     # The second query of `p!0` is not needed.
     QuerySkipped(QueryAddress(2, P0)),
-    PropertyFinish(P0, True, WITNESS),
+    PropertyFinish(P0, Verified((WITNESS,))),
     PropertyStart(P1, 1),
     QueryStart(QueryAddress(1, P1)),
     QueryFinish(QueryAddress(1, P1), False),
-    PropertyFinish(P1, True),
+    PropertyFinish(
+        P1, Verified((NoCounterexampleExists((QueryAddress(1, P1),), ("x",)),))
+    ),
     MultiPropertyFinish("p"),
     VerificationFinish(),
 ]

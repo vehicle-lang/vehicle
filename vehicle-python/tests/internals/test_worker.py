@@ -14,7 +14,12 @@ from pathlib import Path
 from typing import ClassVar, Collection, Optional, Tuple
 
 import pytest
-from vehicle_lang.common._verify._solver import QueryResult, Solver, SolverTimedOut
+from vehicle_lang.common._verify._solver import (
+    QueryResult,
+    Solver,
+    SolverTimedOut,
+    Unsatisfiable,
+)
 from vehicle_lang.common._verify._worker import (
     SolverProcess,
     VerificationCancelled,
@@ -41,7 +46,7 @@ def _worker_pid(process: SolverProcess) -> int:
 def test_results_and_failures(test_solver: TestSolver, query: Path) -> None:
     test_solver.configure([{"match": query.name, "result": "unsat"}])
     with SolverProcess(vnnlib_solver(test_solver.executable)) as process:
-        assert process.verify(query, _meta_network(), VARIABLES) == QueryResult(False)
+        assert process.verify(query, _meta_network(), VARIABLES) == Unsatisfiable()
         pid = _worker_pid(process)
         # The worker is reused for the next query.
         test_solver.configure([{"match": query.name, "result": "timed-out"}])
@@ -58,7 +63,7 @@ def test_worker_restarted(test_solver: TestSolver, query: Path) -> None:
         os.kill(pid, signal.SIGKILL if sys.platform != "win32" else signal.SIGTERM)
         assert process._process is not None
         process._process.wait()
-        assert process.verify(query, _meta_network(), VARIABLES) == QueryResult(False)
+        assert process.verify(query, _meta_network(), VARIABLES) == Unsatisfiable()
         assert _worker_pid(process) != pid
 
 
@@ -130,7 +135,7 @@ class EnvironmentSolver(Solver):
         variables: Collection[str],
     ) -> QueryResult:
         subprocess.run(self.command(query_file, meta_network), check=True)
-        return QueryResult(False)
+        return Unsatisfiable()
 
 
 @pytest.mark.parametrize("pythonpath", [None, "", "lib"])  # type: ignore[untyped-decorator]
@@ -148,7 +153,7 @@ def test_solver_environment(
     executable.write_text(ENVIRONMENT_SOLVER, encoding="utf-8")
     solver = EnvironmentSolver(str(executable), "EnvironmentSolver", "1.0")
     with SolverProcess(solver) as process:
-        assert process.verify(query, _meta_network(), VARIABLES) == QueryResult(False)
+        assert process.verify(query, _meta_network(), VARIABLES) == Unsatisfiable()
     # The solver gets the environment of this process, without the path used
     # by the worker to import `vehicle_lang`.
     environment = json.loads((tmp_path / "environment.json").read_text())

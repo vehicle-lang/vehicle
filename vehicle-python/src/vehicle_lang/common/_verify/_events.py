@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from ...compiler._haskell.verification import PropertyAddress, QueryAddress
-from ._reconstruct import Witness
+from ._evidence import PropertyResult, Verified
 from ._solver import QueryFailure, QueryVariableAssignment
 
 
@@ -57,14 +57,14 @@ class PropertyStart(ProgressEvent):
 @dataclass
 class PropertyFinish(ProgressEvent):
     property_address: PropertyAddress
-    verified: bool
-    # The values of the quantified variables in the specification that decided
-    # the property, reconstructed from the solver's assignment to the variables
-    # of the deciding query, if that query was satisfiable and the solver gave
-    # an assignment. If the property is verified then the values show why,
-    # e.g. by giving an `x` for `exists x . ...`, and otherwise they are a
-    # counterexample.
-    witness: Optional[Witness] = None
+    # Whether the property is true, and the evidence for it, e.g. the values of
+    # the quantified variables found by the solver.
+    result: PropertyResult
+
+    @property
+    def verified(self) -> bool:
+        """Whether the property is true."""
+        return isinstance(self.result, Verified)
 
 
 @dataclass
@@ -89,7 +89,7 @@ class QueryFinish(ProgressEvent):
     # The solver's satisfying assignment to the variables of the query, i.e.
     # the inputs and outputs of the networks, keyed by their names in the query
     # file (e.g. `f_X[0]` in VNN-LIB), if the query is satisfiable and the
-    # solver gave one. See `PropertyFinish.witness` for the values of the
+    # solver gave one. See `PropertyFinish.result` for the values of the
     # variables in the specification.
     assignment: Optional[QueryVariableAssignment] = None
 

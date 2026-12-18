@@ -11,7 +11,16 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
-from typing import ClassVar, Collection, Dict, FrozenSet, Literal, Optional, Tuple
+from typing import (
+    ClassVar,
+    Collection,
+    Dict,
+    FrozenSet,
+    Literal,
+    Optional,
+    Tuple,
+    Union,
+)
 
 from typing_extensions import TypeAlias
 
@@ -25,13 +34,19 @@ QueryVariableAssignment: TypeAlias = Dict[str, Fraction]
 
 
 @dataclass(frozen=True)
-class QueryResult:
-    """The answer to a query that the solver decided."""
+class Satisfiable:
+    """The query is satisfiable, as shown by the values of its variables."""
 
-    satisfiable: bool
-    # The values of the variables, if the query is satisfiable and the solver
-    # gave them.
-    assignment: Optional[QueryVariableAssignment] = None
+    assignment: QueryVariableAssignment
+
+
+@dataclass(frozen=True)
+class Unsatisfiable:
+    """The query is not satisfiable."""
+
+
+# The answer to a query that the solver decided.
+QueryResult: TypeAlias = Union[Satisfiable, Unsatisfiable]
 
 
 ################################################################################

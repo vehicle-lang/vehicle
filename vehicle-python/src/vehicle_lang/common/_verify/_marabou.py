@@ -16,9 +16,11 @@ from ...compiler._haskell.verification import MetaNetwork
 from ._solver import (
     QueryResult,
     QueryVariableAssignment,
+    Satisfiable,
     Solver,
     SolverFailed,
     SolverTimedOut,
+    Unsatisfiable,
     check_assignment_complete,
     parse_value,
 )
@@ -106,7 +108,7 @@ class MarabouSolver(Solver):
             )
 
         result = parse_marabou_output(completed.stdout, command)
-        if result.assignment is not None:
+        if isinstance(result, Satisfiable):
             check_assignment_complete(result.assignment, variables, command)
         return result
 
@@ -133,7 +135,7 @@ def parse_marabou_output(output: str, command: Tuple[str, ...]) -> QueryResult:
     if lines[index] == "Timeout":
         raise SolverTimedOut(command)
     if lines[index] == "unsat":
-        return QueryResult(satisfiable=False)
+        return Unsatisfiable()
 
     rest = [line for line in lines[index + 1 :] if line.strip()]
     try:
@@ -153,7 +155,7 @@ def parse_marabou_output(output: str, command: Tuple[str, ...]) -> QueryResult:
             )
         name, value = parts
         assignment[name] = parse_value(name, value, command)
-    return QueryResult(satisfiable=True, assignment=assignment)
+    return Satisfiable(assignment)
 
 
 def _malformed(command: Tuple[str, ...], output: str, reason: str) -> SolverFailed:

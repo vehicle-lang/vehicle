@@ -17,17 +17,19 @@ import pytest
 from vehicle_lang.common._verify import (
     MultiPropertyFinish,
     MultiPropertyStart,
+    NoCounterexampleExists,
     PropertyAddress,
     PropertyFinish,
     PropertyStart,
+    QuantifiedVariableAssignment,
     QueryAddress,
     QueryFinish,
     QuerySkipped,
     QueryStart,
     VerificationFinish,
     VerificationStart,
-    Witness,
-    WitnessVariable,
+    Verified,
+    WitnessFound,
     verify,
 )
 from vehicle_lang.common._verify._marabou import (
@@ -36,10 +38,11 @@ from vehicle_lang.common._verify._marabou import (
     parse_marabou_output,
 )
 from vehicle_lang.common._verify._solver import (
-    QueryResult,
+    Satisfiable,
     SolverAssignmentInvalid,
     SolverFailed,
     SolverTimedOut,
+    Unsatisfiable,
 )
 from vehicle_lang.common._verify._verify import make_solver
 from vehicle_lang.compiler._haskell.data import DenseTensor
@@ -128,7 +131,7 @@ VARIABLES = ["x0", "x1", "y0"]
 
 
 def test_unsat() -> None:
-    assert parse_marabou_output("unsat\n", COMMAND) == QueryResult(False)
+    assert parse_marabou_output("unsat\n", COMMAND) == Unsatisfiable()
 
 
 def test_timeout() -> None:
@@ -137,8 +140,7 @@ def test_timeout() -> None:
 
 
 def test_sat() -> None:
-    assert parse_marabou_output(SAT_OUTPUT, COMMAND) == QueryResult(
-        True,
+    assert parse_marabou_output(SAT_OUTPUT, COMMAND) == Satisfiable(
         {"x0": Fraction(1, 2), "x1": Fraction(-1, 1000), "y0": Fraction(2)},
     )
 
@@ -181,7 +183,7 @@ def test_make_solver(marabou: FakeMarabou) -> None:
 
 def test_command(marabou: FakeMarabou, query: Path) -> None:
     solver = marabou.solver(timeout=10, solver_args=("--verbosity", "0"))
-    assert solver.verify(query, _meta_network(), VARIABLES) == QueryResult(False)
+    assert solver.verify(query, _meta_network(), VARIABLES) == Unsatisfiable()
     network = _meta_network()[0][1].networkFilepath
     assert marabou.calls() == [
         [network, str(query), "--timeout", "10", "--verbosity", "0"]
@@ -191,7 +193,7 @@ def test_command(marabou: FakeMarabou, query: Path) -> None:
 def test_verify_sat(marabou: FakeMarabou, query: Path) -> None:
     marabou.answer({"*": {"stdout": SAT_OUTPUT}})
     result = marabou.solver().verify(query, _meta_network(), VARIABLES)
-    assert result.assignment is not None and result.assignment["y0"] == 2
+    assert isinstance(result, Satisfiable) and result.assignment["y0"] == 2
 
 
 def test_incomplete_assignment(marabou: FakeMarabou, query: Path) -> None:
@@ -256,9 +258,11 @@ def test_verify_specification(marabou: FakeMarabou, tmp_path: Path) -> None:
         )
     p0 = PropertyAddress("p", (0,))
     p1 = PropertyAddress("p", (1,))
-    witness: Witness = {
-        "x": WitnessVariable("Real", DenseTensor((), (Fraction(1, 2),)))
-    }
+    witness = WitnessFound(
+        QueryAddress(1, p0),
+        {"x": QuantifiedVariableAssignment("Real", DenseTensor((), (Fraction(1, 2),)))},
+    )
+    no_counterexample = NoCounterexampleExists((QueryAddress(1, p1),), ("x",))
     assert events == [
         VerificationStart(),
         MultiPropertyStart("p"),
@@ -268,11 +272,11 @@ def test_verify_specification(marabou: FakeMarabou, tmp_path: Path) -> None:
             QueryAddress(1, p0), True, {"x0": Fraction(1, 2), "y0": Fraction(1, 4)}
         ),
         QuerySkipped(QueryAddress(2, p0)),
-        PropertyFinish(p0, True, witness),
+        PropertyFinish(p0, Verified((witness,))),
         PropertyStart(p1, 1),
         QueryStart(QueryAddress(1, p1)),
         QueryFinish(QueryAddress(1, p1), False),
-        PropertyFinish(p1, True),
+        PropertyFinish(p1, Verified((no_counterexample,))),
         MultiPropertyFinish("p"),
         VerificationFinish(),
     ]

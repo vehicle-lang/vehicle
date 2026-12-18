@@ -5,6 +5,7 @@ solver that answers each query as it is told to.
 
 import shutil
 import time
+from fractions import Fraction
 from pathlib import Path
 from typing import Collection, Dict, List, Optional, Union
 
@@ -25,12 +26,25 @@ from vehicle_lang.common._verify._events import (
     VerificationFinish,
     VerificationStart,
 )
+from vehicle_lang.common._verify._evidence import (
+    CounterexampleFound,
+    Falsified,
+    NoCounterexampleExists,
+    NoWitnessExists,
+    PropertyResult,
+    Verified,
+    WitnessFound,
+)
 from vehicle_lang.common._verify._execute import execute_verification
+from vehicle_lang.common._verify._reconstruct import QuantifiedVariableAssignment
 from vehicle_lang.common._verify._solver import (
     QueryFailure,
     QueryResult,
+    Satisfiable,
     SolverTimedOut,
+    Unsatisfiable,
 )
+from vehicle_lang.compiler._haskell.data import DenseTensor
 from vehicle_lang.compiler._haskell.verification import (
     MetaNetwork,
     PropertyAddress,
@@ -40,8 +54,8 @@ from vehicle_lang.compiler.bindings import session
 
 from ..config import PYTHON_TEST_SPECS_PATH
 
-SAT = QueryResult(True)
-UNSAT = QueryResult(False)
+SAT = Satisfiable({"f_X": Fraction(1, 2), "f_Y": Fraction(0)})
+UNSAT = Unsatisfiable()
 
 # `p!0` is a disjunction of two queries, and `p!1` is a single negated query.
 MULTIPROPERTY_SPEC = (PYTHON_TEST_SPECS_PATH / "test_multiproperty.vcl").read_text()
@@ -177,6 +191,37 @@ P1 = PropertyAddress("p", (1,))
 C = PropertyAddress("c", ())
 
 
+def _variable(name: str) -> Dict[str, QuantifiedVariableAssignment]:
+    # The value given by `SAT`.
+    return {
+        name: QuantifiedVariableAssignment("Real", DenseTensor((), (Fraction(1, 2),)))
+    }
+
+
+def _witness(query: int, property: PropertyAddress, name: str = "x") -> WitnessFound:
+    return WitnessFound(QueryAddress(query, property), _variable(name))
+
+
+def _counterexample(
+    query: int, property: PropertyAddress, name: str = "x"
+) -> CounterexampleFound:
+    return CounterexampleFound(QueryAddress(query, property), _variable(name))
+
+
+def _no_witness(
+    queries: List[int], property: PropertyAddress, name: str = "x"
+) -> NoWitnessExists:
+    return NoWitnessExists(tuple(QueryAddress(q, property) for q in queries), (name,))
+
+
+def _no_counterexample(
+    queries: List[int], property: PropertyAddress, name: str = "x"
+) -> NoCounterexampleExists:
+    return NoCounterexampleExists(
+        tuple(QueryAddress(q, property) for q in queries), (name,)
+    )
+
+
 def test_events(tmp_path: Path) -> None:
     cache = _compile(tmp_path, MULTIPROPERTY_SPEC)
     solver = FakeSolver({"p-0-query1.txt": SAT, "p-1-query1.txt": UNSAT})
@@ -185,13 +230,13 @@ def test_events(tmp_path: Path) -> None:
         MultiPropertyStart("p"),
         PropertyStart(P0, 2),
         QueryStart(QueryAddress(1, P0)),
-        QueryFinish(QueryAddress(1, P0), True),
+        QueryFinish(QueryAddress(1, P0), True, SAT.assignment),
         QuerySkipped(QueryAddress(2, P0)),
-        PropertyFinish(P0, True),
+        PropertyFinish(P0, Verified((_witness(1, P0),))),
         PropertyStart(P1, 1),
         QueryStart(QueryAddress(1, P1)),
         QueryFinish(QueryAddress(1, P1), False),
-        PropertyFinish(P1, True),
+        PropertyFinish(P1, Verified((_no_counterexample([1], P1),))),
         MultiPropertyFinish("p"),
         VerificationFinish(),
     ]
@@ -210,7 +255,7 @@ def test_unsatisfiable_query_does_not_stop_query_set(tmp_path: Path) -> None:
     )
     events = _run(cache, solver)
     assert solver.queries == ["p-0-query1.txt", "p-0-query2.txt", "p-1-query1.txt"]
-    assert PropertyFinish(P0, True) in events
+    assert PropertyFinish(P0, Verified((_witness(2, P0),))) in events
 
 
 def test_unsatisfiable_query_set(tmp_path: Path) -> None:
@@ -219,7 +264,8 @@ def test_unsatisfiable_query_set(tmp_path: Path) -> None:
         {"p-0-query1.txt": UNSAT, "p-0-query2.txt": UNSAT, "p-1-query1.txt": UNSAT}
     )
     events = _run(cache, solver)
-    assert PropertyFinish(P0, False) in events
+    # Both queries were needed to show that there is no witness.
+    assert PropertyFinish(P0, Falsified((_no_witness([1, 2], P0),))) in events
     assert _result(cache, P0) == "False"
 
 
@@ -228,7 +274,7 @@ def test_counterexample(tmp_path: Path) -> None:
     solver = FakeSolver({"p-0-query1.txt": SAT, "p-1-query1.txt": SAT})
     events = _run(cache, solver)
     # The query of `p!1` is negated, so a satisfying assignment falsifies it.
-    assert PropertyFinish(P1, False) in events
+    assert PropertyFinish(P1, Falsified((_counterexample(1, P1),))) in events
     assert _result(cache, P1) == "False"
 
 
@@ -238,21 +284,34 @@ def test_trivial_property(tmp_path: Path) -> None:
     events = _run(cache, solver)
     t = PropertyAddress("t", ())
     start = events.index(PropertyStart(t, 0))
-    assert events[start + 1] == PropertyFinish(t, True)
+    assert events[start + 1] == PropertyFinish(t, Verified(()))
     assert _result(cache, t) == "True"
 
 
 @pytest.mark.parametrize(
-    "answers, queries, verified",
+    "answers, queries, result",
     [
         # The first conjunct is false, so the second is not needed.
-        ((SAT, SAT), ["c-query1.txt"], False),
-        ((UNSAT, UNSAT), ["c-query1.txt", "c-query2.txt"], False),
-        ((UNSAT, SAT), ["c-query1.txt", "c-query2.txt"], True),
+        ((SAT, SAT), ["c-query1.txt"], Falsified((_counterexample(1, C),))),
+        # The second is false, which is enough without the first.
+        (
+            (UNSAT, UNSAT),
+            ["c-query1.txt", "c-query2.txt"],
+            Falsified((_no_witness([2], C),)),
+        ),
+        # Both are needed.
+        (
+            (UNSAT, SAT),
+            ["c-query1.txt", "c-query2.txt"],
+            Verified((_no_counterexample([1], C), _witness(2, C))),
+        ),
     ],
 )  # type: ignore[untyped-decorator]
 def test_conjunction(
-    tmp_path: Path, answers: List[QueryResult], queries: List[str], verified: bool
+    tmp_path: Path,
+    answers: List[QueryResult],
+    queries: List[str],
+    result: PropertyResult,
 ) -> None:
     cache = _compile(tmp_path, STRUCTURE_SPEC)
     solver = FakeSolver({"c-query1.txt": answers[0], "c-query2.txt": answers[1]})
@@ -263,8 +322,106 @@ def test_conjunction(
     expected = [QueryAddress(2, C)] if len(queries) == 1 else []
     assert skipped == expected
     assert PropertyStart(C, 2) in events
-    assert PropertyFinish(C, verified) in events
-    assert _result(cache, C) == str(verified)
+    finish = PropertyFinish(C, result)
+    assert finish in events
+    assert _result(cache, C) == str(finish.verified)
+
+
+# In `d`, the quantifiers are queries 1, 2 and 3.
+DISJUNCTION_SPEC = """\
+@network
+f : Real -> Real
+
+@property
+d : Bool
+d = ((exists x . 0 < x < 1 and f x >= 1) and (exists y . 0 < y < 1 and f y >= 2))
+  or (forall z . 0 < z < 1 => f z <= 3)
+"""
+D = PropertyAddress("d", ())
+
+
+@pytest.mark.parametrize(
+    "answers, result",
+    [
+        ((SAT, SAT, SAT), Verified((_witness(1, D, "x"), _witness(2, D, "y")))),
+        # The witness for `x` is not evidence, as its conjunction is false.
+        ((SAT, UNSAT, UNSAT), Verified((_no_counterexample([3], D, "z"),))),
+        # Each disjunct is needed to show that the disjunction is false.
+        (
+            (SAT, UNSAT, SAT),
+            Falsified((_no_witness([2], D, "y"), _counterexample(3, D, "z"))),
+        ),
+    ],
+)  # type: ignore[untyped-decorator]
+def test_disjunction(
+    tmp_path: Path, answers: List[QueryResult], result: PropertyResult
+) -> None:
+    cache = _compile(tmp_path, DISJUNCTION_SPEC)
+    solver = FakeSolver({f"d-query{i + 1}.txt": a for i, a in enumerate(answers)})
+    assert PropertyFinish(D, result) in _run(cache, solver)
+
+
+def test_single_quantifier_helpers(tmp_path: Path) -> None:
+    cache = _compile(tmp_path, MULTIPROPERTY_SPEC)
+    solver = FakeSolver({"p-0-query1.txt": SAT, "p-1-query1.txt": SAT})
+    finishes = [e for e in _run(cache, solver) if isinstance(e, PropertyFinish)]
+    # `p!0` is an `exists`, and `p!1` is a `forall`.
+    verified, falsified = (finish.result for finish in finishes)
+    assert isinstance(verified, Verified) and isinstance(falsified, Falsified)
+    assert verified.witness() == _witness(1, P0)
+    assert falsified.counterexample() == _counterexample(1, P1)
+    # Decided during compilation.
+    assert Verified(()).witness() is None
+    assert Falsified(()).counterexample() is None
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        # A `forall`.
+        Verified((_no_counterexample([1], C),)),
+        # Several quantifiers.
+        Verified((_no_counterexample([1], C), _witness(2, C))),
+        Verified((_witness(1, C), _witness(2, C))),
+    ],
+)  # type: ignore[untyped-decorator]
+def test_witness_of_other_properties(result: Verified) -> None:
+    with pytest.raises(ValueError, match="not a single `exists`.*single witness"):
+        result.witness()
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        # An `exists`.
+        Falsified((_no_witness([1], C),)),
+        # Several quantifiers.
+        Falsified((_no_witness([1], C), _counterexample(2, C))),
+    ],
+)  # type: ignore[untyped-decorator]
+def test_counterexample_of_other_properties(result: Falsified) -> None:
+    with pytest.raises(ValueError, match="not a single `forall`.*counterexample"):
+        result.counterexample()
+
+
+def test_left_nested_conjunction(tmp_path: Path) -> None:
+    # The conjuncts are verified in the order in which they are written.
+    spec = """\
+@network
+f : Real -> Real
+
+@property
+n : Bool
+n = ((exists x . 0 < x < 1 and f x >= 1) and (exists y . 0 < y < 1 and f y >= 2))
+  and (exists z . 0 < z < 1 and f z >= 3)
+"""
+    cache = _compile(tmp_path, spec)
+    solver = FakeSolver({f"n-query{i}.txt": SAT for i in (1, 2, 3)})
+    events = _run(cache, solver)
+    assert solver.queries == ["n-query1.txt", "n-query2.txt", "n-query3.txt"]
+    n = PropertyAddress("n", ())
+    evidence = (_witness(1, n, "x"), _witness(2, n, "y"), _witness(3, n, "z"))
+    assert PropertyFinish(n, Verified(evidence)) in events
 
 
 def test_query_failure(tmp_path: Path) -> None:
@@ -288,7 +445,7 @@ def test_query_failure(tmp_path: Path) -> None:
     assert not any(
         isinstance(e, PropertyFinish) and e.property_address == P0 for e in events
     )
-    assert PropertyFinish(P1, True) in events
+    assert PropertyFinish(P1, Verified((_no_counterexample([1], P1),))) in events
     assert solver.queries == ["p-0-query1.txt", "p-1-query1.txt"]
     assert _result(cache, P0) == "False"
 

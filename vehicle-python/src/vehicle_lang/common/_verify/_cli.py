@@ -12,7 +12,9 @@ from dataclasses import dataclass
 from fractions import Fraction
 from functools import partial
 from pathlib import Path
-from typing import IO, Dict, List, Optional, Sequence, Tuple
+from typing import IO, Dict, List, Optional, Sequence, Tuple, Union
+
+from typing_extensions import TypeAlias
 
 from ...compiler._haskell.data import DenseTensor
 from ...compiler._haskell.verification import PropertyAddress
@@ -28,6 +30,12 @@ from ._events import (
     QueryError,
     QueryFinish,
     VerificationStart,
+)
+from ._evidence import (
+    CounterexampleFound,
+    NoCounterexampleExists,
+    NoWitnessExists,
+    WitnessFound,
 )
 from ._reconstruct import WitnessValue
 from ._solver import SolverTimedOut
@@ -312,9 +320,11 @@ class _PropertyProgress:
     # The number of queries in the property, if progress is being shown.
     queries: Optional[int]
     queries_run: int = 0
-    # Whether the last query run was satisfiable.
-    last_satisfiable: Optional[bool] = None
 
+
+_Evidence: TypeAlias = Union[
+    WitnessFound, NoCounterexampleExists, CounterexampleFound, NoWitnessExists
+]
 
 _GREEN = "92"
 _YELLOW = "93"
@@ -324,7 +334,7 @@ _RED = "91"
 class TextReporter:
     """
     Reports the progress of verification as text, with a line for the result
-    of each property, followed by its witness or counterexample, if any.
+    of each property, followed by its witnesses or counterexamples, if any.
     Progress through the queries of a property is shown only on a terminal.
     """
 
@@ -357,7 +367,6 @@ class TextReporter:
         elif isinstance(event, QueryFinish):
             progress = self._current()
             progress.queries_run += 1
-            progress.last_satisfiable = event.satisfied
             self._show_progress()
         elif isinstance(event, QueryError):
             cause = (
@@ -368,12 +377,7 @@ class TextReporter:
                 self.err.write(f"Error: {event.error_message}\n")
                 self.err.flush()
         elif isinstance(event, PropertyFinish):
-            progress = self._current()
-            status = "verified" if event.verified else "falsified"
-            self._result(status, self._evidence(progress, event))
-            if event.witness and not self.no_sat_print:
-                for name, variable in event.witness.items():
-                    self._write(f"      {name}: {_value_text(variable.value)}\n")
+            self._report_finish(event)
         elif isinstance(event, MultiPropertyFinish):
             total = sum(self._counts.values())
             if total > 1:
@@ -396,19 +400,47 @@ class TextReporter:
                 f"{progress.queries_run}/{progress.queries} queries"
             )
 
-    def _evidence(self, progress: _PropertyProgress, event: PropertyFinish) -> str:
-        satisfiable = progress.last_satisfiable
-        if satisfiable is None:
-            return "trivial"
-        # A property is verified by a query set that is negated if and only if
-        # the query set is unsatisfiable.
-        negated = event.verified != satisfiable
-        kind = "counterexample" if negated else "witness"
-        if not satisfiable:
-            return f"{self.solver_name} proved no {kind} exists"
-        if event.witness is None:
-            return f"{self.solver_name} found no {kind}"
+    def _report_finish(self, event: PropertyFinish) -> None:
+        status = "verified" if event.verified else "falsified"
+        evidence = event.result.evidence
+        if not evidence:
+            self._result(status, "trivial")
+            return
+        if len(evidence) == 1:
+            [only] = evidence
+            self._result(status, self._description(only))
+            self._values(only)
+            return
+        # Each witness or counterexample is shown separately, but the proofs that
+        # none exist are only counted, as there may be very many, e.g. if the
+        # property has a `forall` over the indices of a tensor.
+        self._result(status, f"decided by {len(evidence)} sub-properties")
+        proofs: Dict[str, int] = {}
+        for item in evidence:
+            description = self._description(item)
+            if isinstance(item, (WitnessFound, CounterexampleFound)):
+                self._write(f"    {description}\n")
+                self._values(item)
+            else:
+                proofs[description] = proofs.get(description, 0) + 1
+        for description, count in proofs.items():
+            suffix = f" for {count} sub-properties" if count > 1 else ""
+            self._write(f"    {description}{suffix}\n")
+
+    def _description(self, evidence: _Evidence) -> str:
+        if isinstance(evidence, NoCounterexampleExists):
+            return f"{self.solver_name} proved no counterexample exists"
+        if isinstance(evidence, NoWitnessExists):
+            return f"{self.solver_name} proved no witness exists"
+        kind = "witness" if isinstance(evidence, WitnessFound) else "counterexample"
         return f"{self.solver_name} found a {kind}"
+
+    def _values(self, evidence: _Evidence) -> None:
+        if self.no_sat_print:
+            return
+        if isinstance(evidence, (WitnessFound, CounterexampleFound)):
+            for name, variable in evidence.variables.items():
+                self._write(f"      {name}: {_value_text(variable.value)}\n")
 
     def _result(self, status: str, evidence: str) -> None:
         progress = self._current()
@@ -429,7 +461,7 @@ class TextReporter:
 
 
 ################################################################################
-# Printing witnesses
+# Printing witnesses and counterexamples
 
 
 def _value_text(value: WitnessValue) -> str:

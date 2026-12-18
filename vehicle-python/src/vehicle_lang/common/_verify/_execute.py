@@ -14,13 +14,16 @@ from pathlib import Path
 from typing import (
     Callable,
     Collection,
+    Dict,
     Generator,
     Iterable,
     Iterator,
+    List,
     Optional,
     Protocol,
     Tuple,
     TypeVar,
+    Union,
 )
 
 from ...compiler._haskell.data import (
@@ -38,12 +41,14 @@ from ...compiler._haskell.verification import (
     MultiPropertyTree,
     PartitionPlan,
     PropertyAddress,
+    QueryAddress,
     QueryPlan,
     QuerySetPlan,
     QuerySetVariables,
     multi_property_addresses,
     property_plan_size,
     query_plans,
+    query_set_query_plans,
 )
 from .._cache import (
     property_result_path,
@@ -65,8 +70,17 @@ from ._events import (
     VerificationFinish,
     VerificationStart,
 )
-from ._reconstruct import Witness, reconstruct_witness
-from ._solver import QueryFailure, QueryResult
+from ._evidence import (
+    CounterexampleFound,
+    Falsified,
+    NoCounterexampleExists,
+    NoWitnessExists,
+    PropertyResult,
+    Verified,
+    WitnessFound,
+)
+from ._reconstruct import QuantifiedVariableAssignment, reconstruct_variables
+from ._solver import QueryFailure, QueryResult, Satisfiable
 
 _A = TypeVar("_A")
 
@@ -85,25 +99,11 @@ class QuerySolver(Protocol):
 
 
 @dataclass(frozen=True)
-class _QueryOutcome:
-    satisfiable: bool
-    # Reconstructs the values of the user variables, if the query is
-    # satisfiable and the solver gave a satisfying assignment. It is only
-    # called for the query that decides the property.
-    reconstruct_witness: Optional[Callable[[], Witness]] = None
+class _SatisfiableQuery:
+    """A satisfiable query, and the user variables of its query set."""
 
-
-@dataclass(frozen=True)
-class _QuerySetResult:
-    """The result of the last query run for a query set."""
-
-    negated: bool
-    outcome: _QueryOutcome
-
-    @property
-    def value(self) -> bool:
-        """Whether the query set holds."""
-        return self.negated != self.outcome.satisfiable
+    address: QueryAddress
+    variables: Dict[str, QuantifiedVariableAssignment]
 
 
 class _PropertyErrored(Exception):
@@ -146,21 +146,12 @@ def _verify_property(
 ) -> Iterator[ProgressEvent]:
     plan = read_property_plan(cache, address)
     yield PropertyStart(address, property_plan_size(plan))
-    verified = False
-    witness: Optional[Witness] = None
     try:
         if isinstance(plan, Trivial):
-            verified = plan.value
+            result: PropertyResult = Verified(()) if plan.value else Falsified(())
         else:
             assert isinstance(plan, NonTrivial)
             result = yield from _verify_boolean_expr(cache, solver, plan.value)
-            verified = result.value
-            # The property was decided by the last query run. If that query
-            # was satisfiable then the property is true if its query set is
-            # not negated, and the witness shows why, and false otherwise, and
-            # the witness is a counterexample.
-            if result.outcome.reconstruct_witness is not None:
-                witness = result.outcome.reconstruct_witness()
     except _PropertyErrored:
         # The `QueryError` event takes the place of the `PropertyFinish`
         # event, and the property is recorded as not verified. The queries
@@ -168,47 +159,70 @@ def _verify_property(
         # already ended.
         _write_property_result(cache, address, False)
         return
-    _write_property_result(cache, address, verified)
-    yield PropertyFinish(address, verified, witness)
+    finish = PropertyFinish(address, result)
+    _write_property_result(cache, address, finish.verified)
+    yield finish
 
 
 def _verify_boolean_expr(
     cache: Path, solver: QuerySolver, expr: BooleanExpr[QuerySetPlan]
-) -> Generator[ProgressEvent, None, _QuerySetResult]:
+) -> Generator[ProgressEvent, None, PropertyResult]:
     if isinstance(expr, Query):
         query_set: QuerySetPlan = expr.value
         return (yield from _verify_query_set(cache, solver, query_set))
     if isinstance(expr, Conjunct):
-        # Stop at the first conjunct that is false.
-        children = expr.conjuncts.unConjunctAll
-        stop_when = False
-    else:
-        # Stop at the first disjunct that is true.
-        assert isinstance(expr, Disjunct)
-        children = expr.disjuncts.unDisjunctAll
-        stop_when = True
-    for index, child in enumerate(children[:-1]):
-        result = yield from _verify_boolean_expr(cache, solver, child)
-        if result.value == stop_when:
-            for skipped in children[index + 1 :]:
+        # The first false conjunct is enough to show that the conjunction is
+        # false, but every conjunct is needed to show that it is true.
+        conjuncts = expr.conjuncts.unConjunctAll
+        true_evidence: List[Union[WitnessFound, NoCounterexampleExists]] = []
+        for index, conjunct in enumerate(conjuncts):
+            result = yield from _verify_boolean_expr(cache, solver, conjunct)
+            if isinstance(result, Falsified):
+                for skipped in conjuncts[index + 1 :]:
+                    yield from _skip_queries(query_plans(skipped))
+                return result
+            true_evidence.extend(result.evidence)
+        return Verified(tuple(true_evidence))
+    # Dually, the first true disjunct is enough to show that the disjunction is
+    # true, but every disjunct is needed to show that it is false.
+    assert isinstance(expr, Disjunct)
+    disjuncts = expr.disjuncts.unDisjunctAll
+    false_evidence: List[Union[CounterexampleFound, NoWitnessExists]] = []
+    for index, disjunct in enumerate(disjuncts):
+        result = yield from _verify_boolean_expr(cache, solver, disjunct)
+        if isinstance(result, Verified):
+            for skipped in disjuncts[index + 1 :]:
                 yield from _skip_queries(query_plans(skipped))
             return result
-    return (yield from _verify_boolean_expr(cache, solver, children[-1]))
+        false_evidence.extend(result.evidence)
+    return Falsified(tuple(false_evidence))
 
 
 def _verify_query_set(
     cache: Path, solver: QuerySolver, query_set: QuerySetPlan
-) -> Generator[ProgressEvent, None, _QuerySetResult]:
+) -> Generator[ProgressEvent, None, PropertyResult]:
     # The query set is satisfiable if any of the queries in any of its
     # partitions are, so stop at the first satisfiable query.
-    outcome = yield from _until_satisfiable(
+    variables = query_set.querySetVariables
+    satisfiable = yield from _until_satisfiable(
         query_set.partitions,
-        lambda partition: _verify_partition(
-            cache, solver, query_set.querySetVariables, partition
-        ),
+        lambda partition: _verify_partition(cache, solver, variables, partition),
         lambda partition: partition.partitionQueries.unDisjunctAll,
     )
-    return _QuerySetResult(query_set.negated, outcome)
+    # A `forall` is compiled to the negation of a query set that looks for a
+    # counterexample.
+    if satisfiable is not None:
+        address, values = satisfiable.address, satisfiable.variables
+        if query_set.negated:
+            return Falsified((CounterexampleFound(address, values),))
+        return Verified((WitnessFound(address, values),))
+    queries = tuple(q.queryAddress for q in query_set_query_plans(query_set))
+    names = tuple(
+        variables.variable_name(v) for v, _ in variables.ordered_user_variables()
+    )
+    if query_set.negated:
+        return Verified((NoCounterexampleExists(queries, names),))
+    return Falsified((NoWitnessExists(queries, names),))
 
 
 def _verify_partition(
@@ -216,7 +230,7 @@ def _verify_partition(
     solver: QuerySolver,
     variables: QuerySetVariables,
     partition: PartitionPlan,
-) -> Generator[ProgressEvent, None, _QueryOutcome]:
+) -> Generator[ProgressEvent, None, Optional[_SatisfiableQuery]]:
     return (
         yield from _until_satisfiable(
             partition.partitionQueries,
@@ -230,21 +244,21 @@ def _verify_partition(
 
 def _until_satisfiable(
     disjuncts: DisjunctAll[_A],
-    verify: Callable[[_A], Generator[ProgressEvent, None, _QueryOutcome]],
+    verify: Callable[[_A], Generator[ProgressEvent, None, Optional[_SatisfiableQuery]]],
     queries: Callable[[_A], Iterable[QueryPlan]],
-) -> Generator[ProgressEvent, None, _QueryOutcome]:
+) -> Generator[ProgressEvent, None, Optional[_SatisfiableQuery]]:
     """
     Verifies the disjuncts in turn until one is satisfiable, skipping the
-    queries of the rest.
+    queries of the rest. Returns the satisfiable query, if there is one.
     """
     items = disjuncts.unDisjunctAll
-    for index, item in enumerate(items[:-1]):
-        result = yield from verify(item)
-        if result.satisfiable:
+    for index, item in enumerate(items):
+        satisfiable = yield from verify(item)
+        if satisfiable is not None:
             for skipped in items[index + 1 :]:
                 yield from _skip_queries(queries(skipped))
-            return result
-    return (yield from verify(items[-1]))
+            return satisfiable
+    return None
 
 
 def _skip_queries(queries: Iterable[QueryPlan]) -> Iterator[ProgressEvent]:
@@ -258,7 +272,7 @@ def _verify_query(
     variables: QuerySetVariables,
     partition_steps: Tuple[CompilationStep, ...],
     query: QueryPlan,
-) -> Generator[ProgressEvent, None, _QueryOutcome]:
+) -> Generator[ProgressEvent, None, Optional[_SatisfiableQuery]]:
     address = query.queryAddress
     yield QueryStart(address)
     try:
@@ -270,18 +284,19 @@ def _verify_query(
     except QueryFailure as failure:
         yield QueryError(address, failure)
         raise _PropertyErrored() from failure
-    yield QueryFinish(address, result.satisfiable, result.assignment)
-    reconstruct: Optional[Callable[[], Witness]] = None
-    assignment = result.assignment
-    if assignment is not None:
-        steps = query.querySteps + partition_steps
-
-        def reconstruct() -> Witness:
-            return reconstruct_witness(
-                variables, query.queryVariableMapping, steps, assignment
-            )
-
-    return _QueryOutcome(result.satisfiable, reconstruct)
+    if not isinstance(result, Satisfiable):
+        yield QueryFinish(address, False)
+        return None
+    yield QueryFinish(address, True, result.assignment)
+    return _SatisfiableQuery(
+        address,
+        reconstruct_variables(
+            variables,
+            query.queryVariableMapping,
+            query.querySteps + partition_steps,
+            result.assignment,
+        ),
+    )
 
 
 def _write_property_result(
