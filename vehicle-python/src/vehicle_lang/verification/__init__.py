@@ -104,6 +104,7 @@ __all__ = [
 def verify(
     specification: str | Path,
     solver: str | Path,
+    *,
     properties: Optional[Iterable[DeclarationName]] = None,
     networks: Optional[Mapping[DeclarationName, str | Path]] = None,
     datasets: Optional[Mapping[DeclarationName, str | Path]] = None,
@@ -184,6 +185,7 @@ def verify(
 async def verify_async(
     specification: str | Path,
     solver: str | Path,
+    *,
     properties: Optional[Iterable[DeclarationName]] = None,
     networks: Optional[Mapping[DeclarationName, str | Path]] = None,
     datasets: Optional[Mapping[DeclarationName, str | Path]] = None,

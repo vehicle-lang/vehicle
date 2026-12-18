@@ -57,6 +57,7 @@ from ..typing import DeclarationName
 
 def list_entities(
     specification: str | Path,
+    *,
     networks: Mapping[DeclarationName, str | Path] | None = None,
     datasets: Mapping[DeclarationName, str | Path] | None = None,
     parameters: Mapping[DeclarationName, Any] | None = None,

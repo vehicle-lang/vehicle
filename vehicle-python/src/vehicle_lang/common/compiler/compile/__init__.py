@@ -8,6 +8,7 @@ from ..typing import ITP, DeclarationName, DifferentiableLogic, QueryFormat
 
 def compile(
     specification: str | Path,
+    *,
     target: DifferentiableLogic | QueryFormat | ITP,
     output_file: str | Path,
     declarations: Optional[Iterable[DeclarationName]] = None,
