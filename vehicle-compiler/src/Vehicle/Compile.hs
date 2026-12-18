@@ -23,7 +23,7 @@ import Vehicle.Backend.ITP.Imandra
 import Vehicle.Backend.ITP.Isabelle
 import Vehicle.Backend.ITP.Rocq
 import Vehicle.Backend.Loss.BatchDimensions (makeBatchDimensionsExplicit)
-import Vehicle.Backend.Loss.JSON
+import Vehicle.Backend.Loss.JSON (convertFromJSONSearchProg, convertToJSONSearchProg)
 import Vehicle.Backend.Loss.LogicCompilation (findLogicDeclaration)
 import Vehicle.Backend.LossSearch (convertToSearchTree)
 import Vehicle.Backend.LossTraining (convertToLossTensors)
@@ -41,6 +41,7 @@ import Vehicle.Compile.Type.Subsystem
 import Vehicle.Data.Builtin.Decidability.Type ()
 import Vehicle.Data.Builtin.Interface.Print (PrintableBuiltin)
 import Vehicle.Data.Builtin.Standard
+import Vehicle.Data.Code.JSON (convertFromJSONProg, convertToJSONProg)
 import Vehicle.Prelude.Logging
 import Vehicle.TypeCheck (TypeCheckOptions (..), runCompileMonad, typeCheckUserProg)
 import Vehicle.Verify.QueryFormat

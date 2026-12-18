@@ -155,6 +155,7 @@ library
     Vehicle.Data.Code.DSL
     Vehicle.Data.Code.ForcedValue
     Vehicle.Data.Code.Interface
+    Vehicle.Data.Code.JSON
     Vehicle.Data.Code.LinearExpr
     Vehicle.Data.DSL
     Vehicle.Data.Hashing
@@ -201,6 +202,7 @@ library
     Vehicle.Backend.Solver.UserVariableElimination.EliminateExists
     Vehicle.Backend.Solver.UserVariableElimination.LinearExpr
     Vehicle.Backend.Solver.UserVariableElimination.PurifyAssertion
+    Vehicle.Backend.Solver.WitnessPredicate
     Vehicle.Compile.Arity
     Vehicle.Compile.CapitaliseTypeNames
     Vehicle.Compile.Constants.TensorValue

@@ -9,6 +9,7 @@
           {
             "tag": "Query",
             "contents": {
+              "witnessPredicate": "p#witness0",
               "tag": "QuerySetPlan",
               "querySetVariables": {
                 "vehicleVariableCtx": [
@@ -188,6 +189,7 @@
           {
             "tag": "Query",
             "contents": {
+              "witnessPredicate": "p#witness1",
               "tag": "QuerySetPlan",
               "querySetVariables": {
                 "vehicleVariableCtx": [

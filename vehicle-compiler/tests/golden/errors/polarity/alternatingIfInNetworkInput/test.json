@@ -1,0 +1,7 @@
+[
+  {
+    "name": "Marabou",
+    "run": "vehicle compile queries -s alternatingIfInNetworkInput.vcl -f MarabouQueries --network f:fake.onnx",
+    "needs": ["alternatingIfInNetworkInput.vcl", "fake.onnx"]
+  }
+]

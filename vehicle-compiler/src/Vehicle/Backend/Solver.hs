@@ -17,6 +17,7 @@ import Vehicle.Backend.Solver.QueryCompilation (compilePartitionsToQueries)
 import Vehicle.Backend.Solver.UserVariableElimination (eliminateExistless, eliminateExists)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Backend.Solver.UserVariableElimination.Error
+import Vehicle.Backend.Solver.WitnessPredicate (WitnessPredicate, WitnessPredicates, constructWitnessPredicate, exportWitnessPredicates, witnessPredicatesToJSON)
 import Vehicle.Compile.Erase.Enums (eraseEnums)
 import Vehicle.Compile.Erase.Records (RecordCtx, eraseRecordQuantifier, eraseTensorRecords)
 import Vehicle.Compile.Error
@@ -97,7 +98,7 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
   traverse_ prepareVerificationFolder maybeVerificationFolder
 
   -- Perform the actual compilation
-  properties <- compileProg settings tensorRecordFreeProg
+  (properties, witnessPredicates) <- compileProg settings tensorRecordFreeProg
 
   -- Check that there were actually properties in the specification.
   when (null properties) $
@@ -108,7 +109,8 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
     Nothing -> return ()
     Just folder -> do
       let verificationPlan = SpecificationCacheIndex integrityInfo properties
-      writeSpecificationCache folder verificationPlan
+      writeSpecificationCacheIndex folder verificationPlan
+      writeWitnessPredicates folder (witnessPredicatesToJSON witnessPredicates)
 
 -- | Creates an empty verification folder. If the folder already contains a
 -- verification cache then the cache is deleted, as otherwise the results of
@@ -142,16 +144,18 @@ compileProg ::
   (MonadStdIO m, MonadBackend m) =>
   CompilationSettings ->
   Prog Builtin ->
-  m [(Name, MultiProperty PropertyAddress)]
-compileProg settings (Main decls) =
-  runFreshFreeContextT (Proxy @Builtin) $
-    compileDecls settings decls
+  m ([(Name, MultiProperty PropertyAddress)], WitnessPredicates)
+compileProg settings (Main decls) = do
+  properties <- runFreshFreeContextT (Proxy @Builtin) $ compileDecls settings decls
+  let propertyAddresses = [(name, fmap fst multiProperty) | (name, multiProperty) <- properties]
+  let witnessPredicates = foldMap (foldMap snd . snd) properties
+  return (propertyAddresses, witnessPredicates)
 
 compileDecls ::
   (MonadStdIO m, MonadBackend m, MonadFreeContext Builtin m) =>
   CompilationSettings ->
   [Decl Builtin] ->
-  m [(Name, MultiProperty PropertyAddress)]
+  m [(Name, MultiProperty (PropertyAddress, WitnessPredicates))]
 compileDecls settings = \case
   [] -> return []
   (d : ds) -> do
@@ -176,7 +180,7 @@ compilePropertyDecl ::
   DeclProvenance ->
   Type Builtin ->
   Expr Builtin ->
-  m (MultiProperty PropertyAddress)
+  m (MultiProperty (PropertyAddress, WitnessPredicates))
 compilePropertyDecl settings prov typ body = do
   let compilePropertyFn = compileSingleProperty settings prov
   let normType = Unforced emptyBoundEnv typ
@@ -186,14 +190,15 @@ compilePropertyDecl settings prov typ body = do
     Left err -> throwError [MultiPropertyTraveralError prov err]
     Right result -> return result
 
--- | Compiles an individual property of type `Bool`
+-- | Compiles an individual property of type `Bool`, and returns the witness
+-- predicates of its query sets.
 compileSingleProperty ::
   (MonadStdIO m, MonadBackend m, MonadFreeContext Builtin m) =>
   CompilationSettings ->
   DeclProvenance ->
   PropertyAddress ->
   Thunk Builtin ->
-  m PropertyAddress
+  m (PropertyAddress, WitnessPredicates)
 compileSingleProperty CompilationSettings {..} prov propertyAddress expr =
   logCompilerSection2 MinDetail ("property" <+> quotePretty propertyAddress) $ do
     let propertyMetaData =
@@ -203,10 +208,10 @@ compileSingleProperty CompilationSettings {..} prov propertyAddress expr =
               ..
             }
 
-    queries <-
-      flip runReaderT propertyMetaData $
-        runSupplyT [1 :: QueryID ..] $
-          compileQueries expr
+    (queries, witnessPredicates) <-
+      flip runReaderT propertyMetaData $ do
+        plan <- runSupplyT [1 :: QueryID ..] $ compileQueries expr
+        exportWitnessPredicates plan
 
     -- Warn if trivial.
     case queries of
@@ -217,7 +222,7 @@ compileSingleProperty CompilationSettings {..} prov propertyAddress expr =
       Nothing -> return ()
       Just folder -> writePropertyVerificationPlan folder propertyAddress (PropertyVerificationPlan queries)
 
-    return propertyAddress
+    return (propertyAddress, witnessPredicates)
 
 type MonadCompileQuery m =
   ( MonadPropertyStructure m,
@@ -232,7 +237,7 @@ compileQueries ::
   forall m.
   (MonadCompileQuery m) =>
   Thunk Builtin ->
-  m PropertyPlan
+  m (GenericPropertyPlan WitnessPredicate)
 compileQueries expr = do
   showTopLevelEntry expr
   forcedValue <- runFreshTensorBoundContextT $ simplifyTensor expr
@@ -284,7 +289,7 @@ compileQueries expr = do
   where
     unblock value = compileQueries =<< runFreshNameBoundContextT (unblockBoolExpr topLevelUnblockingActions (Forced value))
 
-compileAnd :: (MonadCompileQuery m) => TensorOp2Args (Thunk Builtin) -> m PropertyPlan
+compileAnd :: (MonadCompileQuery m) => TensorOp2Args (Thunk Builtin) -> m (GenericPropertyPlan WitnessPredicate)
 compileAnd args@(TensorOp2Args _dims e1 e2) = do
   -- We need to evaluate here otherwise, we may end up compiling queries that are unnecessary
   maybeResult <- runFreshNameBoundContextT $ evalAnd args
@@ -292,7 +297,7 @@ compileAnd args@(TensorOp2Args _dims e1 e2) = do
     Unevaluable -> andTrivial andBoolExpr <$> compileQueries e1 <*> compileQueries e2
     Evaluated result -> compileQueries result
 
-compileOr :: (MonadCompileQuery m) => TensorOp2Args (Thunk Builtin) -> m PropertyPlan
+compileOr :: (MonadCompileQuery m) => TensorOp2Args (Thunk Builtin) -> m (GenericPropertyPlan WitnessPredicate)
 compileOr args@(TensorOp2Args _dims e1 e2) = do
   -- We need to evaluate here otherwise, we may end up compiling queries that are unnecessary
   maybeResult <- runFreshNameBoundContextT $ evalOr args
@@ -303,56 +308,66 @@ compileOr args@(TensorOp2Args _dims e1 e2) = do
 compileNot ::
   (MonadCompileQuery m) =>
   TensorOp1Args (Thunk Builtin) ->
-  m PropertyPlan
+  m (GenericPropertyPlan WitnessPredicate)
 compileNot args = do
   compileQueries =<< runFreshNameBoundContextT (lowerNot (unblockBoolExpr topLevelUnblockingActions) args)
 
 compileQuantifiedQuerySet ::
-  (MonadPropertyStructure m, MonadSupply QueryID m, MonadStdIO m, MonadError (NonEmpty BackendError) m) =>
+  (MonadCompileQuery m) =>
   Bool ->
   QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin) ->
-  m PropertyPlan
+  m (GenericPropertyPlan WitnessPredicate)
 compileQuantifiedQuerySet isPropertyNegated args =
-  runFreshTensorBoundContextT $
-    logCompilerSection2 MaxDetail "compilation of query set" $ do
-      (maybePartitions, globalCtx) <- runStateT (eliminateExists args) emptyGlobalCtx
-      compileQuerySetPartitions globalCtx isPropertyNegated maybePartitions
+  fmap Query
+    <$> runFreshTensorBoundContextT
+      ( logCompilerSection2 MaxDetail "compilation of query set" $ do
+          (compiledBody, globalCtx) <- runStateT (eliminateExists args) emptyGlobalCtx
+          compileQuerySetPartitions globalCtx isPropertyNegated compiledBody
+      )
 
 -- | We only need this because we can't evaluate networks in the compiler.
 compileUnquantifiedQuerySet ::
-  (MonadPropertyStructure m, MonadSupply QueryID m, MonadStdIO m, MonadError (NonEmpty BackendError) m) =>
+  (MonadCompileQuery m) =>
   Thunk Builtin ->
-  m PropertyPlan
+  m (GenericPropertyPlan WitnessPredicate)
 compileUnquantifiedQuerySet value =
-  runFreshTensorBoundContextT $ do
-    let subsectionDoc = "compilation of set of unquantified queries:" <+> prettyFriendlyEmptyCtx value
-    logCompilerSection2 MaxDetail subsectionDoc $ do
-      (maybePartitions, globalCtx) <- runStateT (eliminateExistless value) emptyGlobalCtx
-      compileQuerySetPartitions globalCtx False maybePartitions
+  fmap Query
+    <$> runFreshTensorBoundContextT
+      ( do
+          let subsectionDoc = "compilation of set of unquantified queries:" <+> prettyFriendlyEmptyCtx value
+          logCompilerSection2 MaxDetail subsectionDoc $ do
+            (compiledValue, globalCtx) <- runStateT (eliminateExistless value) emptyGlobalCtx
+            compileQuerySetPartitions globalCtx False compiledValue
+      )
 
 compileQuerySetPartitions ::
-  (MonadPropertyStructure m, MonadSupply QueryID m, MonadTensorBoundContext m, MonadStdIO m, MonadError (NonEmpty BackendError) m) =>
+  (MonadPropertyStructure m, MonadSupply QueryID m, MonadTensorBoundContext m, MonadReadableNameContext m, MonadStdIO m, MonadError (NonEmpty BackendError) m) =>
   GlobalCtx ->
   IsNegated ->
-  MaybeTrivial Partitions ->
-  m PropertyPlan
-compileQuerySetPartitions globalCtx isPropertyNegated maybePartitions = case maybePartitions of
-  Trivial b -> return $ Trivial (b `xor` isPropertyNegated)
-  NonTrivial partitions -> do
-    propertyMetaData <- ask
-    maybePartitionPlans <- runReaderT (compilePartitionsToQueries partitions) (propertyMetaData, globalCtx)
-    case maybePartitionPlans of
-      Trivial b -> return $ Trivial (b `xor` isPropertyNegated)
-      NonTrivial partitionPlans -> do
-        -- The variable context can no longer change at this point, so it can
-        -- be shared between all queries in the set.
-        vehicleVariableCtx <- getCompleteNamedCtx
-        let querySetVariables =
-              QuerySetVariables
-                { vehicleVariableCtx = vehicleVariableCtx,
-                  userVariables = userTensorVariables globalCtx
-                }
-        return $ NonTrivial $ Query $ QuerySetPlan isPropertyNegated querySetVariables partitionPlans
+  CompiledBoolExpr ->
+  m (MaybeTrivial (GenericQuerySetPlan WitnessPredicate))
+compileQuerySetPartitions globalCtx isPropertyNegated CompiledBoolExpr {..} = do
+  logDebugM MaxDetail $ do
+    witnessConditionDoc <- prettyFriendlyInCtx witnessCondition
+    return $ "witness-condition" <+> witnessConditionDoc
+  case compiledPartitions of
+    Trivial b -> return $ Trivial (b `xor` isPropertyNegated)
+    NonTrivial partitions -> do
+      propertyMetaData <- ask
+      maybePartitionPlans <- runReaderT (compilePartitionsToQueries partitions) (propertyMetaData, globalCtx)
+      case maybePartitionPlans of
+        Trivial b -> return $ Trivial (b `xor` isPropertyNegated)
+        NonTrivial partitionPlans -> do
+          witnessPredicate <- constructWitnessPredicate (userTensorVariables globalCtx) witnessCondition
+          -- The variable context can no longer change at this point, so it can
+          -- be shared between all queries in the set.
+          vehicleVariableCtx <- getCompleteNamedCtx
+          let querySetVariables =
+                QuerySetVariables
+                  { vehicleVariableCtx = vehicleVariableCtx,
+                    userVariables = userTensorVariables globalCtx
+                  }
+          return $ NonTrivial $ QuerySetPlan isPropertyNegated querySetVariables partitionPlans witnessPredicate
 
 topLevelUnblockingActions :: (Monad m) => UnblockingActions m
 topLevelUnblockingActions =

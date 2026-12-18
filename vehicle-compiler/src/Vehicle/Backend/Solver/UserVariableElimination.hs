@@ -56,7 +56,7 @@ import Prelude hiding (Applicative (..))
 eliminateExists ::
   (MonadQueryStructure m) =>
   QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin) ->
-  m (MaybeTrivial Partitions)
+  m CompiledBoolExpr
 eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure domain) = do
   let varName = getBinderName binder
   let subpassDoc = "elimination of existential quantifier over" <+> quotePretty varName
@@ -82,18 +82,26 @@ eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure domain) = do
     let normBody = extendClosureWithBound closure binder (toLv userVar)
 
     -- Recursively compile the expression.
-    (partitions, networkInputEqualities) <-
-      logCompilerSection2 MidDetail "reduction of body to assertion tree" $ runWriterT (compileBoolExpr normBody)
+    (compiledBody, networkInputEqualities) <-
+      logCompilerSection2 MidDetail "reduction of body to assertion tree" $
+        runWriterT (compileBoolExpr normBody)
 
     -- Prepend network equalities to the tree (prepending is important for
     -- performance as the search for constraints will find them first.)
     networkEqPartitions <-
-      logCompilerSection2 MidDetail "reduction of network equalities to assertion tree" $ networkEqualitiesToPartition networkInputEqualities
+      logCompilerSection2 MidDetail "reduction of network equalities to assertion tree" $
+        networkEqualitiesToPartition networkInputEqualities
 
-    let finalPartitions = andTrivial andPartitions partitions networkEqPartitions
+    let finalPartitions = andTrivial andPartitions (compiledPartitions compiledBody) networkEqPartitions
 
     -- Solve for the user variable
-    eliminateQuantifiedVariable finalPartitions userVar
+    partitions <- eliminateQuantifiedVariable finalPartitions userVar
+
+    -- The quantified variable is the user variable in the witness condition of
+    -- the body, so the witness condition of the quantifier is that of its body.
+    -- The network input equalities are not part of it, as they are introduced
+    -- by compilation.
+    return $ CompiledBoolExpr partitions True (witnessCondition compiledBody)
 
 -- | The name of the type of a user variable, as it would be written in the
 -- specification. Type synonyms, e.g. `Image`, are preserved, as the type of
@@ -112,31 +120,49 @@ getUserVariableTypeName binder = \case
 eliminateExistless ::
   (MonadQueryStructure m) =>
   Thunk Builtin ->
-  m (MaybeTrivial Partitions)
+  m CompiledBoolExpr
 eliminateExistless value = do
-  (maybePartitions, equalities) <- runWriterT $ compileBoolExpr value
+  (compiledValue, equalities) <- runWriterT $ compileBoolExpr value
   networkEqPartitions <- networkEqualitiesToPartition equalities
-  return $ andTrivial andPartitions maybePartitions networkEqPartitions
+  let partitions = andTrivial andPartitions (compiledPartitions compiledValue) networkEqPartitions
+  return $ compiledValue {compiledPartitions = partitions}
 
 -- | Attempts to compile an arbitrary expression of type `Bool` down to a tree
 -- of assertions implicitly existentially quantified by a set of network
 -- input/output variables.
 compileBoolExpr ::
-  (MonadQueryStructure m, MonadWriter NetworkInputEqualities m) =>
+  (MonadQuantifierBody m) =>
   Thunk Builtin ->
-  m (MaybeTrivial Partitions)
+  m CompiledBoolExpr
 compileBoolExpr value = do
   showEntry value
+  compiledValue <- compileBoolExprStructure value
+  -- If no quantifier was eliminated then the expression can be checked as it
+  -- is, which avoids trusting the rewrites made during compilation, e.g. the
+  -- lowering of negations, as they are then checked as well. Otherwise the
+  -- witness condition built from its structure is used, in which each
+  -- eliminated quantifier has been replaced by its body.
+  let finalValue
+        | eliminatedQuantifier compiledValue = compiledValue
+        | otherwise = compiledValue {witnessCondition = value}
+  showExit finalValue
+
+-- | Compiles the boolean structure of an expression.
+compileBoolExprStructure ::
+  (MonadQuantifierBody m) =>
+  Thunk Builtin ->
+  m CompiledBoolExpr
+compileBoolExprStructure value = do
   forcedValue <- simplifyTensor value
-  showExit =<< case toBoolValue forcedValue of
+  case toBoolValue forcedValue of
     ----------------
     -- Base cases --
     ----------------
-    VBoolLiteral b -> return $ Trivial b
-    VCompareRatTensor (op, args) -> purifyAndCompileAssertion op args
+    VBoolLiteral b -> return $ CompiledBoolExpr (Trivial b) False value
+    VCompareRatTensor (op, args) -> purifyAndCompileAssertion value op args
     VQuantifyRatTensor (Forall, _) -> throwUndiagnosed UnsupportedAlternatingQuantifiers
-    VAnd (TensorOp2Args _dims x y) -> andTrivial andPartitions <$> compileBoolExpr x <*> compileBoolExpr y
-    VOr (TensorOp2Args _dims x y) -> orTrivial orPartitions <$> compileBoolExpr x <*> compileBoolExpr y
+    VAnd (TensorOp2Args dims x y) -> andCompiledBoolExprs dims <$> compileBoolExpr x <*> compileBoolExpr y
+    VOr (TensorOp2Args dims x y) -> orCompiledBoolExprs dims <$> compileBoolExpr x <*> compileBoolExpr y
     VImplies args -> compileBoolExpr $ elimImplies args
     VQuantifyRatTensor (Exists, args) -> eliminateExists args
     VQuantifyRecord args -> do
@@ -159,31 +185,53 @@ compileBoolExpr value = do
   where
     unblockAndRec e = compileBoolExpr =<< Unblocking.unblockBoolExpr unblockingActions (Forced e)
 
+-- | Compiles a comparison, which is the given value. No quantifiers are
+-- eliminated (see `comparisonPartPartitions`), so the witness condition is the
+-- comparison itself.
 purifyAndCompileAssertion ::
+  forall m.
   (MonadQuantifierBody m) =>
+  Thunk Builtin ->
   ComparisonOp ->
   TensorComparisonArgs (Thunk Builtin) ->
-  m (MaybeTrivial Partitions)
-purifyAndCompileAssertion op args
+  m CompiledBoolExpr
+purifyAndCompileAssertion value op args
   | op == Ne =
       -- We can't use non-equalities so just eliminate it
       compileBoolExpr =<< eliminateNotEqualRatTensor args
-  | otherwise = do
+  | otherwise =
       logCompilerSection2 MaxDetail "assertion compilation" $ do
         maybePurifiedValue <- purifyAssertion unblockingActions op args
-        elimIfTree elimBranch elimLeaf maybePurifiedValue
+        partitions <- elimIfTree elimBranch elimLeaf maybePurifiedValue
+        return $
+          CompiledBoolExpr
+            { compiledPartitions = partitions,
+              -- Returning `False` here relies on the expression not eliminating a quantifier.
+              -- This holds as a quantifier can only occur in a comparison in the condition of an `if`,
+              -- which occurs both positively and negatively once the `if` is lifted out, and so is rejected as
+              -- alternating quantifiers.
+              eliminatedQuantifier = False,
+              witnessCondition = value
+            }
   where
-    elimLeaf :: (MonadQuantifierBody m) => (ComparisonOp, TensorComparisonArgs (Thunk Builtin)) -> m (MaybeTrivial Partitions)
+    elimLeaf ::
+      (ComparisonOp, TensorComparisonArgs (Thunk Builtin)) ->
+      m (MaybeTrivial Partitions)
     elimLeaf assertion = do
       resultOrError <- compilePurifiedAssertion assertion
       case resultOrError of
-        Left recExpr -> compileBoolExpr recExpr
+        Left recExpr -> compiledPartitions <$> compileBoolExpr recExpr
         Right linearAssertion -> return $ mkTrivialPartition linearAssertion
 
-    elimBranch :: (MonadQuantifierBody m) => Thunk Builtin -> MaybeTrivial Partitions -> MaybeTrivial Partitions -> m (MaybeTrivial Partitions)
+    elimBranch ::
+      Thunk Builtin ->
+      MaybeTrivial Partitions ->
+      MaybeTrivial Partitions ->
+      m (MaybeTrivial Partitions)
     elimBranch c x y = do
-      c' <- compileBoolExpr c
-      notC' <- compileBoolExpr (Forced $ mkExpr accessNotTensor $ TensorOp1Args (Forced IDimNil) c)
+      c' <- compiledPartitions <$> compileBoolExpr c
+      let notC = Forced $ mkExpr accessNotTensor $ TensorOp1Args (Forced IDimNil) c
+      notC' <- compiledPartitions <$> compileBoolExpr notC
       let cAndx = andTrivial andPartitions c' x
       let notCAndy = andTrivial andPartitions notC' y
       return $ orTrivial orPartitions cAndx notCAndy
@@ -460,7 +508,7 @@ networkEqualitiesToPartition = go mempty
 
       let newProcessed = processed <> Map.keysSet equalities
       results <- forM networkEqualities $ \equality -> do
-        (partitions, newNetworkEqualities) <- runWriterT (compileBoolExpr equality)
+        (partitions, newNetworkEqualities) <- runWriterT (compiledPartitions <$> compileBoolExpr equality)
         let unprocessedEqualities = Map.withoutKeys newNetworkEqualities newProcessed
         if null unprocessedEqualities
           then return partitions
@@ -491,11 +539,11 @@ showEntry v = do
 
 showExit ::
   (MonadQueryStructure m) =>
-  MaybeTrivial Partitions ->
-  m (MaybeTrivial Partitions)
+  CompiledBoolExpr ->
+  m CompiledBoolExpr
 showExit v = do
   decrCallDepth
   logDebugM MaxDetail $ do
     -- vDoc <- prettyExternalInCtx v
-    return $ "elim-exit" <+> pretty (partitionsSize v) -- vDoc
+    return $ "elim-exit" <+> pretty (partitionsSize (compiledPartitions v)) -- vDoc
   return v

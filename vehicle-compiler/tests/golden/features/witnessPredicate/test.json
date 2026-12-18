@@ -1,0 +1,16 @@
+[
+  {
+    "name": "TypeCheck",
+    "run": "vehicle typecheck -s spec.vcl",
+    "needs": ["spec.vcl"]
+  },
+  {
+    "name": "VNNLib",
+    "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries -o VNNLib.queries/ -n f:fake.onnx && cp VNNLib.queries/.vcl-witness-predicates witnessPredicates.json",
+    "needs": ["spec.vcl", "fake.onnx"],
+    "produces": ["witnessPredicates.json", "VNNLib.queries/*.vcl-plan"],
+    "ignore": {
+      "files": ["VNNLib.queries/*.txt"]
+    }
+  }
+]

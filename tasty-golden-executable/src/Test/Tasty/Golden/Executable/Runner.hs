@@ -595,17 +595,22 @@ makeLooseEq :: IgnoreLines -> Text -> Text -> Bool
 makeLooseEq (IgnoreLines patterns) golden actual =
   strikeOutAll patterns golden == strikeOutAll patterns actual
 
--- | Make a loose equality which short-circuits using equality.
 -- | Whether the actual text matches the golden text, line by line, using the
 -- same equality as 'diffText'.
+--
+-- The diff computed by 'diffText' consists only of matching lines exactly
+-- when the texts have the same number of lines and each pair of lines
+-- matches. This is checked directly, rather than by computing the diff, as
+-- the diff of large files that differ in many places takes a lot of memory.
 textMatches :: Maybe (Text -> Text -> Bool) -> Lazy.Text -> Lazy.Text -> Bool
-textMatches maybeLooseEq golden actual =
-  all isBoth $
-    getGroupedDiffBy
-      (shortCircuitWithEq maybeLooseEq)
-      (Lazy.toStrict <$> Lazy.lines golden)
-      (Lazy.toStrict <$> Lazy.lines actual)
+textMatches maybeLooseEq golden actual = linesMatch (Lazy.lines golden) (Lazy.lines actual)
+  where
+    linesMatch :: [Lazy.Text] -> [Lazy.Text] -> Bool
+    linesMatch (g : gs) (a : as) = shortCircuitWithEq maybeLooseEq (Lazy.toStrict g) (Lazy.toStrict a) && linesMatch gs as
+    linesMatch [] [] = True
+    linesMatch _ _ = False
 
+-- | Make a loose equality which short-circuits using equality.
 shortCircuitWithEq :: (Eq a) => Maybe (a -> a -> Bool) -> a -> a -> Bool
 shortCircuitWithEq maybeEq x y = x == y || maybe False (\eq -> x `eq` y) maybeEq
 

@@ -1,12 +1,11 @@
 module Vehicle.Compile.Erase.TypeSynonyms
   ( eraseTypeSynonyms,
+    eraseTypeSynonymsInExpr,
   )
 where
 
-import Control.Monad.State (MonadState (..), StateT (..), modify)
+import Control.Monad.Writer.Strict (MonadWriter (..), runWriterT)
 import Data.Proxy (Proxy (..))
-import Data.Set (Set)
-import Data.Set qualified as Set
 import Data.Void (Void)
 import Vehicle.Compile.Prelude
 import Vehicle.Data.Builtin.Standard
@@ -22,12 +21,12 @@ eraseTypeSynonyms ::
 eraseTypeSynonyms (Main decls) = do
   (decls', identsRemoved) <-
     runFreshFreeContextT (Proxy @Builtin) $
-      runStateT (goDecls decls) mempty
-  logDebug MidDetail $ "Removed type synonyms:" <> lineIndent (pretty $ Set.toList identsRemoved)
+      runWriterT (goDecls decls)
+  logDebug MidDetail $ "Removed type synonyms:" <> lineIndent (pretty identsRemoved)
   return $ Main decls'
   where
     goDecls ::
-      (MonadState (Set Identifier) m, MonadFreeContext Builtin m) =>
+      (MonadWriter [Identifier] m, MonadFreeContext Builtin m) =>
       [Decl Builtin] ->
       m [Decl Builtin]
     goDecls = \case
@@ -38,27 +37,36 @@ eraseTypeSynonyms (Main decls) = do
         return $ maybe ds' (: ds') d'
 
     goDecl ::
-      (MonadState (Set Identifier) m, MonadFreeContext Builtin m) =>
+      (MonadWriter [Identifier] m, MonadFreeContext Builtin m) =>
       Decl Builtin ->
       m (Maybe (Decl Builtin))
     goDecl decl = do
-      isTypeDecl <- isFunctionWhoseReturnType isVTypeUniverse decl
+      isTypeDecl <- isTypeSynonymDecl decl
       if isTypeDecl
         then do
-          modify (Set.insert (identifierOf decl))
+          tell [identifierOf decl]
           return Nothing
-        else Just <$> traverse (traverseFreeVarsM (const id) go) decl
+        else Just <$> traverse eraseTypeSynonymsInExpr decl
 
-    go ::
-      (MonadState (Set Identifier) m, MonadFreeContext Builtin m) =>
-      FreeVarUpdate m Void Void Builtin
+-- | Substitutes the definitions of the type synonyms through the expression.
+-- The declarations of the type synonyms must be in the free context.
+eraseTypeSynonymsInExpr ::
+  (MonadFreeContext Builtin m) =>
+  Expr Builtin ->
+  m (Expr Builtin)
+eraseTypeSynonymsInExpr = traverseFreeVarsM (const id) go
+  where
+    go :: (MonadFreeContext Builtin m) => FreeVarUpdate m Void Void Builtin
     go f p ident args = do
       args' <- traverseArgs f args
-      identifiersToRemove <- get
-      if ident `Set.member` identifiersToRemove
-        then do
-          result <- getDeclEntry (Proxy @_) ident
-          case result of
-            DefFunction _ _ _ _ e -> return $ substArgs e args'
-            _ -> developerError $ "Unexpected form of type synonym" <+> pretty ident
+      decl <- getDeclEntry (Proxy @Builtin) ident
+      isTypeDecl <- isTypeSynonymDecl decl
+      if isTypeDecl
+        then case decl of
+          -- The definition may itself refer to other type synonyms.
+          DefFunction _ _ _ _ e -> eraseTypeSynonymsInExpr (substArgs e args')
+          _ -> developerError $ "Unexpected form of type synonym" <+> pretty ident
         else return $ normAppList (FreeVar p ident) args'
+
+isTypeSynonymDecl :: (MonadFreeContext Builtin m) => Decl Builtin -> m Bool
+isTypeSynonymDecl = isFunctionWhoseReturnType isVTypeUniverse

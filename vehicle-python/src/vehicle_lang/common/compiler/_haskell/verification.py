@@ -17,7 +17,8 @@ named after the record's fields. In addition:
 The relevant Haskell modules are `Vehicle.Verify.Specification`,
 `Vehicle.Verify.Core`, `Vehicle.Resource`, `Vehicle.Compile.Resource` and
 `Vehicle.Data.*`. The types that are not specific to verification plans, such
-as `BooleanExpr`, tensors and network types, are in `data` and `resource`.
+as `BooleanExpr`, tensors and network types, are in `data` and `resource`. The
+program containing the witness predicates is a `Program` from `program`.
 """
 
 from abc import ABCMeta
@@ -270,6 +271,12 @@ class QuerySetPlan:
     negated: bool
     querySetVariables: QuerySetVariables
     partitions: DisjunctAll[PartitionPlan]
+    # The name of the query set's witness predicate in the specification's
+    # witness predicates: a function that takes the values of the user
+    # variables, in the order in which they are bound, and returns true if they
+    # are a witness for the query set, i.e. a witness for an `exists` or a
+    # counterexample for a `forall`.
+    witnessPredicate: str
 
 
 PropertyPlan: TypeAlias = MaybeTrivial[BooleanExpr[QuerySetPlan]]

@@ -19,6 +19,8 @@ from vehicle_lang.common._cache import (
     read_cache_index,
     read_property_plan,
     read_property_plan_file,
+    read_witness_predicates,
+    witness_predicates_path,
 )
 from vehicle_lang.common._integrity import (
     AlteredResourcesError,
@@ -36,6 +38,7 @@ from vehicle_lang.common.compiler._haskell.data import (
     boolean_expr_children,
     tensor_values,
 )
+from vehicle_lang.common.compiler._haskell.program import DefFunction, Main
 from vehicle_lang.common.compiler._haskell.resource import (
     PlainTensor,
     RecordTensor,
@@ -105,6 +108,12 @@ def _compile_queries(
         ]
     )
     return spec, onnx, cache
+
+
+def _query_sets(expr: BooleanExpr[QuerySetPlan]) -> List[QuerySetPlan]:
+    if isinstance(expr, Query):
+        return [expr.value]
+    return [q for child in boolean_expr_children(expr) for q in _query_sets(child)]
 
 
 GOLDEN_PLAN_FILES = _golden_plan_files()
@@ -263,6 +272,7 @@ def test_file_names() -> None:
     assert property_plan_path(cache, address) == cache / "p-0-1.vcl-plan"
     assert property_result_path(cache, address) == cache / "p-0-1.vcl-result"
     assert query_path(cache, QueryAddress(3, address)) == cache / "p-0-1-query3.txt"
+    assert witness_predicates_path(cache) == cache / ".vcl-witness-predicates"
 
 
 def test_read_compiled_cache(tmp_path: Path) -> None:
@@ -290,12 +300,21 @@ def test_read_compiled_cache(tmp_path: Path) -> None:
     addresses = multi_property_addresses(tree)
     assert addresses == [PropertyAddress("p", (0,)), PropertyAddress("p", (1,))]
 
+    witness_predicates = read_witness_predicates(cache)
+    assert isinstance(witness_predicates, Main)
+    functions = {
+        d.name for d in witness_predicates.declarations if isinstance(d, DefFunction)
+    }
+
     for address in addresses:
         plan = read_property_plan(cache, address)
         assert isinstance(plan, NonTrivial)
         for query in query_plans(plan.value):
             assert query.queryAddress.property == address
             assert query_path(cache, query.queryAddress).is_file()
+        # The witness predicate of every query set is in the witness predicates.
+        for query_set in _query_sets(plan.value):
+            assert query_set.witnessPredicate in functions
 
 
 def test_hashes_match_vehicle(tmp_path: Path) -> None:
