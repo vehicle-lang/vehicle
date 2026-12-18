@@ -200,7 +200,7 @@ f : Tensor Real [n] -> Tensor Real [1]
   - `search` from `vehicle_lang.searching`;
   - `export` and `ITP` from `vehicle_lang.exporting`;
   - `Backend` from `vehicle_lang.backend`;
-  - `VERSION`, `VehicleError`, `VehicleUserError` and `VehicleInternalError` from `vehicle_lang`.
+  - `__version__` (previously `VERSION`), `VehicleError`, `VehicleUserError` and `VehicleInternalError` from `vehicle_lang`.
 
 * **Breaking:** `compile_specification` has been renamed to `compile`, and now returns nothing, as its output is written to `output_file`. It has also been fixed, as it previously always failed. Arguments that do not apply to the target, e.g. `module_name` when compiling to queries, now raise a `ValueError`.
 
