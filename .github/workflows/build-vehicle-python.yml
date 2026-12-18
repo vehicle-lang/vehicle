@@ -88,7 +88,6 @@ jobs:
         env:
           CIBW_BUILD: "*${{ matrix.os.plat }}*"
           CIBW_ARCHS: "${{ matrix.os.arch }}"
-          CIBW_TEST_EXTRAS: "test,tensorflow"
           CIBW_TEST_COMMAND: "python -m pytest {package}/tests -v -o faulthandler_timeout=300"
           CIBW_BEFORE_ALL_LINUX: "cabal update"
           MACOSX_DEPLOYMENT_TARGET: "${{ matrix.os.arch == 'x86_64' && '10.10' || '11.0' }}"

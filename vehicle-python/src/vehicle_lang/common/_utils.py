@@ -25,6 +25,12 @@ VEHICLE_PATH = Path(
 )
 
 
+SUPPORTED_PLATFORMS_URL = (
+    "https://vehicle-lang.readthedocs.io/en/latest/installation.html"
+    "#supported-platforms"
+)
+
+
 def require_optional_dependency(
     package_name: str,
     *,
@@ -37,6 +43,8 @@ def require_optional_dependency(
     except ModuleNotFoundError as exc:  # pragma: no cover - clarity outweighs
         message = (
             f"{feature} requires the optional dependency '{package_name}'. "
-            f'Install it with `pip install "vehicle_lang[{extra}]"`.'
+            f'Install it with `pip install "vehicle-lang[{extra}]"`. '
+            "If that fails, it may not be available for your platform and version of "
+            f"Python, see {SUPPORTED_PLATFORMS_URL}."
         )
         raise ModuleNotFoundError(message) from exc
