@@ -27,7 +27,7 @@ def load_loss_functions(
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
     samplers: Mapping[str, ABCSampler[Any, Tensor]] | None = None,
     declarations: Iterable[DeclarationName] = (),
-    parameters: Mapping[DeclarationName, Any] = {},
+    parameters: Mapping[DeclarationName, Any] | None = None,
 ) -> dict[str, Any]:
     """
     Load the loss functions of a specification.

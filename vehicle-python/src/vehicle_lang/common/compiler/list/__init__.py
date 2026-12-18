@@ -57,9 +57,9 @@ from ..typing import DeclarationName
 
 def list_entities(
     specification: str | Path,
-    networks: Mapping[DeclarationName, str | Path] = {},
-    datasets: Mapping[DeclarationName, str | Path] = {},
-    parameters: Mapping[DeclarationName, Any] = {},
+    networks: Mapping[DeclarationName, str | Path] | None = None,
+    datasets: Mapping[DeclarationName, str | Path] | None = None,
+    parameters: Mapping[DeclarationName, Any] | None = None,
 ) -> SpecificationSummary:
     """
     List all networks, datasets, parameters, properties, and differentiable
@@ -82,11 +82,11 @@ def list_entities(
     :return: A summary of all entities in the specification.
     """
     args = ["list", "--specification", str(specification), "--json"]
-    for name, path in networks.items():
+    for name, path in (networks or {}).items():
         args.extend(["--network", f"{name}:{path}"])
-    for name, path in datasets.items():
+    for name, path in (datasets or {}).items():
         args.extend(["--dataset", f"{name}:{path}"])
-    for name, value in parameters.items():
+    for name, value in (parameters or {}).items():
         args.extend(["--parameter", f"{name}:{value}"])
 
     # Call Vehicle
