@@ -102,6 +102,8 @@ class ExternalLexer(pygments.lexer.RegexLexer):
             (r"IsTensorType", Name),
             (r"name", Name),
             (r"infer", Name),
+            (r"default", Name),
+            (r"batchDims", Name),
             (r"[a-zA-Z](_|\d|[a-zA-Z])*", Name),
             (r"\?(_|\d|[a-zA-Z])*", Name),
             (r"\.[a-zA-Z](_|\d|[a-zA-Z])*", Name),

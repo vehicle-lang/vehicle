@@ -83,12 +83,9 @@ def test_records_training_tensorflow(property_name: str, tensor_flag: bool) -> N
     )
     flag = tf.constant(True) if tensor_flag else True
 
-    def network(x: Any) -> Any:
-        return model(tf.reshape(x, (1, 2)))[0]
-
     with tf.GradientTape() as tape:
         loss = declarations[property_name](
-            *parameter_values(property_name, flag), network
+            *parameter_values(property_name, flag), model
         )
     gradients = tape.gradient(loss, model.trainable_variables)
 

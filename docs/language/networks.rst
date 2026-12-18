@@ -136,3 +136,37 @@ network, rather than one per field.
 Networks with multiple inputs or outputs can currently only be verified using the
 ``VNNLibQueries`` query format, as the ``MarabouQueries`` format does not support them.
 They are also not yet supported when training.
+
+.. _batch-dimensions:
+
+Batch dimensions
+----------------
+
+Implementations of networks usually process several inputs at once, and so their
+inputs and outputs have an extra *batch dimension* at the start.
+For example, the actual implementation of ``myNetwork`` above might take an input of shape
+``[batch_size, 28, 28]`` and return an output of shape ``[batch_size, 10]``.
+
+As a specification describes the behaviour of the network on a single input, its type should
+not include the batch dimension. Instead, the number of batch dimensions that the
+implementation has can be declared using the ``batchDims`` option:
+
+.. code-block:: agda
+
+   @network(batchDims=1)
+   myNetwork : Tensor Real [28, 28] -> Tensor Real [10]
+
+The option does not change how the network is used in the specification, but
+tells Vehicle what to expect from its implementation:
+
+- When :doc:`verifying </verifying>` an ONNX network, Vehicle checks that every input and output in the file has
+  exactly that many extra dimensions at the start of its shape, each of which must either be
+  of size 1 or not fixed, and that the remaining dimensions match the type.
+
+- When :doc:`training </training>` or searching for counter-examples, the Python
+  implementation of the network is called with a batch containing a single input (e.g. of shape
+  ``[1, 28, 28]``), and is expected to return a batch containing a single output
+  (e.g. of shape ``[1, 10]``).
+
+If the option is omitted then the shapes in the ONNX file are not checked, and
+Python implementations are called without any batch dimensions.

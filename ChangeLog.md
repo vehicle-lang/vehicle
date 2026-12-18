@@ -77,7 +77,17 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
   - `^` is now right associative, so `2 ^ 3 ^ 2` means `2 ^ (3 ^ 2)`, and the exponent may be negated, e.g. `x ^ -1`.
   - Negation now binds looser than `^`, so `- x ^ 2` means `- (x ^ 2)`.
 
-* Specifications can now be split between modules. The statement `import A.B` at the top of a file imports the module in the file `A/B.vcl`, relative to the directory containing the specification. Only the properties of the specification itself are compiled, not those of the modules it imports.
+* Specifications can now be split between multiple files.
+The statement `import A.B` at the top of a file imports the module in the file `A/B.vcl`, relative to the directory containing the specification.
+Only the properties of the specification itself are compiled, not those of the modules it imports.
+
+* The number of batch dimensions that the implementation of a network has can now be declared using the new `batchDims` option, e.g.
+  ```
+  @network(batchDims=1)
+  f : Tensor Real [28, 28] -> Tensor Real [10]
+  ```
+  If it is used, then the shapes in the network's ONNX file are checked against its type, and the loss backends call the network with
+  inputs of shape `[1, 28, 28]` and expect outputs of shape `[1, 10]`, so that models that operate on batches can be passed to them directly.
 
 ### Type-checker
 

@@ -112,7 +112,7 @@ isAbstractDecl = \case
 isExternalResourceDecl :: GenericDecl expr -> Bool
 isExternalResourceDecl = \case
   DefAbstract _ _ sort _ -> case sort of
-    NetworkDef -> True
+    NetworkDef {} -> True
     DatasetDef -> True
     ParameterDef parameterType -> parameterType == NonInferable
     BuiltinDef {} -> False
@@ -128,8 +128,10 @@ getRecordFieldsFromDecl = \case
 --------------------------------------------------------------------------------
 -- DefAbstract
 
+type DeclaredBatchDimensions = Maybe Int
+
 data DefAbstractSort
-  = NetworkDef
+  = NetworkDef DeclaredBatchDimensions
   | DatasetDef
   | ParameterDef ParameterSort
   | BuiltinDef
@@ -139,7 +141,7 @@ data DefAbstractSort
 instance Pretty DefAbstractSort where
   pretty t =
     "@" <> case t of
-      NetworkDef -> "network"
+      NetworkDef {} -> "network"
       DatasetDef -> "dataset"
       ParameterDef {} -> "parameter"
       BuiltinDef {} -> "postulate"
@@ -162,7 +164,7 @@ isInferable = \case
 
 isAnnotatedAsExternalResource :: DefAbstractSort -> Bool
 isAnnotatedAsExternalResource = \case
-  NetworkDef -> True
+  NetworkDef {} -> True
   DatasetDef -> True
   ParameterDef {} -> True
   BuiltinDef {} -> False

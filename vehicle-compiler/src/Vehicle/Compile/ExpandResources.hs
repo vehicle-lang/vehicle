@@ -121,8 +121,7 @@ data LoadedValue
     LoadedParameter String
   | -- | The filepath and contents of the dataset.
     LoadedDataset FilePath IDXData
-  | -- | The filepath and any potential parameters that may not be able to be inferred.
-    LoadedNetwork FilePath [(Identifier, NetworkSizeInferenceFailure)]
+  | LoadedNetworkFile LoadedNetwork
 
 -- | A resource that has been loaded, along with its declared type.
 type LoadedResource = (DeclProvenance, Type Builtin, LoadedValue)
@@ -155,9 +154,9 @@ loadResourceInDecl decl = case decl of
       idxData <- readDatasetFile (ident, p) file
       inferDatasetSizes (ident, p) typ idxData
       return $ LoadedDataset file idxData
-    NetworkDef -> load Network $ \file -> do
+    NetworkDef batchDims -> load Network $ \file -> do
       contents <- readResourceFile (ident, p) Network file
-      LoadedNetwork file <$> inferNetworkSizes (ident, p) typ contents
+      LoadedNetworkFile <$> loadNetwork (ident, p) batchDims typ file contents
     where
       load resourceType loadValue = do
         maybeValue <- findResourceValue resourceType (ident, p)
@@ -217,9 +216,9 @@ expandLoadedResource (decl@(ident, p), typ, value) = case value of
   LoadedDataset file idxData ->
     recoverFromErrors Dataset decl $
       Just . mkFunctionDefFromResource p ident typ <$> parseDataset decl typ file idxData
-  LoadedNetwork file failures ->
+  LoadedNetworkFile network ->
     recoverFromErrors Network decl $ do
-      noteNetwork ident =<< checkNetwork decl typ file failures
+      noteNetwork ident =<< checkNetwork decl typ network
       return Nothing
 
 -- | The definition of an inferable parameter, if its value has been inferred.
