@@ -1,10 +1,15 @@
 Training with a specification
 =============================
-Vehicle compiles each ``@property`` in your specification into a callable loss function. Use one of the backend modules (PyTorch or TensorFlow) to load the compiled declarations into Python.
+Vehicle compiles each ``@property`` in your specification into a callable loss function,
+written using either PyTorch or TensorFlow.
 
-Shared Python functionality lives in ``vehicle_lang.common``; the loss backends
-are in ``vehicle_lang.pytorch`` and ``vehicle_lang.tensorflow``.
-The ``vehicle_lang.onnx`` namespace is reserved for future ONNX-specific helpers.
+Loss functions are loaded with ``load_specification`` from ``vehicle_lang.training``, and
+counter-examples and witnesses are searched for with ``search`` from ``vehicle_lang.searching``.
+The differentiable logics that they can be compiled with live in ``vehicle_lang.common``. Which library the loss functions use is chosen by passing a
+backend to them via ``backend``: either ``vehicle_lang.backend.pytorch.PyTorchBackend()`` or
+``vehicle_lang.backend.tensorflow.TensorFlowBackend()``. Only the library of the backend that is
+used needs to be installed.
+The ``vehicle_lang.backend.onnx`` namespace is reserved for future ONNX-specific helpers.
 
 
 .. _loading-declarations:
@@ -12,15 +17,17 @@ The ``vehicle_lang.onnx`` namespace is reserved for future ONNX-specific helpers
 Loading declarations
 --------------------
 
-Feed a ``.vcl`` file to the backend-specific ``load_specification`` helper. Each property becomes a callable entry whose signature mirrors the ``@network`` declarations referenced inside that property:
+Feed a ``.vcl`` file to ``load_specification``, along with the backend to compile it for. Each property becomes a callable entry whose signature mirrors the ``@network`` declarations referenced inside that property:
 
 .. code-block:: python
 
    import vehicle_lang.common as vcl
-   import vehicle_lang.pytorch as loss_pt
+   from vehicle_lang.backend.pytorch import PyTorchBackend
+   from vehicle_lang.training import load_specification
 
-   declarations = loss_pt.load_specification(
+   declarations = load_specification(
        "spec.vcl",
+       backend=PyTorchBackend(),
        logic=vcl.VehicleDifferentiableLogic(),  # optional, defaults to DL2
    )
 
@@ -56,15 +63,17 @@ Each callable returned by ``load_specification`` has a signature that mirrors th
 
 Here ``train_loader`` can be any ``torch.utils.data.DataLoader`` that yields ``(x_batch, y_batch)`` pairs, and the ``network`` callable must match the type you declared for the Vehicle network so gradient-based samplers can evaluate it.
 
-TensorFlow works the same way—load the declarations through ``vehicle_lang.tensorflow`` and call the compiled property inside a ``tf.GradientTape`` so gradients flow through both the task loss and the constraint loss:
+TensorFlow works the same way—load the declarations with ``TensorFlowBackend()`` and call the compiled property inside a ``tf.GradientTape`` so gradients flow through both the task loss and the constraint loss:
 
 .. code-block:: python
 
    import vehicle_lang.common as vcl
-   import vehicle_lang.tensorflow as loss_tf
+   from vehicle_lang.backend.tensorflow import TensorFlowBackend
+   from vehicle_lang.training import load_specification
 
-   declarations = loss_tf.load_specification(
+   declarations = load_specification(
        "spec.vcl",
+       backend=TensorFlowBackend(),
        logic=vcl.VehicleDifferentiableLogic(),
    )
    constraint_loss_fn = declarations["output_bounded"]
@@ -95,8 +104,9 @@ depending on whether the value needs to change while the loss functions are used
 
 .. code-block:: python
 
-   declarations = loss_pt.load_specification(
+   declarations = load_specification(
        "spec.vcl",
+       backend=PyTorchBackend(),
        parameters={"epsilon": 0.1},
    )
    constraint_loss_fn = declarations["output_bounded"]
@@ -115,7 +125,7 @@ parameter as an argument, and so its value can be different in every call:
 
 .. code-block:: python
 
-   declarations = loss_pt.load_specification("spec.vcl")
+   declarations = load_specification("spec.vcl", backend=PyTorchBackend())
    constraint_loss_fn = declarations["output_bounded"]
    for epoch in range(num_epochs):
        loss = constraint_loss_fn(model, epsilon=schedule(epoch))
@@ -142,7 +152,7 @@ By default, Vehicle compiles properties into loss functions using the ``DL2`` di
   depends on, e.g. ``CustomDifferentiableLogic("QLLAdditive", qllTemperature=1)``
   (see :doc:`language/differentiable-logics`).
 
-The ``logics`` field of the output of ``vehicle list`` (or ``vehicle_lang.common.list_entities``)
+The ``logics`` field of the output of ``vehicle list``
 lists all the logics that can be selected, along with the parameters each depends on.
 
 
@@ -151,15 +161,16 @@ Custom samplers and declaration context
 
 Properties with quantifiers like `forall` or `exists` need to explore the input space to find satisfying or violating examples. The strategy used to find these examples can be customised by passing different samplers to the backend.
 
-Pass a ``samplers`` dictionary if you want to override the default implementation, which is just a `defaultdict` mapping to the default implementation of a sampler. The keys in the dictionary are the names of the variables being sampled, and the values are instances of the appropriate sampler class for the backend (``PyTorchSampler`` or ``TensorFlowSampler``). For example, to provide a custom sampler for a variable named ``images`` in PyTorch, you could do:
+Pass a ``samplers`` dictionary if you want to override the default implementation, which is just a `defaultdict` mapping to the default implementation of a sampler. The keys in the dictionary are the names of the variables being sampled, and the values are instances of the sampler class for the backend being used (``PyTorchSampler`` or ``TensorFlowSampler``). For example, to provide a custom sampler for a variable named ``images`` in PyTorch, you could do:
 
 .. code-block:: python
 
    custom = {"images": MySampler()}
    context = {"model": model, "epsilon": 0.1}
 
-   declarations = loss_pt.load_specification(
+   declarations = load_specification(
        "spec.vcl",
+       backend=PyTorchBackend(),
        samplers=custom,
        declaration_context=context,
        declarations=["output_bounded"],
@@ -177,16 +188,18 @@ trying to verify it.
 Unlike verification, the search is not exhaustive: if no counter-example is found,
 that does not mean that the property holds.
 
-Use the ``search`` function from the backend module, passing the implementations
+Use the ``search`` function, passing the backend to search with and the implementations
 of the networks, datasets and parameters used by the properties:
 
 .. code-block:: python
 
    import vehicle_lang.common as vcl
-   import vehicle_lang.pytorch as loss_pt
+   from vehicle_lang.backend.pytorch import PyTorchBackend
+   from vehicle_lang.searching import search
 
-   results = loss_pt.search(
+   results = search(
        "spec.vcl",
+       backend=PyTorchBackend(),
        logic=vcl.VehicleDifferentiableLogic(),
        networks={"network": model},
        num_searches=5,
@@ -211,7 +224,7 @@ As with training, the strategy used for each variable can be customised by passi
 a ``samplers`` dictionary.
 By default, each variable is optimised along a single trajectory of 10 steps.
 
-The TensorFlow backend provides the same function as ``vehicle_lang.tensorflow.search``.
+To search with TensorFlow instead, pass ``backend=TensorFlowBackend()``.
 
 Unlike when training, every parameter used by the properties must be given a value
 when searching. The values of the parameters of the logic can be provided when
@@ -271,10 +284,14 @@ record that is not annotated with ``@tensor``) are not yet supported when traini
 Loss API reference
 ------------------
 
-.. automodule:: vehicle_lang.pytorch
-    :members: load_specification, search, PyTorchSampler, DefaultPyTorchSampler
+.. autofunction:: vehicle_lang.training.load_specification
+
+.. autofunction:: vehicle_lang.searching.search
+
+.. automodule:: vehicle_lang.backend.pytorch
+    :members: PyTorchBackend, PyTorchSampler, DefaultPyTorchSampler
     :undoc-members:
 
-.. automodule:: vehicle_lang.tensorflow
-    :members: load_specification, search, TensorFlowSampler, DefaultTensorFlowSampler
+.. automodule:: vehicle_lang.backend.tensorflow
+    :members: TensorFlowBackend, TensorFlowSampler, DefaultTensorFlowSampler
     :undoc-members:

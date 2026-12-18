@@ -1,7 +1,7 @@
 """
 The locations and reading of the files in the verification cache that
 `vehicle compile queries` writes. The types of their contents are defined in
-`vehicle_lang.compiler._haskell.verification`.
+`vehicle_lang.common.compiler._haskell.verification`.
 
 The file names must be kept in sync with `Vehicle.Verify.Core` and
 `Vehicle.Verify.Specification.IO` in the Haskell implementation.
@@ -12,15 +12,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Type, TypeVar
 
-from ..compiler._haskell.decode import DecodeError, JsonValue, decode
-from ..compiler._haskell.verification import (
+from .compiler._haskell.decode import DecodeError, JsonValue, decode
+from .compiler._haskell.verification import (
     PropertyAddress,
     PropertyPlan,
     PropertyVerificationPlan,
     QueryAddress,
     SpecificationCacheIndex,
 )
-from .error import VehicleError
+from .compiler.error import VehicleError
 
 _T = TypeVar("_T")
 

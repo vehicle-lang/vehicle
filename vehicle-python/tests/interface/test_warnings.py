@@ -1,9 +1,9 @@
 from pathlib import Path
 
 import pytest
-from vehicle_lang.common.error import VehicleUserError
-from vehicle_lang.common.translation import load_ast
-from vehicle_lang.compiler.bindings import session
+from vehicle_lang import VehicleUserError
+from vehicle_lang.backend.abstract import load_ast
+from vehicle_lang.common.compiler.bindings import session
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH
 

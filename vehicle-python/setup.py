@@ -16,8 +16,8 @@ import setuptools.command.build_ext
 import distutils.errors
 
 ext_module = setuptools.Extension(
-    name="vehicle_lang.compiler.bindings._binding",
-    sources=["src/vehicle_lang/compiler/bindings/binding.i"],
+    name="vehicle_lang.common.compiler.bindings._binding",
+    sources=["src/vehicle_lang/common/compiler/bindings/binding.i"],
 )
 
 

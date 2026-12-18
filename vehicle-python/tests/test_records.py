@@ -5,6 +5,8 @@ from typing import Any, List, Tuple
 
 import pytest
 import vehicle_lang.common as vcl
+from vehicle_lang.searching import search
+from vehicle_lang.training import load_specification
 
 SPEC_PATH = Path(__file__).parent / "data" / "test_records.vcl"
 
@@ -26,7 +28,7 @@ def require_pytorch() -> Tuple[Any, Any]:
         reason="PyTorch extra is required for PyTorch record tests",
     )
     loss_module = pytest.importorskip(
-        "vehicle_lang.pytorch",
+        "vehicle_lang.backend.pytorch",
         reason="vehicle_lang[pytorch] extra is not installed",
     )
     return torch_module, loss_module
@@ -38,7 +40,7 @@ def require_tensorflow() -> Tuple[Any, Any]:
         reason="TensorFlow extra is required for TensorFlow record tests",
     )
     loss_module = pytest.importorskip(
-        "vehicle_lang.tensorflow",
+        "vehicle_lang.backend.tensorflow",
         reason="vehicle_lang[tensorflow] extra is not installed",
     )
     return tf_module, loss_module
@@ -53,8 +55,8 @@ def parameter_values(property_name: str, flag: Any) -> List[Any]:
 @pytest.mark.parametrize("tensor_flag", [False, True])  # type: ignore[untyped-decorator]
 def test_records_training_pytorch(property_name: str, tensor_flag: bool) -> None:
     torch, loss_pt = require_pytorch()
-    declarations = loss_pt.load_specification(
-        SPEC_PATH, logic=vcl.DL2DifferentiableLogic()
+    declarations = load_specification(
+        SPEC_PATH, backend=loss_pt.PyTorchBackend(), logic=vcl.DL2DifferentiableLogic()
     )
 
     torch.manual_seed(0)
@@ -73,8 +75,10 @@ def test_records_training_pytorch(property_name: str, tensor_flag: bool) -> None
 @pytest.mark.parametrize("tensor_flag", [False, True])  # type: ignore[untyped-decorator]
 def test_records_training_tensorflow(property_name: str, tensor_flag: bool) -> None:
     tf, loss_tf = require_tensorflow()
-    declarations = loss_tf.load_specification(
-        SPEC_PATH, logic=vcl.DL2DifferentiableLogic()
+    declarations = load_specification(
+        SPEC_PATH,
+        backend=loss_tf.TensorFlowBackend(),
+        logic=vcl.DL2DifferentiableLogic(),
     )
 
     tf.random.set_seed(0)
@@ -104,8 +108,9 @@ def test_records_search_pytorch() -> None:
     with torch.no_grad():
         model.weight.copy_(torch.tensor([[0.0, 1.0], [1.0, 0.0]]))
 
-    search_results = loss_pt.search(
+    search_results = search(
         SPEC_PATH,
+        backend=loss_pt.PyTorchBackend(),
         logic=vcl.DL2DifferentiableLogic(),
         networks={"f": model},
         parameters={"flag": True},

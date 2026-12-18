@@ -6,13 +6,13 @@ from pathlib import Path
 from typing import Any, Type
 
 import pytest
-from vehicle_lang.compiler._haskell.program import Program
+from vehicle_lang.common.compiler._haskell.program import Program
 
 torch = pytest.importorskip(
     "torch", reason="PyTorch extra is required for PyTorch integration tests"
 )
 
-from vehicle_lang.pytorch.translation import PyTorchTranslation
+from vehicle_lang.backend.pytorch._translation import PyTorchTranslation
 
 
 def require_tensorflow_translation() -> Type[Any]:
@@ -20,7 +20,7 @@ def require_tensorflow_translation() -> Type[Any]:
         "tensorflow",
         reason="TensorFlow extra is required for PyTorch/TensorFlow equivalence tests",
     )
-    from vehicle_lang.tensorflow.translation import TensorFlowTranslation
+    from vehicle_lang.backend.tensorflow._translation import TensorFlowTranslation
 
     return TensorFlowTranslation
 

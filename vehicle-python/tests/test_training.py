@@ -5,6 +5,7 @@ from typing import Any, Tuple
 
 import pytest
 import vehicle_lang.common as vcl
+from vehicle_lang.training import load_specification
 
 
 def require_tensorflow() -> Tuple[Any, Any]:
@@ -13,7 +14,7 @@ def require_tensorflow() -> Tuple[Any, Any]:
         reason="TensorFlow extra is required for TensorFlow training tests",
     )
     loss_module = pytest.importorskip(
-        "vehicle_lang.tensorflow",
+        "vehicle_lang.backend.tensorflow",
         reason="vehicle_lang[tensorflow] extra is not installed",
     )
     return tf_module, loss_module
@@ -25,7 +26,7 @@ def require_pytorch() -> Tuple[Any, Any]:
         reason="PyTorch extra is required for PyTorch training tests",
     )
     loss_module = pytest.importorskip(
-        "vehicle_lang.pytorch",
+        "vehicle_lang.backend.pytorch",
         reason="vehicle_lang[pytorch] extra is not installed",
     )
     return torch_module, loss_module
@@ -35,8 +36,9 @@ def test_constraint_only_training_tensorflow() -> None:
     """Test that training with ONLY constraint loss (no task loss) actually enforces the constraint."""
     tf, loss_tf = require_tensorflow()
     spec_path = Path(__file__).parent / "data" / "test_trainable.vcl"
-    declarations = loss_tf.load_specification(
+    declarations = load_specification(
         spec_path,
+        backend=loss_tf.TensorFlowBackend(),
         logic=vcl.VehicleDifferentiableLogic(),
     )
 
@@ -109,8 +111,9 @@ def test_constraint_only_training_pytorch() -> None:
     """Test that training with ONLY constraint loss (no task loss) actually enforces the constraint."""
     torch, loss_pt = require_pytorch()
     spec_path = Path(__file__).parent / "data" / "test_trainable.vcl"
-    declarations = loss_pt.load_specification(
+    declarations = load_specification(
         spec_path,
+        backend=loss_pt.PyTorchBackend(),
         logic=vcl.VehicleDifferentiableLogic(),
     )
 
@@ -176,8 +179,9 @@ def test_tensorflow_combined_loss() -> None:
     """Test that TensorFlow can train with combined task + constraint loss."""
     tf, loss_tf = require_tensorflow()
     spec_path = Path(__file__).parent / "data" / "test_trainable.vcl"
-    declarations = loss_tf.load_specification(
+    declarations = load_specification(
         spec_path,
+        backend=loss_tf.TensorFlowBackend(),
         logic=vcl.VehicleDifferentiableLogic(),
     )
 
@@ -259,8 +263,9 @@ def test_pytorch_combined_loss() -> None:
     """Test that PyTorch can train with combined task + constraint loss."""
     torch, loss_pt = require_pytorch()
     spec_path = Path(__file__).parent / "data" / "test_trainable.vcl"
-    declarations = loss_pt.load_specification(
+    declarations = load_specification(
         spec_path,
+        backend=loss_pt.PyTorchBackend(),
         logic=vcl.VehicleDifferentiableLogic(),
     )
 
@@ -340,8 +345,9 @@ def test_pytorch_multi_step_training() -> None:
     """Test multi-step training converges with combined loss."""
     torch, loss_pt = require_pytorch()
     spec_path = Path(__file__).parent / "data" / "test_trainable.vcl"
-    declarations = loss_pt.load_specification(
+    declarations = load_specification(
         spec_path,
+        backend=loss_pt.PyTorchBackend(),
         logic=vcl.VehicleDifferentiableLogic(),
     )
 

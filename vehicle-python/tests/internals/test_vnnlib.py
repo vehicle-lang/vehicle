@@ -9,7 +9,17 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 import pytest
-from vehicle_lang.common._verify._solver import (
+from vehicle_lang.common.compiler._haskell.data import TensorShape
+from vehicle_lang.common.compiler._haskell.resource import (
+    NetworkType,
+    PlainTensor,
+    UniModal,
+)
+from vehicle_lang.common.compiler._haskell.verification import (
+    MetaNetwork,
+    NetworkContextInfo,
+)
+from vehicle_lang.verification._solver import (
     QueryResult,
     Satisfiable,
     SolverAssignmentInvalid,
@@ -19,14 +29,11 @@ from vehicle_lang.common._verify._solver import (
     Unsatisfiable,
     command_line,
 )
-from vehicle_lang.common._verify._vnnlib import (
+from vehicle_lang.verification._vnnlib import (
     SolverNotSupportedError,
     VNNLibSolver,
     network_arguments,
 )
-from vehicle_lang.compiler._haskell.data import TensorShape
-from vehicle_lang.compiler._haskell.resource import NetworkType, PlainTensor, UniModal
-from vehicle_lang.compiler._haskell.verification import MetaNetwork, NetworkContextInfo
 
 from ..config import PYTHON_TEST_SPECS_PATH
 from ..conftest import TestSolver

@@ -4,11 +4,12 @@ from pathlib import Path
 from typing import Any, Tuple
 
 import pytest
-from vehicle_lang.common.error import VehicleUserError
-from vehicle_lang.common.typing import (
+from vehicle_lang import VehicleUserError
+from vehicle_lang.common import (
     QLLAdditiveDifferentiableLogic,
     VehicleDifferentiableLogic,
 )
+from vehicle_lang.searching import search
 
 from .config import HASKELL_GOLDEN_TESTS_PATH
 
@@ -21,7 +22,7 @@ def require_pytorch() -> Tuple[Any, Any]:
         reason="PyTorch extra is required for PyTorch search tests",
     )
     loss_module = pytest.importorskip(
-        "vehicle_lang.pytorch",
+        "vehicle_lang.backend.pytorch",
         reason="vehicle_lang[pytorch] extra is not installed",
     )
     return torch_module, loss_module
@@ -33,7 +34,7 @@ def require_tensorflow() -> Tuple[Any, Any]:
         reason="TensorFlow extra is required for TensorFlow search tests",
     )
     loss_module = pytest.importorskip(
-        "vehicle_lang.tensorflow",
+        "vehicle_lang.backend.tensorflow",
         reason="vehicle_lang[tensorflow] extra is not installed",
     )
     return tf_module, loss_module
@@ -52,8 +53,9 @@ def test_pytorch_search_bounded() -> None:
 
     networks = {"network": model}
 
-    search_results = loss_pt.search(
+    search_results = search(
         spec_path,
+        backend=loss_pt.PyTorchBackend(),
         logic=VehicleDifferentiableLogic(),
         declarations=declarations,
         networks=networks,
@@ -93,8 +95,9 @@ def test_pytorch_search_andGate() -> None:
 
     networks = {"andGate": model}
 
-    search_results = loss_pt.search(
+    search_results = search(
         spec_path,
+        backend=loss_pt.PyTorchBackend(),
         logic=VehicleDifferentiableLogic(),
         declarations=declarations,
         networks=networks,
@@ -145,8 +148,9 @@ def test_pytorch_search_increasing() -> None:
 
     networks = {"f": model}
 
-    search_results = loss_pt.search(
+    search_results = search(
         spec_path,
+        backend=loss_pt.PyTorchBackend(),
         logic=VehicleDifferentiableLogic(),
         declarations=declarations,
         networks=networks,
@@ -185,8 +189,9 @@ def test_tensorflow_search_bounded() -> None:
     )
     model.layers[0].set_weights([tf.constant([[2.0]]).numpy()])
 
-    search_results = loss_tf.search(
+    search_results = search(
         spec_path,
+        backend=loss_tf.TensorFlowBackend(),
         logic=VehicleDifferentiableLogic(),
         declarations=declarations,
         networks={"network": model},
@@ -219,8 +224,9 @@ def test_tensorflow_search_andGate() -> None:
     )
     model.layers[0].set_weights([tf.constant([[1.0], [-1.0]]).numpy()])
 
-    search_results = loss_tf.search(
+    search_results = search(
         spec_path,
+        backend=loss_tf.TensorFlowBackend(),
         logic=VehicleDifferentiableLogic(),
         declarations=declarations,
         # The specification does not declare that the network has a batch dimension,
@@ -268,8 +274,9 @@ def test_tensorflow_search_increasing() -> None:
     )
     model.layers[1].set_weights([tf.constant([[1.0], [1.0]]).numpy()])
 
-    search_results = loss_tf.search(
+    search_results = search(
         spec_path,
+        backend=loss_tf.TensorFlowBackend(),
         logic=VehicleDifferentiableLogic(),
         declarations=declarations,
         networks={"f": model},
@@ -302,8 +309,9 @@ def test_pytorch_search_logic_parameter() -> None:
     networks = {"network": model}
 
     with pytest.raises(VehicleUserError, match="qllTemperature"):
-        loss_pt.search(
+        search(
             spec_path,
+            backend=loss_pt.PyTorchBackend(),
             logic=QLLAdditiveDifferentiableLogic(),
             networks=networks,
         )
@@ -313,8 +321,9 @@ def test_pytorch_search_logic_parameter() -> None:
         # Values passed via `parameters` are used as they are, and so must be tensors.
         (QLLAdditiveDifferentiableLogic(), {"qllTemperature": torch.tensor(1.0)}),
     ]:
-        search_results = loss_pt.search(
+        search_results = search(
             spec_path,
+            backend=loss_pt.PyTorchBackend(),
             logic=logic,
             networks=networks,
             parameters=parameters,

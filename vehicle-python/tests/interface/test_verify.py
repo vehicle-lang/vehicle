@@ -13,8 +13,11 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
-from vehicle_lang.common._validate import validate
-from vehicle_lang.common._verify import (
+from vehicle_lang import VehicleUserError
+from vehicle_lang.common.compiler._haskell.data import DenseTensor
+from vehicle_lang.common.compiler.bindings import session
+from vehicle_lang.validation import validate
+from vehicle_lang.verification import (
     AlteredResourcesError,
     InvalidSpecificationError,
     MultiPropertyFinish,
@@ -40,11 +43,7 @@ from vehicle_lang.common._verify import (
     WitnessFound,
     verify,
     verify_async,
-    verify_iter,
 )
-from vehicle_lang.common.error import VehicleUserError
-from vehicle_lang.compiler._haskell.data import DenseTensor
-from vehicle_lang.compiler.bindings import session
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH, PYTHON_TEST_SPECS_PATH
 from ..conftest import TestSolver
@@ -121,15 +120,10 @@ def _running_solvers() -> List[int]:
 def test_verify(test_solver: TestSolver, tmp_path: Path) -> None:
     test_solver.configure(RULES)
     cache = tmp_path / "cache"
-    events = verify(SPEC, test_solver.executable, networks=NETWORKS, cache=cache)
+    events = list(verify(SPEC, test_solver.executable, networks=NETWORKS, cache=cache))
     assert events == EVENTS
     # The cache can be validated.
     assert validate(cache)
-
-
-def test_verify_iter(test_solver: TestSolver) -> None:
-    test_solver.configure(RULES)
-    assert list(verify_iter(SPEC, test_solver.executable, networks=NETWORKS)) == EVENTS
 
 
 def test_verify_async(test_solver: TestSolver) -> None:
@@ -159,17 +153,19 @@ def test_verify_compiled_queries(test_solver: TestSolver, tmp_path: Path) -> Non
             str(cache),
         ]
     )
-    assert verify(cache, test_solver.executable) == EVENTS
+    assert list(verify(cache, test_solver.executable)) == EVENTS
 
 
 def test_properties(test_solver: TestSolver) -> None:
     test_solver.configure([{"match": "*", "result": "unsat"}])
     spec = HASKELL_GOLDEN_TESTS_PATH / "features/fourierMotzkin/spec.vcl"
-    events = verify(
-        spec,
-        test_solver.executable,
-        properties=["unusedVar"],
-        networks={"f": spec.parent / "fake.onnx"},
+    events = list(
+        verify(
+            spec,
+            test_solver.executable,
+            properties=["unusedVar"],
+            networks={"f": spec.parent / "fake.onnx"},
+        )
     )
     names = [e.property_name for e in events if isinstance(e, MultiPropertyStart)]
     assert names == ["unusedVar"]
@@ -180,12 +176,12 @@ def test_solver_found_on_path(
 ) -> None:
     test_solver.configure(RULES)
     monkeypatch.setenv("PATH", str(Path(test_solver.executable).parent))
-    assert verify(SPEC, "vnnlibTestSolver", networks=NETWORKS) == EVENTS
+    assert list(verify(SPEC, "vnnlibTestSolver", networks=NETWORKS)) == EVENTS
 
 
 def test_timeout(test_solver: TestSolver) -> None:
     test_solver.configure([{"match": "*", "result": "unsat", "delay_seconds": 2}])
-    events = verify(SPEC, test_solver.executable, networks=NETWORKS, timeout=1)
+    events = list(verify(SPEC, test_solver.executable, networks=NETWORKS, timeout=1))
     errors = [e for e in events if isinstance(e, QueryError)]
     assert [e.query_address for e in errors] == [
         QueryAddress(1, P0),
@@ -199,11 +195,13 @@ def test_solver_args(test_solver: TestSolver) -> None:
     test_solver.configure([{"match": "*", "result": "unsat", "delay_seconds": 2}])
     # The extra arguments come after the standard ones, so here they give a
     # timeout that `vnnlibTestSolver` understands.
-    events = verify(
-        SPEC,
-        test_solver.executable,
-        networks=NETWORKS,
-        solver_args=["--timeout", "1"],
+    events = list(
+        verify(
+            SPEC,
+            test_solver.executable,
+            networks=NETWORKS,
+            solver_args=["--timeout", "1"],
+        )
     )
     errors = [e for e in events if isinstance(e, QueryError)]
     assert len(errors) == 2
@@ -215,14 +213,14 @@ def test_solver_not_supported(test_solver: TestSolver) -> None:
     # `vnnlibTestSolver` cannot give its name without its `[solver]` table.
     test_solver.config.write_text("", encoding="utf-8")
     with pytest.raises(SolverNotSupportedError, match="--name"):
-        verify(SPEC, test_solver.executable, networks=NETWORKS)
+        list(verify(SPEC, test_solver.executable, networks=NETWORKS))
 
 
 def test_solver_error(test_solver: TestSolver) -> None:
     test_solver.configure(
         [{"match": "*", "result": "unsat", "exit_code": 2, "stderr": "out of cheese"}]
     )
-    events = verify(SPEC, test_solver.executable, networks=NETWORKS)
+    events = list(verify(SPEC, test_solver.executable, networks=NETWORKS))
     error = next(e for e in events if isinstance(e, QueryError))
     assert isinstance(error.failure, SolverFailed)
     assert error.failure.kind == "exit"
@@ -234,18 +232,18 @@ def test_solver_error(test_solver: TestSolver) -> None:
 
 def test_solver_not_found(tmp_path: Path) -> None:
     with pytest.raises(SolverNotFoundError, match="Could not locate the solver"):
-        verify(SPEC, tmp_path / "missing-solver", networks=NETWORKS)
+        list(verify(SPEC, tmp_path / "missing-solver", networks=NETWORKS))
 
 
 def test_invalid_specification(test_solver: TestSolver, tmp_path: Path) -> None:
     with pytest.raises(InvalidSpecificationError, match="is not valid"):
-        verify(tmp_path, test_solver.executable)
+        list(verify(tmp_path, test_solver.executable))
 
 
 def test_compile_error(test_solver: TestSolver) -> None:
     spec = HASKELL_GOLDEN_TESTS_PATH / "errors/linearity/quadraticInput/spec.vcl"
     with pytest.raises(VehicleUserError, match="non-linear"):
-        verify(spec, test_solver.executable, networks={"f": NETWORK})
+        list(verify(spec, test_solver.executable, networks={"f": NETWORK}))
 
 
 def test_altered_network(test_solver: TestSolver, tmp_path: Path) -> None:
@@ -255,15 +253,15 @@ def test_altered_network(test_solver: TestSolver, tmp_path: Path) -> None:
     shutil.copy(NETWORK, network)
     cache = tmp_path / "cache"
     test_solver.configure(RULES)
-    verify(spec, test_solver.executable, networks={"f": network}, cache=cache)
+    list(verify(spec, test_solver.executable, networks={"f": network}, cache=cache))
     with open(network, "ab") as file:
         file.write(b"altered")
     with pytest.raises(AlteredResourcesError):
-        verify(cache, test_solver.executable)
+        list(verify(cache, test_solver.executable))
 
 
 def test_errors_raised_before_events(tmp_path: Path) -> None:
-    stream = verify_iter(SPEC, tmp_path / "missing-solver", networks=NETWORKS)
+    stream = verify(SPEC, tmp_path / "missing-solver", networks=NETWORKS)
     with pytest.raises(SolverNotFoundError):
         next(stream)
 
@@ -275,7 +273,7 @@ def _assert_no_solvers_running() -> None:
 
 def test_close_iterator_cancels(test_solver: TestSolver) -> None:
     test_solver.configure(SLOW_RULES)
-    stream = verify_iter(SPEC, test_solver.executable, networks=NETWORKS)
+    stream = verify(SPEC, test_solver.executable, networks=NETWORKS)
     for event in stream:
         if isinstance(event, QueryStart):
             break

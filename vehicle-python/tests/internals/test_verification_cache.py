@@ -26,7 +26,7 @@ from vehicle_lang.common._integrity import (
     check_resources_integrity,
     hash_file,
 )
-from vehicle_lang.compiler._haskell.data import (
+from vehicle_lang.common.compiler._haskell.data import (
     BooleanExpr,
     ConstantTensor,
     DenseTensor,
@@ -36,8 +36,12 @@ from vehicle_lang.compiler._haskell.data import (
     boolean_expr_children,
     tensor_values,
 )
-from vehicle_lang.compiler._haskell.resource import PlainTensor, RecordTensor, UniModal
-from vehicle_lang.compiler._haskell.verification import (
+from vehicle_lang.common.compiler._haskell.resource import (
+    PlainTensor,
+    RecordTensor,
+    UniModal,
+)
+from vehicle_lang.common.compiler._haskell.verification import (
     MultiProperty,
     PropertyAddress,
     QueryAddress,
@@ -50,7 +54,7 @@ from vehicle_lang.compiler._haskell.verification import (
     property_plan_size,
     query_plans,
 )
-from vehicle_lang.compiler.bindings import session
+from vehicle_lang.common.compiler.bindings import session
 
 from ..config import HASKELL_GOLDEN_TESTS_PATH, PYTHON_TEST_SPECS_PATH
 

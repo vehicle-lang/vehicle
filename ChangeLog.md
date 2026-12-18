@@ -105,6 +105,9 @@ Only the properties of the specification itself are compiled, not those of the m
 
 ### Loss backend
 
+* **Breaking:** `load_specification` and `search` are now defined once, in `vehicle_lang.training` and `vehicle_lang.searching` respectively, rather than separately for PyTorch and TensorFlow, and the library that they use is passed to them via a new `backend` argument, e.g.
+  `load_specification("spec.vcl", backend=PyTorchBackend())`, where `PyTorchBackend` is imported from `vehicle_lang.backend.pytorch`, or `TensorFlowBackend` from `vehicle_lang.backend.tensorflow`.
+
 * Gradient-based counter-example and witness search via `search` is now available for TensorFlow in `vehicle_lang.loss.tensorflow`, as well as the existing PyTorch implementation in `vehicle_lang.loss.pytorch`.
 
 * Fixed the implementation of plain records in the loss backend so that they now successfully compile.
@@ -190,6 +193,15 @@ f : Tensor Real [n] -> Tensor Real [1]
 
 ### Other API changes
 
+* **Breaking:** The Python interface is now split into a module for each functionality:
+  - `verify`, `verify_async`, their progress events and their errors from `vehicle_lang.verification`;
+  - `validate` from `vehicle_lang.validation`;
+  - `load_specification` from `vehicle_lang.training`;
+  - `search` from `vehicle_lang.searching`;
+  - `export` and `ITP` from `vehicle_lang.exporting`;
+  - `Backend` from `vehicle_lang.backend`;
+  - `VERSION`, `VehicleError`, `VehicleUserError` and `VehicleInternalError` from `vehicle_lang`.
+
 * **Breaking:** `compile_specification` has been renamed to `compile`, and now returns nothing, as its output is written to `output_file`. It has also been fixed, as it previously always failed. Arguments that do not apply to the target, e.g. `module_name` when compiling to queries, now raise a `ValueError`.
 
 * **Breaking:** `vehicle_lang.validate` now returns whether every property in the verification cache has been verified, and raises a `ResourceIntegrityError` (a `MissingResourcesError` or an `AlteredResourcesError`) if the specification, networks or datasets have been moved or altered since, rather than returning the JSON output of `vehicle validate` as a string.
@@ -198,9 +210,9 @@ f : Tensor Real [n] -> Tensor Real [1]
 
 * **Breaking:** `PropertyFinish` events now carry a `result`, which is either `Verified` or `Falsified`, in place of the `verified` field, which is now a read-only property. The `evidence` of the result lists every quantified sub-property that was needed to decide the property, so e.g. `(exists x . ...) and (exists y . ...)` has a witness for both `x` and `y`. Each is either a `WitnessFound` or `CounterexampleFound`, with the quantified variables and their values, or a `NoWitnessExists` or `NoCounterexampleExists`. For the common case of a single quantifier, `Verified.witness()` and `Falsified.counterexample()` give the `WitnessFound` or `CounterexampleFound` directly. `QueryFinish` events carry the solver's raw satisfying assignment to the variables of the query, if any, in an `assignment` field.
 
-* Added `vehicle_lang.verify_iter` and `vehicle_lang.verify_async`, which yield the progress events of a verification as they happen, rather than returning them all at the end as `verify` does. Closing the iterator early cancels the verification and stops the solver.
+* **Breaking:** `verify` now returns an iterator that yields the progress events of a verification as they happen, rather than returning a list of them all at the end, and added `verify_async`, which does the same without blocking the event loop. Closing the iterator early cancels the verification and stops the solver. To get the list of events as before, use `list(verify(...))`.
 
-* `verify`, `verify_iter` and `verify_async` take a new `timeout` argument, the time limit in seconds for each query. The `solver_args` argument is now a sequence of strings that comes after `cache`, so it should be passed by keyword.
+* `verify` and `verify_async` take a new `timeout` argument, the time limit in seconds for each query. The `solver_args` argument is now a sequence of strings that comes after `cache`, so it should be passed by keyword.
 
 * `vehicle verify` now prints every witness and counterexample needed to decide a property, rather than only the last one found.
 

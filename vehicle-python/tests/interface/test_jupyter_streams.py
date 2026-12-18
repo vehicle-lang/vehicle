@@ -13,7 +13,7 @@ import os
 import sys
 from contextlib import ExitStack
 
-from vehicle_lang.common.translation import load_ast
+from vehicle_lang.backend.abstract import load_ast
 
 from ..config import PYTHON_TEST_SPECS_PATH
 

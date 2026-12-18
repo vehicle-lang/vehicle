@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
-from vehicle_lang.common._verify import (
+from vehicle_lang.common.compiler._haskell.data import DenseTensor
+from vehicle_lang.verification import (
     MultiPropertyFinish,
     MultiPropertyStart,
     NoCounterexampleExists,
@@ -32,20 +33,19 @@ from vehicle_lang.common._verify import (
     WitnessFound,
     verify,
 )
-from vehicle_lang.common._verify._marabou import (
+from vehicle_lang.verification._marabou import (
     MarabouSolver,
     is_marabou,
     parse_marabou_output,
 )
-from vehicle_lang.common._verify._solver import (
+from vehicle_lang.verification._solver import (
     Satisfiable,
     SolverAssignmentInvalid,
     SolverFailed,
     SolverTimedOut,
     Unsatisfiable,
 )
-from vehicle_lang.common._verify._verify import make_solver
-from vehicle_lang.compiler._haskell.data import DenseTensor
+from vehicle_lang.verification._verify import make_solver
 
 from ..config import PYTHON_TEST_SPECS_PATH
 from .test_vnnlib import _meta_network
@@ -250,11 +250,13 @@ def test_verify_specification(marabou: FakeMarabou, tmp_path: Path) -> None:
     )
     spec = PYTHON_TEST_SPECS_PATH / "test_multiproperty.vcl"
     with pytest.warns(FutureWarning):
-        events = verify(
-            spec,
-            marabou.executable,
-            networks={"f": PYTHON_TEST_SPECS_PATH / "fake.onnx"},
-            cache=tmp_path / "cache",
+        events = list(
+            verify(
+                spec,
+                marabou.executable,
+                networks={"f": PYTHON_TEST_SPECS_PATH / "fake.onnx"},
+                cache=tmp_path / "cache",
+            )
         )
     p0 = PropertyAddress("p", (0,))
     p1 = PropertyAddress("p", (1,))

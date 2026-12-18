@@ -8,15 +8,20 @@ rather than searching, so only the aggregation is under test.
 from typing import TYPE_CHECKING, Any, Callable, Sequence
 
 import pytest
+from vehicle_lang.training import load_specification
 
 from ..config import PYTHON_TEST_SPECS_PATH
 
 if TYPE_CHECKING:
     import torch
+    from vehicle_lang.backend.pytorch import PyTorchBackend, PyTorchSampler
 else:
     torch = pytest.importorskip(
         "torch", reason="PyTorch extra is required for backend tests"
     )
+    vpt = pytest.importorskip("vehicle_lang.backend.pytorch")
+    PyTorchBackend = vpt.PyTorchBackend
+    PyTorchSampler = vpt.PyTorchSampler
 
 SPEC = PYTHON_TEST_SPECS_PATH / "test_quantifier_direction.vcl"
 
@@ -24,27 +29,25 @@ SPEC = PYTHON_TEST_SPECS_PATH / "test_quantifier_direction.vcl"
 POINTS = (0.0, 0.5, 1.0)
 
 
-class FixedPointSampler:
-    def get_loss(
+class FixedPointSampler(PyTorchSampler):
+    def _get_loss_and_input(
         self,
         dims: Sequence[int],
         lower_bound: torch.Tensor,
         upper_bound: torch.Tensor,
         search_lambda: Callable[[torch.Tensor], torch.Tensor],
-    ) -> torch.Tensor:
-        return torch.stack(
-            [
-                torch.as_tensor(search_lambda(torch.tensor(point))).reshape(())
-                for point in POINTS
-            ]
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        points = [torch.tensor(point) for point in POINTS]
+        losses = torch.stack(
+            [torch.as_tensor(search_lambda(point)).reshape(()) for point in points]
         )
+        return losses, torch.stack(points)
 
 
 def _loss(logic: Any, property_name: str) -> float:
-    import vehicle_lang.pytorch as vpt
-
-    declarations = vpt.load_specification(
+    declarations = load_specification(
         SPEC,
+        backend=PyTorchBackend(),
         logic=logic,
         samplers={"x": FixedPointSampler()},
         declarations=[property_name],
@@ -64,9 +67,9 @@ def _loss(logic: Any, property_name: str) -> float:
 def test_quantifiers_are_not_swapped(
     logic_name: str, universal: float, existential: float
 ) -> None:
-    import vehicle_lang.common.typing as vcl_typing
+    import vehicle_lang.common as vcl_common
 
-    logic = getattr(vcl_typing, logic_name)()
+    logic = getattr(vcl_common, logic_name)()
 
     assert _loss(logic, "universal") == pytest.approx(universal)
     assert _loss(logic, "existential") == pytest.approx(existential)

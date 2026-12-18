@@ -12,8 +12,15 @@ from typing import Collection, Dict, List, Optional, Union
 import pytest
 from vehicle_lang.common._cache import property_result_path
 from vehicle_lang.common._integrity import AlteredResourcesError
-from vehicle_lang.common._validate import validate
-from vehicle_lang.common._verify._events import (
+from vehicle_lang.common.compiler._haskell.data import DenseTensor
+from vehicle_lang.common.compiler._haskell.verification import (
+    MetaNetwork,
+    PropertyAddress,
+    QueryAddress,
+)
+from vehicle_lang.common.compiler.bindings import session
+from vehicle_lang.validation import validate
+from vehicle_lang.verification._events import (
     MultiPropertyFinish,
     MultiPropertyStart,
     ProgressEvent,
@@ -26,7 +33,7 @@ from vehicle_lang.common._verify._events import (
     VerificationFinish,
     VerificationStart,
 )
-from vehicle_lang.common._verify._evidence import (
+from vehicle_lang.verification._evidence import (
     CounterexampleFound,
     Falsified,
     NoCounterexampleExists,
@@ -35,22 +42,15 @@ from vehicle_lang.common._verify._evidence import (
     Verified,
     WitnessFound,
 )
-from vehicle_lang.common._verify._execute import execute_verification
-from vehicle_lang.common._verify._reconstruct import QuantifiedVariableAssignment
-from vehicle_lang.common._verify._solver import (
+from vehicle_lang.verification._execute import execute_verification
+from vehicle_lang.verification._reconstruct import QuantifiedVariableAssignment
+from vehicle_lang.verification._solver import (
     QueryFailure,
     QueryResult,
     Satisfiable,
     SolverTimedOut,
     Unsatisfiable,
 )
-from vehicle_lang.compiler._haskell.data import DenseTensor
-from vehicle_lang.compiler._haskell.verification import (
-    MetaNetwork,
-    PropertyAddress,
-    QueryAddress,
-)
-from vehicle_lang.compiler.bindings import session
 
 from ..config import PYTHON_TEST_SPECS_PATH
 
