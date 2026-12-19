@@ -18,7 +18,9 @@ from .provenance import Provenance
 
 Name: TypeAlias = str
 ComparisonOp: TypeAlias = Literal["Eq", "Ne", "Le", "Lt", "Ge", "Gt"]
-TensorElementType: TypeAlias = Literal["BoolElementType", "RatElementType"]
+TensorElementType: TypeAlias = Literal[
+    "BoolElementType", "RatElementType", "IndexElementType"
+]
 
 
 @dataclass(frozen=True, init=False)
@@ -448,7 +450,17 @@ class Dimension(Expression):
 @haskell
 @dataclass(frozen=True)
 class DimensionIndex(Expression):
+    """An index, i.e. a tensor of indices of rank zero."""
+
     i: int
+
+
+@haskell
+@dataclass(frozen=True)
+class IndexTensor(Expression):
+    """A tensor of indices of non-zero rank."""
+
+    contents: Tensor[int]
 
 
 @haskell

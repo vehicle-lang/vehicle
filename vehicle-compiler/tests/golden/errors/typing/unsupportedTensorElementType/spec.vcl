@@ -2,7 +2,7 @@
 
 type NatTensor = Tensor Nat [2]
 
-type IndexMatrix (n : Nat) = Tensor (Index n) [n, 2]
+type UnitTensor = Tensor Unit [2]
 
 type NestedTensor = Tensor (Tensor Real [3]) [2]
 

@@ -151,7 +151,7 @@ liftForeach simplify outputCtx createForeachArgs lv dim = go
       Wrapper Access {..} : remainingLiterals -> do
         forcedDim <- force dim
         case (getExpr value, forcedDim) of
-          (Just xs, INatLiteral dim') -> return $ Just $ mkExpr $ extendTensor dim' xs
+          (Just (xs, args), INatLiteral dim') -> return $ Just $ mkExpr (extendTensor dim' xs, args)
           _ -> goLiterals value remainingLiterals
       _ -> return Nothing
 

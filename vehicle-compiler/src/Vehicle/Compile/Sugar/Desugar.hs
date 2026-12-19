@@ -315,7 +315,10 @@ elabEnumDefinition annotations name constructors = do
     [] -> return ()
     ann : _ -> throwError $ EnumDefWithAnnotation p ident (pretty ann)
   constructors' <- traverse (\(B.EnumCon c) -> (,tkSymbol c) <$> mkProvenance c) constructors
-  return $ V.DefEnum p ident constructors'
+  -- The name of the enum stands for the type of its tensors of rank zero.
+  let enum = V.Enumeration ident (fmap snd constructors')
+  definition <- scalarTensorType name (V.Builtin p (V.BuiltinType (V.EnumType enum)))
+  return $ V.DefEnum p ident constructors' definition
 
 elabGenericDefFun ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
@@ -448,7 +451,7 @@ elabExpr expr = case expr of
   B.ExistsIn tk1 ns e1 e2 -> elabQuantifierIn tk1 V.Exists ns e1 e2
   B.Foreach tk1 ns e -> elabForeach tk1 ns e
   B.Unit tk -> builtinType V.UnitType tk []
-  B.Index tk -> builtinType V.IndexType tk []
+  B.Index tk -> elabUnappliedIndexType tk
   B.Bool tk -> castToTensorType V.BoolType tk
   B.Real tk -> castToTensorType V.RatType tk
   B.Nat tk -> builtinType V.NatType tk []
@@ -457,6 +460,7 @@ elabExpr expr = case expr of
   B.Tensor tk -> builtinTypeClassOp V.TensorTypeTC tk []
   B.NonCastingTensor tk -> builtinType V.TensorType tk []
   B.NonCastingReal tk -> builtinType V.RatType tk []
+  B.NonCastingIndex tk -> builtinType V.IndexType tk []
   B.Nil tk -> constructor V.Nil tk []
   B.Cons e1 tk e2 -> constructor V.Cons tk [e1, e2]
   B.Not tk e -> builtinFunction V.Not tk [e]
@@ -846,11 +850,32 @@ stdlibFunction name tk args = do
 
 castToTensorType :: (MonadElab m, IsToken token) => V.BuiltinType -> token -> m (V.Expr Builtin)
 castToTensorType tElem tk = do
-  p <- mkProvenance tk
   tElem' <- builtinType tElem tk []
+  scalarTensorType tk tElem'
+
+-- | The type of tensors of rank zero with the provided type of elements.
+scalarTensorType :: (MonadElab m, IsToken token) => token -> V.Expr Builtin -> m (V.Expr Builtin)
+scalarTensorType tk tElem = do
+  p <- mkProvenance tk
   dims <- constructor V.Nil tk []
   let tTensor = V.Builtin p (V.BuiltinType V.TensorType)
-  return $ app tTensor [tElem', dims]
+  return $ app tTensor [tElem, dims]
+
+-- | `Index n` is a tensor of indices of rank zero, in the same way that `Bool`
+-- and `Real` are tensors of rank zero (see `castToTensorType`).
+elabIndexType :: (MonadElab m, IsToken token) => token -> V.Arg Builtin -> m (V.Expr Builtin)
+elabIndexType tk size = do
+  p <- mkProvenance tk
+  let tElem = V.normAppList (V.Builtin p (V.BuiltinType V.IndexType)) [size]
+  scalarTensorType tk tElem
+
+-- | `Index` on its own is the function from `n` to `Index n`.
+elabUnappliedIndexType :: (MonadElab m, IsToken token) => token -> m (V.Expr Builtin)
+elabUnappliedIndexType tk = do
+  p <- mkProvenance tk
+  natType <- builtinType V.NatType tk []
+  body <- elabIndexType tk (mkArg mempty V.Explicit (V.Var p "n"))
+  return $ V.Lam p (V.mkExplicitBinder natType (Just (p, "n"))) body
 
 app :: V.Expr Builtin -> [V.Expr Builtin] -> V.Expr Builtin
 app fun argExprs = V.normAppList fun args
@@ -867,10 +892,12 @@ elabVecLiteral tk xs = do
   return $ V.normAppList (V.Builtin p (V.TypeClassOp V.VecLiteralTC)) (tCont : tElem : n : xs')
 
 elabApp :: (MonadElab m, DesugarableBuiltin Builtin) => B.Expr -> B.Arg -> m (V.Expr Builtin)
-elabApp fun arg = do
-  fun' <- elabExpr fun
-  arg' <- elabArg arg
-  return $ V.normAppList fun' [arg']
+elabApp fun arg = case fun of
+  B.Index tk -> elabIndexType tk =<< elabArg arg
+  _ -> do
+    fun' <- elabExpr fun
+    arg' <- elabArg arg
+    return $ V.normAppList fun' [arg']
 
 -- | Constructs the type of a declaration whose LHS binds the provided
 -- variables, i.e. a sequence of pi types over the binders. The pi types

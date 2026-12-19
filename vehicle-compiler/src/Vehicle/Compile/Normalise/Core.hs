@@ -41,8 +41,19 @@ instance (Monad m, Show builtin) => NormalisableExpr Expr Expr builtin m where
   force = return
   forceApp fun args = return $ normAppList fun args
 
+-- | An accessor for a tensor literal builtin, along with the arguments of the
+-- builtin other than its contents (e.g. the size of a tensor of indices). The
+-- arguments are the same for every sub-tensor of the literal.
 data TensorLiteralAccessor expr builtin
-  = forall a. (Eq a) => Wrapper (Accessor (expr builtin) (Tensor a))
+  = forall a args. (Eq a) => Wrapper (Accessor (expr builtin) (Tensor a, args))
+
+-- | The accessor for a tensor literal builtin with no arguments.
+noArgsLiteral :: Accessor (expr builtin) (Tensor a) -> Accessor (expr builtin) (Tensor a, ())
+noArgsLiteral Access {..} =
+  Access
+    { getExpr = fmap (,()) . getExpr,
+      mkExpr = mkExpr . fst
+    }
 
 class HasTensorLiterals expr builtin where
   tensorLiterals :: [TensorLiteralAccessor expr builtin]

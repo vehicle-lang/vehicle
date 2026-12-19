@@ -5,7 +5,7 @@ import Data.List.NonEmpty qualified as NonEmpty
 import GHC.Stack (HasCallStack)
 import Vehicle.Compile.Print (prettyVerbose)
 import Vehicle.Data.AST.Expr.Scoped
-import Vehicle.Data.Builtin.Core (BuiltinFunction (..), BuiltinType (..), DerivedFunction (..))
+import Vehicle.Data.Builtin.Core (BuiltinFunction (..), BuiltinType (..), DerivedFunction (..), Enumeration)
 import Vehicle.Data.Builtin.Decidability (DecidabilityBuiltin (..), DecidabilityBuiltinFunction (..))
 import Vehicle.Data.Builtin.Interface (BuiltinHasNatType)
 import Vehicle.Data.Builtin.Interface.Print (PrintableBuiltin)
@@ -43,6 +43,27 @@ isScalarBoolTensorType args = case argExpr <$> args of
   [IBoolType, IDimNil] -> True
   _ -> False
 
+-- | The argument giving the size `n` if the arguments of the tensor type are
+-- those of an index, i.e. `Tensor (Index n) []`, which the backends represent
+-- by their native index type.
+scalarIndexTensorTypeSize :: [GenericArg (Expr DecidabilityBuiltin)] -> Maybe (Arg DecidabilityBuiltin)
+scalarIndexTensorTypeSize args = case argExpr <$> args of
+  [App (Builtin _ (StandardBuiltinType IndexType)) [size], IDimNil] -> Just size
+  _ -> Nothing
+
+-- | The enum if the arguments of the tensor type are those of the enum itself,
+-- i.e. `Tensor <EnumType e> []`, which the backends represent by the enum.
+scalarEnumTensorType :: [GenericArg (Expr DecidabilityBuiltin)] -> Maybe Enumeration
+scalarEnumTensorType args = case argExpr <$> args of
+  [Builtin _ (StandardBuiltinType (EnumType e)), IDimNil] -> Just e
+  _ -> Nothing
+
+-- | The argument giving the size `n` if the type is `Index n`.
+scalarIndexTypeSize :: Expr DecidabilityBuiltin -> Maybe (Arg DecidabilityBuiltin)
+scalarIndexTypeSize = \case
+  App (Builtin _ (StandardBuiltinType TensorType)) args -> scalarIndexTensorTypeSize (NonEmpty.toList args)
+  _ -> Nothing
+
 -- | The arguments of a quantifier over a finite type: the type that it
 -- quantifies over and the predicate.
 data FiniteQuantifierArgs = FiniteQuantifierArgs
@@ -60,9 +81,7 @@ getFiniteQuantifierArgs = \case
 -- quantifying over indices, as the backends' native representation of indices
 -- may be unbounded.
 indexQuantifierSize :: FiniteQuantifierArgs -> Maybe (Expr DecidabilityBuiltin)
-indexQuantifierSize args = case finiteQuantifierDomain args of
-  App (Builtin _ (StandardBuiltinType IndexType)) [size] -> Just (argExpr size)
-  _ -> Nothing
+indexQuantifierSize args = argExpr <$> scalarIndexTypeSize (finiteQuantifierDomain args)
 
 -- | The binder and body of the predicate of a quantifier over a finite type,
 -- for compiling it to a native quantifier. If the predicate is not a lambda

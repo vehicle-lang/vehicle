@@ -115,7 +115,7 @@ typeOfBuiltinCast :: BuiltinCast -> DSLExpr Builtin
 typeOfBuiltinCast = \case
   FromNat dom -> case dom of
     FromNatToNat -> typeOfFromNat tNat
-    FromNatToIndex -> forAllIrrelevantNat "n" $ \s -> typeOfFromNat (tIndex s)
+    FromNatToIndex -> forAllIrrelevantNat "n" $ \s -> typeOfFromNat (tIndexTensor s dimNil)
     FromNatToRat -> typeOfFromNat (tRatTensor dimNil)
   FromRat dom -> case dom of
     FromRatToRat -> typeOfFromRat (tRatTensor dimNil)
@@ -169,7 +169,7 @@ standardAuxiliaryDeclarations :: ScopedDecl Builtin -> [ScopedDecl Builtin]
 standardAuxiliaryDeclarations = \case
   DefRecord p ident sort telescope fields operations ->
     generateAuxiliaryRecordDeclarations p ident sort telescope fields operations
-  DefEnum p ident constructors ->
+  DefEnum p ident constructors _ ->
     generateAuxiliaryEnumDeclarations p ident constructors
   DefAbstract {} -> []
   DefFunction {} -> []

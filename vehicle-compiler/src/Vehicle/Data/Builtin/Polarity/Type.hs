@@ -106,13 +106,13 @@ typeOfConstructor = \case
   Cons -> typeOfCons
   -- Uninteresting
   UnitLiteral {} -> unquantified
-  IndexLiteral {} -> unquantified
+  IndexTensorLiteral {} -> unquantified
   NatLiteral {} -> unquantified
   VectorLiteral {} -> typeOfVectorLiteral
   NatTensorLiteral {} -> unquantified
   BoolTensorLiteral {} -> unquantified
   RatTensorLiteral {} -> unquantified
-  EnumLiteral {} -> unquantified
+  EnumTensorLiteral {} -> unquantified
 
 typeOfPolarityRelation :: PolarityRelation -> PolarityDSLExpr
 typeOfPolarityRelation = \case
@@ -249,6 +249,7 @@ convertToPolarityTypes p b args = case b of
     RatType {} -> weakenHoles <$> freshPolarityMeta p
     BoolType {} -> weakenHoles <$> freshPolarityMeta p
     IndexType -> return $ PolarityExpr p Unquantified
+    EnumType {} -> return $ PolarityExpr p Unquantified
     NatType -> return $ PolarityExpr p Unquantified
     ListType -> return $ extractElementType b args
     VectorType -> return $ extractElementType b args

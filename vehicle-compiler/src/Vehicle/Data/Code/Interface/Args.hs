@@ -700,7 +700,7 @@ accessQuantifyRecordSpine =
 --------------------------------------------------------------------------------
 -- IndexTypeArgs
 
--- | Arguments for the `Index` type
+-- | Arguments for the `Index` type.
 newtype IndexTypeArgs expr = IndexTypeArgs
   { size :: expr
   }
@@ -715,11 +715,11 @@ instance IsArgs IndexTypeArgs where
       }
 
 --------------------------------------------------------------------------------
--- IndexTypeArgs
+-- IndexLiteralArgs
 
--- | Arguments for the `Index` type
+-- | Arguments for a tensor of indices, i.e. the size of the index type.
 newtype IndexLiteralArgs expr = IndexLiteralArgs
-  { indexLiteralDim :: expr
+  { indexLiteralSize :: expr
   }
 
 instance IsArgs IndexLiteralArgs where

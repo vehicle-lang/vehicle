@@ -353,6 +353,10 @@ natHasValidDatasetTensorElementType = {}
 realHasValidDatasetTensorElementType : HasValidDatasetTensorElementType NonCastingReal
 realHasValidDatasetTensorElementType = {}
 
+@instance
+indexHasValidDatasetTensorElementType : HasValidDatasetTensorElementType (NonCastingIndex n)
+indexHasValidDatasetTensorElementType = {}
+
 -- Dataset list element types
 @typeclass
 record HasValidDatasetListElementType (t : Type) where {}
@@ -368,10 +372,6 @@ vectorHasValidDatasetListElementType = {}
 @instance
 tensorHasValidDatasetListElementType : {{HasValidDatasetTensorElementType t}} -> HasValidDatasetListElementType (NonCastingTensor t dims)
 tensorHasValidDatasetListElementType = {}
-
-@instance
-indexHasValidDatasetListElementType : HasValidDatasetListElementType (Index n)
-indexHasValidDatasetListElementType = {}
 
 @instance
 natHasValidDatasetListElementType : HasValidDatasetListElementType Nat

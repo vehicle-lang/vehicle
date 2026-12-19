@@ -594,14 +594,20 @@
       "datasetType": {
         "tag": "DatasetListType",
         "contents": {
-          "tag": "DatasetElementType",
-          "contents": {
-            "tag": "DatasetIndexType",
-            "contents": {
-              "tag": "KnownSize",
-              "contents": 2
+          "tag": "DatasetTensorType",
+          "contents": [
+            {
+              "tag": "DatasetIndexType",
+              "contents": {
+                "tag": "KnownSize",
+                "contents": 2
+              }
+            },
+            {
+              "tag": "KnownDims",
+              "contents": []
             }
-          }
+          ]
         }
       }
     },

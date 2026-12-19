@@ -92,6 +92,8 @@ Only the properties of the specification itself are compiled, not those of the m
 * Added the `mapTensor` function, which applies a function to every element of a tensor, whatever its rank, e.g.
   `mapTensor (\v -> 2 * v) x` doubles every element of `x : Tensor Real [2, 3]`. It is not yet supported by the ITP backends.
 
+* Tensors can now have elements of type `Index n` and enums, e.g. `Tensor (Index 10) [100]` for the labels of a dataset of 100 images and `Tensor Colour [2, 2]` for an enum `Colour`.
+
 ### Type-checker
 
 * Type-checker now produces multiple error messages instead of one-at-a-time.

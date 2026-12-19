@@ -1,0 +1,7 @@
+[
+  {
+    "name": "List",
+    "run": "vehicle list -s spec.vcl -p i:1 -j",
+    "needs": ["spec.vcl"]
+  }
+]

@@ -22,7 +22,7 @@ import Data.Text qualified as Text
 import GHC.Real (denominator, numerator)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
 import System.FilePath (takeBaseName)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarIndexTensorTypeSize, scalarIndexTypeSize, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -40,6 +40,7 @@ import Vehicle.Data.Tensor
     foldMapTensor,
     shapeOf,
     toList,
+    pattern ZeroDimTensor,
   )
 import Vehicle.Data.Variable.Bound.Context.Name
 
@@ -364,7 +365,7 @@ compileDecl _opts moduleDefs = \case
     ProjectionDecl {} -> developerError "ProjectionDecl should have been filtered out"
     EnumConstructorDecl -> throwError [UnimplementedFeature p "Compiling enums to Imandra"]
   DefRecord p n _ telescope fields _supports -> compileRecordDecl moduleDefs p n telescope fields
-  DefEnum p _ _ -> throwError [UnimplementedFeature p "Compiling enums to Imandra"]
+  DefEnum p _ _ _ -> throwError [UnimplementedFeature p "Compiling enums to Imandra"]
 
 filterRelevantDecls :: Decl DecidabilityBuiltin -> Bool
 filterRelevantDecls = \case
@@ -469,12 +470,12 @@ compileFunDef :: (MonadImandraCompile m) => [ModuleDef] -> Identifier -> Expr De
 compileFunDef _moduleDefs name (Universe _ _) _ body = do
   -- Type definition: compile depending on the body shape
   res <- case body of
+    (scalarIndexTypeSize -> Just _) -> do
+      -- Index type becomes int
+      return $ "type" <+> compileIdentifier name <+> "= int"
     App (Builtin _p (StandardBuiltinType TensorType)) [_tensT, _maxIdx] -> do
       -- Tensor type becomes a simple alias
       return $ "type" <+> compileIdentifier name <+> "= real Tensor.tensor"
-    App (Builtin _p (StandardBuiltinType IndexType)) [_i] -> do
-      -- Index type becomes int
-      return $ "type" <+> compileIdentifier name <+> "= int"
     _ -> unsupportedTypeSynonym (provenanceOf body) "Imandra"
   return res
 compileFunDef moduleDefs n t binders body = do
@@ -511,7 +512,7 @@ resolveReturnType moduleDefs _ e = compileExpr True moduleDefs e
 idxBasedOp :: (MonadImandraCompile m) => [ModuleDef] -> Provenance -> Code -> [Arg DecidabilityBuiltin] -> m Code
 idxBasedOp moduleDefs p op args = case args of
   [(ExplicitArg _ (Lam _ binder _body))] -> case (typeOf binder) of
-    (App (Builtin _p (StandardBuiltinType IndexType)) [maxIdx]) ->
+    (scalarIndexTypeSize -> Just maxIdx) ->
       idxSizedOp moduleDefs op (argExpr maxIdx) args
     _ -> unsupported
   _ -> unsupported
@@ -634,6 +635,7 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
     ListType -> annotateNotation moduleDefs [] 2 "$0 list" Nothing args
     TensorType
       | isScalarBoolTensorType args -> return "bool"
+      | Just _ <- scalarIndexTensorTypeSize args -> return "int"
       | otherwise ->
           annotateNotation
             moduleDefs
@@ -642,18 +644,20 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
             "$0 Tensor.tensor"
             Nothing
             args
+    EnumType {} -> unsupportedError
     IndexType -> annotateNotation moduleDefs [] 0 "int" Nothing args
     VectorType -> annotateNotation moduleDefs [] 2 "$0 list" Nothing args
   StandardBuiltinConstructor c -> case c of
     Nil -> return "[]"
     Cons -> annotateNotation moduleDefs [] 60 "$0 :: $1" (Just "cons") args
     UnitLiteral -> return "()"
-    IndexLiteral n -> return $ compileIndexLiteral n
+    IndexTensorLiteral (ZeroDimTensor n) -> return $ compileIndexLiteral n
+    IndexTensorLiteral t -> return $ compileTensorLiteral compileIndexLiteral t
     NatLiteral n -> return $ compileNatLiteral n
     NatTensorLiteral t -> return $ compileTensorLiteral compileNatLiteral t
     BoolTensorLiteral t -> return $ compileTensorLiteral compileBoolLiteral t
     RatTensorLiteral t -> return $ compileTensorLiteral compileRealLiteral t
-    EnumLiteral {} -> unsupportedError
+    EnumTensorLiteral {} -> unsupportedError
     VectorLiteral -> compileVecLiteral moduleDefs args
   StandardBuiltinFunction f -> case f of
     And -> annotateBinOp moduleDefs [] 40 "&&" args

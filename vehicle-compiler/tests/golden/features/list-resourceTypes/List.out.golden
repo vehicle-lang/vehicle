@@ -616,19 +616,25 @@
       "datasetType": {
         "tag": "DatasetListType",
         "contents": {
-          "tag": "DatasetElementType",
-          "contents": {
-            "tag": "DatasetIndexType",
-            "contents": {
-              "tag": "OpaqueSize",
-              "contents": [
-                "numClasses",
-                [
-                  "numClasses"
+          "tag": "DatasetTensorType",
+          "contents": [
+            {
+              "tag": "DatasetIndexType",
+              "contents": {
+                "tag": "OpaqueSize",
+                "contents": [
+                  "numClasses",
+                  [
+                    "numClasses"
+                  ]
                 ]
-              ]
+              }
+            },
+            {
+              "tag": "KnownDims",
+              "contents": []
             }
-          }
+          ]
         }
       }
     },

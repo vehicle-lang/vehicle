@@ -10,6 +10,8 @@ import Data.Void (Void)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly)
 import Vehicle.Data.Builtin.Standard
+import Vehicle.Data.Code.DSL (dimNil, indexLit, indexTensorLit, natLit, tIndex, tIndexTensor)
+import Vehicle.Data.DSL (fromDSL, (.@@@))
 
 -- | Replaces every enum in the program with the type of the indices of its
 -- constructors, for the backends that do not support enums natively. For
@@ -19,8 +21,10 @@ import Vehicle.Data.Builtin.Standard
 --
 -- then:
 --
---   * the type `Colour` becomes `Index 3`,
---   * the constructor `Green` becomes the index `1`,
+--   * the type `Colour` becomes `Index 3`, and so `Tensor Colour dims`
+--     becomes `Tensor (Index 3) dims`,
+--   * the constructor `Green` becomes the index `1`, and tensors of
+--     constructors become tensors of indices,
 --   * the conversions between `Colour` and `Index 3` become the identity.
 --
 -- The declarations of the enums and of their constructors are removed from
@@ -37,7 +41,7 @@ eraseEnums prog@(Main decls)
         return result
   where
     enums :: [Enumeration]
-    enums = [Enumeration ident (fmap snd constructors) | DefEnum _ ident constructors <- decls]
+    enums = [Enumeration ident (fmap snd constructors) | DefEnum _ ident constructors _ <- decls]
 
     enumSizes :: Map Identifier Int
     enumSizes = Map.fromList [(enumIdentifier e, enumSize e) | e <- enums]
@@ -75,8 +79,10 @@ eraseEnums prog@(Main decls)
 
     eraseEnumBuiltin :: BuiltinUpdate Identity Void Void Builtin Builtin
     eraseEnumBuiltin p b args = return $ case b of
-      BuiltinConstructor (EnumLiteral e i) ->
-        normAppList (indexLiteral p (enumSize e) i) args
+      BuiltinType (EnumType e) ->
+        normAppList (fromDSL p $ tIndex (natLit (enumSize e))) args
+      BuiltinConstructor (EnumTensorLiteral e t) ->
+        normAppList (fromDSL p $ indexTensorLit t .@@@ [natLit (enumSize e)]) args
       BuiltinFunction (EnumToIndex e) -> identity p (enumSize e) args
       BuiltinFunction (EnumFromIndex e) -> identity p (enumSize e) args
       _ -> normAppList (Builtin p b) args
@@ -88,16 +94,7 @@ identity p size = \case
   [] -> Lam p (mkExplicitBinder (indexType p size) (Just (p, "i"))) (BoundVar p 0)
 
 indexType :: Provenance -> Int -> Expr Builtin
-indexType p size =
-  normAppList
-    (Builtin p (BuiltinType IndexType))
-    [Arg Explicit Irrelevant (natLiteral p size)]
+indexType p size = fromDSL p $ tIndexTensor (natLit size) dimNil
 
 indexLiteral :: Provenance -> Int -> Int -> Expr Builtin
-indexLiteral p size i =
-  normAppList
-    (Builtin p (BuiltinConstructor (IndexLiteral i)))
-    [implicitIrrelevant (natLiteral p size)]
-
-natLiteral :: Provenance -> Int -> Expr Builtin
-natLiteral p n = Builtin p (BuiltinConstructor (NatLiteral n))
+indexLiteral p size i = fromDSL p $ indexLit i .@@@ [natLit size]

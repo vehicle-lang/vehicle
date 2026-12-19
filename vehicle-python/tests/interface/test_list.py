@@ -8,7 +8,6 @@ from vehicle_lang.common.compiler._haskell.decode import decode
 from vehicle_lang.common.compiler._haskell.verification import multi_property_addresses
 from vehicle_lang.common.compiler.bindings import session
 from vehicle_lang.common.compiler.list import (
-    DatasetElementType,
     DatasetIndexType,
     DatasetListType,
     DatasetRecordType,
@@ -138,8 +137,11 @@ def test_resource_types() -> None:
         (OpaqueSize("n", ("n",)), OpaqueSize("inputSize", ("inputSize",)))
     )
 
+    # An index is a tensor of indices of rank zero.
     assert datasets["labels"] == DatasetListType(
-        DatasetElementType(DatasetIndexType(OpaqueSize("numClasses", ("numClasses",))))
+        DatasetTensorType(
+            DatasetIndexType(OpaqueSize("numClasses", ("numClasses",))), KnownDims(())
+        )
     )
 
     shifted = datasets["shifted"]

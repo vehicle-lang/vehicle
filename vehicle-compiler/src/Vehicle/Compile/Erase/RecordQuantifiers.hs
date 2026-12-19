@@ -140,14 +140,15 @@ splitRecordQuantifier q recordIdent typeArgs recordType fn = do
                 (IBoolType, IDimNil) -> do
                   let instArg = FreeVar p boolIsFiniteIdent
                   return $ quantifyFinite fieldTypeExpr (INatLiteral 2) instArg fieldFn
+                -- Fields of type `Index n` are quantified over using its `IsFinite` instance.
+                (IIndexType size, IDimNil) -> do
+                  sizeExpr <- deepEval size
+                  let instArg = App (FreeVar p indexIsFiniteIdent) [implicit sizeExpr]
+                  return $ quantifyFinite fieldTypeExpr sizeExpr instArg fieldFn
                 _ -> do
                   baseDims <- deepEval dims
                   let quantifier = Builtin p (BuiltinFunction (QuantifyRatTensor q TensorDomain))
                   return $ normAppList quantifier [implicit IDimNil, implicitIrrelevant baseDims, fieldFn]
-            VIndexType size -> do
-              sizeExpr <- deepEval size
-              let instArg = App (FreeVar p indexIsFiniteIdent) [implicit sizeExpr]
-              return $ quantifyFinite fieldTypeExpr sizeExpr instArg fieldFn
             VTypeFreeVar {} ->
               eraseRecordQuantifier p q (implicitIrrelevant fieldTypeExpr) fieldFn
             _ ->

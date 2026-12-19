@@ -280,10 +280,15 @@ forceFreeVar ::
 forceFreeVar ident args = do
   decl <- getDeclEntry (Proxy @builtin) ident
   case decl of
-    DefFunction _ _ _ _ value -> do
+    DefFunction _ _ _ _ value -> unfold value
+    -- The name of an enum stands for the type of its tensors of rank zero.
+    DefEnum _ _ _ value -> unfold value
+    DefAbstract {} -> return $ VFreeVar ident args
+    DefRecord {} -> return $ VFreeVar ident args
+  where
+    unfold value = do
       logDebug MaxDetail $ "substitute" <+> quotePretty (nameOf ident) <+> "for" <+> squotes (prettyFriendlyEmptyCtx value)
       forceApplication (Unforced emptyBoundEnv (weakenMetas value)) args
-    _ -> return $ VFreeVar ident args
 
 forceBuiltin ::
   forall meta builtin m.

@@ -245,25 +245,36 @@ toNatValue = \case
 -------------------------------------------------------------------------------
 -- Index
 
--- | A view on all possible expressions that can have type `Index n`.
-data IndexValue
-  = VIndexLiteral Int (Thunk Builtin)
-  | VIndexBoundVar Lv (UnforcedSpine Builtin)
+-- | A view on all possible expressions that can have type
+-- `Tensor (Index n) ds`, including indices, i.e. those of rank zero.
+data IndexTensorValue
+  = VIndexTensorLiteral IndexTensor (Thunk Builtin)
+  | VIndexStackTensor (StackTensorArgs (Thunk Builtin))
+  | VIndexConstTensor (ConstTensorArgs (Thunk Builtin))
+  | VIndexForeachTensor (ForeachTensorArgs (Thunk Builtin))
+  | VIndexMapTensor (MapTensorArgs (Thunk Builtin))
+  | VIndexTensorAt (AtTensorArgs (Thunk Builtin))
+  | VIndexVectorAt (AtVectorArgs (Thunk Builtin))
   | VIndexIf (IfArgs (Thunk Builtin))
+  | VIndexBoundVar Lv (UnforcedSpine Builtin)
   | VIndexRecordAcc (Thunk Builtin) (Thunk Builtin) FieldName (UnforcedSpine Builtin)
   | VIndexParameter Identifier
-  | VIndexAtVector (AtVectorArgs (Thunk Builtin))
 
-builtinToIndexValue :: Builtin -> UnforcedSpine Builtin -> IndexValue
-builtinToIndexValue b spine = case VBuiltin b spine of
-  (getExpr accessIndexLiteral -> Just (i, args)) -> VIndexLiteral i (indexLiteralDim args)
+builtinToIndexTensorValue :: Builtin -> UnforcedSpine Builtin -> IndexTensorValue
+builtinToIndexTensorValue b spine = case VBuiltin b spine of
+  IIndexTensorLiteral t size -> VIndexTensorLiteral t size
+  (getExpr accessStackTensor -> Just args) -> VIndexStackTensor args
+  (getExpr accessConstTensor -> Just args) -> VIndexConstTensor args
+  (getExpr accessForeachTensor -> Just args) -> VIndexForeachTensor args
+  (getExpr accessMapTensor -> Just args) -> VIndexMapTensor args
+  (getExpr accessAtTensor -> Just args) -> VIndexTensorAt args
+  (getExpr accessAtVector -> Just args) -> VIndexVectorAt args
   (getExpr accessIf -> Just args) -> VIndexIf args
-  (getExpr accessAtVector -> Just args) -> VIndexAtVector args
-  _ -> developerError $ "ill-typed Index expression:" <+> pretty b <+> prettyVerbose spine
+  _ -> developerError $ "ill-typed Index tensor expression:" <+> pretty b <+> prettyVerbose spine
 
-toIndexValue :: ForcedValue Builtin -> IndexValue
-toIndexValue = \case
-  VBuiltin b spine -> builtinToIndexValue b spine
+toIndexTensorValue :: ForcedValue Builtin -> IndexTensorValue
+toIndexTensorValue = \case
+  VBuiltin b spine -> builtinToIndexTensorValue b spine
   VBoundVar lv spine -> VIndexBoundVar lv spine
   VRecordAcc typ record field spine -> VIndexRecordAcc typ record field spine
   VFreeVar ident spine -> case spine of
@@ -274,7 +285,7 @@ toIndexValue = \case
   VRecord {} -> illTyped "VRecord"
   VUniverse {} -> illTyped "VUniverse"
   where
-    illTyped e = developerError $ "ill-typed Index expression:" <+> e
+    illTyped e = developerError $ "ill-typed Index tensor expression:" <+> e
 
 -------------------------------------------------------------------------------
 -- Dimensions

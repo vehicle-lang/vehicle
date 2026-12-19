@@ -2,7 +2,7 @@ module Vehicle.Data.Builtin.Interface where
 
 import Control.Monad ((<=<))
 import Vehicle.Data.Builtin.Core
-import Vehicle.Data.Tensor (BoolTensor, ExtendedRatTensor, NatTensor)
+import Vehicle.Data.Tensor (BoolTensor, ExtendedRatTensor, IndexTensor, NatTensor)
 
 --------------------------------------------------------------------------------
 -- Interface to standard builtins
@@ -71,7 +71,7 @@ class BuiltinHasIndexType builtin where
   accessIndexTypeBuiltin :: Accessor builtin ()
 
 class BuiltinHasIndexLiterals builtin where
-  accessIndexLitBuiltin :: Accessor builtin Int
+  accessIndexTensorLitBuiltin :: Accessor builtin IndexTensor
 
 --------------------------------------------------------------------------------
 -- Nat
