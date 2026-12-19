@@ -1,0 +1,28 @@
+[
+  {
+    "name": "TypeCheck",
+    "run": "vehicle typecheck -s spec.vcl",
+    "needs": ["spec.vcl"]
+  },
+  {
+    "name": "VNNLib",
+    "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries -o VNNLib.queries/ --network f:fake.onnx",
+    "needs": ["spec.vcl", "fake.onnx"],
+    "produces": ["VNNLib.queries/*.txt", "VNNLib.queries/p.vcl-plan"],
+    "ignore": {
+      "lines": ".*\"fileHash\".*"
+    }
+  },
+  {
+    "name": "DL2Loss",
+    "run": "vehicle compile loss -s spec.vcl -l DL2Loss -o DL2Loss.vcl",
+    "needs": ["spec.vcl"],
+    "produces": ["DL2Loss.vcl"]
+  },
+  {
+    "name": "Search",
+    "run": "vehicle compile loss --lossMode Search -s spec.vcl -l DL2Loss -o Search.vcl",
+    "needs": ["spec.vcl"],
+    "produces": ["Search.vcl"]
+  }
+]

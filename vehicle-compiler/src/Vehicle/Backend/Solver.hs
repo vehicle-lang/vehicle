@@ -20,8 +20,7 @@ import Vehicle.Backend.Solver.UserVariableElimination (eliminateExistless, elimi
 import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Backend.Solver.UserVariableElimination.Error
 import Vehicle.Backend.WitnessPredicate (WitnessPredicate, WitnessPredicates, exportWitnessPredicates, mkWitnessPredicate, removeDiscardedQuantifiers, witnessPredicatesToJSON)
-import Vehicle.Compile.Erase.Enums (eraseEnums)
-import Vehicle.Compile.Erase.Records (RecordCtx, eraseRecordQuantifier, eraseTensorRecords)
+import Vehicle.Compile.Erase.TensorRecords (eraseEnumsAndTensorRecordsAndRecordQuantifiers)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources, resourceErrors)
 import Vehicle.Compile.ExpandResources.Core
@@ -83,11 +82,7 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
     r : rs -> throwError [ResourceError $ InferableParametersUninferrable (r :| rs)]
     [] -> return ()
 
-  -- Replace the `@tensor` records in the specification with their underlying
-  -- tensors. Note that this must happen after the resources are expanded, as
-  -- the types of the networks are calculated from the original records.
-  enumFreeProg <- eraseEnums expandedProg
-  (tensorRecordFreeProg, recordCtx) <- eraseTensorRecords enumFreeProg
+  tensorRecordFreeProg <- eraseEnumsAndTensorRecordsAndRecordQuantifiers expandedProg
 
   -- Create the global settings object
   let settings =
@@ -95,7 +90,6 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
           { originalProg = typedProg,
             queryFormat = queryFormat,
             networkCtx = networkContext,
-            recordCtx = recordCtx,
             outputLocation = maybeVerificationFolder
           }
 
@@ -141,7 +135,6 @@ data CompilationSettings = CompilationSettings
   { originalProg :: Prog Builtin,
     queryFormat :: QueryFormat,
     networkCtx :: NetworkContext,
-    recordCtx :: RecordCtx,
     outputLocation :: Maybe FilePath
   }
 
@@ -256,9 +249,6 @@ compileQueries expr = do
       logDebug MaxDetail $ "negate" <+> pretty Forall
       let negatedArgs = negateQuantifierBody args
       compileQuantifiedQuerySet True negatedArgs
-    VQuantifyRecord args -> do
-      PropertyMetaData {recordCtx = recordFields} <- ask
-      compileQueries =<< runFreshNameBoundContextT (eraseRecordQuantifier recordFields args)
     ---------------------
     -- Recursive cases --
     ---------------------

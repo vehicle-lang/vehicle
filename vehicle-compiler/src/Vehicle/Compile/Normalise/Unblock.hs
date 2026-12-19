@@ -148,7 +148,6 @@ unblockBoolTensorValue actions value = showEntry value $ do
     VBoolTensorLiteral {} -> return $ IfLeaf $ Forced forcedValue
     VBoolStackTensor {} -> return $ IfLeaf $ Forced forcedValue
     VBoolTensorQuantifyRat {} -> return $ IfLeaf $ Forced forcedValue
-    VBoolTensorQuantifyRecord {} -> return $ IfLeaf $ Forced forcedValue
     -- Recursively unblock
     VBoolConstTensor args -> unblockConstTensor unblock actions args
     VBoolTensorCompareRatTensor (op, args) -> unblockCompareRatTensor actions op args

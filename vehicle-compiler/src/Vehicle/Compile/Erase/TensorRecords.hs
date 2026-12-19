@@ -1,28 +1,25 @@
 -- | Utilities for compiling away records.
 --
--- Records annotated with `@tensor` are eliminated from the whole program in a
--- single pass (`eraseTensorRecords`) before it is passed to the loss and
--- solver backends. Quantifiers over other records are split into quantifiers
--- over their fields by the backends themselves (`eraseRecordQuantifier`),
--- as the name of the user's variable is only known once the quantifier has
--- been applied.
-module Vehicle.Compile.Erase.Records
-  ( eraseTensorRecords,
-    RecordCtx,
-    eraseRecordQuantifier,
+-- Before the program is passed to the loss and solver backends, quantifiers
+-- over records that are not annotated with `@tensor` are split into
+-- quantifiers over their fields (`eraseRecordQuantifiers`), and then records
+-- annotated with `@tensor` are replaced by their underlying tensors
+-- (`eraseTensorRecords`).
+module Vehicle.Compile.Erase.TensorRecords
+  ( eraseEnumsAndTensorRecordsAndRecordQuantifiers,
     getQuantifiedVariableRepresentation,
   )
 where
 
-import Control.Monad.Identity (Identity (..))
-import Data.Foldable (foldrM)
+import Control.Monad (zipWithM, (>=>))
 import Data.List (elemIndex)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
-import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Proxy (Proxy (..))
+import Vehicle.Compile.Erase.Enums (eraseEnums)
+import Vehicle.Compile.Erase.RecordQuantifiers (eraseRecordQuantifiers)
 import Vehicle.Compile.Normalise.Evaluate (getDims)
 import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.TypedValue
@@ -35,19 +32,25 @@ import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Tensor (TensorShape, shapeOf)
 import Vehicle.Data.Variable.Bound.Context.Name (runFreshNameBoundContextT)
-import Vehicle.Data.Variable.Bound.Context.Name.Class (MonadNameContext)
-import Vehicle.Data.Variable.Free.Context (MonadFreeContext, addDeclToContext, getInstantiatedRecordFields, getRecordProvenance, isTensorRecord, runFreshFreeContextT)
-import Vehicle.Libraries.Stdlib (boolIsFiniteIdent, indexIsFiniteIdent)
+import Vehicle.Data.Variable.Free.Context (MonadFreeContext, addDeclToContext, runFreshFreeContextT)
+
+-- | Erases the enums and records from the program, for the loss and solver
+-- backends. The passes must be run in this order, as:
+--
+--   * fields of enum type can only be quantified over once they have become
+--     indices,
+--   * splitting the quantifiers over records leaves the quantifiers over their
+--     fields of `@tensor` record type to `eraseTensorRecords`, which turns
+--     them into quantifiers over tensors that remember the structure of the
+--     record.
+--
+-- Note that this must happen after the resources are expanded, as the types
+-- of the networks are calculated from the original records.
+eraseEnumsAndTensorRecordsAndRecordQuantifiers :: (MonadLogger m) => Prog Builtin -> m (Prog Builtin)
+eraseEnumsAndTensorRecordsAndRecordQuantifiers = eraseEnums >=> eraseRecordQuantifiers >=> eraseTensorRecords
 
 --------------------------------------------------------------------------------
 -- Elimination of `@tensor` records
-
--- | For each record that is not annotated with `@tensor`, the representation
--- of each of its fields whose type was a `@tensor` record. This allows the
--- variables introduced by `eraseRecordQuantifier` for those fields to
--- still be described in terms of the original record, even though the types
--- of the fields are now tensors.
-type RecordCtx = Map Identifier (Map Name (TensorRepresentation () TensorShape))
 
 -- | Replaces every `@tensor` record in the program with the tensor that
 -- underlies it. For example given:
@@ -68,21 +71,21 @@ type RecordCtx = Map Identifier (Map Name (TensorRepresentation () TensorShape))
 eraseTensorRecords ::
   (MonadLogger m) =>
   Prog Builtin ->
-  m (Prog Builtin, RecordCtx)
+  m (Prog Builtin)
 eraseTensorRecords (Main decls) =
   logCompilerSection2 MinDetail "elimination of @tensor records" $
     runFreshFreeContextT (Proxy @Builtin) $ do
-      (decls', recordCtx) <- goDecls emptyTable mempty decls
+      decls' <- goDecls emptyTable decls
       let result = Main decls'
       logDebug MidDetail $ prettyFriendly result
-      return (result, recordCtx)
+      return result
   where
-    goDecls table recordCtx = \case
-      [] -> return ([], recordCtx)
+    goDecls table = \case
+      [] -> return []
       d : ds -> do
-        (d', keep, table', recordCtx') <- eliminateTensorRecordsInDecl table recordCtx d
-        (ds', finalRecordCtx) <- addDeclToContext d' $ goDecls table' recordCtx' ds
-        return (if keep then d' : ds' else ds', finalRecordCtx)
+        (d', keep, table') <- eliminateTensorRecordsInDecl table d
+        ds' <- addDeclToContext d' $ goDecls table' ds
+        return (if keep then d' : ds' else ds')
 
 -- | The information about a `@tensor` record needed to eliminate it.
 data TensorRecordInfo = TensorRecordInfo
@@ -142,23 +145,21 @@ lookupTensorRecordInfo table ident = Map.lookup ident (tensorRecords table)
 eliminateTensorRecordsInDecl ::
   (MonadLogger m, MonadFreeContext Builtin m) =>
   TensorRecordTable ->
-  RecordCtx ->
   Decl Builtin ->
-  m (Decl Builtin, Bool, TensorRecordTable, RecordCtx)
-eliminateTensorRecordsInDecl table recordCtx decl = do
+  m (Decl Builtin, Bool, TensorRecordTable)
+eliminateTensorRecordsInDecl table decl = do
   let decl' = fmap (eliminateInExpr table) decl
-  let keep = return (decl', True, table, recordCtx)
+  let keep = return (decl', True, table)
   case decl of
     DefRecord _ ident sort _ fields _
       | isAnnotatedAsTensor sort -> do
           table' <- addTensorRecord table ident fields
-          return (decl', False, table', recordCtx)
-      | otherwise ->
-          return (decl', True, table, addTensorRecordFields table ident fields recordCtx)
+          return (decl', False, table')
+      | otherwise -> keep
     DefFunction _ ident sort _ body
       | isTypeDeclSort sort,
         Just recordIdent <- lookupTensorRecordType table body ->
-          return (decl', True, addTensorRecordSynonym ident recordIdent table, recordCtx)
+          return (decl', True, addTensorRecordSynonym ident recordIdent table)
       | otherwise -> keep
     _ -> keep
 
@@ -178,19 +179,6 @@ addTensorRecord table ident fields = do
 addTensorRecordSynonym :: Identifier -> Identifier -> TensorRecordTable -> TensorRecordTable
 addTensorRecordSynonym synonymIdent recordIdent table =
   table {tensorRecordSynonyms = Map.insert synonymIdent recordIdent (tensorRecordSynonyms table)}
-
--- | Records the representations of the fields of a record (not annotated
--- with `@tensor`) whose types are `@tensor` records.
-addTensorRecordFields :: TensorRecordTable -> Identifier -> RecordFields Builtin -> RecordCtx -> RecordCtx
-addTensorRecordFields table ident fields recordCtx
-  | Map.null fieldReps = recordCtx
-  | otherwise = Map.insert ident fieldReps recordCtx
-  where
-    fieldReps = Map.fromList (mapMaybe fieldRep fields)
-    fieldRep (field, fieldType) = do
-      recordIdent <- lookupTensorRecordType table fieldType
-      rep <- recordRepresentation =<< lookupTensorRecordInfo table recordIdent
-      return (nameOf field, rep)
 
 -- | Calculates the information about a `@tensor` record from its fields. The
 -- fields of a `@tensor` record are all tensors of the same type and shape (as
@@ -219,7 +207,7 @@ getTensorRecordInfo table ident fields = runFreshNameBoundContextT $ do
           Nothing -> case toTypeValue forcedFieldType of
             VTensorType _ dims -> fmap (PlainTensor ()) <$> getDims dims
             _ -> return Nothing
-  fieldReps <- sequence <$> sequence (zipWith fieldRepresentation fields forcedFieldTypes)
+  fieldReps <- sequence <$> zipWithM fieldRepresentation fields forcedFieldTypes
   let representation = do
         reps <- fieldReps
         nonEmptyFields <- NonEmpty.nonEmpty (zip fieldNames reps)
@@ -307,123 +295,7 @@ eliminateInExpr table = go
             }
 
 --------------------------------------------------------------------------------
--- Elimination of quantifiers over other records
-
--- | Eliminates a quantifier over a record that is not annotated with
--- `@tensor` (quantifiers over `@tensor` records having already been
--- eliminated by `eraseTensorRecords`).
-eraseRecordQuantifier ::
-  (MonadLogger m, MonadFreeContext Builtin m, MonadNameContext m) =>
-  RecordCtx ->
-  (Quantifier, QuantifyRecordArgs (Thunk Builtin) (Closure Builtin)) ->
-  m (Thunk Builtin)
-eraseRecordQuantifier recordCtx (q, args@QuantifyRecordArgs {..}) = do
-  forcedType <- forceThunk quantifyRecordType
-  (recordIdent, typeArgs) <- case forcedType of
-    VFreeVar ident spine -> return (ident, spine)
-    _ -> developerError $ "Expected the type of a record quantifier to be a record but found" <+> prettyVerbose forcedType
-
-  isTensor <- isTensorRecord recordIdent
-  if isTensor
-    then developerError $ "Quantifiers over the @tensor record" <+> quotePretty recordIdent <+> "should have been eliminated"
-    else eliminatePlainRecordQuantifier recordCtx q recordIdent typeArgs args
-
--- | Converts a quantifier over a record that is not annotated with `@tensor`
--- into a sequence of quantifiers over each of its fields. For example given:
---
---   record Pair where { a : Real, b : Index 3 }
---
--- then `forall (x : Pair) . body` becomes
--- `forall (va : Real) . forall (vb : Index 3) . body[{a = va, b = vb} / x]`.
---
--- The quantifier used for each field depends on its type: tensors (including
--- `@tensor` records, which have already been replaced by their underlying
--- tensors) are quantified over by `QuantifyRatTensor`, indices and Booleans by
--- `QuantifyFinite` and records by `QuantifyRecord` (which is in turn
--- eliminated by this function). The type-checker guarantees, via the
--- generated `HasQuantifier` instance for the record, that every field has one
--- of these types.
---
--- The new variables are named after the path to the field from the user's
--- variable (e.g. `va` is named `x.a`), so that the backends can still describe
--- them in terms of it.
-eliminatePlainRecordQuantifier ::
-  (MonadLogger m, MonadFreeContext Builtin m, MonadNameContext m) =>
-  RecordCtx ->
-  Quantifier ->
-  Identifier ->
-  UnforcedSpine Builtin ->
-  QuantifyRecordArgs (Thunk Builtin) (Closure Builtin) ->
-  m (Thunk Builtin)
-eliminatePlainRecordQuantifier recordCtx q recordIdent typeArgs QuantifyRecordArgs {..} = do
-  fields <- getInstantiatedRecordFields recordIdent typeArgs
-  p <- getRecordProvenance recordIdent
-  let numberOfFields = length fields
-  let variableName = fromMaybe "_" (nameOf quantifyRecordBinder)
-
-  -- Note that types of the record and its fields are closed, and therefore
-  -- don't need lifting when placed under the new binders.
-  recordType <- deepEval quantifyRecordType
-
-  -- Construct `body[{a = va, b = vb} / x]`, where `va` and `vb` are the new
-  -- variables for the fields. The new binders replace the old binder, so the
-  -- remaining variables are lifted accordingly.
-  let fieldValue i = BoundVar p (Ix (numberOfFields - 1 - i))
-  let recordValue = Record p recordType [(FieldName p fieldName, fieldValue i) | ((fieldName, _), i) <- zip fields [0 ..]]
-  let Closure env body = quantifyRecordBody
-  let substVar i = if i == 0 then Right recordValue else Left (Ix (unIx i + numberOfFields - 1))
-  let newBody = reduceFieldProjections recordIdent $ substituteDB 0 substVar body
-
-  -- A quantifier over a finite type with the provided size and `IsFinite` instance.
-  let quantifyFinite domain size instArg fn = do
-        let quantifier = Builtin p (DerivedFunction (QuantifyFinite q))
-        normAppList quantifier [implicit domain, implicit size, instanceArg instArg, fn]
-
-  -- Quantify over each field in turn, with the first field outermost.
-  let quantifyField (fieldName, fieldType) innerExpr = do
-        fieldTypeExpr <- deepEval fieldType
-        let fieldVariableName = variableName <> "." <> fieldName
-        let fieldBinder =
-              quantifyRecordBinder
-                { binderDisplayForm = BinderDisplayForm (NameAndType fieldVariableName p) False,
-                  binderValue = fieldTypeExpr
-                }
-        let fn = explicit $ Lam p fieldBinder innerExpr
-        forcedFieldType <- forceThunk fieldType
-        case toTypeValue forcedFieldType of
-          VTensorType elemType dims -> do
-            forcedElemType <- forceThunk elemType
-            forcedDims <- forceThunk dims
-            case (forcedElemType, forcedDims) of
-              -- Fields of type `Bool` are quantified over using its `IsFinite` instance.
-              (IBoolType, IDimNil) -> do
-                let instArg = FreeVar p boolIsFiniteIdent
-                return $ quantifyFinite fieldTypeExpr (INatLiteral 2) instArg fn
-              _ -> do
-                pointwiseDims <- deepEval (Forced IDimNil :: Thunk Builtin)
-                baseDims <- deepEval dims
-                -- Remember if the field was originally a `@tensor` record.
-                let domain = maybe TensorDomain RecordDomain $ Map.lookup fieldName =<< Map.lookup recordIdent recordCtx
-                let quantifier = Builtin p (BuiltinFunction (QuantifyRatTensor q domain))
-                return $ normAppList quantifier [implicit pointwiseDims, implicitIrrelevant baseDims, fn]
-          VIndexType size -> do
-            sizeExpr <- deepEval size
-            let instArg = App (FreeVar p indexIsFiniteIdent) [implicit sizeExpr]
-            return $ quantifyFinite fieldTypeExpr sizeExpr instArg fn
-          VTypeFreeVar {} -> do
-            let quantifier = Builtin p (BuiltinFunction (QuantifyRecord q))
-            return $ normAppList quantifier [implicitIrrelevant fieldTypeExpr, fn]
-          _ ->
-            developerError $
-              "Unexpected type of field"
-                <+> quotePretty fieldName
-                <+> "in quantified record"
-                <+> quotePretty recordIdent
-                <> ":"
-                  <+> prettyVerbose forcedFieldType
-
-  result <- foldrM quantifyField newBody fields
-  return $ Unforced env result
+-- Representations of quantified variables
 
 -- | The representation of a variable of the provided shape bound by a
 -- quantifier with the provided domain.
@@ -441,27 +313,3 @@ getQuantifiedVariableRepresentation domain shape = case domain of
             <+> pretty rep
             <+> "has unexpected shape"
             <+> pretty shape
-
--- | Reduces applications of the provided record's projection functions to
--- record literals.
---
--- A field access `q.x` in the specification is represented internally as an
--- application `x q` of the projection function `x` generated for the record
--- (see `createRecordProjectionFn`). Therefore when
--- `eliminatePlainRecordQuantifier` substitutes the record literal
--- `{x = vx, y = vy}` for `q`, where `vx` and `vy` are the new variables for
--- the fields, `q.x` becomes `x {x = vx, y = vy}`. This function reduces it to
--- `vx`, so that the variables for the fields appear directly, e.g. in error
--- messages.
-reduceFieldProjections :: Identifier -> Expr Builtin -> Expr Builtin
-reduceFieldProjections recordIdent = runIdentity . traverseFreeVarsM (const id) reduce
-  where
-    reduce recGo p ident args = do
-      args' <- traverseArgs recGo args
-      case reverse args' of
-        lastArg : _
-          | isExplicit lastArg,
-            Record _ _ fields <- argExpr lastArg,
-            Just value <- lookup ident [(fieldAccessIdentifier recordIdent field, value) | (field, value) <- fields] ->
-              return value
-        _ -> return $ normAppList (FreeVar p ident) args'

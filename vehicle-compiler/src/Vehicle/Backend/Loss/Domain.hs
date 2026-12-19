@@ -19,7 +19,6 @@ import Vehicle.Backend.Loss.PurifyAssertion
 import Vehicle.Backend.Solver.UserVariableElimination.ConstraintSearch (findAllBounds)
 import Vehicle.Compile.Constants.TensorValue
 import Vehicle.Compile.Constants.TensorValue.Core
-import Vehicle.Compile.Erase.Records (eraseRecordQuantifier)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Evaluate (elimImplies, evalOrRebuildAnd, evalOrRebuildNot, evalOrRebuildOr)
 import Vehicle.Compile.Normalise.Force
@@ -93,7 +92,6 @@ processExpr expr = case expr of
   Pi {} -> unexpectedExprError currentPass "Pi"
   Universe {} -> unexpectedExprError currentPass "Universe"
   (getExpr accessQuantifyRatTensor -> Just (q, args)) -> compileTopLevelQuantifier (provenanceOf expr) (q, args)
-  (getExpr accessQuantifyRecord -> Just (q, args)) -> compileTopLevelRecordQuantifier (q, args)
   Builtin {} -> return expr
   FreeVar {} -> return expr
   BoundVar {} -> return expr
@@ -122,23 +120,6 @@ compileTopLevelQuantifier p (q, QuantifyRatTensorArgs pDims bDims binder body do
   result <- compileQuantifier p (q, vArgs)
   let mkOr x y = mkExpr accessOrTensor $ TensorOp2Args pDims x y
   return $ foldr1 mkOr result
-
--- | Compiles a quantifier over a record by first splitting it into
--- quantifiers over each of the record's fields.
-compileTopLevelRecordQuantifier ::
-  (MonadDomain m) =>
-  (Quantifier, QuantifyRecordArgs (Expr Builtin) (Expr Builtin)) ->
-  m (Expr Builtin)
-compileTopLevelRecordQuantifier (q, QuantifyRecordArgs recordType binder body) = do
-  boundEnv <- boundContextToEnv <$> getShrunkenContext
-  let vArgs =
-        QuantifyRecordArgs
-          { quantifyRecordType = Unforced boundEnv recordType,
-            quantifyRecordBinder = fmap (Unforced boundEnv) binder,
-            quantifyRecordBody = Closure boundEnv body
-          }
-  fieldQuantifiers <- eraseRecordQuantifier mempty (q, vArgs)
-  processExpr =<< unnormaliseInTensorCtx fieldQuantifiers
 
 compileQuantifier ::
   (MonadDomain m) =>
@@ -480,7 +461,6 @@ compileBoolValue value = logEntryAndExit value $ do
     VQuantifyRatTensor args -> do
       tell $ Any True
       compileQuantifierInternal mempty args
-    VQuantifyRecord args -> compileBoolValue =<< eraseRecordQuantifier mempty args
     -------------------
     -- Blocked cases --
     -------------------

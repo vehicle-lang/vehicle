@@ -324,11 +324,7 @@ createRecordHasQuantifierInstance p recordIdent telescope fields = do
   -- The constraints on the fields are not used in the body of the instance,
   -- but ensure that the record can only be quantified over if all of its
   -- fields can be. The quantifier is kept as a single `QuantifyRecord` so
-  -- that the backends can still refer to the user's variable. For a `@tensor`
-  -- record it is replaced by a quantifier over the underlying tensor by
-  -- `eraseTensorRecords`, and otherwise it is split into quantifiers over
-  -- each field by the backends that need to do so (see
-  -- `Vehicle.Compile.Erase.Records`).
+  -- that the backends can still refer to the user's variable.
 
   let instanceName = Text.pack "record" <> nameOf recordIdent <> "HasQuantifier"
   let instanceIdent = Identifier (modulePath recordIdent) instanceName

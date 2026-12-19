@@ -1,0 +1,9 @@
+DL2Loss : DifferentiableTensorLogic;
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \dims -> \x -> const 1.0 dims / x, pointwiseConjunction = \dims -> \x -> \y -> x + y, pointwiseDisjunction = \dims -> \x -> \y -> x * y, pointwiseLessThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseLessEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseGreaterThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseGreaterEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseEqual = \dims -> \x -> \y -> max (x - y) (y - x), pointwiseNotEqual = \dims -> \x -> \y -> const 1.0 dims / max (x - y) (y - x), reduceConjunction = \dims -> \xs -> reduceAdd xs, reduceDisjunction = \dims -> \xs -> reduceMul xs} 
+
+decreasingFor : (Tensor Real -> Tensor Real) -> Nat -> (Tensor Real -> Tensor Real) -> Tensor Real;
+decreasingFor f n g = DL2Loss.pointwiseNegation [] (search [n] (const 0.0 [n]) (const 1.0 [n]) (\q.first -> search [n] (const 0.0 [n]) (const 1.0 [n]) (\q.second -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterThan [] (f (g q.first) ! 0) (f (g q.second) ! 0)))))
+
+@property;
+p : (Tensor Real -> Tensor Real) -> Tensor Real;
+p f = decreasingFor f 2 (\x -> x)

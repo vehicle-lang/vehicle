@@ -15,7 +15,6 @@ import Data.Map.Ordered qualified as OMap
 import Data.Text (Text)
 import Prettyprinter (brackets)
 import Vehicle.Compile.Constants.Rational
-import Vehicle.Compile.Erase.Records (RecordCtx)
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core
 import Vehicle.Compile.Normalise.Force (forceThunk)
@@ -45,8 +44,6 @@ import Vehicle.Verify.Specification
 data PropertyMetaData = PropertyMetaData
   { queryFormat :: QueryFormat,
     networkCtx :: NetworkContext,
-    -- | The fields of records that were originally `@tensor` records.
-    recordCtx :: RecordCtx,
     propertyProvenance :: DeclProvenance,
     propertyAddress :: PropertyAddress,
     outputLocation :: Maybe FilePath
