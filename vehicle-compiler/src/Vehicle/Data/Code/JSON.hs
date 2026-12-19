@@ -54,7 +54,7 @@ import Vehicle.Data.Builtin.Standard.Core qualified as B
 import Vehicle.Data.Builtin.Standard.Normalise ()
 import Vehicle.Data.Code.Interface.Args
 import Vehicle.Data.Code.Interface.Patterns
-import Vehicle.Data.Tensor (ExtendedRatTensor, Tensor)
+import Vehicle.Data.Tensor (ExtendedRatTensor, Tensor, pattern ZeroDimTensor)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Prelude (Doc, GenericArg (..), HasIdentifier (..), HasName (..), HasType (..), Identifier (..), explicit, indent, jsonOptions, line, mkExplicitBinder, resolutionError, stdlibIdentifier, userModulePath)
 import Vehicle.Prelude.Error (developerError)
@@ -174,13 +174,18 @@ data JExpr
   | AppendList JExpr JExpr
   | -- Dimensions
     Dimension Int
-  | DimensionIndex Int
+  | -- | An index, i.e. a tensor of indices of rank zero, which unlike the
+    -- other tensors is represented by an integer.
+    DimensionIndex Int
+  | -- | A tensor of indices of non-zero rank.
+    IndexTensor (Tensor Int)
   | Transpose JExpr
   deriving stock (Show, Generic)
 
 data JTensorElementType
   = BoolElementType
   | RatElementType
+  | IndexElementType
   deriving stock (Show, Generic)
 
 instance ToJSON JDecl where
@@ -369,6 +374,9 @@ convertIndexType spine = case spine of
 
 convertTensorType :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JType
 convertTensorType spine = case spine of
+  -- An index is a tensor of indices of rank zero, but is represented in the
+  -- JSON by the type of indices itself.
+  (fmap argExpr -> [t@(IIndexType _), IDimNil]) -> convertTypeValue t
   (fmap argExpr -> [t, _ds]) -> TensorType <$> convertTypeValue t
   _ -> arityError B.TensorType 2 spine
 
@@ -438,7 +446,8 @@ convertBuiltin b spine = case b of
     B.UnitLiteral -> unsupportedError b
     B.BoolTensorLiteral t -> convertNullaryOp b (BoolTensor t) spine
     B.NatTensorLiteral _ -> unsupportedError b
-    B.IndexLiteral i -> convertNullaryOp b (DimensionIndex i) []
+    B.IndexTensorLiteral (ZeroDimTensor i) -> convertNullaryOp b (DimensionIndex i) []
+    B.IndexTensorLiteral t -> convertNullaryOp b (IndexTensor t) []
     B.NatLiteral x -> convertNullaryOp b (Dimension x) spine
     B.RatTensorLiteral t -> convertNullaryOp b (RatTensor t) spine
     B.VectorLiteral -> convertVectorLiteral spine
@@ -592,6 +601,7 @@ convertTensorElementType :: (MonadJSONExpr m) => Type Builtin -> m JTensorElemen
 convertTensorElementType = \case
   IBoolType -> return BoolElementType
   IRatType -> return RatElementType
+  IIndexType _ -> return IndexElementType
   t -> do
     tDoc <- prettyFriendlyInCtx t
     developerError $ "Unexpected tensor element type (should have been monomorphised):" <+> tDoc
@@ -809,7 +819,8 @@ fromJExpr = \case
   MapList f xs -> toFunction B.MapList [f, xs]
   ReverseList xs -> toFunction B.ReverseList [xs]
   AppendList xs ys -> toFunction B.AppendList [xs, ys]
-  DimensionIndex i -> toConstructor (B.IndexLiteral i) []
+  DimensionIndex i -> toConstructor (B.IndexTensorLiteral (ZeroDimTensor i)) []
+  IndexTensor t -> toConstructor (B.IndexTensorLiteral t) []
   AtTensor xs i -> toFunction B.AtTensor [xs, i]
   ForeachTensor _n fn -> toFunction B.ForeachTensor [fn]
   MapTensor f xs -> toFunction B.MapTensor [f, xs]

@@ -234,6 +234,8 @@ class PythonTranslation(metaclass=ABCMeta):
                 return self.translate_Dimension(expression)
             case vcl.DimensionIndex():
                 return self.translate_DimensionIndex(expression)
+            case vcl.IndexTensor():
+                return self.translate_IndexTensor(expression)
             case vcl.ConstTensor():
                 return self.translate_ConstTensor(expression)
             case vcl.Transpose():
@@ -565,6 +567,10 @@ class PythonTranslation(metaclass=ABCMeta):
     def translate_DimensionIndex(self, expression: vcl.DimensionIndex) -> py.expr:
         """Translate DimensionIndex to constant."""
         return py.Constant(value=expression.i, **asdict(MISSING))
+
+    def translate_IndexTensor(self, expression: vcl.IndexTensor) -> py.expr:
+        """Translate IndexTensor to tensor creation."""
+        return py_tensor("IndexElementType", expression.contents)
 
     def translate_ConstTensor(self, expression: vcl.ConstTensor) -> py.expr:
         return py_app(

@@ -1,0 +1,130 @@
+{
+  "unknownResources": [],
+  "types": [],
+  "tag": "SpecificationSummary",
+  "properties": [
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          11,
+          1,
+          11,
+          2
+        ]
+      },
+      "name": "p",
+      "dimensions": [],
+      "dependencies": [
+        "n",
+        "i"
+      ]
+    }
+  ],
+  "parameters": [
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          5,
+          1,
+          5,
+          2
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "n",
+      "inferable": false
+    },
+    {
+      "typeText": "Index n",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "Invalid",
+        "contents": [
+          {
+            "tag": "VehicleUserError",
+            "provenance": {
+              "tag": "Provenance",
+              "contents": [
+                8,
+                1,
+                8,
+                2
+              ]
+            },
+            "problem": "The type of @parameter 'i':\n  Index n\nis not supported as the size 'n' for the Index type is not a constant.",
+            "fix": "make sure the dimensions of the indices are all constants."
+          }
+        ]
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          8,
+          1,
+          8,
+          2
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterIndexType",
+        "contents": {
+          "tag": "OpaqueSize",
+          "contents": [
+            "n",
+            [
+              "n"
+            ]
+          ]
+        }
+      },
+      "name": "i",
+      "inferable": false
+    }
+  ],
+  "networks": [],
+  "logics": [
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "VehicleLoss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "DL2Loss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [
+        {
+          "typeText": "Real",
+          "tag": "LogicParameterSummary",
+          "parameterType": {
+            "tag": "ParameterRealType"
+          },
+          "name": "qllTemperature",
+          "builtin": true
+        }
+      ],
+      "name": "QLLAdditive",
+      "builtin": true
+    }
+  ],
+  "datasets": []
+}

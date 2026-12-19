@@ -218,7 +218,7 @@ purifyAtTensor args actions incrDims = do
     actions
     (purifyExpr actions incrDims)
     (purifyExpr actions (incrDims + 1))
-    (unblockIndexValue actions)
+    (unblockIndexTensorValue actions)
     args
 
 purifyAtVector :: AtVectorArgs (Thunk Builtin) -> PurifyFn m
@@ -226,7 +226,7 @@ purifyAtVector args actions incrDims = do
   unblockAtVector
     (purifyExpr actions incrDims)
     (unblockVectorValue actions)
-    (unblockIndexValue actions)
+    (unblockIndexTensorValue actions)
     args
 
 getDimsSize :: (MonadPurify m) => Thunk Builtin -> m Int

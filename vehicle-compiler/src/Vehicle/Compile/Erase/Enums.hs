@@ -10,6 +10,8 @@ import Data.Void (Void)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly)
 import Vehicle.Data.Builtin.Standard
+import Vehicle.Data.Code.DSL (dimNil, indexLit, natLit, tIndexTensor)
+import Vehicle.Data.DSL (fromDSL, (.@@@))
 
 -- | Replaces every enum in the program with the type of the indices of its
 -- constructors, for the backends that do not support enums natively. For
@@ -88,16 +90,7 @@ identity p size = \case
   [] -> Lam p (mkExplicitBinder (indexType p size) (Just (p, "i"))) (BoundVar p 0)
 
 indexType :: Provenance -> Int -> Expr Builtin
-indexType p size =
-  normAppList
-    (Builtin p (BuiltinType IndexType))
-    [Arg Explicit Irrelevant (natLiteral p size)]
+indexType p size = fromDSL p $ tIndexTensor (natLit size) dimNil
 
 indexLiteral :: Provenance -> Int -> Int -> Expr Builtin
-indexLiteral p size i =
-  normAppList
-    (Builtin p (BuiltinConstructor (IndexLiteral i)))
-    [implicitIrrelevant (natLiteral p size)]
-
-natLiteral :: Provenance -> Int -> Expr Builtin
-natLiteral p n = Builtin p (BuiltinConstructor (NatLiteral n))
+indexLiteral p size i = fromDSL p $ indexLit i .@@@ [natLit size]

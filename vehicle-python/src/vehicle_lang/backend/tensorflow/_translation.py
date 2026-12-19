@@ -210,14 +210,20 @@ class TensorFlowBuiltins(
                 return tf.bool
             case "RatElementType":
                 return self.dtype_rat
+            case "IndexElementType":
+                return tf.int64
 
-    def _scalar(self, element_type: TensorElementType, value: Any) -> bool | float:
+    def _scalar(
+        self, element_type: TensorElementType, value: Any
+    ) -> bool | float | int:
         # Rationals in literals are given as fractions, which TensorFlow cannot convert.
         match element_type:
             case "BoolElementType":
                 return bool(value)
             case "RatElementType":
                 return float(value)
+            case "IndexElementType":
+                return int(value)
 
     @override
     def ConstTensor(

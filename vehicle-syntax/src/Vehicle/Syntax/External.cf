@@ -52,6 +52,7 @@ position token TokVector    {"Vector"};
 position token TokTensor    {"Tensor"};
 position token TokNonCastingTensor   {"NonCastingTensor"};
 position token TokNonCastingReal   {"NonCastingReal"};
+position token TokNonCastingIndex  {"NonCastingIndex"};
 position token TokForall    {"forall"};
 position token TokExists    {"exists"};
 position token TokForeach   {"foreach"};
@@ -472,6 +473,7 @@ Tensor.        Expr18 ::= TokTensor;
 IsTensorType.  Expr18 ::= TokIsTensorType;
 NonCastingTensor. Expr18 ::= TokNonCastingTensor;
 NonCastingReal. Expr18 ::= TokNonCastingReal;
+NonCastingIndex. Expr18 ::= TokNonCastingIndex;
 
 coercions Expr 18;
 separator Expr ",";

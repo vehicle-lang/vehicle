@@ -106,7 +106,7 @@ typeOfConstructor = \case
   Nil -> constant
   Cons -> typeOfOp2 maxLinearity
   UnitLiteral {} -> constant
-  IndexLiteral {} -> constant
+  IndexTensorLiteral {} -> constant
   NatLiteral {} -> constant
   VectorLiteral {} -> typeOfVectorLiteral
   NatTensorLiteral {} -> constant

@@ -329,7 +329,7 @@ delabConstructor fun args = case fun of
   V.Nil -> delabApp (B.Nil tokNil) args
   V.UnitLiteral -> return $ B.Literal $ B.UnitLiteral tokUnitLiteral
   V.NatLiteral x -> return $ B.Literal $ B.NatLiteral $ delabNatLit x
-  V.IndexLiteral x -> return $ B.Literal $ B.NatLiteral $ delabNatLit x
+  V.IndexTensorLiteral t -> return $ delabTensor t
   V.VectorLiteral -> delabVecLiteral (rawHead fun) args
   V.NatTensorLiteral t -> return $ delabTensor t
   V.RatTensorLiteral t -> return $ delabTensor t

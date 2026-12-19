@@ -77,7 +77,7 @@ data CasePattern
   = -- | A pattern that is an expression, e.g. `Red`, `True` or `2`. Once the
     -- case expression has been checked after type-checking (see
     -- `Vehicle.Compile.Type.Case`), the patterns are distinct constructor
-    -- values (e.g. `EnumLiteral` or `IndexLiteral`) of the type of the
+    -- values (e.g. `EnumLiteral` or `IndexTensorLiteral`) of the type of the
     -- scrutinee, from which the index of the constructor can be read.
     CasePatternExpr
   | -- | The wildcard pattern `_`, along with its location (which, as for all
@@ -95,7 +95,9 @@ data BuiltinConstructor
   = Nil
   | Cons
   | UnitLiteral
-  | IndexLiteral Int
+  | -- | A tensor of indices. The size of the index type is an implicit
+    -- argument, as it cannot be determined from the values.
+    IndexTensorLiteral IndexTensor
   | NatLiteral Int
   | VectorLiteral
   | BoolTensorLiteral (Tensor Bool)
@@ -111,7 +113,7 @@ instance Pretty BuiltinConstructor where
     Cons -> "::"
     UnitLiteral -> "()"
     NatLiteral n -> pretty n
-    IndexLiteral n -> pretty n
+    IndexTensorLiteral x -> pretty x
     VectorLiteral -> "vecLit"
     BoolTensorLiteral x -> pretty x
     NatTensorLiteral x -> pretty x

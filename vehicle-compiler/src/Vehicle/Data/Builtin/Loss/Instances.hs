@@ -320,7 +320,7 @@ parameterInstances =
       Nothing
     ),
     ( forAllIrrelevantNat "n" $ \n ->
-        validParameterType (tIndex n),
+        validParameterType (tIndexTensor n dimNil),
       irrelImplNatLam "n" $ const unitLit,
       Nothing
     ),
@@ -341,8 +341,9 @@ datasetInstances =
       Nothing
     ),
     ( forAllDim Irrelevant $ \d ->
-        validDatasetType (tIndex d),
-      lamDim $ const unitLit,
+        forAllDims $ \dims ->
+          validDatasetType (tIndexTensor d dims),
+      lamDim $ \_ -> lamDims $ const unitLit,
       Nothing
     ),
     ( forAllDims $ \dims ->

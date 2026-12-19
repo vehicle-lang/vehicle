@@ -268,12 +268,12 @@ instance BuiltinHasIndexType (LossBuiltin mode) where
   accessIndexTypeBuiltin = typeAccessor IndexType
 
 instance BuiltinHasIndexLiterals (LossBuiltin mode) where
-  accessIndexLitBuiltin =
+  accessIndexTensorLitBuiltin =
     Access
       { getExpr = \case
-          StandardBuiltinConstructor (S.IndexLiteral n) -> Just n
+          StandardBuiltinConstructor (S.IndexTensorLiteral n) -> Just n
           _ -> Nothing,
-        mkExpr = StandardBuiltinConstructor . S.IndexLiteral
+        mkExpr = StandardBuiltinConstructor . S.IndexTensorLiteral
       }
 
 --------------------------------------------------------------------------------
@@ -442,8 +442,9 @@ instance BuiltinHasForeach (LossBuiltin mode) where
 
 instance (HasBuiltinConstructor expr thunk) => HasTensorLiterals expr (LossBuiltin mode) where
   tensorLiterals =
-    [ Wrapper accessNatTensorLiteral,
-      Wrapper accessRatTensorLiteral
+    [ Wrapper (noArgsLiteral accessNatTensorLiteral),
+      Wrapper (noArgsLiteral accessRatTensorLiteral),
+      Wrapper accessIndexTensorLiteral
     ]
 
 instance NormalisableBuiltin (LossBuiltin mode) where

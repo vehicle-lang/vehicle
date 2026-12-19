@@ -512,6 +512,7 @@ collectSyntaxTokensFromExpr = \case
   IsTensorType tk -> return [mkClassTok tk]
   NonCastingTensor tk -> return [mkClassTok tk]
   NonCastingReal tk -> return [mkClassTok tk]
+  NonCastingIndex tk -> return [mkClassTok tk]
 
 collectSyntaxTokensFromBasicBinder :: (MonadTokenCollection m) => BasicBinder -> m [IntermediateSemTok]
 collectSyntaxTokensFromBasicBinder binder =

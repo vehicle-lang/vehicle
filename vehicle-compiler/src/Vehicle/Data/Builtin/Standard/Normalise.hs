@@ -197,7 +197,8 @@ evalEnumFromIndex e (Op1Args value) = do
 
 instance (HasBuiltinConstructor expr thunk) => HasTensorLiterals expr Builtin where
   tensorLiterals =
-    [ Wrapper accessBoolTensorLiteral,
-      Wrapper accessNatTensorLiteral,
-      Wrapper accessRatTensorLiteral
+    [ Wrapper (noArgsLiteral accessBoolTensorLiteral),
+      Wrapper (noArgsLiteral accessNatTensorLiteral),
+      Wrapper (noArgsLiteral accessRatTensorLiteral),
+      Wrapper accessIndexTensorLiteral
     ]

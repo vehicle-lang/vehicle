@@ -49,7 +49,7 @@ allInstances =
           -- HasNatLits --
           ----------------
           ( forAllIrrelevantNat "n" $ \n ->
-              hasNatLits (tIndex n),
+              hasNatLits (tIndexTensor n dimNil),
             irrelImplNatLam "n" $ \n ->
               builtinCast (FromNat FromNatToIndex) .@@@ [n],
             Nothing

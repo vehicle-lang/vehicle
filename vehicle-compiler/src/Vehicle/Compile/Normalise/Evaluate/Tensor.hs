@@ -2,6 +2,7 @@ module Vehicle.Compile.Normalise.Evaluate.Tensor where
 
 import Control.Applicative ((<|>))
 import Control.Monad (foldM, zipWithM)
+import Data.Bifunctor (first)
 import Data.Maybe (isJust)
 import Data.Vector qualified as Vector
 import Vehicle.Compile.Normalise.Core
@@ -221,7 +222,7 @@ evalTransposeTensor (TransposeTensorArgs tElem inputDims tensor) = do
     goLiteral :: expr builtin -> [TensorLiteralAccessor expr builtin] -> Maybe (expr builtin)
     goLiteral _ [] = Nothing
     goLiteral ft (Wrapper Access {getExpr = getLit, mkExpr = mkLit} : rest) =
-      (mkLit . Tensor.transposeTensor <$> getLit ft) <|> goLiteral ft rest
+      (mkLit . first Tensor.transposeTensor <$> getLit ft) <|> goLiteral ft rest
 
     goConst :: expr builtin -> Maybe (expr builtin)
     goConst ft = do
@@ -291,11 +292,11 @@ evalAtTensor (AtTensorArgs _t _d ds tensor index) = do
     goLiterals fTensor literals = case literals of
       Wrapper Access {..} : remainingLiterals -> case getExpr fTensor of
         Nothing -> goLiterals fTensor remainingLiterals
-        Just (ConstantTensor (_dim : dims) c) -> return $ Evaluated $ exprToThunk $ mkExpr $ ConstantTensor dims c
-        Just xs -> do
+        Just (ConstantTensor (_dim : dims) c, args) -> return $ Evaluated $ exprToThunk $ mkExpr (ConstantTensor dims c, args)
+        Just (xs, args) -> do
           fIndex <- force @expr index
           case fIndex of
-            IIndexLiteral ci _ -> return $ Evaluated $ exprToThunk $ mkExpr (xs `at` ci)
+            IIndexLiteral ci _ -> return $ Evaluated $ exprToThunk $ mkExpr (xs `at` ci, args)
             _ -> return Unevaluable
       [] -> return Unevaluable
 
@@ -330,6 +331,7 @@ evalMapTensor ::
     NormalisableExpr (GenericForcedValue meta) (GenericThunk meta) builtin m,
     HasTensorExpr (GenericForcedValue meta) (GenericThunk meta) builtin,
     BuiltinHasIndexType builtin,
+    BuiltinHasTensorType builtin,
     BuiltinHasForeach builtin
   ) =>
   MapTensorArgs (GenericThunk meta builtin) ->
@@ -346,7 +348,7 @@ evalMapTensor (MapTensorArgs a b ds f xs) = do
       let (vxs, vf, vds, vd, vb, va) = (var 1, var 2, var 3, var 4, var 5, var 6)
       let element = mkExpr accessAtTensor $ AtTensorArgs va vd vds vxs (var 0)
       let body = mkExpr accessMapTensor $ MapTensorArgs va vb vds vf element
-      let binder = mkExplicitBinder (Forced $ IIndexType d) (Just (mempty, "i"))
+      let binder = mkExplicitBinder (Forced $ ITensorType (Forced (IIndexType d)) (Forced IDimNil)) (Just (mempty, "i"))
       let fn = mkExpr accessForcedLamC (binder, Closure env body)
       return $ Evaluated $ Forced $ mkExpr accessForeachTensor $ ForeachTensorArgs b d ds' fn
     _ -> return Unevaluable
@@ -382,8 +384,11 @@ evalStackTensorWithPrimitives tensorLits (StackTensorArgs _t d ds xs) = do
     go elemDims elements = \case
       Wrapper Access {..} : prims ->
         case traverse getExpr elements of
-          Just xss -> Just $ return $ Evaluated $ exprToThunk $ mkExpr $ stack elemDims xss
-          Nothing -> go elemDims elements prims
+          -- The arguments of the elements are all equal, so those of the
+          -- first are those of the result.
+          Just xss@((_, args) : _) -> Just $ return $ Evaluated $ exprToThunk $ mkExpr (stack elemDims (map fst xss), args)
+          -- An empty stack has no elements to take the arguments from.
+          _ -> go elemDims elements prims
       [] -> Nothing
 
 -----------------------------------------------------------------------------
@@ -416,8 +421,8 @@ evalConstTensor (ConstTensorArgs _t xs ds) = do
     go dims fxs = \case
       [] -> Nothing
       Wrapper Access {..} : prims -> case getExpr fxs of
-        Just t -> case t of
-          ZeroDimTensor v -> Just $ mkExpr $ ConstantTensor dims v
+        Just (t, args) -> case t of
+          ZeroDimTensor v -> Just $ mkExpr (ConstantTensor dims v, args)
           _ -> developerError "Non-zero dimensional tensor argument for ConstTensor"
         Nothing -> go dims fxs prims
 

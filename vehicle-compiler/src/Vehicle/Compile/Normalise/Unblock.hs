@@ -5,7 +5,7 @@ module Vehicle.Compile.Normalise.Unblock
     OperationUnblockingFunction,
     TypeUnblockingFunction,
     unblockRatTensorValue,
-    unblockIndexValue,
+    unblockIndexTensorValue,
     unblockRecordValue,
     unblockVectorValue,
     unblockIf,
@@ -159,10 +159,10 @@ unblockBoolTensorValue actions value = showEntry value $ do
     VBoolTensorIf args -> unblockIf unblock args
     VBoolTensorReduceAnd args -> unblockReduceTensor unblock (evalOrError evalReduceAndTensor) args
     VBoolTensorReduceOr args -> unblockReduceTensor unblock (evalOrError evalReduceOrTensor) args
-    VBoolTensorCompareIndex (op, args) -> unblockIndexOp2 (unblockIndexValue actions) (evalCompareIndex op) args
+    VBoolTensorCompareIndex (op, args) -> unblockIndexOp2 (unblockIndexTensorValue actions) (evalCompareIndex op) args
     VBoolTensorCompareNat (op, args) -> unblockOp2 (unblockNatValue actions) (evalCompareNat op) args
-    VBoolTensorTensorAt args -> unblockAtTensor actions (return . IfLeaf) unblock (unblockIndexValue actions) args
-    VBoolTensorVectorAt args -> unblockAtVector unblock (unblockVectorValue actions) (unblockIndexValue actions) args
+    VBoolTensorTensorAt args -> unblockAtTensor actions (return . IfLeaf) unblock (unblockIndexTensorValue actions) args
+    VBoolTensorVectorAt args -> unblockAtVector unblock (unblockVectorValue actions) (unblockIndexTensorValue actions) args
     VBoolTensorForeach args -> unblockForeachTensor actions args
     VBoolTensorMap args -> unblockMapTensor actions unblock args
     VBoolTensorFoldList args -> unblockFoldList actions args
@@ -202,8 +202,8 @@ unblockRatTensorValue actions@UnblockingActions {..} expr =
       VRatTensorBoundVar v spine -> unblockBoundVar unblock v spine
       VNetworkApplication n args -> unblockNetworkApp unblock (unblockRecordValue actions) n args
       VParameterOrDataset ident -> unblockDatasetOrParameter unblock ident
-      VRatAtTensor args -> unblockAtTensor actions unblock unblock (unblockIndexValue actions) args
-      VRatAtVector args -> unblockAtVector unblock (unblockVectorValue actions) (unblockIndexValue actions) args
+      VRatAtTensor args -> unblockAtTensor actions unblock unblock (unblockIndexTensorValue actions) args
+      VRatAtVector args -> unblockAtVector unblock (unblockVectorValue actions) (unblockIndexTensorValue actions) args
       VRatForeach args -> unblockForeachTensor actions args
       VMapRatTensor args -> unblockMapTensor actions unblock args
       VRatTensorTranspose args -> unblockTransposeTensor unblock args
@@ -228,18 +228,27 @@ unblockRecordValue actions@UnblockingActions {..} expr = showEntry expr $ do
   where
     unblockRecord = unblockRecordValue actions
 
-unblockIndexValue ::
+unblockIndexTensorValue ::
   UnblockingActions m ->
   TypeUnblockingFunction (Thunk Builtin) m
-unblockIndexValue actions value = showEntry value $ do
+unblockIndexTensorValue actions value = showEntry value $ do
   forcedValue <- forceThunk value
-  case toIndexValue forcedValue of
-    VIndexLiteral {} -> return $ IfLeaf value
-    VIndexParameter ident -> unblockDatasetOrParameter actions (unblockIndexValue actions) ident
-    VIndexIf args -> unblockIf (unblockIndexValue actions) args
-    VIndexAtVector args -> unblockAtVector (unblockIndexValue actions) (unblockVectorValue actions) (unblockIndexValue actions) args
-    VIndexRecordAcc typ record field spine -> unblockRecordAcc actions (unblockIndexValue actions) typ record field spine
-    VIndexBoundVar v spine -> unblockBoundVar actions (unblockIndexValue actions) v spine
+  case toIndexTensorValue forcedValue of
+    -- Already unblocked
+    VIndexTensorLiteral {} -> return $ IfLeaf value
+    VIndexStackTensor {} -> return $ IfLeaf value
+    -- Recursively unblock
+    VIndexConstTensor args -> unblockConstTensor unblock actions args
+    VIndexForeachTensor args -> unblockForeachTensor actions args
+    VIndexMapTensor args -> unblockMapTensor actions unblock args
+    VIndexTensorAt args -> unblockAtTensor actions unblock unblock unblock args
+    VIndexVectorAt args -> unblockAtVector unblock (unblockVectorValue actions) unblock args
+    VIndexIf args -> unblockIf unblock args
+    VIndexParameter ident -> unblockDatasetOrParameter actions unblock ident
+    VIndexRecordAcc typ record field spine -> unblockRecordAcc actions unblock typ record field spine
+    VIndexBoundVar v spine -> unblockBoundVar actions unblock v spine
+  where
+    unblock = unblockIndexTensorValue actions
 
 unblockNatValue ::
   UnblockingActions m ->
@@ -251,7 +260,7 @@ unblockNatValue actions value = showEntry value $ do
     VNatIf ifArgs -> unblockIf (unblockNatValue actions) ifArgs
     VNatAdd args -> unblockOp2 (unblockNatValue actions) evalAddNat args
     VNatMul args -> unblockOp2 (unblockNatValue actions) evalMulNat args
-    VNatAtVector args -> unblockAtVector (unblockNatValue actions) (unblockVectorValue actions) (unblockIndexValue actions) args
+    VNatAtVector args -> unblockAtVector (unblockNatValue actions) (unblockVectorValue actions) (unblockIndexTensorValue actions) args
     VNatBoundVar v spine -> unblockBoundVar actions (unblockNatValue actions) v spine
     VNatParameter ident -> unblockDatasetOrParameter actions (unblockNatValue actions) ident
 
@@ -263,7 +272,7 @@ unblockVectorValue actions value = showEntry value $ do
   case toVectorValue forcedValue of
     VVectorLiteral {} -> return $ IfLeaf $ Forced forcedValue
     VVectorIf args -> unblockIf (unblockVectorValue actions) args
-    VVectorAt args -> unblockAtVector (unblockVectorValue actions) (unblockVectorValue actions) (unblockIndexValue actions) args
+    VVectorAt args -> unblockAtVector (unblockVectorValue actions) (unblockVectorValue actions) (unblockIndexTensorValue actions) args
     VVectorForeach args -> unblockForeachVector actions args
     VVectorBoundVar v spine -> unblockBoundVar actions (unblockVectorValue actions) v spine
     VVectorDataset ident -> unblockDatasetOrParameter actions (unblockVectorValue actions) ident
