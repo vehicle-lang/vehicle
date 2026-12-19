@@ -157,6 +157,7 @@ data JExpr
   | ConstTensor JTensorElementType JExpr JExpr
   | StackTensor JTensorElementType [JExpr]
   | ForeachTensor JExpr JExpr
+  | MapTensor JExpr JExpr
   | AtTensor JExpr JExpr
   | SearchRatTensor Name JExpr JExpr JExpr JExpr -- (Dims, LowerBound, UpperBound, SearchLambda)
   | WhereTensor JExpr JExpr JExpr
@@ -474,6 +475,7 @@ convertBuiltin b spine = case b of
     B.ReduceMaxRatTensor -> convertTensorReduction b ReduceMaxRatTensor spine
     B.AtTensor -> convertAtTensor spine
     B.ForeachTensor -> convertForeachTensor spine
+    B.MapTensor -> convertMapTensor spine
     B.StackTensor -> convertStackTensor spine
     B.ConstTensor -> convertConstTensor spine
     B.Transpose -> convertTranspose convertExpr spine
@@ -598,6 +600,11 @@ convertForeachTensor :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
 convertForeachTensor = convertNonNullaryOp B.ForeachTensor 4 $
   \(ForeachTensorArgs _t d _ds fn) ->
     ForeachTensor <$> convertExpr d <*> convertExpr fn
+
+convertMapTensor :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
+convertMapTensor = convertNonNullaryOp B.MapTensor 5 $
+  \(MapTensorArgs _a _b _ds f xs) ->
+    MapTensor <$> convertExpr f <*> convertExpr xs
 
 convertVectorLiteral :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
 convertVectorLiteral = convertNonNullaryOp B.VectorLiteral 3 $
@@ -805,6 +812,7 @@ fromJExpr = \case
   DimensionIndex i -> toConstructor (B.IndexLiteral i) []
   AtTensor xs i -> toFunction B.AtTensor [xs, i]
   ForeachTensor _n fn -> toFunction B.ForeachTensor [fn]
+  MapTensor f xs -> toFunction B.MapTensor [f, xs]
   ConstTensor _t c ds -> toFunction B.ConstTensor [c, ds]
   StackTensor _t xs -> toFunction B.StackTensor xs
   Transpose xs -> toFunction B.Transpose [xs]

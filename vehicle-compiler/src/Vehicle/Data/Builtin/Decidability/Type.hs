@@ -284,6 +284,7 @@ convertToDecidabilityBuiltins p b args = return $
         AppendList -> sameFunction f
         Iterate -> sameFunction f
         Transpose -> sameFunction f
+        MapTensor -> sameFunction f
         StackTensor -> sameFunction f
         ConstTensor -> sameFunction f
         Case {} -> sameFunction f

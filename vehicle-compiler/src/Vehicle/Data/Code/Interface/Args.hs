@@ -379,6 +379,25 @@ instance IsArgs ForeachTensorArgs where
         mkExpr = \(ForeachTensorArgs t d ds fn) -> [implicit t, implicit d, implicit ds, explicit fn]
       }
 
+-- | Arguments for `MapTensor`. The function is applied to the elements of
+-- the tensor, which are scalar tensors (i.e. of type `Tensor A []`).
+data MapTensorArgs expr = MapTensorArgs
+  { mapTensorInputType :: expr,
+    mapTensorOutputType :: expr,
+    mapTensorDims :: expr,
+    mapTensorFn :: expr,
+    mapTensorTensor :: expr
+  }
+
+instance IsArgs MapTensorArgs where
+  accessSpine =
+    Access
+      { getExpr = \case
+          (fmap argExpr -> [a, b, ds, fn, xs]) -> Just $ MapTensorArgs a b ds fn xs
+          _ -> Nothing,
+        mkExpr = \(MapTensorArgs a b ds fn xs) -> [implicit a, implicit b, implicit ds, explicit fn, explicit xs]
+      }
+
 -- | Arguments for `Transpose`
 data TransposeTensorArgs expr = TransposeTensorArgs
   { transposeType :: expr,

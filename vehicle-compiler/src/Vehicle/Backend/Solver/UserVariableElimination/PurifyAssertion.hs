@@ -80,6 +80,7 @@ purifyExpr actions incrDims value = do
         VReduceMaxRatTensor args -> purifyReduceTensor evalReduceMaxRatTensor args
         VRatAtTensor args -> purifyAtTensor args
         VRatForeach args -> purifyForeachTensor args
+        VMapRatTensor args -> purifyMapTensor args
         VRatTensorTranspose args -> purifyTransposeTensor args
         VRatTensorBoundVar v spine -> purifyBoundVar v spine
         VNetworkApplication ident args -> purifyNetworkVar ident args
@@ -206,6 +207,10 @@ purifyRecordAcc typ record fieldName spine actions incrDims = do
 purifyForeachTensor :: ForeachTensorArgs (Thunk Builtin) -> PurifyFn m
 purifyForeachTensor args actions _incrDims = do
   unblockForeachTensor actions args
+
+purifyMapTensor :: MapTensorArgs (Thunk Builtin) -> PurifyFn m
+purifyMapTensor args actions incrDims = do
+  unblockMapTensor actions (purifyExpr actions incrDims) args
 
 purifyAtTensor :: AtTensorArgs (Thunk Builtin) -> PurifyFn m
 purifyAtTensor args actions incrDims = do

@@ -115,6 +115,7 @@ compile toVar shape = go
         VParameterOrDataset {} -> unreduced
         VRatTensorRecordAcc {} -> unreduced
         VRatForeach {} -> unreduced
+        VMapRatTensor {} -> unreduced
         VRatTensorTranspose {} -> unreduced
         VIfRatTensor {} -> unreduced
         -----------------------

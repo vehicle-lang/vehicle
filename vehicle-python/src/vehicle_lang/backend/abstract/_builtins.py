@@ -152,6 +152,12 @@ class ABCBuiltins(
     @abstractmethod
     def ForeachTensor(self, size: int, function: Callable[[int], Tensor]) -> Tensor: ...
 
+    @abstractmethod
+    def MapTensor(self, function: Callable[[Tensor], Tensor], xs: Tensor) -> Tensor:
+        """Applies the function to every element of the tensor, each of which is a
+        tensor of rank zero."""
+        ...
+
     ###########
     ## Lists ##
     ###########

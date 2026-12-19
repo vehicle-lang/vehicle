@@ -84,6 +84,7 @@ typeOfBuiltinFunction p = \case
   -- Container functions
   FoldList -> typeOfFold
   MapList -> typeOfMap
+  MapTensor -> typeOfMap
   ReverseList -> typeOfOp1
   AppendList -> typeOfOp2 maxLinearity
   AtVector -> typeOfAt

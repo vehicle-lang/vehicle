@@ -431,6 +431,7 @@ instance BuiltinHasTensors (LossBuiltin mode) where
   accessStackTensorBuiltin = functionAccessor StackTensor
   accessAtTensorBuiltin = functionAccessor AtTensor
   accessTransposeBuiltin = functionAccessor Transpose
+  accessMapTensorBuiltin = functionAccessor MapTensor
 
 instance BuiltinHasForeach (LossBuiltin mode) where
   accessForeachTensorBuiltin = functionAccessor ForeachTensor
@@ -485,6 +486,7 @@ instance NormalisableBuiltin (LossBuiltin mode) where
       S.ReverseList -> Eval evalReverseList
       S.AppendList -> Eval evalAppendList
       S.ForeachTensor -> Eval evalForeachTensor
+      S.MapTensor -> Eval evalMapTensor
       S.ForeachVector -> Eval evalForeachVector
       S.AtVector -> Eval evalAtVector
       S.Iterate -> Eval evalIterate

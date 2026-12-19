@@ -276,6 +276,17 @@ class TensorFlowBuiltins(
         # Apply the function to each index and stack the results
         return tf.stack([function(i) for i in range(size)])
 
+    @override
+    def MapTensor(
+        self, function: Callable[[tf.Tensor], tf.Tensor], xs: tf.Tensor
+    ) -> tf.Tensor:
+        # Map over the outermost dimension, as `ForeachTensor` does, until the
+        # elements are scalars.
+        xs = tf.convert_to_tensor(xs)
+        if xs.shape.ndims == 0:
+            return function(xs)
+        return tf.stack([self.MapTensor(function, x) for x in tf.unstack(xs)])
+
 
 ################################################################################
 ### TensorFlow Translation

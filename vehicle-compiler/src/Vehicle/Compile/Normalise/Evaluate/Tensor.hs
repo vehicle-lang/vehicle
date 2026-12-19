@@ -8,6 +8,7 @@ import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Normalise.Evaluate.Core
 import Vehicle.Compile.Prelude
 import Vehicle.Data.Builtin.Interface
+import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Tensor
 import Vehicle.Data.Tensor qualified as Tensor
@@ -312,6 +313,42 @@ evalForeachTensor (ForeachTensorArgs t d ds f) = do
       xs <- traverse (\i -> exprToThunk <$> forceApp f [explicit (exprToThunk $ IIndexLiteral i d)]) [0 .. (n - 1 :: Int)]
       let stackArgs = StackTensorArgs t d ds xs
       return $ Evaluated $ exprToThunk $ mkExpr accessStackTensor stackArgs
+    _ -> return Unevaluable
+
+-----------------------------------------------------------------------------
+-- Map
+
+-- | Applies the function to the elements of a tensor. A tensor of rank zero
+-- is its own only element, and otherwise the map is turned into a `foreach`
+-- over the outermost dimension of maps over the elements along it, i.e.
+-- `mapTensor f xs` becomes `foreach i . mapTensor f (xs ! i)`. That way the
+-- map is evaluated, simplified and unblocked in the same way as `foreach`,
+-- and so needs only the shape of the list of dimensions to be known.
+evalMapTensor ::
+  forall meta builtin m.
+  ( MonadLogger m,
+    NormalisableExpr (GenericForcedValue meta) (GenericThunk meta) builtin m,
+    HasTensorExpr (GenericForcedValue meta) (GenericThunk meta) builtin,
+    BuiltinHasIndexType builtin,
+    BuiltinHasForeach builtin
+  ) =>
+  MapTensorArgs (GenericThunk meta builtin) ->
+  m (BuiltinEvaluationResult (GenericThunk meta) builtin)
+evalMapTensor (MapTensorArgs a b ds f xs) = do
+  fds <- force @(GenericForcedValue meta) ds
+  case fds of
+    IDimNil -> Evaluated . Forced <$> forceApp f [explicit xs]
+    IDimCons d ds' -> do
+      -- The body of the `foreach` refers to the arguments through the
+      -- environment of its closure, in which the index is variable 0.
+      let env = BoundEnv [(mkExplicitBinder () Nothing, arg) | arg <- [xs, f, ds', d, b, a]]
+      let var i = BoundVar mempty (Ix i)
+      let (vxs, vf, vds, vd, vb, va) = (var 1, var 2, var 3, var 4, var 5, var 6)
+      let element = mkExpr accessAtTensor $ AtTensorArgs va vd vds vxs (var 0)
+      let body = mkExpr accessMapTensor $ MapTensorArgs va vb vds vf element
+      let binder = mkExplicitBinder (Forced $ IIndexType d) (Just (mempty, "i"))
+      let fn = mkExpr accessForcedLamC (binder, Closure env body)
+      return $ Evaluated $ Forced $ mkExpr accessForeachTensor $ ForeachTensorArgs b d ds' fn
     _ -> return Unevaluable
 
 -----------------------------------------------------------------------------

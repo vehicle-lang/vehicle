@@ -82,6 +82,7 @@ typeOfBuiltinFunction = \case
   -- Container functions
   FoldList -> typeOfFold
   MapList -> typeOfMap
+  MapTensor -> typeOfMap
   ReverseList -> forAllPolarities $ \pol -> pol ~> pol
   AppendList -> typeOfOp2 maxPolarity
   AtVector -> typeOfAt

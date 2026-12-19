@@ -156,6 +156,7 @@ data BuiltinFunction
   | ConstTensor
   | Iterate
   | ForeachTensor
+  | MapTensor
   | Transpose
   | WhereTensor
   | SearchRatTensor
@@ -211,6 +212,7 @@ instance Pretty BuiltinFunction where
     ReverseList -> "reverseList"
     AppendList -> "appendList"
     ForeachTensor -> "foreachTensor"
+    MapTensor -> "mapTensor"
     ForeachVector -> "foreachVector"
     Iterate -> "iterate"
     AtTensor -> "atTensor"

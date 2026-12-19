@@ -53,6 +53,7 @@ instance NormalisableBuiltin Builtin where
       ReverseList -> Eval evalReverseList
       AppendList -> Eval evalAppendList
       ForeachTensor -> Eval evalForeachTensor
+      MapTensor -> Eval evalMapTensor
       ForeachVector -> Eval evalForeachVector
       Iterate -> Eval evalIterate
       Transpose -> Eval evalTransposeTensor
