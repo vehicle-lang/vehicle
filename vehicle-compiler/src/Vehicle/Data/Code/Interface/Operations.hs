@@ -400,3 +400,8 @@ accessTransposeTensor ::
   (HasBuiltinConstructor expr thunk, BuiltinHasTensors builtin) =>
   Accessor (expr builtin) (TransposeTensorArgs (thunk builtin))
 accessTransposeTensor = accessArgs accessTransposeBuiltin
+
+accessMapTensor ::
+  (HasBuiltinConstructor expr thunk, BuiltinHasTensors builtin) =>
+  Accessor (expr builtin) (MapTensorArgs (thunk builtin))
+accessMapTensor = accessArgs accessMapTensorBuiltin

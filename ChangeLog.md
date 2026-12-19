@@ -89,6 +89,9 @@ Only the properties of the specification itself are compiled, not those of the m
   If it is used, then the shapes in the network's ONNX file are checked against its type, and the loss backends call the network with
   inputs of shape `[1, 28, 28]` and expect outputs of shape `[1, 10]`, so that models that operate on batches can be passed to them directly.
 
+* Added the `mapTensor` function, which applies a function to every element of a tensor, whatever its rank, e.g.
+  `mapTensor (\v -> 2 * v) x` doubles every element of `x : Tensor Real [2, 3]`. It is not yet supported by the ITP backends.
+
 ### Type-checker
 
 * Type-checker now produces multiple error messages instead of one-at-a-time.

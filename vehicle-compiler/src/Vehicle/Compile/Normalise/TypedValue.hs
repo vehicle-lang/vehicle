@@ -163,6 +163,7 @@ data BoolTensorValue
   | VBoolTensorTensorAt (AtTensorArgs (Thunk Builtin))
   | VBoolTensorVectorAt (AtVectorArgs (Thunk Builtin))
   | VBoolTensorForeach (ForeachTensorArgs (Thunk Builtin))
+  | VBoolTensorMap (MapTensorArgs (Thunk Builtin))
   | VBoolTensorIf (IfArgs (Thunk Builtin))
   | VBoolTensorFoldList (FoldListArgs (Thunk Builtin))
   | VBoolTensorParameter Identifier
@@ -185,6 +186,7 @@ builtinToBoolTensorValue b spine = case VBuiltin b spine of
   (getExpr accessReduceOr -> Just args) -> VBoolTensorReduceOr args
   (getExpr accessAtTensor -> Just args) -> VBoolTensorTensorAt args
   (getExpr accessForeachTensor -> Just args) -> VBoolTensorForeach args
+  (getExpr accessMapTensor -> Just args) -> VBoolTensorMap args
   (getExpr accessIf -> Just args) -> VBoolTensorIf args
   (getExpr accessFoldList -> Just args) -> VBoolTensorFoldList args
   _ -> developerError $ "ill-typed BoolTensor expression:" <+> pretty b <+> prettyVerbose spine
@@ -395,6 +397,7 @@ data RatTensorValue
   | VRatAtTensor (AtTensorArgs (Thunk Builtin))
   | VRatAtVector (AtVectorArgs (Thunk Builtin))
   | VRatForeach (ForeachTensorArgs (Thunk Builtin))
+  | VMapRatTensor (MapTensorArgs (Thunk Builtin))
   | VRatTensorTranspose (TransposeTensorArgs (Thunk Builtin))
   | VIfRatTensor (IfArgs (Thunk Builtin))
   | VNetworkApplication Identifier (NetworkAppArgs (Thunk Builtin))
@@ -430,6 +433,7 @@ toRatTensorValueFromBuiltin b spine = case VBuiltin b spine of
   (getExpr accessAtTensor -> Just args) -> VRatAtTensor args
   (getExpr accessAtVector -> Just args) -> VRatAtVector args
   (getExpr accessForeachTensor -> Just args) -> VRatForeach args
+  (getExpr accessMapTensor -> Just args) -> VMapRatTensor args
   (getExpr accessTransposeTensor -> Just args) -> VRatTensorTranspose args
   _ -> developerError $ "ill-typed RatTensor builtin:" <+> prettyVerbose (VBuiltin b spine)
 

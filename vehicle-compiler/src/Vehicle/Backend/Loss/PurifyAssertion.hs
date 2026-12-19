@@ -191,6 +191,7 @@ compileLinearExpr dims expr =
       VReduceMaxRatTensor {} -> tryUnblock
       VRatAtTensor {} -> tryUnblock
       VRatForeach {} -> tryUnblock
+      VMapRatTensor {} -> tryUnblock
       VRatTensorRecordAcc {} -> tryUnblock
       VRatAtVector {} -> tryUnblock
       VRatTensorTranspose {} -> tryUnblock

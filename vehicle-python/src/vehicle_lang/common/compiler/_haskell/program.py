@@ -486,6 +486,15 @@ class ForeachTensor(Expression):
 
 @haskell
 @dataclass(frozen=True)
+class MapTensor(Expression):
+    """Applies the function to every (scalar) element of a tensor of any rank."""
+
+    function: Expression
+    xs: Expression
+
+
+@haskell
+@dataclass(frozen=True)
 class VectorLiteral(Expression):
     elements: Sequence[Expression]
 

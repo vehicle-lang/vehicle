@@ -100,6 +100,7 @@ typeOfBuiltinFunction = \case
   StackTensor -> typeOfStackTensor
   ConstTensor -> typeOfConstTensor
   ForeachTensor -> typeOfForeachTensor
+  MapTensor -> typeOfMapTensor
   ForeachVector -> typeOfForeachVector
   Iterate -> forAllTypes $ \t -> ((t ~> t) ~> t ~> t) ~> tNat ~> t
   Transpose -> typeOfTranspose
@@ -262,6 +263,16 @@ typeOfForeachTensor =
     forAll "d" tDim $ \d ->
       forAllDims $ \ds ->
         typeOfForeach (tTensor tElem (dimCons d ds)) (tIndex d) (tTensor tElem ds)
+
+-- | The function is applied to the elements of the tensor, which are scalar
+-- tensors, as for the elements produced by `foreach` and `!`. The dimensions
+-- are relevant as they are needed to evaluate the map.
+typeOfMapTensor :: (HasStandardBuiltins builtin) => DSLExpr builtin
+typeOfMapTensor =
+  forAll "A" type0 $ \a ->
+    forAll "B" type0 $ \b ->
+      forAll "ds" tDims $ \ds ->
+        (tTensor a dimNil ~> tTensor b dimNil) ~> tTensor a ds ~> tTensor b ds
 
 typeOfForeachVector :: (HasStandardBuiltins builtin) => DSLExpr builtin
 typeOfForeachVector =

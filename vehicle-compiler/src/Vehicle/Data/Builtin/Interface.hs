@@ -146,6 +146,7 @@ class BuiltinHasTensors builtin where
   accessConstTensorBuiltin :: Accessor builtin ()
   accessAtTensorBuiltin :: Accessor builtin ()
   accessTransposeBuiltin :: Accessor builtin ()
+  accessMapTensorBuiltin :: Accessor builtin ()
 
 class BuiltinHasForeach builtin where
   accessForeachTensorBuiltin :: Accessor builtin ()

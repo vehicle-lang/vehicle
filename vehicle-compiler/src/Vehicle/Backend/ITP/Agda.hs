@@ -721,6 +721,7 @@ compileBuiltinFunction p f args = case f of
   ForeachVector -> annotateApp [VehicleUtils] Nothing "foreachVector" args
   StackTensor {} -> compileStack args
   Transpose -> unsupportedError
+  MapTensor -> unsupportedError
   SearchRatTensor {} -> unsupportedError
   WhereTensor {} -> unsupportedError
   Case {} -> unsupportedError

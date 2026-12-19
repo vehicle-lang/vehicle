@@ -268,6 +268,17 @@ class PyTorchBuiltins(
         # Apply the function to each index and stack the results
         return torch.stack([function(i) for i in range(size)])
 
+    @override
+    def MapTensor(
+        self, function: Callable[[torch.Tensor], torch.Tensor], xs: torch.Tensor
+    ) -> torch.Tensor:
+        # Map over the outermost dimension, as `ForeachTensor` does, until the
+        # elements are scalars.
+        xs = torch.as_tensor(xs)
+        if xs.ndim == 0:
+            return function(xs)
+        return torch.stack([self.MapTensor(function, x) for x in xs])
+
 
 ################################################################################
 ### PyTorch Translation

@@ -880,6 +880,7 @@ compileBuiltin isOutType localeAssms p b args = case b of
     EnumToIndex {} -> unsupportedError
     EnumFromIndex {} -> unsupportedError
     Iterate -> unsupportedError
+    MapTensor -> unsupportedError
     Pow {} -> unsupportedError
     Log {} -> unsupportedError
     Exp {} -> unsupportedError
