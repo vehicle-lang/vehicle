@@ -235,6 +235,7 @@ typeStandardFunction f = case f of
   Iterate -> typeOfBuiltinFunction f
   ForeachTensor -> typeOfBuiltinFunction f
   Transpose -> typeOfBuiltinFunction f
+  MapTensor -> typeOfBuiltinFunction f
   AtVector -> typeOfBuiltinFunction f
   ForeachVector -> typeOfBuiltinFunction f
   FoldList -> typeOfBuiltinFunction f
@@ -504,6 +505,7 @@ convertToLossBuiltins uncheckedDecl = do
             AppendList -> sameFunction f
             Iterate -> sameFunction f
             Transpose -> sameFunction f
+            MapTensor -> sameFunction f
             AtTensor -> sameFunction f
             ConstTensor -> sameFunction f
             ForeachTensor -> sameFunction f

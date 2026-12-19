@@ -281,6 +281,7 @@ delabBuiltinFunction fun args = case fun of
   V.CompareNat op -> delabComparison op args
   V.FoldList -> delabApp (B.Fold tokFold) args
   V.MapList -> delabApp (B.Map tokMap) args
+  V.MapTensor -> delabApp (B.MapTensor tokMapTensor) args
   V.AppendList -> delabApp (B.Append tokAppend) args
   V.AtTensor -> delabInfixOp2 B.At tokAt args
   V.AtVector -> delabInfixOp2 B.At tokAt args

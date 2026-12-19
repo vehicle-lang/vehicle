@@ -227,6 +227,8 @@ tokAppend = mkToken B.TokAppend "append"
 
 tokMap = mkToken B.TokMap "map"
 
+tokMapTensor = mkToken B.TokMapTensor "mapTensor"
+
 tokFold = mkToken B.TokFold "fold"
 
 tokReduceAnd = mkToken B.TokReduceAnd "reduceAnd"

@@ -13,6 +13,7 @@ module Vehicle.Compile.Normalise.Unblock
     unblockAtVector,
     unblockTransposeTensor,
     unblockForeachTensor,
+    unblockMapTensor,
     unblockReduceTensor,
     unblockMinRatTensor,
     unblockMaxRatTensor,
@@ -163,6 +164,7 @@ unblockBoolTensorValue actions value = showEntry value $ do
     VBoolTensorTensorAt args -> unblockAtTensor actions (return . IfLeaf) unblock (unblockIndexValue actions) args
     VBoolTensorVectorAt args -> unblockAtVector unblock (unblockVectorValue actions) (unblockIndexValue actions) args
     VBoolTensorForeach args -> unblockForeachTensor actions args
+    VBoolTensorMap args -> unblockMapTensor actions unblock args
     VBoolTensorFoldList args -> unblockFoldList actions args
     VBoolTensorParameter ident -> unblockDatasetOrParameter actions unblock ident
     VBoolTensorBoundVar v spine -> unblockBoundVar actions unblock v spine
@@ -203,6 +205,7 @@ unblockRatTensorValue actions@UnblockingActions {..} expr =
       VRatAtTensor args -> unblockAtTensor actions unblock unblock (unblockIndexValue actions) args
       VRatAtVector args -> unblockAtVector unblock (unblockVectorValue actions) (unblockIndexValue actions) args
       VRatForeach args -> unblockForeachTensor actions args
+      VMapRatTensor args -> unblockMapTensor actions unblock args
       VRatTensorTranspose args -> unblockTransposeTensor unblock args
       VRatTensorRecordAcc typ value fieldName args -> unblockRecordAcc actions unblock typ value fieldName args
   where
@@ -438,6 +441,19 @@ unblockForeachTensor actions (ForeachTensorArgs tElem d ds fn) = do
     IfLeaf <$> do
       let result = evalOrError evalForeachTensor
       result $ ForeachTensorArgs tElem d'' ds fn
+
+-- | A map is blocked only by the shape of its list of dimensions. Once that
+-- is known, it becomes a `foreach` (see `evalMapTensor`), which is unblocked
+-- in turn.
+unblockMapTensor ::
+  (MonadUnblock m) =>
+  UnblockingActions m ->
+  TypeUnblockingFunction (Thunk Builtin) m ->
+  OperationUnblockingFunction MapTensorArgs (Thunk Builtin) m
+unblockMapTensor actions unblock args = do
+  ds' <- unblockListValue actions (mapTensorDims args)
+  forIfTreeM ds' $ \ds'' ->
+    unblock =<< evalOrError evalMapTensor args {mapTensorDims = ds''}
 
 unblockRatTensorExtrema ::
   ComparisonOp ->

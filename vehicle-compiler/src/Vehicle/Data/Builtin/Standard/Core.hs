@@ -295,6 +295,7 @@ instance BuiltinHasTensors Builtin where
   accessStackTensorBuiltin = functionAccessor StackTensor
   accessAtTensorBuiltin = functionAccessor AtTensor
   accessTransposeBuiltin = functionAccessor Transpose
+  accessMapTensorBuiltin = functionAccessor MapTensor
 
 --------------------------------------------------------------------------------
 -- Others

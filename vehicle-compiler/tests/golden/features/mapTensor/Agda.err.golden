@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 17, Columns 16-25: Compiling 'mapTensor' to Agda is not currently implemented
+Fix: please open an issue on the Vehicle issue tracker to discuss adding support.

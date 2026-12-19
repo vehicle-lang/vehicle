@@ -38,6 +38,7 @@ simplifyTensor value = do
     (getExpr accessTransposeTensor -> Just args) -> simplifyTransposeTensor simplifyTensor args
     (getExpr accessAtTensor -> Just args) -> simplifyAtTensor simplifyTensor args
     (getExpr accessForeachTensor -> Just args) -> simplifyForeachTensor simplifyTensor args
+    (getExpr accessMapTensor -> Just args) -> simplifyMapTensor args
     (getExpr accessReduceAnd -> Just args) -> simplifyReduceAndTensor simplifyTensor args
     (getExpr accessReduceOr -> Just args) -> simplifyReduceOrTensor simplifyTensor args
     (getExpr accessReduceMinRat -> Just args) -> simplifyReduceMinTensor simplifyTensor args
@@ -80,6 +81,19 @@ simplifyConstTensor ::
 simplifyConstTensor args = logCompilerSection2 MaxDetail "simplify-const" $ do
   args' <- traverseConstTensorValue (fmap Forced . simplifyTensor) args
   force =<< evalOrRebuildConst args'
+
+-----------------------------------------------------------------------------
+-- Map
+
+simplifyMapTensor ::
+  (MonadNorm Builtin m) =>
+  MapTensorArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
+simplifyMapTensor args = logCompilerSection2 MaxDetail "simplify-mapTensor" $ do
+  result <- evalMapTensor args
+  case result of
+    Evaluated value -> simplifyTensor value
+    Unevaluable -> return $ mkExpr accessMapTensor args
 
 -----------------------------------------------------------------------------
 -- Stack

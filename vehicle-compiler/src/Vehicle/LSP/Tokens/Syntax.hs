@@ -459,6 +459,7 @@ collectSyntaxTokensFromExpr = \case
   ForeachVector tk -> return [mkKeywordTok tk]
   ForeachTensor tk -> return [mkKeywordTok tk]
   MapList tk -> return [mkKeywordTok tk]
+  MapTensor tk -> return [mkKeywordTok tk]
   FoldList tk -> return [mkKeywordTok tk]
   QuantifyForallRealTensor tk -> return [mkKeywordTok tk]
   QuantifyExistsRealTensor tk -> return [mkKeywordTok tk]

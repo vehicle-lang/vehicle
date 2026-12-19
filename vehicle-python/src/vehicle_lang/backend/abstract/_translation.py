@@ -244,6 +244,8 @@ class PythonTranslation(metaclass=ABCMeta):
                 return self.translate_AtTensor(expression)
             case vcl.ForeachTensor():
                 return self.translate_ForeachTensor(expression)
+            case vcl.MapTensor():
+                return self.translate_MapTensor(expression)
             case vcl.VectorLiteral():
                 return self.translate_VectorLiteral(expression)
             case vcl.AtVector():
@@ -598,6 +600,14 @@ class PythonTranslation(metaclass=ABCMeta):
             py_builtin("ForeachTensor"),
             self.translate_expression(expression.size),
             self.translate_expression(expression.function),
+        )
+
+    def translate_MapTensor(self, expression: vcl.MapTensor) -> py.expr:
+        """Translate MapTensor to builtin call."""
+        return py_app(
+            py_builtin("MapTensor"),
+            self.translate_expression(expression.function),
+            self.translate_expression(expression.xs),
         )
 
     def translate_VectorLiteral(self, expression: vcl.VectorLiteral) -> py.expr:

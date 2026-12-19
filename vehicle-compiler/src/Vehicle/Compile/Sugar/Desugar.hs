@@ -500,6 +500,7 @@ elabExpr expr = case expr of
   B.ForeachVector tk -> builtinFunction V.ForeachVector tk []
   B.ForeachTensor tk -> builtinFunction V.ForeachTensor tk []
   B.MapList tk -> builtinFunction V.MapList tk []
+  B.MapTensor tk -> builtinFunction V.MapTensor tk []
   B.FoldList tk -> builtinFunction V.FoldList tk []
   B.QuantifyForallRealTensor tk -> elabQuantifyRatTensor V.Forall tk []
   B.QuantifyExistsRealTensor tk -> elabQuantifyRatTensor V.Exists tk []
