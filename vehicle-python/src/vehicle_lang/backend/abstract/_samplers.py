@@ -2,13 +2,16 @@ from abc import ABC, abstractmethod
 from typing import Callable, Generic
 
 from jaxtyping import Float
+from typing_extensions import TypeVar
 
-from ._builtins import Index, Tensor
+from ._builtins import Tensor
+
+Dims = TypeVar("Dims")
 
 
 class ABCSampler(
     Generic[
-        Index,
+        Dims,
         Tensor,
     ],
     ABC,
@@ -16,7 +19,7 @@ class ABCSampler(
     @abstractmethod
     def get_loss_and_input(
         self,
-        dims: Index,
+        dims: Dims,
         lower_bound: Tensor,
         upper_bound: Tensor,
         search_lambda: Callable[[Tensor], Tensor],
@@ -38,7 +41,7 @@ class ABCSampler(
 
     def get_loss(
         self,
-        dims: Index,
+        dims: Dims,
         lower_bound: Tensor,
         upper_bound: Tensor,
         search_lambda: Callable[[Tensor], Tensor],

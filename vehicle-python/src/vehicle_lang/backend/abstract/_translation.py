@@ -16,20 +16,18 @@ import black
 from ...common._utils import VEHICLE_PATH
 from ...common.compiler._haskell import program as vcl
 from ...common.compiler._haskell.provenance import MISSING
-from ._builtins import AnyBuiltins, Index, Tensor
+from ._builtins import AnyBuiltins, Tensor
 from ._samplers import ABCSampler
 
 
 # Helper to raise a TypeError while compiling
-def raise_invalid_type(
-    py_ast: py.Module | py.Expression, error: TypeError
-) -> TypeError:
+def invalid_type(py_ast: py.Module | py.Expression, error: TypeError) -> TypeError:
     py_ast_str: str
     try:
         py_ast_str = py.unparse(py_ast)
     except Exception:
         py_ast_str = py.dump(py_ast)
-    raise TypeError(f"{error}\n{py_ast_str}")
+    return TypeError(f"{error}\n{py_ast_str}")
 
 
 ################################################################################
@@ -53,7 +51,7 @@ class PythonTranslation(metaclass=ABCMeta):
         try:
             py_bytecode = compile(py_ast, filename=str(path), mode=mode)
         except TypeError as e:
-            raise_invalid_type(py_ast, e)
+            raise invalid_type(py_ast, e)
         return py_bytecode
 
     def compile_program(
@@ -61,7 +59,7 @@ class PythonTranslation(metaclass=ABCMeta):
         program: vcl.Program,
         path: str | Path,
         declaration_context: dict[str, Any],
-        samplers: Mapping[str, ABCSampler[Index, Tensor]],
+        samplers: Mapping[str, ABCSampler[Any, Tensor]],
     ) -> dict[str, Any]:
         """
         Compile and run a program, returning the value of each of its
@@ -90,7 +88,7 @@ class PythonTranslation(metaclass=ABCMeta):
 
             exec(py_bytecode, declaration_context)
         except TypeError as e:
-            raise_invalid_type(py_ast, e)
+            raise invalid_type(py_ast, e)
         return {
             declaration.name: declaration_context[py_identifier(declaration.name)]
             for declaration in program.declarations
@@ -114,7 +112,7 @@ class PythonTranslation(metaclass=ABCMeta):
             result = eval(py_bytecode, declaration_context)
             return result
         except TypeError as e:
-            raise_invalid_type(py_ast, e)
+            raise invalid_type(py_ast, e)
 
     def translate_program(self, program: vcl.Program) -> py.Module:
         match program:
@@ -352,7 +350,7 @@ class PythonTranslation(metaclass=ABCMeta):
         )
 
     def translate_BoolTensor(self, expression: vcl.BoolTensor) -> py.expr:
-        return py_tensor(expression.contents)
+        return py_tensor("BoolElementType", expression.contents)
 
     def translate_BoolNot(self, expression: vcl.BoolNot) -> py.expr:
         return py_app(py_builtin("BoolNot"), self.translate_expression(expression.x))
@@ -426,7 +424,7 @@ class PythonTranslation(metaclass=ABCMeta):
 
     def translate_RatTensor(self, expression: vcl.RatTensor) -> py.expr:
         """Translate RatTensor to tensor creation."""
-        return py_tensor(expression.contents)
+        return py_tensor("RatElementType", expression.contents)
 
     def translate_AddRatTensor(self, expression: vcl.AddRatTensor) -> py.expr:
         """Translate AddRatTensor to builtin call."""
@@ -567,9 +565,9 @@ class PythonTranslation(metaclass=ABCMeta):
         return py.Constant(value=expression.i, **asdict(MISSING))
 
     def translate_ConstTensor(self, expression: vcl.ConstTensor) -> py.expr:
-        """Translate ConstTensor to builtin call."""
         return py_app(
             py_builtin("ConstTensor"),
+            py_element_type(expression.element_type),
             self.translate_expression(expression.c),
             self.translate_expression(expression.ds),
         )
@@ -578,6 +576,7 @@ class PythonTranslation(metaclass=ABCMeta):
         """Translate StackTensor to builtin call."""
         return py_app(
             py_builtin("StackTensor"),
+            py_element_type(expression.element_type),
             py_tuple([self.translate_expression(x) for x in expression.xs]),
         )
 
@@ -807,22 +806,29 @@ def py_tuple(elements: list[py.expr]) -> py.expr:
     )
 
 
-def py_tensor(tensor: vcl.Tensor[vcl.DType]) -> py.expr:
-    """Make a tensor by calling appropriate builtin."""
+def py_element_type(element_type: vcl.TensorElementType) -> py.expr:
+    """Make a tensor element type, passed to the builtins that create tensors."""
+    return py.Constant(value=element_type, **asdict(MISSING))
+
+
+def py_tensor(
+    element_type: vcl.TensorElementType, tensor: vcl.Tensor[vcl.DType]
+) -> py.expr:
+    """Make a tensor literal."""
     match tensor:
         case vcl.DenseTensor():
-            # DenseTensor: call __vehicle__.DenseTensor(values, shape)
             return py_app(
                 py_builtin("DenseTensor"),
+                py_element_type(element_type),
                 py_tuple([py_scalar(val) for val in tensor.values]),
                 py_tuple(
                     [py.Constant(value=dim, **asdict(MISSING)) for dim in tensor.shape]
                 ),
             )
         case vcl.ConstantTensor():
-            # ConstantTensor: call __vehicle__.ConstTensor(value, shape)
             return py_app(
                 py_builtin("ConstTensor"),
+                py_element_type(element_type),
                 py_scalar(tensor.value),
                 py_tuple(
                     [py.Constant(value=dim, **asdict(MISSING)) for dim in tensor.shape]

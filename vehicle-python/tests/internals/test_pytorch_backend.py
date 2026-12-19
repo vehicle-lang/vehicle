@@ -40,7 +40,7 @@ def test_pytorch_builtins_advanced_operations() -> None:
     )
 
     # Test tensor creation functions
-    const_tensor = builtins.ConstTensor(5.0, (2, 3))
+    const_tensor = builtins.ConstTensor("RatElementType", torch.tensor(5.0), (2, 3))
     expected_shape = (2, 3)
     assert const_tensor.shape == expected_shape, (
         f"Expected shape {expected_shape}, got {const_tensor.shape}"

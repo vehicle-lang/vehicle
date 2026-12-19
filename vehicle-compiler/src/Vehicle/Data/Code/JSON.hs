@@ -53,6 +53,7 @@ import Vehicle.Data.Builtin.Standard.Core (Builtin (..), BuiltinConstructor, Bui
 import Vehicle.Data.Builtin.Standard.Core qualified as B
 import Vehicle.Data.Builtin.Standard.Normalise ()
 import Vehicle.Data.Code.Interface.Args
+import Vehicle.Data.Code.Interface.Patterns
 import Vehicle.Data.Tensor (ExtendedRatTensor, Tensor)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Prelude (Doc, GenericArg (..), HasIdentifier (..), HasName (..), HasType (..), Identifier (..), explicit, indent, jsonOptions, line, mkExplicitBinder, resolutionError, stdlibIdentifier, userModulePath)
@@ -153,8 +154,8 @@ data JExpr
   | ReduceMulRatTensor JExpr
   | ReduceMinRatTensor JExpr
   | ReduceMaxRatTensor JExpr
-  | ConstTensor JExpr JExpr
-  | StackTensor [JExpr]
+  | ConstTensor JTensorElementType JExpr JExpr
+  | StackTensor JTensorElementType [JExpr]
   | ForeachTensor JExpr JExpr
   | AtTensor JExpr JExpr
   | SearchRatTensor Name JExpr JExpr JExpr JExpr -- (Dims, LowerBound, UpperBound, SearchLambda)
@@ -176,6 +177,11 @@ data JExpr
   | Transpose JExpr
   deriving stock (Show, Generic)
 
+data JTensorElementType
+  = BoolElementType
+  | RatElementType
+  deriving stock (Show, Generic)
+
 instance ToJSON JDecl where
   toJSON = genericToJSON jsonOptions
 
@@ -192,6 +198,9 @@ instance ToJSON JBinder where
   toJSON = genericToJSON jsonOptions
 
 instance ToJSON ComparisonOp where
+  toJSON = toJSON . show
+
+instance ToJSON JTensorElementType where
   toJSON = toJSON . show
 
 --------------------------------------------------------------------------------
@@ -569,13 +578,21 @@ convertAtTensor = convertNonNullaryOp B.AtTensor 5 $
 
 convertStackTensor :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
 convertStackTensor = convertNonNullaryOp B.StackTensor 4 $
-  \(StackTensorArgs _t _d _ds xs) ->
-    StackTensor <$> traverse convertExpr xs
+  \(StackTensorArgs t _d _ds xs) ->
+    StackTensor <$> convertTensorElementType t <*> traverse convertExpr xs
 
 convertConstTensor :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
 convertConstTensor = convertNonNullaryOp B.ConstTensor 3 $
-  \(ConstTensorArgs _t v ds) ->
-    ConstTensor <$> convertExpr v <*> convertExpr ds
+  \(ConstTensorArgs t v ds) ->
+    ConstTensor <$> convertTensorElementType t <*> convertExpr v <*> convertExpr ds
+
+convertTensorElementType :: (MonadJSONExpr m) => Type Builtin -> m JTensorElementType
+convertTensorElementType = \case
+  IBoolType -> return BoolElementType
+  IRatType -> return RatElementType
+  t -> do
+    tDoc <- prettyFriendlyInCtx t
+    developerError $ "Unexpected tensor element type (should have been monomorphised):" <+> tDoc
 
 convertForeachTensor :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
 convertForeachTensor = convertNonNullaryOp B.ForeachTensor 4 $
@@ -788,8 +805,8 @@ fromJExpr = \case
   DimensionIndex i -> toConstructor (B.IndexLiteral i) []
   AtTensor xs i -> toFunction B.AtTensor [xs, i]
   ForeachTensor _n fn -> toFunction B.ForeachTensor [fn]
-  ConstTensor c ds -> toFunction B.ConstTensor [c, ds]
-  StackTensor xs -> toFunction B.StackTensor xs
+  ConstTensor _t c ds -> toFunction B.ConstTensor [c, ds]
+  StackTensor _t xs -> toFunction B.StackTensor xs
   Transpose xs -> toFunction B.Transpose [xs]
   VectorLiteral xs -> toConstructor B.VectorLiteral xs
   ForeachVector _n fn -> toFunction B.ForeachVector [fn]

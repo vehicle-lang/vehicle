@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import ast as py
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Callable, List, Sequence, Tuple, cast
+from typing import TYPE_CHECKING, Any, Callable, Sequence, cast
 
 from typing_extensions import override
 
@@ -17,7 +17,7 @@ else:  # pragma: no cover - exercised implicitly
         feature="The PyTorch loss backend",
     )
 
-from ...common.compiler._haskell import program
+from ...common.compiler._haskell.program import ComparisonOp, TensorElementType
 from ...common.compiler.error import VehicleInternalError
 from ..abstract import PythonTranslation
 from ..abstract._builtins import ABCBuiltins
@@ -32,19 +32,7 @@ def _torch_tensor(*args: Any, **kwargs: Any) -> torch.Tensor:
     return cast(torch.Tensor, torch.tensor(*args, **kwargs))
 
 
-def _extended_rational_to_float(value: program.ExtendedFraction) -> float:
-    match value:
-        case program.Finite(value=inner):
-            return float(inner)
-        case program.PosInfinity():
-            return float("inf")
-        case program.NegInfinity():
-            return float("-inf")
-        case _:
-            raise ValueError(f"Unknown extended rational type: {type(value)}")
-
-
-def _comparison(op: str, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+def _comparison(op: ComparisonOp, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
     match op:
         case "Eq":
             return torch.eq(x, y)
@@ -70,26 +58,12 @@ def _comparison(op: str, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
 @dataclass(frozen=True)
 class PyTorchBuiltins(
     ABCBuiltins[
-        int,
         float,
         torch.Tensor,
-        List[Any],
     ]
 ):
     dtype_index: torch.dtype = torch.int32
     dtype_rat: torch.dtype = torch.float32
-
-    @override
-    def BoolTensor(self, x: program.Tensor[bool]) -> torch.Tensor:
-        match x:
-            case program.DenseTensor():
-                values = x.values
-            case program.ConstantTensor():
-                values = (x.value,)
-            case _:
-                raise VehicleInternalError(f"Unknown tensor type: {type(x)}.")
-
-        return _torch_tensor(data=values, dtype=torch.bool).reshape(x.shape)
 
     @override
     def BoolNot(self, x: torch.Tensor) -> torch.Tensor:
@@ -108,13 +82,13 @@ class PyTorchBuiltins(
         return torch.logical_or(torch.logical_not(x), y)
 
     @override
-    def BoolCompareIndex(self, op: str, x: int, y: int) -> torch.Tensor:
+    def BoolCompareIndex(self, op: ComparisonOp, x: int, y: int) -> torch.Tensor:
         tx = _torch_tensor(data=x, dtype=self.dtype_index)
         ty = _torch_tensor(data=y, dtype=self.dtype_index)
         return _comparison(op, tx, ty)
 
     @override
-    def BoolCompareNat(self, op: str, x: int, y: int) -> torch.Tensor:
+    def BoolCompareNat(self, op: ComparisonOp, x: int, y: int) -> torch.Tensor:
         tx = _torch_tensor(data=x, dtype=self.dtype_index)
         ty = _torch_tensor(data=y, dtype=self.dtype_index)
         return _comparison(op, tx, ty)
@@ -122,7 +96,7 @@ class PyTorchBuiltins(
     @override
     def BoolCompareRatTensor(
         self,
-        op: str,
+        op: ComparisonOp,
         pointwise_dims: Sequence[int],
         reduce_dims: Sequence[int],
         x: torch.Tensor,
@@ -165,18 +139,6 @@ class PyTorchBuiltins(
         from torch.utils._pytree import tree_map
 
         return tree_map(select, x, y)
-
-    @override
-    def RatTensor(self, x: program.Tensor[program.ExtendedFraction]) -> torch.Tensor:
-        match x:
-            case program.DenseTensor():
-                values = tuple(_extended_rational_to_float(val) for val in x.values)
-            case program.ConstantTensor():
-                values = (_extended_rational_to_float(x.value),)
-            case _:
-                raise VehicleInternalError(f"Unknown tensor type: {type(x)}.")
-
-        return _torch_tensor(data=values, dtype=self.dtype_rat).reshape(x.shape)
 
     @override
     def NegRatTensor(self, x: torch.Tensor) -> torch.Tensor:
@@ -240,17 +202,45 @@ class PyTorchBuiltins(
     ) -> torch.Tensor:
         return torch.where(condition=condition, input=input, other=false_value)
 
+    def _dtype(self, element_type: TensorElementType) -> torch.dtype:
+        match element_type:
+            case "BoolElementType":
+                return torch.bool
+            case "RatElementType":
+                return self.dtype_rat
+
+    def _scalar(self, element_type: TensorElementType, value: Any) -> bool | float:
+        # Rationals in literals are given as fractions, which torch cannot convert.
+        match element_type:
+            case "BoolElementType":
+                return bool(value)
+            case "RatElementType":
+                return float(value)
+
     @override
-    def ConstTensor(self, value: float, shape: Sequence[int]) -> torch.Tensor:
-        return torch.full(size=shape, fill_value=float(value), dtype=self.dtype_rat)
+    def ConstTensor(
+        self,
+        element_type: TensorElementType,
+        value: torch.Tensor | float | bool,
+        shape: Sequence[int],
+    ) -> torch.Tensor:
+        return torch.full(
+            size=shape,
+            fill_value=self._scalar(element_type, value),
+            dtype=self._dtype(element_type),
+        )
 
     @override
     def DenseTensor(
-        self, values: Sequence[float], shape: Sequence[int]
+        self,
+        element_type: TensorElementType,
+        values: Sequence[float | bool],
+        shape: Sequence[int],
     ) -> torch.Tensor:
-        # Convert Fraction values to floats
-        float_values = [float(val) for val in values]
-        return _torch_tensor(data=float_values, dtype=self.dtype_rat).reshape(shape)
+        return _torch_tensor(
+            data=[self._scalar(element_type, value) for value in values],
+            dtype=self._dtype(element_type),
+        ).reshape(shape)
 
     @override
     def Transpose(self, xs: torch.Tensor) -> torch.Tensor:
@@ -258,18 +248,17 @@ class PyTorchBuiltins(
         return xs.permute(*reversed(range(xs.ndim)))
 
     @override
-    def StackTensor(self, tensors: Sequence[torch.Tensor]) -> torch.Tensor:
-        return torch.stack(cast(tuple[torch.Tensor], tensors))
+    def StackTensor(
+        self, element_type: TensorElementType, tensors: Sequence[torch.Tensor]
+    ) -> torch.Tensor:
+        # The elements may be Python scalars, e.g. the values of parameters.
+        dtype = self._dtype(element_type)
+        return torch.stack([torch.as_tensor(x, dtype=dtype) for x in tensors])
 
     @override
     def AtTensor(
         self, xs: torch.Tensor | tuple[torch.Tensor, ...] | list[torch.Tensor], i: int
     ) -> torch.Tensor:
-        if isinstance(xs, torch.Tensor) and xs.ndim == 0:
-            raise VehicleInternalError(
-                "Cannot index into a scalar tensor in AtTensor, make an issue in GitHub."
-            )
-
         return xs[i]
 
     @override
@@ -278,25 +267,6 @@ class PyTorchBuiltins(
     ) -> torch.Tensor:
         # Apply the function to each index and stack the results
         return torch.stack([function(i) for i in range(size)])
-
-    @override
-    def VectorLiteral(self, xs: Sequence[Any]) -> List[Any]:
-        return list(xs)
-
-    @override
-    def AtVector(self, xs: torch.Tensor | Tuple[Any, ...] | List[Any], i: int) -> Any:
-        if isinstance(xs, torch.Tensor) and xs.ndim == 0:
-            raise VehicleInternalError(
-                "Cannot index into a scalar tensor in AtVector, make an issue in GitHub."
-            )
-
-        # Use direct indexing which works for all tensor ranks >= 1
-        return xs[i]
-
-    @override
-    def ForeachVector(self, size: int, function: Callable[[int], Any]) -> List[Any]:
-        # Apply the function to each index and stack the results
-        return [function(i) for i in range(size)]
 
 
 ################################################################################

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import ast as py
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Callable, List, Sequence, Tuple, cast
+from typing import TYPE_CHECKING, Any, Callable, Sequence, cast
 
 from typing_extensions import override
 
@@ -17,7 +17,7 @@ else:  # pragma: no cover - exercised implicitly
         feature="The TensorFlow loss backend",
     )
 
-from ...common.compiler._haskell import program
+from ...common.compiler._haskell.program import ComparisonOp, TensorElementType
 from ...common.compiler.error import VehicleInternalError
 from ..abstract import PythonTranslation
 from ..abstract._builtins import ABCBuiltins
@@ -32,19 +32,7 @@ def _tf_constant(*args: Any, **kwargs: Any) -> tf.Tensor:
     return cast(tf.Tensor, tf.constant(*args, **kwargs))
 
 
-def _extended_rational_to_float(value: program.ExtendedFraction) -> float:
-    match value:
-        case program.Finite(value=inner):
-            return float(inner)
-        case program.PosInfinity():
-            return float("inf")
-        case program.NegInfinity():
-            return float("-inf")
-        case _:
-            raise ValueError(f"Unknown extended rational type: {type(value)}")
-
-
-def _comparison(op: str, x: tf.Tensor, y: tf.Tensor) -> tf.Tensor:
+def _comparison(op: ComparisonOp, x: tf.Tensor, y: tf.Tensor) -> tf.Tensor:
     match op:
         case "Eq":
             return tf.equal(x, y)
@@ -70,26 +58,12 @@ def _comparison(op: str, x: tf.Tensor, y: tf.Tensor) -> tf.Tensor:
 @dataclass(frozen=True)
 class TensorFlowBuiltins(
     ABCBuiltins[
-        int,
         float,
         tf.Tensor,
-        List[Any],
     ]
 ):
     dtype_index: tf.DType = tf.uint32
     dtype_rat: tf.DType = tf.float32
-
-    @override
-    def BoolTensor(self, x: program.Tensor[bool]) -> tf.Tensor:
-        match x:
-            case program.DenseTensor():
-                values = x.values
-            case program.ConstantTensor():
-                values = (x.value,)
-            case _:
-                raise VehicleInternalError(f"Unknown tensor type: {type(x)}.")
-
-        return _tf_constant(data=values, dtype=tf.bool, shape=x.shape)
 
     @override
     def BoolNot(self, x: tf.Tensor) -> tf.Tensor:
@@ -108,13 +82,13 @@ class TensorFlowBuiltins(
         return tf.logical_or(tf.logical_not(x), y)
 
     @override
-    def BoolCompareIndex(self, op: str, x: int, y: int) -> tf.Tensor:
+    def BoolCompareIndex(self, op: ComparisonOp, x: int, y: int) -> tf.Tensor:
         tx = _tf_constant(value=x, dtype=self.dtype_index)
         ty = _tf_constant(value=y, dtype=self.dtype_index)
         return _comparison(op, tx, ty)
 
     @override
-    def BoolCompareNat(self, op: str, x: int, y: int) -> tf.Tensor:
+    def BoolCompareNat(self, op: ComparisonOp, x: int, y: int) -> tf.Tensor:
         tx = _tf_constant(value=x, dtype=self.dtype_index)
         ty = _tf_constant(value=y, dtype=self.dtype_index)
         return _comparison(op, tx, ty)
@@ -122,7 +96,7 @@ class TensorFlowBuiltins(
     @override
     def BoolCompareRatTensor(
         self,
-        op: str,
+        op: ComparisonOp,
         pointwise_dims: Sequence[int],
         reduce_dims: Sequence[int],
         x: tf.Tensor,
@@ -163,20 +137,6 @@ class TensorFlowBuiltins(
             return x_elem if bool(c) else y_elem
 
         return tf.nest.map_structure(select, x, y)
-
-    @override
-    def RatTensor(self, x: program.Tensor[program.ExtendedFraction]) -> tf.Tensor:
-        match x:
-            case program.DenseTensor():
-                float_values = tuple(
-                    _extended_rational_to_float(val) for val in x.values
-                )
-            case program.ConstantTensor():
-                float_values = (_extended_rational_to_float(x.value),)
-            case _:
-                raise VehicleInternalError(f"Unexpected type for RatTensor: {type(x)}")
-
-        return _tf_constant(value=float_values, dtype=self.dtype_rat, shape=x.shape)
 
     @override
     def NegRatTensor(self, x: tf.Tensor) -> tf.Tensor:
@@ -244,19 +204,54 @@ class TensorFlowBuiltins(
     def Transpose(self, xs: tf.Tensor) -> tf.Tensor:
         return tf.transpose(xs)
 
-    @override
-    def ConstTensor(self, value: float, shape: Sequence[int]) -> tf.Tensor:
-        return _tf_constant(value=float(value), shape=shape, dtype=self.dtype_rat)
+    def _dtype(self, element_type: TensorElementType) -> tf.DType:
+        match element_type:
+            case "BoolElementType":
+                return tf.bool
+            case "RatElementType":
+                return self.dtype_rat
+
+    def _scalar(self, element_type: TensorElementType, value: Any) -> bool | float:
+        # Rationals in literals are given as fractions, which TensorFlow cannot convert.
+        match element_type:
+            case "BoolElementType":
+                return bool(value)
+            case "RatElementType":
+                return float(value)
 
     @override
-    def DenseTensor(self, values: Sequence[float], shape: Sequence[int]) -> tf.Tensor:
-        # Convert Fraction values to floats and reshape to the specified shape
-        float_values = [float(val) for val in values]
-        return _tf_constant(value=float_values, shape=shape, dtype=self.dtype_rat)
+    def ConstTensor(
+        self,
+        element_type: TensorElementType,
+        value: tf.Tensor | float | bool,
+        shape: Sequence[int],
+    ) -> tf.Tensor:
+        return _tf_constant(
+            value=self._scalar(element_type, value),
+            shape=shape,
+            dtype=self._dtype(element_type),
+        )
 
     @override
-    def StackTensor(self, tensors: Sequence[tf.Tensor]) -> tf.Tensor:
-        return tf.stack(tensors)
+    def DenseTensor(
+        self,
+        element_type: TensorElementType,
+        values: Sequence[float | bool],
+        shape: Sequence[int],
+    ) -> tf.Tensor:
+        return _tf_constant(
+            value=[self._scalar(element_type, value) for value in values],
+            shape=shape,
+            dtype=self._dtype(element_type),
+        )
+
+    @override
+    def StackTensor(
+        self, element_type: TensorElementType, tensors: Sequence[tf.Tensor]
+    ) -> tf.Tensor:
+        # The elements may be Python scalars, e.g. the values of parameters.
+        dtype = self._dtype(element_type)
+        return tf.stack([tf.cast(x, dtype) for x in tensors])
 
     @override
     def AtTensor(
@@ -280,27 +275,6 @@ class TensorFlowBuiltins(
     ) -> tf.Tensor:
         # Apply the function to each index and stack the results
         return tf.stack([function(i) for i in range(size)])
-
-    @override
-    def VectorLiteral(self, xs: Sequence[Any]) -> List[Any]:
-        return list(xs)
-
-    @override
-    def AtVector(self, xs: tf.Tensor | Tuple[Any, ...] | List[Any], i: int) -> Any:
-        if isinstance(xs, tf.Tensor):
-            if xs.shape.ndims != 0:
-                return tf.gather(xs, i)
-
-            raise VehicleInternalError(
-                "Cannot index into a scalar tensor in AtVector, make an issue in GitHub."
-            )
-
-        return xs[i]
-
-    @override
-    def ForeachVector(self, size: int, function: Callable[[int], Any]) -> List[Any]:
-        # Apply the function to each index and stack the results
-        return [function(i) for i in range(size)]
 
 
 ################################################################################

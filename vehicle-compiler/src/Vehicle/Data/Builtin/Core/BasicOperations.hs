@@ -255,23 +255,3 @@ instance Pretty FromNatDomain where
     FromNatToNat -> "Nat"
     FromNatToIndex -> "Index"
     FromNatToRat -> "Rat"
-
-{-
---------------------------------------------------------------------------------
--- Tensor element types
-
-data TensorElementType
-  = BoolElementType
-  | IndexElementType
-  | NatElementType
-  | RatElementType
-  deriving stock (Eq, Ord, Generic, Show)
-  deriving anyclass (NFData, Hashable, Serialize)
-
-instance Pretty TensorElementType where
-  pretty = \case
-    BoolElementType -> "Bool"
-    NatElementType -> "Bool"
-    IndexElementType -> "Bool"
-    RatElementType -> "Rat"
--}
