@@ -7,7 +7,6 @@ where
 import Control.Monad (void)
 import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.RWS (MonadReader, ask)
-import Vehicle.Compile.Erase.Records (eraseRecordQuantifier)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Evaluate (elimImplies)
 import Vehicle.Compile.Normalise.Force
@@ -66,7 +65,6 @@ compileHardBooleanTree value = do
           querySetToProperty True <$> liftQuantifiers (existsExpr, [])
         Exists ->
           querySetToProperty False <$> liftQuantifiers (Forced forcedValue, [])
-    VQuantifyRecord args -> compileHardBooleanTree =<< eraseRecordQuantifier mempty args
     VBoolIf args -> compileHardBooleanTree =<< unfoldIf args
     VImplies args -> compileHardBooleanTree $ elimImplies args
     VCompareIndex _ -> unblock
@@ -104,9 +102,6 @@ liftQuantifiers (value, liftedBinders) = logEntryAndExit value $ do
       result <- notResult args
       liftQuantifiers (result, liftedBinders)
     VQuantifyRatTensor (q, args) -> liftQuantifier q args liftedBinders
-    VQuantifyRecord args -> do
-      tensorQuantifier <- eraseRecordQuantifier mempty args
-      liftQuantifiers (tensorQuantifier, liftedBinders)
     VCompareIndex _ -> do
       newExpr <- updateVarLevels liftedBinders value
       return $ NonTrivial $ DisjunctAll [([], newExpr)]

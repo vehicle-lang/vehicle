@@ -126,7 +126,8 @@ library
     Vehicle.Compile.Erase.ImplicitArgs
     Vehicle.Compile.Erase.Instances
     Vehicle.Compile.Erase.Irrelevance
-    Vehicle.Compile.Erase.Records
+    Vehicle.Compile.Erase.RecordQuantifiers
+    Vehicle.Compile.Erase.TensorRecords
     Vehicle.Compile.Erase.TypeSynonyms
     Vehicle.Compile.Error
     Vehicle.Compile.ExpandResources

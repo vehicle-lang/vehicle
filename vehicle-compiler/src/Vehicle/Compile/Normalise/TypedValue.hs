@@ -102,7 +102,6 @@ data BoolValue
   | VReduceAndTensor (TensorReductionArgs (Thunk Builtin))
   | VReduceOrTensor (TensorReductionArgs (Thunk Builtin))
   | VQuantifyRatTensor (Quantifier, QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin))
-  | VQuantifyRecord (Quantifier, QuantifyRecordArgs (Thunk Builtin) (Closure Builtin))
   | VBoolIf (IfArgs (Thunk Builtin))
   | VBoolTensorAt (AtTensorArgs (Thunk Builtin))
   | VBoolVectorAt (AtVectorArgs (Thunk Builtin))
@@ -129,7 +128,6 @@ builtinToBoolValue b spine = case VBuiltin b spine of
   (getExpr accessCompareNat -> Just args) -> VCompareNat args
   (getExpr accessCompareIndex -> Just args) -> VCompareIndex args
   (getExpr accessQuantifyRatTensor -> Just args) -> VQuantifyRatTensor args
-  (getExpr accessQuantifyRecord -> Just args) -> VQuantifyRecord args
   (getExpr accessReduceAnd -> Just args) -> VReduceAndTensor args
   (getExpr accessReduceOr -> Just args) -> VReduceOrTensor args
   (getExpr accessAtTensor -> Just args) -> VBoolTensorAt args
@@ -157,7 +155,6 @@ data BoolTensorValue
   | VBoolTensorImplies (TensorOp2Args (Thunk Builtin))
   | VBoolTensorCompareRatTensor (ComparisonOp, TensorComparisonArgs (Thunk Builtin))
   | VBoolTensorQuantifyRat (Quantifier, QuantifyRatTensorArgs (Thunk Builtin) (Closure Builtin))
-  | VBoolTensorQuantifyRecord (Quantifier, QuantifyRecordArgs (Thunk Builtin) (Closure Builtin))
   | VBoolTensorNot (TensorOp1Args (Thunk Builtin))
   | VBoolTensorReduceAnd (TensorReductionArgs (Thunk Builtin))
   | VBoolTensorReduceOr (TensorReductionArgs (Thunk Builtin))
@@ -181,7 +178,6 @@ builtinToBoolTensorValue b spine = case VBuiltin b spine of
   (getExpr accessNotTensor -> Just args) -> VBoolTensorNot args
   (getExpr accessImpliesTensor -> Just args) -> VBoolTensorImplies args
   (getExpr accessQuantifyRatTensor -> Just args) -> VBoolTensorQuantifyRat args
-  (getExpr accessQuantifyRecord -> Just args) -> VBoolTensorQuantifyRecord args
   (getExpr accessCompareRatTensor -> Just args) -> VBoolTensorCompareRatTensor args
   (getExpr accessCompareNat -> Just args) -> VBoolTensorCompareNat args
   (getExpr accessCompareIndex -> Just args) -> VBoolTensorCompareIndex args
