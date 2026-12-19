@@ -642,21 +642,24 @@
                                   {
                                     "tag": "StackTensor",
                                     "contents": [
-                                      {
-                                        "tag": "Var",
-                                        "contents": [
-                                          "px",
-                                          [
-                                            {
-                                              "tag": "Var",
-                                              "contents": [
-                                                "p",
-                                                []
-                                              ]
-                                            }
+                                      "RatElementType",
+                                      [
+                                        {
+                                          "tag": "Var",
+                                          "contents": [
+                                            "px",
+                                            [
+                                              {
+                                                "tag": "Var",
+                                                "contents": [
+                                                  "p",
+                                                  []
+                                                ]
+                                              }
+                                            ]
                                           ]
-                                        ]
-                                      }
+                                        }
+                                      ]
                                     ]
                                   }
                                 ]
@@ -679,21 +682,24 @@
                                   {
                                     "tag": "StackTensor",
                                     "contents": [
-                                      {
-                                        "tag": "Var",
-                                        "contents": [
-                                          "py",
-                                          [
-                                            {
-                                              "tag": "Var",
-                                              "contents": [
-                                                "p",
-                                                []
-                                              ]
-                                            }
+                                      "RatElementType",
+                                      [
+                                        {
+                                          "tag": "Var",
+                                          "contents": [
+                                            "py",
+                                            [
+                                              {
+                                                "tag": "Var",
+                                                "contents": [
+                                                  "p",
+                                                  []
+                                                ]
+                                              }
+                                            ]
                                           ]
-                                        ]
-                                      }
+                                        }
+                                      ]
                                     ]
                                   }
                                 ]
@@ -851,13 +857,16 @@
                                       {
                                         "tag": "StackTensor",
                                         "contents": [
-                                          {
-                                            "tag": "Var",
-                                            "contents": [
-                                              "x",
-                                              []
-                                            ]
-                                          }
+                                          "RatElementType",
+                                          [
+                                            {
+                                              "tag": "Var",
+                                              "contents": [
+                                                "x",
+                                                []
+                                              ]
+                                            }
+                                          ]
                                         ]
                                       }
                                     ]
@@ -880,13 +889,16 @@
                                       {
                                         "tag": "StackTensor",
                                         "contents": [
-                                          {
-                                            "tag": "Var",
-                                            "contents": [
-                                              "y",
-                                              []
-                                            ]
-                                          }
+                                          "RatElementType",
+                                          [
+                                            {
+                                              "tag": "Var",
+                                              "contents": [
+                                                "y",
+                                                []
+                                              ]
+                                            }
+                                          ]
                                         ]
                                       }
                                     ]
@@ -995,13 +1007,16 @@
                                 {
                                   "tag": "StackTensor",
                                   "contents": [
-                                    {
-                                      "tag": "Var",
-                                      "contents": [
-                                        "x",
-                                        []
-                                      ]
-                                    }
+                                    "RatElementType",
+                                    [
+                                      {
+                                        "tag": "Var",
+                                        "contents": [
+                                          "x",
+                                          []
+                                        ]
+                                      }
+                                    ]
                                   ]
                                 }
                               ]
@@ -1121,13 +1136,16 @@
                               {
                                 "tag": "StackTensor",
                                 "contents": [
-                                  {
-                                    "tag": "Var",
-                                    "contents": [
-                                      "x",
-                                      []
-                                    ]
-                                  }
+                                  "RatElementType",
+                                  [
+                                    {
+                                      "tag": "Var",
+                                      "contents": [
+                                        "x",
+                                        []
+                                      ]
+                                    }
+                                  ]
                                 ]
                               }
                             ]
@@ -1248,13 +1266,16 @@
                                 {
                                   "tag": "StackTensor",
                                   "contents": [
-                                    {
-                                      "tag": "Var",
-                                      "contents": [
-                                        "x",
-                                        []
-                                      ]
-                                    }
+                                    "RatElementType",
+                                    [
+                                      {
+                                        "tag": "Var",
+                                        "contents": [
+                                          "x",
+                                          []
+                                        ]
+                                      }
+                                    ]
                                   ]
                                 }
                               ]
@@ -1411,13 +1432,16 @@
                                 {
                                   "tag": "StackTensor",
                                   "contents": [
-                                    {
-                                      "tag": "Var",
-                                      "contents": [
-                                        "x",
-                                        []
-                                      ]
-                                    }
+                                    "RatElementType",
+                                    [
+                                      {
+                                        "tag": "Var",
+                                        "contents": [
+                                          "x",
+                                          []
+                                        ]
+                                      }
+                                    ]
                                   ]
                                 }
                               ]
@@ -1575,13 +1599,16 @@
                                   {
                                     "tag": "StackTensor",
                                     "contents": [
-                                      {
-                                        "tag": "Var",
-                                        "contents": [
-                                          "x",
-                                          []
-                                        ]
-                                      }
+                                      "RatElementType",
+                                      [
+                                        {
+                                          "tag": "Var",
+                                          "contents": [
+                                            "x",
+                                            []
+                                          ]
+                                        }
+                                      ]
                                     ]
                                   }
                                 ]
@@ -1715,13 +1742,16 @@
                                   {
                                     "tag": "StackTensor",
                                     "contents": [
-                                      {
-                                        "tag": "Var",
-                                        "contents": [
-                                          "x",
-                                          []
-                                        ]
-                                      }
+                                      "RatElementType",
+                                      [
+                                        {
+                                          "tag": "Var",
+                                          "contents": [
+                                            "x",
+                                            []
+                                          ]
+                                        }
+                                      ]
                                     ]
                                   }
                                 ]
@@ -1852,13 +1882,16 @@
                               {
                                 "tag": "StackTensor",
                                 "contents": [
-                                  {
-                                    "tag": "Var",
-                                    "contents": [
-                                      "x",
-                                      []
-                                    ]
-                                  }
+                                  "RatElementType",
+                                  [
+                                    {
+                                      "tag": "Var",
+                                      "contents": [
+                                        "x",
+                                        []
+                                      ]
+                                    }
+                                  ]
                                 ]
                               }
                             ]

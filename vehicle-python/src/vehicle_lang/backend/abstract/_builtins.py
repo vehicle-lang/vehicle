@@ -1,10 +1,10 @@
 from abc import ABCMeta, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Callable, Generic, Sequence, final
+from typing import Any, Callable, Generic, List, Sequence, final
 
 from typing_extensions import TypeAlias, TypeVar
 
-from ...common.compiler._haskell import program
+from ...common.compiler._haskell.program import ComparisonOp, TensorElementType
 
 ################################################################################
 # Runtime Interface Types (Matching Vehicle Type System)
@@ -18,29 +18,26 @@ from ...common.compiler._haskell import program
 # Backends provide concrete implementations, e.g. for TensorFlow: Tensor → tf.Tensor
 #
 ################################################################################
+T = TypeVar("T")
 
 # Scalar types (Vehicle's base types)
-Index = TypeVar("Index")  # Vehicle Index → backend scalar
 Rat = TypeVar("Rat")  # Vehicle Rat → backend scalar
-Vector = TypeVar("Vector")  # Vehicle Vector a → backend vector
 
 # Generic tensor type (Vehicle's Tensor a - polymorphic over element type)
 Tensor = TypeVar("Tensor")  # Vehicle Tensor a → backend tensor
+
+Index: TypeAlias = int
+Vector: TypeAlias = List[T]
 
 
 @dataclass(frozen=True, init=False)
 class ABCBuiltins(
     Generic[
-        Index,
         Rat,
         Tensor,
-        Vector,
     ],
     metaclass=ABCMeta,
 ):
-    @abstractmethod
-    def BoolTensor(self, x: program.Tensor[bool]) -> Tensor: ...
-
     @abstractmethod
     def BoolNot(self, x: Tensor) -> Tensor: ...
 
@@ -54,15 +51,15 @@ class ABCBuiltins(
     def BoolImplies(self, x: Tensor, y: Tensor) -> Tensor: ...
 
     @abstractmethod
-    def BoolCompareIndex(self, op: str, x: Index, y: Index) -> Tensor: ...
+    def BoolCompareIndex(self, op: ComparisonOp, x: Index, y: Index) -> Tensor: ...
 
     @abstractmethod
-    def BoolCompareNat(self, op: str, x: Index, y: Index) -> Tensor: ...
+    def BoolCompareNat(self, op: ComparisonOp, x: Index, y: Index) -> Tensor: ...
 
     @abstractmethod
     def BoolCompareRatTensor(
         self,
-        op: str,
+        op: ComparisonOp,
         pointwise_dims: Sequence[Index],
         reduce_dims: Sequence[Index],
         x: Tensor,
@@ -77,9 +74,6 @@ class ABCBuiltins(
 
     @abstractmethod
     def BoolIf(self, c: Tensor, x: Tensor, y: Tensor) -> Tensor: ...
-
-    @abstractmethod
-    def RatTensor(self, x: program.Tensor[program.ExtendedFraction]) -> Tensor: ...
 
     @abstractmethod
     def NegRatTensor(self, x: Tensor) -> Tensor: ...
@@ -132,10 +126,25 @@ class ABCBuiltins(
     def Transpose(self, xs: Tensor) -> Tensor: ...
 
     @abstractmethod
-    def StackTensor(self, tensors: Sequence[Tensor]) -> Tensor: ...
+    def StackTensor(
+        self, element_type: TensorElementType, tensors: Sequence[Tensor]
+    ) -> Tensor: ...
 
     @abstractmethod
-    def ConstTensor(self, value: Rat, shape: Sequence[Index]) -> Tensor: ...
+    def ConstTensor(
+        self,
+        element_type: TensorElementType,
+        value: Tensor | Rat | bool,
+        shape: Sequence[Index],
+    ) -> Tensor: ...
+
+    @abstractmethod
+    def DenseTensor(
+        self,
+        element_type: TensorElementType,
+        values: Sequence[Rat | bool],
+        shape: Sequence[Index],
+    ) -> Tensor: ...
 
     @abstractmethod
     def AtTensor(self, xs: Tensor, i: Index) -> Tensor: ...
@@ -143,19 +152,11 @@ class ABCBuiltins(
     @abstractmethod
     def ForeachTensor(self, size: int, function: Callable[[int], Tensor]) -> Tensor: ...
 
-    @abstractmethod
-    def VectorLiteral(self, xs: Sequence[Any]) -> Vector: ...
+    ###########
+    ## Lists ##
+    ###########
 
-    @abstractmethod
-    def AtVector(self, xs: Vector, i: Index) -> Any: ...
-
-    @abstractmethod
-    def ForeachVector(self, size: int, function: Callable[[int], Any]) -> Vector: ...
-
-    @abstractmethod
-    def DenseTensor(self, values: Sequence[Rat], shape: Sequence[Index]) -> Tensor: ...
-
-    # Lists are represented as Python tuples, whatever the training framework,
+    # Vehicle's immutable lists are represented as Python tuples, whatever the training framework,
     # so their operations are shared by every backend. Functions passed to them
     # are curried, as Vehicle lambdas are translated to one-argument lambdas.
 
@@ -193,5 +194,24 @@ class ABCBuiltins(
     def AppendList(self, xs: tuple[Any, ...], ys: tuple[Any, ...]) -> tuple[Any, ...]:
         return (*xs, *ys)
 
+    #############
+    ## Vectors ##
+    #############
 
-AnyBuiltins: TypeAlias = ABCBuiltins[Any, Any, Any, Any]
+    # Vehicle's vectors are represented as lists
+
+    @final
+    def VectorLiteral(self, xs: Sequence[Any]) -> Vector[Any]:
+        return list(xs)
+
+    @final
+    def AtVector(self, xs: Vector[Any], i: Index) -> Any:
+        return xs[i]
+
+    @final
+    def ForeachVector(self, size: int, function: Callable[[int], Any]) -> Vector[Any]:
+        # Apply the function to each index and stack the results
+        return [function(i) for i in range(size)]
+
+
+AnyBuiltins: TypeAlias = ABCBuiltins[Any, Any]

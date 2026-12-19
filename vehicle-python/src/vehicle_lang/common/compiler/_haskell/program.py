@@ -18,6 +18,7 @@ from .provenance import Provenance
 
 Name: TypeAlias = str
 ComparisonOp: TypeAlias = Literal["Eq", "Ne", "Le", "Lt", "Ge", "Gt"]
+TensorElementType: TypeAlias = Literal["BoolElementType", "RatElementType"]
 
 
 @dataclass(frozen=True, init=False)
@@ -453,6 +454,7 @@ class DimensionIndex(Expression):
 @haskell
 @dataclass(frozen=True)
 class ConstTensor(Expression):
+    element_type: TensorElementType
     c: Expression
     ds: Expression
 
@@ -460,6 +462,7 @@ class ConstTensor(Expression):
 @haskell
 @dataclass(frozen=True)
 class StackTensor(Expression):
+    element_type: TensorElementType
     xs: Sequence[Expression]
 
 
