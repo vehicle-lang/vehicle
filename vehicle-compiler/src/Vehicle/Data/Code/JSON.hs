@@ -365,6 +365,7 @@ convertBuiltinType b spine = case b of
     B.ListType -> convertListType spine
     B.TensorType -> convertTensorType spine
     B.VectorType -> convertVectorType spine
+    B.EnumType {} -> developerError "Enums should have been erased before JSON conversion"
   _ -> dependentTypesError b
 
 convertIndexType :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JType
@@ -451,7 +452,7 @@ convertBuiltin b spine = case b of
     B.NatLiteral x -> convertNullaryOp b (Dimension x) spine
     B.RatTensorLiteral t -> convertNullaryOp b (RatTensor t) spine
     B.VectorLiteral -> convertVectorLiteral spine
-    B.EnumLiteral {} -> developerError "Enums should have been erased before JSON conversion"
+    B.EnumTensorLiteral {} -> developerError "Enums should have been erased before JSON conversion"
   BuiltinFunction op -> case op of
     B.Not -> convertTensorOp1 b BoolNot spine
     B.And -> convertTensorOp2 b BoolAnd spine

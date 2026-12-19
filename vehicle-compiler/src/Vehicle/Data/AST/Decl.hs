@@ -43,6 +43,9 @@ data GenericDecl expr
       Provenance -- Location in source file.
       Identifier -- Name of definition.
       [(Provenance, Name)] -- The constructors, in order.
+      expr -- The type that the name stands for, i.e. the type of the tensors
+      -- of rank zero of the enum's elements, to which the name unfolds in the
+      -- same way as the name of a type synonym.
   deriving stock (Show, Functor, Foldable, Traversable, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
@@ -51,14 +54,14 @@ instance HasProvenance (GenericDecl expr) where
     DefAbstract p _ _ _ -> p
     DefFunction p _ _ _ _ -> p
     DefRecord p _ _ _ _ _ -> p
-    DefEnum p _ _ -> p
+    DefEnum p _ _ _ -> p
 
 instance HasIdentifier (GenericDecl expr) where
   identifierOf = \case
     DefAbstract _ i _ _ -> i
     DefFunction _ i _ _ _ -> i
     DefRecord _ i _ _ _ _ -> i
-    DefEnum _ i _ -> i
+    DefEnum _ i _ _ -> i
 
 instance HasName (GenericDecl expr) Name where
   nameOf = nameOf . identifierOf
@@ -71,7 +74,7 @@ mapIdentifier f = \case
   DefAbstract p n r t -> DefAbstract p (f n) r t
   DefFunction p n b t e -> DefFunction p (f n) b t e
   DefRecord p n b t e s -> DefRecord p (f n) b t e s
-  DefEnum p n cs -> DefEnum p (f n) cs
+  DefEnum p n cs t -> DefEnum p (f n) cs t
 
 isPropertyDecl :: GenericDecl expr -> Bool
 isPropertyDecl = \case

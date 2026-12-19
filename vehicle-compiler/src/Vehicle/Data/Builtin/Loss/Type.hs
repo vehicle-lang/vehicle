@@ -90,6 +90,7 @@ typeStandardBuiltinType = \case
   UnitType -> type0
   BoolType -> type0
   IndexType -> tNat ~> type0
+  EnumType {} -> type0
   NatType -> type0
   RatType -> tGradient .~> type0
   ListType -> type0 ~> type0
@@ -109,7 +110,7 @@ typeStandardConstructor c = case c of
   VectorLiteral -> typeOfBuiltinConstructor c
   BoolTensorLiteral {} -> typeOfBuiltinConstructor c
   NatTensorLiteral {} -> typeOfBuiltinConstructor c
-  EnumLiteral {} -> typeOfBuiltinConstructor c
+  EnumTensorLiteral {} -> typeOfBuiltinConstructor c
 
 typeLossBuiltinConstructor :: LossBuiltinConstructor -> DSLExpr (LossBuiltin mode)
 typeLossBuiltinConstructor = \case

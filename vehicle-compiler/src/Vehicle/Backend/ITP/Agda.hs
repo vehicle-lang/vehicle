@@ -21,7 +21,7 @@ import GHC.Real (denominator, numerator)
 import GHC.Stack (HasCallStack)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
 import System.FilePath (takeBaseName)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarIndexTensorTypeSize, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarEnumTensorType, scalarIndexTensorTypeSize, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.CapitaliseTypeNames (capitaliseTypeNames)
 import Vehicle.Compile.Error
@@ -377,7 +377,7 @@ compileDecl opts = \case
     EnumConstructorDecl -> return Nothing
   DefRecord p n _sort telescope fields _supports ->
     Just <$> compileRecordDecl p n telescope fields
-  DefEnum _ n constructors ->
+  DefEnum _ n constructors _ ->
     return $ Just $ compileEnumDecl (Enumeration n (fmap snd constructors))
 
 -- | Compiles an enum to a data type, along with the functions that convert
@@ -425,6 +425,9 @@ compileEnumDecl enum = do
             : [fromIndexName <+> finPattern i <+> "=" <+> pretty c | (c, i) <- constructors]
 
   vsep2 ([dataDecl, toIndexDecl, fromIndexDecl] :: [Code])
+
+compileEnumConstructor :: Enumeration -> Int -> Code
+compileEnumConstructor e i = pretty (enumConstructorName e i)
 
 compileEnumToIndexName :: Enumeration -> Code
 compileEnumToIndexName enum = "toIndex" <> compileIdentifier (enumIdentifier enum)
@@ -641,6 +644,7 @@ compileBuiltinType t args = case t of
   UnitType -> return $ annotateConstant [DataUnit] "⊤"
   BoolType -> return $ annotateConstant [DataBool] (boolQualifier <> ".Bool")
   IndexType -> annotateApp [DataFin] Nothing "Fin" args
+  EnumType e -> return $ compileIdentifier (enumIdentifier e)
   NatType -> return $ annotateConstant [DataNat] natQualifier
   RatType -> return $ annotateConstant [DataRat] ratQualifier
   ListType -> annotateApp [DataList] Nothing "List" args
@@ -648,6 +652,7 @@ compileBuiltinType t args = case t of
   TensorType
     | isScalarBoolTensorType args -> return $ annotateConstant [DataBool] (boolQualifier <> ".Bool")
     | Just size <- scalarIndexTensorTypeSize args -> compileBuiltinType IndexType [size]
+    | Just e <- scalarEnumTensorType args -> compileBuiltinType (EnumType e) []
     | otherwise -> annotateApp [DataTensor] Nothing "Tensor" args
 
 compileBuiltinConstructor ::
@@ -666,7 +671,8 @@ compileBuiltinConstructor c args = case c of
   NatTensorLiteral t -> return $ compileTensorLiteral compileNatLiteral t
   BoolTensorLiteral t -> return $ compileTensorLiteral compileBoolLiteral t
   RatTensorLiteral t -> return $ compileTensorLiteral compileRealLiteral t
-  EnumLiteral e i -> return $ annotateConstant [] (pretty (enumConstructors e !! i))
+  EnumTensorLiteral e (ZeroDimTensor i) -> return $ compileEnumConstructor e i
+  EnumTensorLiteral e t -> return $ compileTensorLiteral (compileEnumConstructor e) t
 
 compileBuiltinFunction ::
   forall m.

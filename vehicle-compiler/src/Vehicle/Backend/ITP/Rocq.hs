@@ -308,7 +308,7 @@ compileDecl opts = \case
     EnumConstructorDecl -> throwError [UnimplementedFeature p "Compiling enums to Rocq"]
   DefRecord p n _ telescope fields _supports ->
     Just <$> compileRecordDecl p n telescope fields
-  DefEnum p _ _ -> throwError [UnimplementedFeature p "Compiling enums to Rocq"]
+  DefEnum p _ _ _ -> throwError [UnimplementedFeature p "Compiling enums to Rocq"]
 
 compileFunctionDecl ::
   (MonadRocqCompile m) =>
@@ -520,6 +520,7 @@ compileBuiltin p b args = case b of
       | isScalarBoolTensorType args -> return $ annotateConstant [] "bool"
       | Just size <- scalarIndexTensorTypeSize args -> compileBuiltin p (StandardBuiltinType IndexType) [size]
       | otherwise -> compileTensorType args
+    EnumType {} -> unsupportedError
     IndexType -> compileNotationAndArgs [MathcompImport Boot] NotAssociative Nothing "'I_$0" (Just "ordinal") args
     VectorType -> compileNotationAndArgs [MathcompImport Boot] NotAssociative (Just 2) "$0.-tuple $1" Nothing args
   StandardBuiltinConstructor c -> case c of
@@ -532,7 +533,7 @@ compileBuiltin p b args = case b of
     NatTensorLiteral t -> return $ compileTensorLiteral compileNatLiteral t
     BoolTensorLiteral t -> return $ compileTensorLiteral compileBoolLiteral t
     RatTensorLiteral t -> return $ compileTensorLiteral compileRealLiteral t
-    EnumLiteral {} -> unsupportedError
+    EnumTensorLiteral {} -> unsupportedError
     VectorLiteral -> compileVecLiteral args
   StandardBuiltinFunction f -> case f of
     And -> compileNotationAndArgs [] LeftAssociative (Just 40) "$0 && $1" (Just "andb") args

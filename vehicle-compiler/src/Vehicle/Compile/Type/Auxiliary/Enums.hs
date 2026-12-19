@@ -12,6 +12,9 @@ import Data.Text qualified as Text
 import Vehicle.Compile.Prelude
 import Vehicle.Data.Builtin.Core.StdlibTypeClassOp
 import Vehicle.Data.Builtin.Standard.Core
+import Vehicle.Data.Code.DSL (dimNil, tEnumTensor)
+import Vehicle.Data.DSL (fromDSL)
+import Vehicle.Data.Tensor (pattern ZeroDimTensor)
 import Vehicle.Libraries.Stdlib (hasEqIdent, hasQuantifierIdent, isFiniteIdent)
 
 -- | For an enum declaration of the form:
@@ -21,7 +24,7 @@ import Vehicle.Libraries.Stdlib (hasEqIdent, hasQuantifierIdent, isFiniteIdent)
 -- generates the declarations:
 --
 --    Red : Colour
---    Red = <EnumLiteral Colour 0>
+--    Red = <EnumTensorLiteral Colour 0>
 --    ... (and similarly for `Green` and `Blue`)
 --
 --    @instance
@@ -64,7 +67,7 @@ generateAuxiliaryEnumDeclarations p ident constructors = do
 createConstructor :: Enumeration -> (Provenance, Name) -> Int -> ScopedDecl Builtin
 createConstructor enum (p, name) i = do
   let constructorIdent = Identifier (modulePath (enumIdentifier enum)) name
-  let body = Builtin p (BuiltinConstructor (EnumLiteral enum i))
+  let body = Builtin p (BuiltinConstructor (EnumTensorLiteral enum (ZeroDimTensor i)))
   DefFunction p constructorIdent EnumConstructorDecl (enumType p enum) body
 
 createIsFiniteInstance :: Provenance -> Enumeration -> ScopedDecl Builtin
@@ -105,5 +108,7 @@ createInstance p enum className instanceType methods = do
   let body = Record p instanceType fields
   DefFunction p instanceIdent (FunctionDecl 0 (Just (AnnInstance Nothing))) instanceType body
 
+-- | The type of the enum, unfolded so that the instances match it whether or
+-- not the name of the enum has been unfolded.
 enumType :: Provenance -> Enumeration -> ScopedType Builtin
-enumType p enum = FreeVar p (enumIdentifier enum)
+enumType p enum = fromDSL p $ tEnumTensor enum dimNil

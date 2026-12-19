@@ -10,6 +10,7 @@ import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Builtin.Standard.Print ()
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Real (ExtendedRational (..))
+import Vehicle.Data.Tensor (IndexTensor, pattern ZeroDimTensor)
 import Vehicle.Prelude (HasIdentifier (identifierOf), Pretty (..), developerError, (<+>))
 
 ---------------------------------------------------------------------------------
@@ -167,7 +168,7 @@ constructorIndex :: (HasBuiltinConstructor expr thunk) => expr Builtin -> Maybe 
 constructorIndex = \case
   IIndexLiteral i _ -> Just i
   IBoolLiteral b -> Just (fromEnum b)
-  (getExpr accessBuiltinC -> Just (BuiltinConstructor (EnumLiteral _ i), [])) -> Just i
+  (getExpr accessEnumTensorLiteral -> Just (ZeroDimTensor i, _)) -> Just i
   _ -> Nothing
 
 -- | Converts a constructor of an enum to its index.
@@ -178,8 +179,8 @@ evalEnumToIndex ::
   EvalSimple expr thunk Op1Args Builtin m
 evalEnumToIndex e (Op1Args value) = do
   forcedValue <- force @expr value
-  return $ case getExpr accessBuiltinC forcedValue of
-    Just (BuiltinConstructor (EnumLiteral _ i), []) ->
+  return $ case getExpr accessEnumTensorLiteral forcedValue of
+    Just (ZeroDimTensor i, _) ->
       Evaluated $ exprToThunk $ IIndexLiteral i (exprToThunk $ INatLiteral (enumSize e))
     _ -> Unevaluable
 
@@ -192,7 +193,7 @@ evalEnumFromIndex ::
 evalEnumFromIndex e (Op1Args value) = do
   forcedValue <- force @expr value
   return $ case forcedValue of
-    IIndexLiteral i _ -> Evaluated $ exprToThunk $ mkExpr accessBuiltinC (BuiltinConstructor (EnumLiteral e i), [])
+    IIndexLiteral i _ -> Evaluated $ exprToThunk $ mkExpr accessEnumTensorLiteral (ZeroDimTensor i, e)
     _ -> Unevaluable
 
 instance (HasBuiltinConstructor expr thunk) => HasTensorLiterals expr Builtin where
@@ -200,5 +201,16 @@ instance (HasBuiltinConstructor expr thunk) => HasTensorLiterals expr Builtin wh
     [ Wrapper (noArgsLiteral accessBoolTensorLiteral),
       Wrapper (noArgsLiteral accessNatTensorLiteral),
       Wrapper (noArgsLiteral accessRatTensorLiteral),
-      Wrapper accessIndexTensorLiteral
+      Wrapper accessIndexTensorLiteral,
+      Wrapper accessEnumTensorLiteral
     ]
+
+-- | A tensor of the constructors of an enum, along with the enum.
+accessEnumTensorLiteral :: (HasBuiltinConstructor expr thunk) => Accessor (expr Builtin) (IndexTensor, Enumeration)
+accessEnumTensorLiteral =
+  Access
+    { getExpr = \case
+        (getExpr accessBuiltinC -> Just (BuiltinConstructor (EnumTensorLiteral e t), [])) -> Just (t, e)
+        _ -> Nothing,
+      mkExpr = \(t, e) -> mkExpr accessBuiltinC (BuiltinConstructor (EnumTensorLiteral e t), [])
+    }

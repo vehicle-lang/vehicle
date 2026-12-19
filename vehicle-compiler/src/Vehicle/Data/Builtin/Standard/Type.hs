@@ -169,7 +169,7 @@ standardAuxiliaryDeclarations :: ScopedDecl Builtin -> [ScopedDecl Builtin]
 standardAuxiliaryDeclarations = \case
   DefRecord p ident sort telescope fields operations ->
     generateAuxiliaryRecordDeclarations p ident sort telescope fields operations
-  DefEnum p ident constructors ->
+  DefEnum p ident constructors _ ->
     generateAuxiliaryEnumDeclarations p ident constructors
   DefAbstract {} -> []
   DefFunction {} -> []

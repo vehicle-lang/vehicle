@@ -5,7 +5,7 @@ import Vehicle.Data.Builtin.Core
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.DSL
 import Vehicle.Data.Real
-import Vehicle.Data.Tensor as T (Tensor, shapeOf, pattern ZeroDimTensor)
+import Vehicle.Data.Tensor as T (IndexTensor, Tensor, shapeOf, pattern ZeroDimTensor)
 import Vehicle.Prelude
 import Prelude hiding (pi)
 
@@ -46,6 +46,14 @@ tList tElem = tListRaw @@ [tElem]
 
 tIndexTensor :: (BuiltinHasStandardTypes builtin) => DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin
 tIndexTensor n = tTensor (tIndex n)
+
+-- | The type of the elements of the tensors of an enum. As for `tIndex`, it is
+-- not on its own the type of a value: the enum itself is `tEnumTensor e dimNil`.
+tEnum :: (BuiltinHasStandardTypes builtin) => Enumeration -> DSLExpr builtin
+tEnum e = builtinType (EnumType e)
+
+tEnumTensor :: (BuiltinHasStandardTypes builtin) => Enumeration -> DSLExpr builtin -> DSLExpr builtin
+tEnumTensor e = tTensor (tEnum e)
 
 tBoolTensor :: (BuiltinHasStandardTypes builtin) => DSLExpr builtin -> DSLExpr builtin
 tBoolTensor = tTensor tBool
@@ -90,7 +98,10 @@ unitLit :: (BuiltinHasStandardData builtin) => DSLExpr builtin
 unitLit = builtinConstructor UnitLiteral
 
 indexLit :: (BuiltinHasStandardData builtin) => Int -> DSLExpr builtin
-indexLit n = builtinConstructor (IndexTensorLiteral (ZeroDimTensor n))
+indexLit n = indexTensorLit (ZeroDimTensor n)
+
+indexTensorLit :: (BuiltinHasStandardData builtin) => IndexTensor -> DSLExpr builtin
+indexTensorLit t = builtinConstructor (IndexTensorLiteral t)
 
 shapeOf :: (BuiltinHasStandardData builtin, BuiltinHasStandardTypes builtin) => Tensor a -> DSLExpr builtin
 shapeOf t = foldr (\x xs -> cons tNat (natLit x) xs) (nil tNat) (T.shapeOf t)

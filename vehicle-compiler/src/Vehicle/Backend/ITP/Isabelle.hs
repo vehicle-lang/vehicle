@@ -451,7 +451,7 @@ compileDecl _opts localeAssms = \case
     ProjectionDecl {} -> developerError "ProjectionDecl should have been filtered out"
     EnumConstructorDecl -> throwError [UnimplementedFeature p "Compiling enums to Isabelle"]
   DefRecord p n _ telescope fields _supports -> compileRecordDecl localeAssms p n telescope fields
-  DefEnum p _ _ -> throwError [UnimplementedFeature p "Compiling enums to Isabelle"]
+  DefEnum p _ _ _ -> throwError [UnimplementedFeature p "Compiling enums to Isabelle"]
 
 filterRelevantDecls :: Set Identifier -> Decl DecidabilityBuiltin -> Bool
 filterRelevantDecls typedefDeps = \case
@@ -810,6 +810,7 @@ compileBuiltin isOutType localeAssms p b args = case b of
             ("$0 " <> (if isOutType then "FlexTensor" else "tensor"))
             Nothing
             args
+    EnumType {} -> unsupportedError
     IndexType -> annotateNotation localeAssms [] 0 (if isOutType then "FlexIndex" else "nat") (Just "ordinal") args
     VectorType -> annotateNotation localeAssms [] 2 "$0 list" Nothing args
   StandardBuiltinConstructor c -> case c of
@@ -822,7 +823,7 @@ compileBuiltin isOutType localeAssms p b args = case b of
     NatTensorLiteral t -> return $ compileTensorLiteral compileNatLiteral t
     BoolTensorLiteral t -> return $ compileTensorLiteral compileBoolLiteral t
     RatTensorLiteral t -> return $ compileTensorLiteral compileRealLiteral t
-    EnumLiteral {} -> unsupportedError
+    EnumTensorLiteral {} -> unsupportedError
     VectorLiteral -> compileVecLiteral localeAssms args
   StandardBuiltinFunction f -> case f of
     And -> annotateNotation localeAssms [] 40 "($0 \\<and> $1)" (Just "andb") args

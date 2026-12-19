@@ -121,7 +121,7 @@ functionaliseDecl d =
       return (addResourceUsage i binderNames, Just fun)
     DefRecord _ i _ _ _ _ ->
       return (addResourceUsage i mempty, Just d)
-    DefEnum _ i _ ->
+    DefEnum _ i _ _ ->
       return (addResourceUsage i mempty, Just d)
 
 findResourceUses ::

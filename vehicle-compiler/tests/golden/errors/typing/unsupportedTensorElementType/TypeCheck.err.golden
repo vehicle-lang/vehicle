@@ -3,18 +3,22 @@ The elements of a tensor must have one of the following types:
   1. Real
   2. Bool
   3. Index n
+  4. an enum
 Error in file 'spec.vcl' at Line 5, Columns 19-25: Tensors cannot have elements of type 'Unit'.
 The elements of a tensor must have one of the following types:
   1. Real
   2. Bool
   3. Index n
+  4. an enum
 Error in file 'spec.vcl' at Line 7, Columns 21-27: Tensors cannot have elements of type 'Tensor Real [3]'.
 The elements of a tensor must have one of the following types:
   1. Real
   2. Bool
   3. Index n
+  4. an enum
 Error in file 'spec.vcl' at Line 10, Columns 5-11: Tensors cannot have elements of type 'Nat'.
 The elements of a tensor must have one of the following types:
   1. Real
   2. Bool
   3. Index n
+  4. an enum
