@@ -40,7 +40,7 @@ type MonadCase m = (MonadTypeChecker Builtin m, MonadNameContext m)
 --   * every constructor is matched.
 --
 -- Each pattern is replaced by its normal form (e.g. the constructor of an enum
--- by the corresponding `EnumLiteral`), so that afterwards the patterns of a
+-- by the corresponding `EnumTensorLiteral`), so that afterwards the patterns of a
 -- case expression are always distinct constructor values.
 checkCaseExpressions :: (MonadTypeChecker Builtin m) => CheckingDecl Builtin -> m (CheckingDecl Builtin)
 checkCaseExpressions =
@@ -216,7 +216,7 @@ patternProvenance = \case
 -- Normalisation
 
 -- | Replaces each pattern with its normal form, e.g. the constructor `Red` of
--- an enum by the corresponding `EnumLiteral`.
+-- an enum by the corresponding `EnumTensorLiteral`.
 normalisePatterns :: (MonadCase m) => CaseExpr -> m CaseExpr
 normalisePatterns caseExpr = do
   alternatives' <- traverse normaliseAlternative (alternatives caseExpr)

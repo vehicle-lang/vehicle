@@ -365,7 +365,7 @@ compileDecl _opts moduleDefs = \case
     ProjectionDecl {} -> developerError "ProjectionDecl should have been filtered out"
     EnumConstructorDecl -> throwError [UnimplementedFeature p "Compiling enums to Imandra"]
   DefRecord p n _ telescope fields _supports -> compileRecordDecl moduleDefs p n telescope fields
-  DefEnum p _ _ -> throwError [UnimplementedFeature p "Compiling enums to Imandra"]
+  DefEnum p _ _ _ -> throwError [UnimplementedFeature p "Compiling enums to Imandra"]
 
 filterRelevantDecls :: Decl DecidabilityBuiltin -> Bool
 filterRelevantDecls = \case
@@ -644,6 +644,7 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
             "$0 Tensor.tensor"
             Nothing
             args
+    EnumType {} -> unsupportedError
     IndexType -> annotateNotation moduleDefs [] 0 "int" Nothing args
     VectorType -> annotateNotation moduleDefs [] 2 "$0 list" Nothing args
   StandardBuiltinConstructor c -> case c of
@@ -656,7 +657,7 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
     NatTensorLiteral t -> return $ compileTensorLiteral compileNatLiteral t
     BoolTensorLiteral t -> return $ compileTensorLiteral compileBoolLiteral t
     RatTensorLiteral t -> return $ compileTensorLiteral compileRealLiteral t
-    EnumLiteral {} -> unsupportedError
+    EnumTensorLiteral {} -> unsupportedError
     VectorLiteral -> compileVecLiteral moduleDefs args
   StandardBuiltinFunction f -> case f of
     And -> annotateBinOp moduleDefs [] 40 "&&" args

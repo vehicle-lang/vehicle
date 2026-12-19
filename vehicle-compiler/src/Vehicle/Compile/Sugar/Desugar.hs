@@ -315,7 +315,10 @@ elabEnumDefinition annotations name constructors = do
     [] -> return ()
     ann : _ -> throwError $ EnumDefWithAnnotation p ident (pretty ann)
   constructors' <- traverse (\(B.EnumCon c) -> (,tkSymbol c) <$> mkProvenance c) constructors
-  return $ V.DefEnum p ident constructors'
+  -- The name of the enum stands for the type of its tensors of rank zero.
+  let enum = V.Enumeration ident (fmap snd constructors')
+  definition <- scalarTensorType name (V.Builtin p (V.BuiltinType (V.EnumType enum)))
+  return $ V.DefEnum p ident constructors' definition
 
 elabGenericDefFun ::
   (MonadElab m, DesugarableBuiltin Builtin) =>

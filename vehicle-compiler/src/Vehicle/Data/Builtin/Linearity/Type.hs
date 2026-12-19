@@ -112,7 +112,7 @@ typeOfConstructor = \case
   NatTensorLiteral {} -> constant
   BoolTensorLiteral {} -> constant
   RatTensorLiteral {} -> constant
-  EnumLiteral {} -> constant
+  EnumTensorLiteral {} -> constant
 
 typeOfLinearityRelation :: LinearityRelation -> LinearityDSLExpr
 typeOfLinearityRelation = \case
@@ -233,6 +233,7 @@ convertToLinearityTypes p b args = case b of
     BoolType {} -> weakenHoles <$> freshLinearityMeta p
     RatType {} -> weakenHoles <$> freshLinearityMeta p
     IndexType -> weakenHoles <$> freshLinearityMeta p
+    EnumType {} -> weakenHoles <$> freshLinearityMeta p
     NatType -> weakenHoles <$> freshLinearityMeta p
     ListType -> return $ extractElementType b args
     VectorType -> return $ extractElementType b args

@@ -34,6 +34,7 @@ data BuiltinType
   | ListType
   | VectorType
   | TensorType
+  | EnumType Enumeration
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (NFData, Hashable, Serialize)
 
@@ -47,6 +48,7 @@ instance Pretty BuiltinType where
     ListType -> "List"
     VectorType -> "Vector"
     TensorType -> "Tensor"
+    EnumType e -> pretty (nameOf (enumIdentifier e))
 
 --------------------------------------------------------------------------------
 -- Enumerations
@@ -66,6 +68,10 @@ data Enumeration = Enumeration
 enumSize :: Enumeration -> Int
 enumSize = length . enumConstructors
 
+-- | The name of the constructor of the enum with the provided index.
+enumConstructorName :: Enumeration -> Int -> Name
+enumConstructorName e i = enumConstructors e !! i
+
 --------------------------------------------------------------------------------
 -- Case expressions
 
@@ -77,7 +83,7 @@ data CasePattern
   = -- | A pattern that is an expression, e.g. `Red`, `True` or `2`. Once the
     -- case expression has been checked after type-checking (see
     -- `Vehicle.Compile.Type.Case`), the patterns are distinct constructor
-    -- values (e.g. `EnumLiteral` or `IndexTensorLiteral`) of the type of the
+    -- values (e.g. `EnumTensorLiteral` or `IndexTensorLiteral`) of the type of the
     -- scrutinee, from which the index of the constructor can be read.
     CasePatternExpr
   | -- | The wildcard pattern `_`, along with its location (which, as for all
@@ -103,7 +109,7 @@ data BuiltinConstructor
   | BoolTensorLiteral (Tensor Bool)
   | NatTensorLiteral (Tensor Int)
   | RatTensorLiteral (Tensor ExtendedRational)
-  | EnumLiteral Enumeration Int
+  | EnumTensorLiteral Enumeration IndexTensor
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (NFData, Hashable, Serialize)
 
@@ -118,7 +124,7 @@ instance Pretty BuiltinConstructor where
     BoolTensorLiteral x -> pretty x
     NatTensorLiteral x -> pretty x
     RatTensorLiteral x -> pretty x
-    EnumLiteral e i -> pretty (enumConstructors e !! i)
+    EnumTensorLiteral e t -> pretty (mapTensor (enumConstructorName e) t)
 
 --------------------------------------------------------------------------------
 -- Builtin

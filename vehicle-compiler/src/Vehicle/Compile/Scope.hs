@@ -53,8 +53,9 @@ scopeDecl decl =
         ((telescope', fields'), errs) <- listen $ runMonadScopeExprT $ scopeRecordDefinition ident telescope fields
         checkTensorRecordDefinition p ident sort telescope' fields'
         return (DefRecord p ident sort telescope' fields' supports, null errs)
-      DefEnum p ident constructors ->
-        return (DefEnum p ident constructors, True)
+      DefEnum p ident constructors t -> do
+        t' <- runMonadScopeExprT $ scopeExpr t
+        return (DefEnum p ident constructors t', True)
 
     -- If scoping a record raised errors (e.g. a field clashing with an
     -- existing field) then its projections are not registered, as doing so
@@ -76,7 +77,7 @@ namesDeclaredBy :: ScopedDecl builtin -> [DeclProvenance]
 namesDeclaredBy decl =
   (identifierOf decl, provenanceOf decl) : case decl of
     DefRecord p ident _ _ fields _ -> [(fieldAccessIdentifier ident field, p) | (field, _) <- fields]
-    DefEnum _ ident constructors -> [(Identifier (modulePath ident) name, p) | (p, name) <- constructors]
+    DefEnum _ ident constructors _ -> [(Identifier (modulePath ident) name, p) | (p, name) <- constructors]
     DefAbstract {} -> []
     DefFunction {} -> []
 

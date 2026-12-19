@@ -5,7 +5,7 @@ import Data.List.NonEmpty qualified as NonEmpty
 import GHC.Stack (HasCallStack)
 import Vehicle.Compile.Print (prettyVerbose)
 import Vehicle.Data.AST.Expr.Scoped
-import Vehicle.Data.Builtin.Core (BuiltinFunction (..), BuiltinType (..), DerivedFunction (..))
+import Vehicle.Data.Builtin.Core (BuiltinFunction (..), BuiltinType (..), DerivedFunction (..), Enumeration)
 import Vehicle.Data.Builtin.Decidability (DecidabilityBuiltin (..), DecidabilityBuiltinFunction (..))
 import Vehicle.Data.Builtin.Interface (BuiltinHasNatType)
 import Vehicle.Data.Builtin.Interface.Print (PrintableBuiltin)
@@ -49,6 +49,13 @@ isScalarBoolTensorType args = case argExpr <$> args of
 scalarIndexTensorTypeSize :: [GenericArg (Expr DecidabilityBuiltin)] -> Maybe (Arg DecidabilityBuiltin)
 scalarIndexTensorTypeSize args = case argExpr <$> args of
   [App (Builtin _ (StandardBuiltinType IndexType)) [size], IDimNil] -> Just size
+  _ -> Nothing
+
+-- | The enum if the arguments of the tensor type are those of the enum itself,
+-- i.e. `Tensor <EnumType e> []`, which the backends represent by the enum.
+scalarEnumTensorType :: [GenericArg (Expr DecidabilityBuiltin)] -> Maybe Enumeration
+scalarEnumTensorType args = case argExpr <$> args of
+  [Builtin _ (StandardBuiltinType (EnumType e)), IDimNil] -> Just e
   _ -> Nothing
 
 -- | The argument giving the size `n` if the type is `Index n`.
