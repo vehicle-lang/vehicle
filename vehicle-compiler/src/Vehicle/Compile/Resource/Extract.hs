@@ -61,9 +61,9 @@ getParameterType typ = do
       case forcedElementType of
         IBoolType -> return ParameterBoolType
         IRatType -> return ParameterRealType
+        IIndexType size -> return $ ParameterIndexType size
         _ -> resourceTypingError "parameter" forcedType
     VNatType {} -> return ParameterNatType
-    VIndexType size -> return $ ParameterIndexType size
     _ -> resourceTypingError "parameter" forcedType
 
 --------------------------------------------------------------------------------

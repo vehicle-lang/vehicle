@@ -67,19 +67,19 @@ solveInDomain c [value, typ] = do
       (forcedDims, blockingMetas3) <- forceThunkWithMetas nameCtx dims
       case (forcedTElem, forcedDims) of
         (IRatType, IDimNil) -> return IndexSolved
+        (IIndexType size, IDimNil) -> do
+          (forcedValue, blockingMetas4) <- forceThunkWithMetas nameCtx value
+          case forcedValue of
+            INatLiteral n -> do
+              lowerBoundResult <- findLowerBound (contextOf c) (Forced forcedValue) size
+              return $ case lowerBoundResult of
+                Left err -> IndexFailed err
+                Right (sizeLowerBound, sizeBlockingMetas)
+                  | n < sizeLowerBound -> IndexSolved
+                  | not (MetaSet.null sizeBlockingMetas) -> IndexBlocked sizeBlockingMetas
+                  | otherwise -> IndexFailed $ FailedIndexConstraintTooBig ctx n sizeLowerBound
+            _ -> return $ blockOnMetas blockingMetas4
         _ -> return $ blockOnMetas (blockingMetas2 <> blockingMetas3)
-    IIndexType size -> do
-      (forcedValue, blockingMetas2) <- forceThunkWithMetas nameCtx value
-      case forcedValue of
-        INatLiteral n -> do
-          lowerBoundResult <- findLowerBound (contextOf c) (Forced forcedValue) size
-          return $ case lowerBoundResult of
-            Left err -> IndexFailed err
-            Right (sizeLowerBound, sizeBlockingMetas)
-              | n < sizeLowerBound -> IndexSolved
-              | not (MetaSet.null sizeBlockingMetas) -> IndexBlocked sizeBlockingMetas
-              | otherwise -> IndexFailed $ FailedIndexConstraintTooBig ctx n sizeLowerBound
-        _ -> return $ blockOnMetas blockingMetas2
     _ -> return $ blockOnMetas blockingMetas1
   where
     ctx = contextOf c
@@ -141,8 +141,16 @@ solveDefaultIndexConstraint (WithContext constraint ctx) = do
     (InstanceGoal [] (Right NatInDomainConstraint) [value, typ]) -> do
       (forcedValue, _) <- forceThunkWithMetas (namedBoundCtxOf ctx) $ argExpr value
       (forcedType, _) <- forceThunkWithMetas (namedBoundCtxOf ctx) $ argExpr typ
-      case forcedType of
-        IIndexType size -> do
+      forcedIndexSize <- case forcedType of
+        ITensorType tElem dims -> do
+          (forcedTElem, _) <- forceThunkWithMetas (namedBoundCtxOf ctx) tElem
+          (forcedDims, _) <- forceThunkWithMetas (namedBoundCtxOf ctx) dims
+          return $ case (forcedTElem, forcedDims) of
+            (IIndexType size, IDimNil) -> Just size
+            _ -> Nothing
+        _ -> return Nothing
+      case forcedIndexSize of
+        Just size -> do
           let succN = Forced $ case forcedValue of
                 INatLiteral x -> INatLiteral (x + 1)
                 n' -> mkExpr accessAddNat (Op2Args (Forced n') (Forced $ INatLiteral 1))
@@ -151,5 +159,5 @@ solveDefaultIndexConstraint (WithContext constraint ctx) = do
           newSizeConstraint <- createInstanceUnification constraintInfo size succN
           addUnificationConstraints [newSizeConstraint]
           return True
-        _ -> return False
+        Nothing -> return False
     _ -> return False

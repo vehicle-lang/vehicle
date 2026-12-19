@@ -21,7 +21,7 @@ import GHC.Real (denominator, numerator)
 import GHC.Stack (HasCallStack)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
 import System.FilePath (takeBaseName)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarIndexTensorTypeSize, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.CapitaliseTypeNames (capitaliseTypeNames)
 import Vehicle.Compile.Error
@@ -34,7 +34,7 @@ import Vehicle.Data.Builtin.Standard (BuiltinType (..))
 import Vehicle.Data.Builtin.Standard hiding (TensorType)
 import Vehicle.Data.Code.Interface (pattern IDimNil)
 import Vehicle.Data.Real
-import Vehicle.Data.Tensor (Tensor, TensorShape, foldMapTensor)
+import Vehicle.Data.Tensor (Tensor, TensorShape, foldMapTensor, pattern ZeroDimTensor)
 import Vehicle.Data.Universe (UniverseLevel (..))
 import Vehicle.Data.Variable.Bound.Context.Name
 
@@ -647,6 +647,7 @@ compileBuiltinType t args = case t of
   VectorType -> annotateApp [DataVector] Nothing "Vector" args
   TensorType
     | isScalarBoolTensorType args -> return $ annotateConstant [DataBool] (boolQualifier <> ".Bool")
+    | Just size <- scalarIndexTensorTypeSize args -> compileBuiltinType IndexType [size]
     | otherwise -> annotateApp [DataTensor] Nothing "Tensor" args
 
 compileBuiltinConstructor ::
@@ -658,7 +659,8 @@ compileBuiltinConstructor c args = case c of
   Nil -> return $ annotateConstant [DataList] "[]"
   Cons -> annotateInfixApp [DataList] 5 Nothing "_∷_" args
   UnitLiteral -> return $ annotateConstant [DataUnit] "tt"
-  IndexLiteral n -> return $ compileIndexLiteral n
+  IndexTensorLiteral (ZeroDimTensor n) -> return $ compileIndexLiteral n
+  IndexTensorLiteral t -> return $ compileTensorLiteral compileIndexLiteral t
   NatLiteral n -> return $ compileNatLiteral n
   VectorLiteral -> compileVecLiteral args
   NatTensorLiteral t -> return $ compileTensorLiteral compileNatLiteral t
@@ -792,8 +794,8 @@ compileIndexAsNat arg = case getIndexLiteral (argExpr arg) of
   where
     getIndexLiteral :: Expr DecidabilityBuiltin -> Maybe Int
     getIndexLiteral = \case
-      Builtin _ (StandardBuiltinConstructor (IndexLiteral i)) -> Just i
-      App (Builtin _ (StandardBuiltinConstructor (IndexLiteral i))) _ -> Just i
+      Builtin _ (StandardBuiltinConstructor (IndexTensorLiteral (ZeroDimTensor i))) -> Just i
+      App (Builtin _ (StandardBuiltinConstructor (IndexTensorLiteral (ZeroDimTensor i)))) _ -> Just i
       _ -> Nothing
 
 -- | Compiles a boolean comparison between natural numbers using the

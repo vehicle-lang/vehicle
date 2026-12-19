@@ -164,19 +164,25 @@
         "tag": "DatasetVectorType",
         "contents": [
           {
-            "tag": "DatasetElementType",
-            "contents": {
-              "tag": "DatasetIndexType",
-              "contents": {
-                "tag": "OpaqueSize",
-                "contents": [
-                  "m",
-                  [
-                    "m"
+            "tag": "DatasetTensorType",
+            "contents": [
+              {
+                "tag": "DatasetIndexType",
+                "contents": {
+                  "tag": "OpaqueSize",
+                  "contents": [
+                    "m",
+                    [
+                      "m"
+                    ]
                   ]
-                ]
+                }
+              },
+              {
+                "tag": "KnownDims",
+                "contents": []
               }
-            }
+            ]
           },
           {
             "tag": "KnownSize",

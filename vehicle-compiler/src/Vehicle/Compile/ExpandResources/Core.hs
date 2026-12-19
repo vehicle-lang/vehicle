@@ -13,7 +13,7 @@ import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Force (forceThunk)
 import Vehicle.Compile.Normalise.TypedValue (DimensionsValue (..), NatValue (..), toDimensionsValue, toNatValue)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (DatasetElementType (..), DatasetType (..), NetworkName, ParameterType (..))
+import Vehicle.Compile.Resource (DatasetElementType (..), DatasetType (..), NetworkName)
 import Vehicle.Data.Builtin.Standard (Builtin)
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface.Patterns
@@ -217,13 +217,6 @@ readResourceFile decl@(ident, _) resourceType file = do
         Dataset -> ExpandResourcesState {datasetIntegrityInfo = record datasetIntegrityInfo, ..}
         Parameter -> ExpandResourcesState {..}
       return contents
-
-fromParameterType :: ParameterType (Thunk Builtin) -> Thunk Builtin
-fromParameterType typ = Forced $ case typ of
-  ParameterBoolType -> IBoolType
-  ParameterIndexType size -> IIndexType size
-  ParameterRealType -> IRatType
-  ParameterNatType -> INatType
 
 fromDatasetType :: DatasetType (Thunk Builtin) (Thunk Builtin) -> Thunk Builtin
 fromDatasetType typ = case typ of

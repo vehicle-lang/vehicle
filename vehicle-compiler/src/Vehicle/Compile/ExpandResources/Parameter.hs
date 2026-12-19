@@ -56,7 +56,8 @@ parseParameterValue decl parameterType providedValue = do
           -- The format of the value can be checked even if the size is unknown.
           when (maybe True (< 0) (parseInteger providedValue)) $
             throwError [ParameterValueUnparsable decl providedValue IndexType]
-          let gluedType = Glued parameterType (fromParameterType parameterSort)
+          forcedType <- runFreshNameBoundContextT $ forceThunk $ Unforced emptyBoundEnv parameterType
+          let gluedType = Glued parameterType (Forced forcedType)
           throwError [ParameterTypeVariableSizeIndex decl gluedType forcedSize]
 
 parseBool :: (MonadResource m) => DeclProvenance -> String -> m (Thunk Builtin)

@@ -260,13 +260,11 @@ intElemParser decl datasetType file dims values expectedElementType = do
     DatasetIndexType dim -> do
       forcedDim <- (runFreshNameBoundContextT $ forceThunk dim :: m (ForcedValue Builtin))
       case forcedDim of
-        INatLiteral n ->
-          case (dims, Vector.toList values) of
-            ([], [value]) -> do
-              if 0 <= value && value < n
-                then return $ Forced $ IIndexLiteral value dim
-                else throwError [DatasetInvalidIndex decl file value n]
-            _ -> developerError "Should not be parsing tensors of indices"
+        INatLiteral n -> do
+          let invalid = Vector.filter (\value -> value < 0 || n <= value) values
+          if Vector.null invalid
+            then return $ Forced $ IIndexTensorLiteral (toTensor dims values) dim
+            else throwError [DatasetInvalidIndex decl file (Vector.head invalid) n]
         _ -> throwError [DatasetTypeVariableSizeIndex decl datasetType forcedDim]
     DatasetNatType {} -> do
       let invalid = Vector.filter (< 0) values

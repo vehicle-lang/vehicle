@@ -20,7 +20,7 @@ import Data.Text.Internal.Read qualified as Text.Read
 import Data.Version (makeVersion)
 import GHC.Real (denominator, numerator)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarIndexTensorTypeSize, scalarIndexTypeSize, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -38,6 +38,7 @@ import Vehicle.Data.Tensor
     foldMapTensor,
     shapeOf,
     toList,
+    pattern ZeroDimTensor,
   )
 import Vehicle.Data.Universe (UniverseLevel (..))
 import Vehicle.Data.Variable.Bound.Context.Name
@@ -517,6 +518,7 @@ compileBuiltin p b args = case b of
     ListType -> compileApplication [MathcompImport Boot] "seq" args
     TensorType
       | isScalarBoolTensorType args -> return $ annotateConstant [] "bool"
+      | Just size <- scalarIndexTensorTypeSize args -> compileBuiltin p (StandardBuiltinType IndexType) [size]
       | otherwise -> compileTensorType args
     IndexType -> compileNotationAndArgs [MathcompImport Boot] NotAssociative Nothing "'I_$0" (Just "ordinal") args
     VectorType -> compileNotationAndArgs [MathcompImport Boot] NotAssociative (Just 2) "$0.-tuple $1" Nothing args
@@ -524,7 +526,8 @@ compileBuiltin p b args = case b of
     Nil -> return $ annotateConstant [MathcompImport Boot] "nil"
     Cons -> compileNotationAndArgs [MathcompImport Boot] RightAssociative (Just 60) "$0 :: $1" (Just "cons") args
     UnitLiteral -> return $ annotateConstant [] "tt"
-    IndexLiteral n -> return $ compileIndexLiteral n
+    IndexTensorLiteral (ZeroDimTensor n) -> return $ compileIndexLiteral n
+    IndexTensorLiteral t -> return $ compileTensorLiteral compileIndexLiteral t
     NatLiteral n -> return $ compileNatLiteral n
     NatTensorLiteral t -> return $ compileTensorLiteral compileNatLiteral t
     BoolTensorLiteral t -> return $ compileTensorLiteral compileBoolLiteral t
@@ -653,22 +656,17 @@ compileDerivedFunction p fn args = case fn of
   QuantifyInList {} -> unsupported
   TypeAnn -> case args of
     [typeArg, valueArg]
-      | isIndexTypeExpr (argExpr typeArg),
+      | Just _ <- scalarIndexTypeSize (argExpr typeArg),
         Just n <- indexLiteralValue (argExpr valueArg) ->
           return $ compileNatLiteral n
     _ ->
       compileNotationAndArgs [] NotAssociative (Just 99) "$1 : $0" Nothing args
   where
     unsupported = throwError [UnimplementedFeature p (unsupportedBuiltinFeature fn "Rocq")]
-    isIndexTypeExpr :: Expr DecidabilityBuiltin -> Bool
-    isIndexTypeExpr = \case
-      Builtin _ (StandardBuiltinType IndexType) -> True
-      App (Builtin _ (StandardBuiltinType IndexType)) _ -> True
-      _ -> False
     indexLiteralValue :: Expr DecidabilityBuiltin -> Maybe Int
     indexLiteralValue = \case
-      Builtin _ (StandardBuiltinConstructor (IndexLiteral n)) -> Just n
-      App (Builtin _ (StandardBuiltinConstructor (IndexLiteral n))) _ -> Just n
+      Builtin _ (StandardBuiltinConstructor (IndexTensorLiteral (ZeroDimTensor n))) -> Just n
+      App (Builtin _ (StandardBuiltinConstructor (IndexTensorLiteral (ZeroDimTensor n)))) _ -> Just n
       _ -> Nothing
 
 compileIndexQuantifier :: (MonadRocqCompile m) => Quantifier -> FiniteQuantifierArgs -> m Code

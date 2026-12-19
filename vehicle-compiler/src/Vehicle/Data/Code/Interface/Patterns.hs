@@ -57,10 +57,16 @@ pattern IBoolTensorLiteral n <- (getExpr accessBoolTensorLiteral -> Just n)
 pattern IBoolLiteral :: (HasBoolExpr expr thunk builtin) => Bool -> expr builtin
 pattern IBoolLiteral n = IBoolTensorLiteral (ZeroDimTensor n)
 
-pattern IIndexLiteral :: (HasIndexExpr expr thunk builtin) => Int -> thunk builtin -> expr builtin
-pattern IIndexLiteral n d <- (getExpr accessIndexLiteral -> Just (n, indexLiteralDim -> d))
+-- | A tensor of indices, along with the size of the index type.
+pattern IIndexTensorLiteral :: (HasIndexExpr expr thunk builtin) => IndexTensor -> thunk builtin -> expr builtin
+pattern IIndexTensorLiteral t n <- (getExpr accessIndexTensorLiteral -> Just (t, indexLiteralSize -> n))
   where
-    IIndexLiteral n d = mkExpr accessIndexLiteral (n, IndexLiteralArgs d)
+    IIndexTensorLiteral t n = mkExpr accessIndexTensorLiteral (t, IndexLiteralArgs n)
+
+-- | An index, i.e. a tensor of indices of rank zero, along with the size of
+-- the index type.
+pattern IIndexLiteral :: (HasIndexExpr expr thunk builtin) => Int -> thunk builtin -> expr builtin
+pattern IIndexLiteral i n = IIndexTensorLiteral (ZeroDimTensor i) n
 
 pattern INatLiteral :: (HasNatExpr expr thunk builtin) => Int -> expr builtin
 pattern INatLiteral n <- (getExpr accessNatLiteral -> Just n)

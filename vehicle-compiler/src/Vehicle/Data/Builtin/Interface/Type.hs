@@ -83,7 +83,7 @@ typeOfBuiltinFunction = \case
   CompareIndex {} ->
     forAllIrrelevantNat "n1" $ \n1 ->
       forAllIrrelevantNat "n2" $ \n2 ->
-        tIndex n1 ~> tIndex n2 ~> tBoolTensor dimNil
+        tIndexTensor n1 dimNil ~> tIndexTensor n2 dimNil ~> tBoolTensor dimNil
   CompareNat {} ->
     tNat ~> tNat ~> tBoolTensor dimNil
   CompareRatTensor {} ->
@@ -125,14 +125,14 @@ tEnum = freeVar . enumIdentifier
 
 -- | The type of the indices of the constructors of an enum.
 tEnumIndex :: (HasStandardBuiltins builtin) => Enumeration -> DSLExpr builtin
-tEnumIndex e = tIndex (natLit (enumSize e))
+tEnumIndex e = tIndexTensor (natLit (enumSize e)) dimNil
 
 typeOfBuiltinConstructor :: (HasStandardBuiltins builtin) => BuiltinConstructor -> DSLExpr builtin
 typeOfBuiltinConstructor = \case
   Nil -> typeOfNil
   Cons -> typeOfCons
   UnitLiteral -> tUnit
-  IndexLiteral {} -> forAllIrrelevantNat "n" $ \n -> tIndex n
+  IndexTensorLiteral t -> forAllIrrelevantNat "n" $ \n -> tIndexTensor n (shapeOf t)
   NatLiteral {} -> tNat
   VectorLiteral {} -> typeOfVecLiteral
   NatTensorLiteral t -> tNatTensor (shapeOf t)
@@ -221,14 +221,14 @@ typeOfAtVector :: (HasStandardBuiltins builtin) => DSLExpr builtin
 typeOfAtVector =
   forAll "A" type0 $ \tElem ->
     forAllDim Irrelevant $ \d ->
-      tVector tElem d ~> tIndex d ~> tElem
+      tVector tElem d ~> tIndexTensor d dimNil ~> tElem
 
 typeOfAtTensor :: (HasStandardBuiltins builtin) => DSLExpr builtin
 typeOfAtTensor =
   forAll "A" type0 $ \tElem ->
     forAllDim Irrelevant $ \d ->
       forAllDims $ \ds ->
-        tTensor tElem (dimCons d ds) ~> tIndex d ~> tTensor tElem ds
+        tTensor tElem (dimCons d ds) ~> tIndexTensor d dimNil ~> tTensor tElem ds
 
 typeOfTranspose :: (HasStandardBuiltins builtin) => DSLExpr builtin
 typeOfTranspose =
@@ -262,7 +262,7 @@ typeOfForeachTensor =
   forAll "A" type0 $ \tElem ->
     forAll "d" tDim $ \d ->
       forAllDims $ \ds ->
-        typeOfForeach (tTensor tElem (dimCons d ds)) (tIndex d) (tTensor tElem ds)
+        typeOfForeach (tTensor tElem (dimCons d ds)) (tIndexTensor d dimNil) (tTensor tElem ds)
 
 -- | The function is applied to the elements of the tensor, which are scalar
 -- tensors, as for the elements produced by `foreach` and `!`. The dimensions
@@ -278,7 +278,7 @@ typeOfForeachVector :: (HasStandardBuiltins builtin) => DSLExpr builtin
 typeOfForeachVector =
   forAll "A" type0 $ \tElem ->
     forAll "d" tDim $ \d ->
-      typeOfForeach (tVector tElem d) (tIndex d) tElem
+      typeOfForeach (tVector tElem d) (tIndexTensor d dimNil) tElem
 
 typeOfMap :: (HasStandardBuiltins builtin) => DSLExpr builtin -> DSLExpr builtin
 typeOfMap f =

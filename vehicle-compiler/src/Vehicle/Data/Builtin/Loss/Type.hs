@@ -103,7 +103,7 @@ typeStandardConstructor c = case c of
   Nil -> typeOfBuiltinConstructor c
   Cons -> typeOfBuiltinConstructor c
   UnitLiteral -> typeOfBuiltinConstructor c
-  IndexLiteral {} -> typeOfBuiltinConstructor c
+  IndexTensorLiteral {} -> typeOfBuiltinConstructor c
   NatLiteral {} -> typeOfBuiltinConstructor c
   -- TODO: known bug. Have to separate out veclit into a specialised rat type that takes the max over gradients
   VectorLiteral -> typeOfBuiltinConstructor c

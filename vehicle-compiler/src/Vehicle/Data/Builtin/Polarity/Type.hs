@@ -106,7 +106,7 @@ typeOfConstructor = \case
   Cons -> typeOfCons
   -- Uninteresting
   UnitLiteral {} -> unquantified
-  IndexLiteral {} -> unquantified
+  IndexTensorLiteral {} -> unquantified
   NatLiteral {} -> unquantified
   VectorLiteral {} -> typeOfVectorLiteral
   NatTensorLiteral {} -> unquantified

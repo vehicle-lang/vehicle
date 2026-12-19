@@ -23,6 +23,9 @@ tNat = builtinType NatType
 tBool = builtinType BoolType
 tRat = builtinType RatType
 
+tIndex :: (BuiltinHasStandardTypes builtin) => DSLExpr builtin -> DSLExpr builtin
+tIndex n = builtinType IndexType .@@ [n]
+
 tTensorRaw :: (BuiltinHasStandardTypes builtin) => DSLExpr builtin
 tTensorRaw = builtinType TensorType
 
@@ -41,8 +44,8 @@ tListRaw = builtinType ListType
 tList :: (BuiltinHasStandardTypes builtin) => DSLExpr builtin -> DSLExpr builtin
 tList tElem = tListRaw @@ [tElem]
 
-tIndex :: (BuiltinHasStandardTypes builtin) => DSLExpr builtin -> DSLExpr builtin
-tIndex n = builtinType IndexType .@@ [n]
+tIndexTensor :: (BuiltinHasStandardTypes builtin) => DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin
+tIndexTensor n = tTensor (tIndex n)
 
 tBoolTensor :: (BuiltinHasStandardTypes builtin) => DSLExpr builtin -> DSLExpr builtin
 tBoolTensor = tTensor tBool
@@ -87,7 +90,7 @@ unitLit :: (BuiltinHasStandardData builtin) => DSLExpr builtin
 unitLit = builtinConstructor UnitLiteral
 
 indexLit :: (BuiltinHasStandardData builtin) => Int -> DSLExpr builtin
-indexLit n = builtinConstructor (IndexLiteral n)
+indexLit n = builtinConstructor (IndexTensorLiteral (ZeroDimTensor n))
 
 shapeOf :: (BuiltinHasStandardData builtin, BuiltinHasStandardTypes builtin) => Tensor a -> DSLExpr builtin
 shapeOf t = foldr (\x xs -> cons tNat (natLit x) xs) (nil tNat) (T.shapeOf t)

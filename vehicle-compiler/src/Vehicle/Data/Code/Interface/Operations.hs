@@ -203,8 +203,8 @@ type HasIndexExpr expr thunk builtin =
 accessIndexType :: (HasIndexType expr thunk builtin) => Accessor (expr builtin) (IndexTypeArgs (thunk builtin))
 accessIndexType = accessArgs accessIndexTypeBuiltin
 
-accessIndexLiteral :: (HasIndexExpr expr thunk builtin) => Accessor (expr builtin) (Int, IndexLiteralArgs (thunk builtin))
-accessIndexLiteral = accessOpAndArgs accessIndexLitBuiltin
+accessIndexTensorLiteral :: (HasIndexExpr expr thunk builtin) => Accessor (expr builtin) (IndexTensor, IndexLiteralArgs (thunk builtin))
+accessIndexTensorLiteral = accessOpAndArgs accessIndexTensorLitBuiltin
 
 --------------------------------------------------------------------------------
 -- Naturals

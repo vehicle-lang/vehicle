@@ -21,7 +21,7 @@ import GHC.Real (denominator, numerator)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
 import Prettyprinter.Render.Text (renderStrict)
 import System.FilePath (takeBaseName)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarIndexTensorTypeSize, scalarIndexTypeSize, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -38,6 +38,7 @@ import Vehicle.Data.Tensor
     foldMapTensor,
     shapeOf,
     toList,
+    pattern ZeroDimTensor,
   )
 import Vehicle.Data.Variable.Bound.Context.Name
 
@@ -704,20 +705,7 @@ compileTypeDefRewrites n shape =
 
 compileTypeDef :: (MonadIsabelleCompile m) => [LocaleDef] -> Identifier -> Expr DecidabilityBuiltin -> [Binder DecidabilityBuiltin] -> Expr DecidabilityBuiltin -> m Code
 compileTypeDef localeAssms name (Universe _ _) _ body = case body of
-  App (Builtin _p (StandardBuiltinType TensorType)) [tensT, maxIdx] -> do
-    cbody <-
-      annotateNotation
-        localeAssms
-        [RequireImport VehicleTensor]
-        0
-        ( "\"{ a :: $0 tensor. (dims a) = ($1) }\"\n"
-            <> "  using dims_tensor_from_lookup by blast\n"
-        )
-        Nothing
-        [tensT, maxIdx]
-    shape <- compileExpr False localeAssms (argExpr maxIdx)
-    return $ compileTensorTypeDef name shape cbody
-  App (Builtin _p (StandardBuiltinType IndexType)) [i] -> do
+  (scalarIndexTypeSize -> Just i) -> do
     let unfoldings = compileExprUnfoldings (argExpr i)
     let unfoldingsText
           | null unfoldings = ""
@@ -735,6 +723,19 @@ compileTypeDef localeAssms name (Universe _ _) _ body = case body of
         [i]
     maxI <- compileExpr False localeAssms (argExpr i)
     return $ compileIndexTypeDef name maxI cbody
+  App (Builtin _p (StandardBuiltinType TensorType)) [tensT, maxIdx] -> do
+    cbody <-
+      annotateNotation
+        localeAssms
+        [RequireImport VehicleTensor]
+        0
+        ( "\"{ a :: $0 tensor. (dims a) = ($1) }\"\n"
+            <> "  using dims_tensor_from_lookup by blast\n"
+        )
+        Nothing
+        [tensT, maxIdx]
+    shape <- compileExpr False localeAssms (argExpr maxIdx)
+    return $ compileTensorTypeDef name shape cbody
   _ -> unsupportedTypeSynonym (provenanceOf body) "Isabelle"
 compileTypeDef _ _ t _ _ = throwError [UnimplementedFeature (provenanceOf t) "Compiling parameterised type synonyms to Isabelle"]
 
@@ -772,7 +773,7 @@ compileTermDef localeAssms n binderCount t e = do
 idxBasedOp :: (MonadIsabelleCompile m) => [LocaleDef] -> Provenance -> Code -> [Arg DecidabilityBuiltin] -> m Code
 idxBasedOp localeAssms p op args = case args of
   [(ExplicitArg _ (Lam _ binder _body))] -> case (typeOf binder) of
-    (App (Builtin _p (StandardBuiltinType IndexType)) [maxIdx]) ->
+    (scalarIndexTypeSize -> Just maxIdx) ->
       idxSizedOp localeAssms op (argExpr maxIdx) args
     _ -> unsupported
   _ -> unsupported
@@ -800,6 +801,7 @@ compileBuiltin isOutType localeAssms p b args = case b of
     ListType -> annotateNotation localeAssms [] 2 "$0 list" Nothing args
     TensorType
       | isScalarBoolTensorType args -> return "bool"
+      | Just size <- scalarIndexTensorTypeSize args -> compileBuiltin isOutType localeAssms p (StandardBuiltinType IndexType) [size]
       | otherwise ->
           annotateNotation
             localeAssms
@@ -814,7 +816,8 @@ compileBuiltin isOutType localeAssms p b args = case b of
     Nil -> return "[]"
     Cons -> annotateNotation localeAssms [] 60 "$0 # $1" (Just "cons") args
     UnitLiteral -> return "tt"
-    IndexLiteral n -> return $ compileIndexLiteral n
+    IndexTensorLiteral (ZeroDimTensor n) -> return $ compileIndexLiteral n
+    IndexTensorLiteral t -> return $ compileTensorLiteral compileIndexLiteral t
     NatLiteral n -> return $ compileNatLiteral n
     NatTensorLiteral t -> return $ compileTensorLiteral compileNatLiteral t
     BoolTensorLiteral t -> return $ compileTensorLiteral compileBoolLiteral t

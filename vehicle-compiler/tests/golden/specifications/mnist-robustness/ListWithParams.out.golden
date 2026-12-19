@@ -264,14 +264,20 @@
         "tag": "DatasetVectorType",
         "contents": [
           {
-            "tag": "DatasetElementType",
-            "contents": {
-              "tag": "DatasetIndexType",
-              "contents": {
-                "tag": "KnownSize",
-                "contents": 10
+            "tag": "DatasetTensorType",
+            "contents": [
+              {
+                "tag": "DatasetIndexType",
+                "contents": {
+                  "tag": "KnownSize",
+                  "contents": 10
+                }
+              },
+              {
+                "tag": "KnownDims",
+                "contents": []
               }
-            }
+            ]
           },
           {
             "tag": "KnownSize",

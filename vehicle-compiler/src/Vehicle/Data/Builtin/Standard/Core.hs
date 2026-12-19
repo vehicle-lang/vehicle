@@ -175,12 +175,12 @@ instance BuiltinHasIndexType Builtin where
   accessIndexTypeBuiltin = typeAccessor IndexType
 
 instance BuiltinHasIndexLiterals Builtin where
-  accessIndexLitBuiltin =
+  accessIndexTensorLitBuiltin =
     Access
       { getExpr = \case
-          BuiltinConstructor (IndexLiteral n) -> Just n
+          BuiltinConstructor (IndexTensorLiteral n) -> Just n
           _ -> Nothing,
-        mkExpr = BuiltinConstructor . IndexLiteral
+        mkExpr = BuiltinConstructor . IndexTensorLiteral
       }
 
 --------------------------------------------------------------------------------

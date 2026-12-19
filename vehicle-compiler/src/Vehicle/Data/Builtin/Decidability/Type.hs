@@ -96,11 +96,11 @@ typeDecidableTypeClassOp = \case
               FieldForeachVector ->
                 forAllTypes $ \tElem ->
                   forAllDim Relevant $ \d ->
-                    (tIndex d ~> tElem) ~> vector tElem d
+                    (tIndexTensor d dimNil ~> tElem) ~> vector tElem d
               FieldAtVector ->
                 forAllTypes $ \tElem ->
                   forAllDim Relevant $ \d ->
-                    vector tElem d ~> (tIndex d ~> tElem)
+                    vector tElem d ~> (tIndexTensor d dimNil ~> tElem)
   TensorTypeClassFieldTC field ->
     forAll "tensor" absTensorType $ \tensorSol ->
       let tensor e ds = tensorSol @@ [e] .@@ [ds]
@@ -113,8 +113,8 @@ typeDecidableTypeClassOp = \case
               FieldImplies -> forAllDims $ \ds -> typeOp2 (tensor tBool ds)
               FieldReduceAnd -> forAllDims $ \ds -> tensor tBool ds ~> tensor tBool dimNil
               FieldReduceOr -> forAllDims $ \ds -> tensor tBool ds ~> tensor tBool dimNil
-              FieldForeachTensor -> forAllTypes $ \tElem -> forAllDim Relevant $ \d -> forAllDims $ \ds -> (tIndex d ~> tensor tElem ds) ~> tensor tElem (dimCons d ds)
-              FieldAtTensor -> forAllTypes $ \tElem -> forAllDim Relevant $ \d -> forAllDims $ \ds -> tensor tElem (dimCons d ds) ~> (tIndex d ~> tensor tElem ds)
+              FieldForeachTensor -> forAllTypes $ \tElem -> forAllDim Relevant $ \d -> forAllDims $ \ds -> (tIndexTensor d dimNil ~> tensor tElem ds) ~> tensor tElem (dimCons d ds)
+              FieldAtTensor -> forAllTypes $ \tElem -> forAllDim Relevant $ \d -> forAllDims $ \ds -> tensor tElem (dimCons d ds) ~> (tIndexTensor d dimNil ~> tensor tElem ds)
               FieldCompareIndex {} -> typeOfCompareIndex (tensor tBool dimNil)
               FieldCompareNat {} -> typeOfCompareNat (tensor tBool dimNil)
               FieldCompareRatTensor {} ->
@@ -161,7 +161,7 @@ typeOfCompareIndex :: DSLExpr DecidabilityBuiltin -> DSLExpr DecidabilityBuiltin
 typeOfCompareIndex tRes =
   forAllIrrelevantNat "n1" $ \n1 ->
     forAllIrrelevantNat "n2" $ \n2 ->
-      tIndex n1 ~> tIndex n2 ~> tRes
+      tIndexTensor n1 dimNil ~> tIndexTensor n2 dimNil ~> tRes
 
 typeOfCompareNat :: DSLExpr DecidabilityBuiltin -> DSLExpr DecidabilityBuiltin
 typeOfCompareNat tRes = tNat ~> tNat ~> tRes
