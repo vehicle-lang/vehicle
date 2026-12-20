@@ -62,6 +62,7 @@ instance NormalisableBuiltin Builtin where
       WhereTensor {} -> None
       QuantifyRatTensor {} -> None
       QuantifyRecord {} -> None
+      QuantifyFiniteTensor q -> Eval $ evalQuantifyFiniteTensor q
       Case patterns -> Eval (evalCase patterns)
       EnumToIndex e -> Eval (evalEnumToIndex e)
       EnumFromIndex e -> Eval (evalEnumFromIndex e)

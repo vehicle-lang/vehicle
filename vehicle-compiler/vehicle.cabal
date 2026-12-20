@@ -123,6 +123,7 @@ library
     Vehicle.Compile.Descope
     Vehicle.Compile.Erase.DerivedBuiltins
     Vehicle.Compile.Erase.Enums
+    Vehicle.Compile.Erase.FiniteQuantifiers
     Vehicle.Compile.Erase.ImplicitArgs
     Vehicle.Compile.Erase.Instances
     Vehicle.Compile.Erase.Irrelevance

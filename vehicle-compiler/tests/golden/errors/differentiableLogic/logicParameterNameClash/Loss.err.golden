@@ -1,2 +1,2 @@
-Error in file 'spec.vcl' at Line 2, Columns 1-15: multiple declarations with the name 'qllTemperature'. It was previously declared in module 'Definitions' (file 'Definitions.vcl' at Line 469, Columns 1-15).
+Error in file 'spec.vcl' at Line 2, Columns 1-15: multiple declarations with the name 'qllTemperature'. It was previously declared in module 'Definitions' (file 'Definitions.vcl' at Line 472, Columns 1-15).
 Fix: remove or rename one of the duplicate definitions.

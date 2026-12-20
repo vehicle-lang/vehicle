@@ -21,7 +21,7 @@ import Data.Map qualified as Map
 import Data.Proxy (Proxy (..))
 import Data.Void (Void)
 import Vehicle.Compile.Erase.Enums (eraseEnums)
-import Vehicle.Compile.Erase.RecordQuantifiers (eraseRecordQuantifiers)
+import Vehicle.Compile.Erase.RecordQuantifiers (eraseRecordQuantifiers, quantifyTensor)
 import Vehicle.Compile.Error (BackendError (..), MonadBackend)
 import Vehicle.Compile.Normalise.Evaluate (getDims)
 import Vehicle.Compile.Normalise.Force
@@ -29,6 +29,7 @@ import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly, prettyVerbose)
 import Vehicle.Compile.Resource (TensorRepresentation (..), tensorOfRecords)
+import Vehicle.Data.AST.Expr.Scoped qualified as Scoped
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue
@@ -119,9 +120,6 @@ recordTensorDims info = IDimCons (recordNumberOfFields info) (recordFieldDims in
 recordTensorType :: TensorRecordInfo -> Expr Builtin
 recordTensorType info = ITensorType (recordElementType info) (recordTensorDims info)
 
-recordDomain :: TensorRecordInfo -> QuantifierDomain
-recordDomain = maybe TensorDomain RecordDomain . recordRepresentation
-
 data TensorRecordTable = TensorRecordTable
   { -- | The `@tensor` records encountered so far.
     tensorRecords :: Map Identifier TensorRecordInfo,
@@ -147,6 +145,31 @@ lookupRecordElementInfo :: TensorRecordTable -> Type Builtin -> Maybe TensorReco
 lookupRecordElementInfo table = \case
   Builtin _ (BuiltinType (TensorRecordType ident)) -> lookupTensorRecordInfo table ident
   _ -> Nothing
+
+-- | Returns the `@tensor` record, if any, of which the type is a tensor,
+-- along with the dimensions of the tensor. This includes the record itself,
+-- or a type synonym for it, as a tensor of rank zero.
+lookupTensorOfRecords :: TensorRecordTable -> Type Builtin -> Maybe (TensorRecordInfo, Expr Builtin)
+lookupTensorOfRecords table = \case
+  ITensorType (lookupRecordElementInfo table -> Just info) dims -> Just (info, dims)
+  recordType -> do
+    info <- lookupTensorRecordInfo table =<< lookupTensorRecordType table recordType
+    return (info, IDimNil)
+
+-- | The representation of a tensor of the record with the provided
+-- dimensions, if both the dimensions and the representation of the record
+-- are known. The dimensions are only known if they refer to no bound
+-- variables, as they are evaluated in the empty environment.
+tensorOfRecordsRepresentation ::
+  (MonadLogger m, MonadFreeContext Builtin m) =>
+  TensorRecordInfo ->
+  Expr Builtin ->
+  m (Maybe (TensorRepresentation () TensorShape))
+tensorOfRecordsRepresentation info dims
+  | not (null (Scoped.boundVariablesIn 0 dims)) = return Nothing
+  | otherwise = do
+      maybeDims <- runFreshNameBoundContextT $ getDims (Unforced emptyBoundEnv dims)
+      return $ tensorOfRecords <$> maybeDims <*> recordRepresentation info
 
 -- | Appends the dimensions of the record to the dimensions of a tensor of
 -- records, i.e. the dimensions of the underlying tensor.
@@ -225,16 +248,12 @@ getTensorRecordInfo table ident fields = runFreshNameBoundContextT $ do
 
   -- The representation of each of the fields, if known.
   let fieldRepresentation (_, fieldType) forcedFieldType =
-        case lookupTensorRecordType table fieldType of
-          Just recordIdent -> return $ recordRepresentation =<< lookupTensorRecordInfo table recordIdent
-          Nothing -> case (fieldType, toTypeValue forcedFieldType) of
-            -- A tensor of records, whose dimensions are those of the
-            -- erased type without the dimensions of the records.
-            (ITensorType (lookupRecordElementInfo table -> Just info) dims, _) -> do
-              maybeDims <- getDims (Unforced emptyBoundEnv dims)
-              return $ tensorOfRecords <$> maybeDims <*> recordRepresentation info
-            (_, VTensorType _ dims) -> fmap (PlainTensor ()) <$> getDims dims
-            _ -> return Nothing
+        case (lookupTensorOfRecords table fieldType, toTypeValue forcedFieldType) of
+          -- A tensor of records, whose dimensions are those of the erased
+          -- type without the dimensions of the records.
+          (Just (info, dims), _) -> tensorOfRecordsRepresentation info dims
+          (Nothing, VTensorType _ dims) -> fmap (PlainTensor ()) <$> getDims dims
+          _ -> return Nothing
   fieldReps <- sequence <$> zipWithM fieldRepresentation fields forcedFieldTypes
   let representation = do
         reps <- fieldReps
@@ -253,7 +272,7 @@ getTensorRecordInfo table ident fields = runFreshNameBoundContextT $ do
 -- tensors.
 eliminateInExpr ::
   forall m.
-  (MonadBackend m) =>
+  (MonadBackend m, MonadFreeContext Builtin m) =>
   TensorRecordTable ->
   Expr Builtin ->
   m (Expr Builtin)
@@ -308,13 +327,15 @@ eliminateInExpr table = go
 
     goApp :: Expr Builtin -> NonEmpty (Arg Builtin) -> m (Expr Builtin)
     goApp fun args = case (fun, args) of
-      -- Quantifiers over a record become quantifiers over its underlying tensor.
-      (Builtin p (BuiltinFunction (QuantifyRecord q)), typeArg :| rest)
-        | Just info <- recordInfoOf (argExpr typeArg) -> do
-            let quantifier = Builtin p (BuiltinFunction (QuantifyRatTensor q (recordDomain info)))
-            let dimArgs = [implicit IDimNil, implicitIrrelevant (recordTensorDims info)]
-            rest' <- traverse (traverse go) rest
-            return $ normAppList quantifier (dimArgs <> rest')
+      -- Quantifiers over a tensor of records (including a record itself)
+      -- become quantifiers over the underlying tensor, whose domain records
+      -- the structure of the records if it is known.
+      (Builtin p (BuiltinFunction (QuantifyRecord q)), typeArg :| [fnArg])
+        | Just (info, dims) <- lookupTensorOfRecords table (argExpr typeArg) -> do
+            representation <- tensorOfRecordsRepresentation info dims
+            let domain = maybe TensorDomain RecordDomain representation
+            dims' <- appendRecordDims info <$> go dims
+            quantifyTensor p q domain (recordElementType info) dims' <$> traverse go fnArg
       _ -> normApp <$> go fun <*> traverse (traverse go) args
 
     recordInfoOf :: Type Builtin -> Maybe TensorRecordInfo

@@ -36,6 +36,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Vehicle.Compile.Erase.DerivedBuiltins (eraseDerivedBuiltinsInExpr)
+import Vehicle.Compile.Erase.FiniteQuantifiers (expandFiniteQuantifiersInExpr)
 import Vehicle.Compile.Erase.Instances (eraseStdlibInstanceOps)
 import Vehicle.Compile.Erase.TypeSynonyms (eraseTypeSynonymsInExpr)
 import Vehicle.Compile.Error
@@ -287,10 +288,10 @@ witnessPredicatesToJSON WitnessPredicates {..} =
       | otherwise = decl <> removeDuplicates (Set.insert ident seen) decls
 
 -- | Replaces the derived builtins, the operations of the standard library's
--- type-classes and the type synonyms with their definitions, as the loss
--- function backends do.
+-- type-classes and the type synonyms with their definitions, and expands the
+-- quantifiers over finite types, as the loss function backends do.
 eraseExpr :: (MonadLogger m, MonadFreeContext Builtin m) => Expr Builtin -> m (Expr Builtin)
-eraseExpr expr = eraseTypeSynonymsInExpr =<< eraseStdlibInstanceOps =<< eraseDerivedBuiltinsInExpr expr
+eraseExpr expr = eraseTypeSynonymsInExpr . expandFiniteQuantifiersInExpr =<< eraseStdlibInstanceOps =<< eraseDerivedBuiltinsInExpr expr
 
 -- | The declarations the expression uses, directly or indirectly, in an order
 -- in which each declaration only refers to those before it.

@@ -59,8 +59,10 @@ generateAuxiliaryRecordDeclarations p ident sort telescope fields derivedOps = d
         | otherwise = []
 
   -- Records can be quantified over if all their fields can be quantified over.
+  -- For a `@tensor` record the instance is instead for all tensors of the
+  -- record (see `createTensorRecordInstances`).
   let quantifierInstances
-        | isStdlibIdent ident || isAnnotatedAsTypeClass sort = []
+        | isStdlibIdent ident || isAnnotatedAsTypeClass sort || isAnnotatedAsTensor sort = []
         | otherwise = [createRecordHasQuantifierInstance p ident recordRef telescope fields]
 
   -- Generate the instances for the supports
@@ -416,37 +418,50 @@ createTensorRecordInstances ::
 createTensorRecordInstances p ident telescope fields
   | not (null telescope) || null fields = []
   | otherwise =
-      [ createTensorOfRecordsNetworkInstance validNetworkIOTypeIdent p ident fields,
-        createTensorOfRecordsNetworkInstance validNetworkFieldTypeIdent p ident fields,
+      [ createTensorOfRecordsInstance validNetworkFieldTypeIdent validNetworkIOTypeIdent [] p ident fields,
+        createTensorOfRecordsInstance validNetworkFieldTypeIdent validNetworkFieldTypeIdent [] p ident fields,
+        createTensorOfRecordsInstance hasQuantifierIdent hasQuantifierIdent quantifierMethods p ident fields,
         createValidDatasetTensorElementTypeInstance p ident
       ]
+  where
+    -- The quantifiers are kept as a single `QuantifyRecord`, as for other
+    -- records (see `createRecordHasQuantifierInstance`).
+    quantifierMethods =
+      [ (FieldName p (stdlibTypeClassOpName (QuantifierTC q)), Builtin p (BuiltinFunction (QuantifyRecord q)))
+        | q <- [Forall, Exists]
+      ]
 
--- | For a `@tensor` record `R` with fields of types `t1`, ..., `tn`, and one
--- of the marker type-classes for the inputs and outputs of networks (e.g.
--- `HasValidNetworkIOType`), generates the instance:
+-- | For a `@tensor` record `R` with fields of types `t1`, ..., `tn`, a
+-- type-class `C` required of the fields and a type-class `D` with the
+-- provided methods, generates the instance:
 --
 --   @instance
---   _RHasValidNetworkIOType :
+--   _RD :
 --     {ds : List Nat} ->
---     {{HasValidNetworkFieldType t1}} ->
+--     {{C t1}} ->
 --     ...
---     {{HasValidNetworkFieldType tn}} ->
---     HasValidNetworkIOType (Tensor R ds)
---   _RHasValidNetworkIOType = {}
+--     {{C tn}} ->
+--     D (Tensor R ds)
+--   _RD = { methods }
 --
--- which allows tensors of the record, including the record itself as a tensor
--- of rank zero, to be the input or output of a network. As a `@tensor` record
--- has no parameters, the types of its fields are closed.
-createTensorOfRecordsNetworkInstance ::
+-- which provides `D` for tensors of the record, including the record itself
+-- as a tensor of rank zero, if all of its fields satisfy `C`. For example,
+-- with `C = HasValidNetworkFieldType` and `D = HasValidNetworkIOType` it
+-- allows tensors of the record to be the input or output of a network, and
+-- with `C = D = HasQuantifier` it allows them to be quantified over. As a
+-- `@tensor` record has no parameters, the types of its fields are closed.
+createTensorOfRecordsInstance ::
   Identifier ->
+  Identifier ->
+  [(FieldName, ScopedExpr Builtin)] ->
   Provenance ->
   Identifier ->
   ScopedRecordFields Builtin ->
   ScopedDecl Builtin
-createTensorOfRecordsNetworkInstance classIdent p recordIdent fields = do
+createTensorOfRecordsInstance fieldClassIdent classIdent methods p recordIdent fields = do
   let dimsBinder = Binder (BinderDisplayForm (OnlyName "ds" p) True) (Implicit True) Irrelevant (fromDSL p tDims)
   let mkConstraint (FieldName pf n, fieldType) =
-        mkInstanceBinder (normAppList (FreeVar mempty validNetworkFieldTypeIdent) [explicit fieldType]) (Just (pf, n))
+        mkInstanceBinder (normAppList (FreeVar mempty fieldClassIdent) [explicit fieldType]) (Just (pf, n))
   let binders = dimsBinder : fmap mkConstraint fields
 
   -- The dimensions are bound by the outermost binder.
@@ -456,7 +471,7 @@ createTensorOfRecordsNetworkInstance classIdent p recordIdent fields = do
   let functionName = Text.pack "_" <> nameOf recordIdent <> nameOf classIdent
   let functionIdent = Identifier (modulePath recordIdent) functionName
   let functionType = foldr (Pi p) resultType binders
-  let functionBody = foldr (Lam p) (Record p resultType []) binders
+  let functionBody = foldr (Lam p) (Record p resultType methods) binders
   DefFunction p functionIdent (FunctionDecl 1 (Just (AnnInstance Nothing))) functionType functionBody
 
 -- | For a `@tensor` record `R`, generates the instance:

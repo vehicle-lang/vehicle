@@ -329,6 +329,14 @@ instance BuiltinHasBoolLiterals (LossBuiltin mode) where
         mkExpr = StandardBuiltinFunction . uncurry QuantifyRatTensor
       }
 
+  accessQuantifyFiniteTensorBuiltin =
+    Access
+      { getExpr = \case
+          StandardBuiltinFunction (QuantifyFiniteTensor q) -> Just q
+          _ -> Nothing,
+        mkExpr = StandardBuiltinFunction . QuantifyFiniteTensor
+      }
+
   accessQuantifyRecordBuiltin =
     Access
       { getExpr = \case
@@ -472,6 +480,7 @@ instance NormalisableBuiltin (LossBuiltin mode) where
       S.If -> Eval evalIf
       S.QuantifyRatTensor {} -> None
       S.QuantifyRecord {} -> None
+      S.QuantifyFiniteTensor q -> Eval $ evalQuantifyFiniteTensor q
       S.ReduceAddRatTensor -> Eval evalReduceAddRatTensor
       S.ReduceMulRatTensor -> Eval evalReduceMulRatTensor
       S.ReduceMinRatTensor -> Eval evalReduceMinRatTensor
