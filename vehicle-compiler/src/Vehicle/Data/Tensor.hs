@@ -230,7 +230,9 @@ compareTensor f t1 t2 = allTensor id $ zipWithTensor f t1 t2
 prettyTensor :: (a -> Doc b) -> Tensor a -> Doc b
 prettyTensor prettyElement = \case
   ConstantTensor [] value -> prettyElement value
-  ConstantTensor shape value -> "const" <+> prettyElement value <+> pretty shape
+  -- The shape is not printed with `pretty`, as the `Pretty` instance of lists
+  -- breaks them over several lines when they are too wide.
+  ConstantTensor shape value -> "const" <+> prettyElement value <+> "[" <> concatWith (surround ", ") (fmap pretty shape) <> "]"
   denseTensor -> do
     let prettyRow _dims bs = "[" <+> concatWith (surround ", ") bs <+> "]"
     foldMapTensor prettyElement prettyRow denseTensor

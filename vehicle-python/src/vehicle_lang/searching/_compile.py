@@ -231,7 +231,6 @@ def restructure_search_loss(
             reformed_body = reform_lambdas(binders, body)
             new_decl = DefFunction(
                 name=decl.name,
-                lhsBinderCount=len(binders),
                 isProperty=True,
                 type=decl.type,
                 body=reformed_body,

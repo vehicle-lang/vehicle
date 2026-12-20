@@ -588,7 +588,6 @@ class Declaration(AST, metaclass=ABCMeta):
 @dataclass(frozen=True)
 class DefFunction(Declaration):
     name: Name
-    lhsBinderCount: int
     isProperty: bool
     type: BuiltinType
     body: Expression

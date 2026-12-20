@@ -1,53 +1,53 @@
 DL2Loss : DifferentiableTensorLogic;
-DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \dims -> \x -> const 1.0 dims / x, pointwiseConjunction = \dims -> \x -> \y -> x + y, pointwiseDisjunction = \dims -> \x -> \y -> x * y, pointwiseLessThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseLessEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseGreaterThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseGreaterEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseEqual = \dims -> \x -> \y -> max (x - y) (y - x), pointwiseNotEqual = \dims -> \x -> \y -> const 1.0 dims / max (x - y) (y - x), reduceConjunction = \dims -> \xs -> reduceAdd xs, reduceDisjunction = \dims -> \xs -> reduceMul xs} 
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
 
 @network;
 f : Tensor Real -> Tensor Real
 
 @property;
 existBelowAnd_0 : Tensor Real;
-existBelowAnd_0 = search [] 0.0 1.0 (\x1 -> DL2Loss.pointwiseGreaterEqualThan [] (f x1) 1.0)
+existBelowAnd_0 = search{x1} [] 0.0 1.0 (\(x1 : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f x1) 1.0)
 
 @property;
 existBelowAnd_1 : Tensor Real;
-existBelowAnd_1 = search [] 1.0 2.0 (\x2 -> DL2Loss.pointwiseGreaterEqualThan [] (f x2) 2.0)
+existBelowAnd_1 = search{x2} [] 1.0 2.0 (\(x2 : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f x2) 2.0)
 
 @property;
 forallBelowAnd_0 : Tensor Real;
-forallBelowAnd_0 = search [] 0.0 1.0 (\x1 -> DL2Loss.pointwiseLessThan [] (f x1) 1.0)
+forallBelowAnd_0 = search{x1} [] 0.0 1.0 (\(x1 : Tensor Real) -> DL2Loss.pointwiseLessThan [] (f x1) 1.0)
 
 @property;
 forallBelowAnd_1 : Tensor Real;
-forallBelowAnd_1 = search [] 1.0 2.0 (\x2 -> DL2Loss.pointwiseLessThan [] (f x2) 2.0)
+forallBelowAnd_1 = search{x2} [] 1.0 2.0 (\(x2 : Tensor Real) -> DL2Loss.pointwiseLessThan [] (f x2) 2.0)
 
 @property;
 existsAndForallDifferentScopes_0 : Tensor Real;
-existsAndForallDifferentScopes_0 = search [] 0.0 1.0 (\x1 -> DL2Loss.pointwiseGreaterEqualThan [] (f x1) 1.0)
+existsAndForallDifferentScopes_0 = search{x1} [] 0.0 1.0 (\(x1 : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f x1) 1.0)
 
 @property;
 existsAndForallDifferentScopes_1 : Tensor Real;
-existsAndForallDifferentScopes_1 = search [] 1.0 2.0 (\x2 -> DL2Loss.pointwiseLessThan [] (f x2) 2.0)
+existsAndForallDifferentScopes_1 = search{x2} [] 1.0 2.0 (\(x2 : Tensor Real) -> DL2Loss.pointwiseLessThan [] (f x2) 2.0)
 
 @property;
 existBelowAnd_0_bool : Tensor Bool;
-existBelowAnd_0_bool = \x1 -> (0.0 < x1 and x1 < 1.0) and f x1 >= 1.0
+existBelowAnd_0_bool = \(x1 : Tensor Real) -> (0.0 <{[], []} x1 and x1 <{[], []} 1.0) and f x1 >={[], []} 1.0
 
 @property;
 existBelowAnd_1_bool : Tensor Bool;
-existBelowAnd_1_bool = \x2 -> (1.0 < x2 and x2 < 2.0) and f x2 >= 2.0
+existBelowAnd_1_bool = \(x2 : Tensor Real) -> (1.0 <{[], []} x2 and x2 <{[], []} 2.0) and f x2 >={[], []} 2.0
 
 @property;
 forallBelowAnd_0_bool : Tensor Bool;
-forallBelowAnd_0_bool = \x1 -> (0.0 < x1 and x1 < 1.0) and f x1 < 1.0
+forallBelowAnd_0_bool = \(x1 : Tensor Real) -> (0.0 <{[], []} x1 and x1 <{[], []} 1.0) and f x1 <{[], []} 1.0
 
 @property;
 forallBelowAnd_1_bool : Tensor Bool;
-forallBelowAnd_1_bool = \x2 -> (1.0 < x2 and x2 < 2.0) and f x2 < 2.0
+forallBelowAnd_1_bool = \(x2 : Tensor Real) -> (1.0 <{[], []} x2 and x2 <{[], []} 2.0) and f x2 <{[], []} 2.0
 
 @property;
 existsAndForallDifferentScopes_0_bool : Tensor Bool;
-existsAndForallDifferentScopes_0_bool = \x1 -> (0.0 < x1 and x1 < 1.0) and f x1 >= 1.0
+existsAndForallDifferentScopes_0_bool = \(x1 : Tensor Real) -> (0.0 <{[], []} x1 and x1 <{[], []} 1.0) and f x1 >={[], []} 1.0
 
 @property;
 existsAndForallDifferentScopes_1_bool : Tensor Bool;
-existsAndForallDifferentScopes_1_bool = \x2 -> (1.0 < x2 and x2 < 2.0) and f x2 < 2.0
+existsAndForallDifferentScopes_1_bool = \(x2 : Tensor Real) -> (1.0 <{[], []} x2 and x2 <{[], []} 2.0) and f x2 <{[], []} 2.0

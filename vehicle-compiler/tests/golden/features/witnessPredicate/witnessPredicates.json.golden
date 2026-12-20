@@ -5,7 +5,6 @@
       "tag": "DefFunction",
       "contents": [
         "inRange",
-        1,
         false,
         {
           "tag": "Pi",
@@ -155,7 +154,6 @@
       "tag": "DefFunction",
       "contents": [
         "offset",
-        0,
         false,
         {
           "tag": "TensorType",
@@ -185,7 +183,6 @@
       "tag": "DefFunction",
       "contents": [
         "score",
-        1,
         false,
         {
           "tag": "Pi",
@@ -272,7 +269,6 @@
       "tag": "DefFunction",
       "contents": [
         "px",
-        1,
         false,
         {
           "tag": "Pi",
@@ -339,7 +335,6 @@
       "tag": "DefFunction",
       "contents": [
         "py",
-        1,
         false,
         {
           "tag": "Pi",
@@ -406,7 +401,6 @@
       "tag": "DefFunction",
       "contents": [
         "helpers#witness0",
-        1,
         false,
         {
           "tag": "Pi",
@@ -529,7 +523,6 @@
       "tag": "DefFunction",
       "contents": [
         "recordVar#witness0",
-        1,
         false,
         {
           "tag": "Pi",
@@ -725,7 +718,6 @@
       "tag": "DefFunction",
       "contents": [
         "nested#witness0",
-        2,
         false,
         {
           "tag": "Pi",
@@ -926,7 +918,6 @@
       "tag": "DefFunction",
       "contents": [
         "severalQuerySets#witness0",
-        1,
         false,
         {
           "tag": "Pi",
@@ -1057,7 +1048,6 @@
       "tag": "DefFunction",
       "contents": [
         "severalQuerySets#witness1",
-        1,
         false,
         {
           "tag": "Pi",
@@ -1185,7 +1175,6 @@
       "tag": "DefFunction",
       "contents": [
         "multi-0#witness0",
-        1,
         false,
         {
           "tag": "Pi",
@@ -1351,7 +1340,6 @@
       "tag": "DefFunction",
       "contents": [
         "multi-1#witness0",
-        1,
         false,
         {
           "tag": "Pi",
@@ -1517,7 +1505,6 @@
       "tag": "DefFunction",
       "contents": [
         "discardedQuantifier#witness0",
-        1,
         false,
         {
           "tag": "Pi",
@@ -1660,7 +1647,6 @@
       "tag": "DefFunction",
       "contents": [
         "discardedQuantifierInDeclaration#witness0",
-        1,
         false,
         {
           "tag": "Pi",
@@ -1803,7 +1789,6 @@
       "tag": "DefFunction",
       "contents": [
         "discardedQuantifierInComparison#witness0",
-        1,
         false,
         {
           "tag": "Pi",
