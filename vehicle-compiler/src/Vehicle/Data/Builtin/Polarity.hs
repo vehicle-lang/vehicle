@@ -194,6 +194,7 @@ instance ConvertableBuiltin PolarityBuiltin Builtin where
 instance PrintableBuiltin PolarityBuiltin where
   coercionArgs _ = Nothing
   explainInstanceFailure _ = Nothing
+  explainTypeRestrictionFailure _ = Nothing
 
 -----------------------------------------------------------------------------
 -- Normalisation

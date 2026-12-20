@@ -205,6 +205,7 @@ instance ConvertableBuiltin LinearityBuiltin Builtin where
 instance PrintableBuiltin LinearityBuiltin where
   coercionArgs = const Nothing
   explainInstanceFailure _ = Nothing
+  explainTypeRestrictionFailure _ = Nothing
 
 --------------------------------------------------------------------------------
 -- Normalisation

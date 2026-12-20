@@ -270,7 +270,7 @@ restrictDeclPolarityType ::
   m (CheckingType PolarityBuiltin)
 restrictDeclPolarityType rDecl declProv declType = do
   freeEnv <- getFreeCtx (Proxy @PolarityBuiltin)
-  let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv (Left rDecl) declType
+  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv (Left rDecl) declType
 
   case rDecl of
     RestrictedNetwork -> restrictPolarityNetworkType origin declProv declType
