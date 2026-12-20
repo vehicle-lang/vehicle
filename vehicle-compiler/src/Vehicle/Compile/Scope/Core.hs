@@ -45,7 +45,7 @@ import Vehicle.Libraries.Stdlib (isBuiltinModule)
 
 class (PrintableBuiltin builtin, Ord builtin) => ScopableBuiltin builtin where
   -- | What references to the declaration are scoped as, if not as a free
-  -- variable, e.g. 
+  -- variable, e.g.
   --   * references to stdlib declarations for derived builtins get
   --     scoped as DerivedBuiltin
   --   * enum types get scoped `EnumType r`.
@@ -237,9 +237,9 @@ lookupVariable p name = do
       -- Return it as a fake declaration for now, the `UnboundName` error will be picked up later.
       return $ Left $ DefAbstract mempty (stdlibIdentifier "Unknown") BuiltinDef ()
 
-lookupMaybeVariable :: 
-  (MonadReader (LocalCtx builtin) m) => 
-  Name -> 
+lookupMaybeVariable ::
+  (MonadReader (LocalCtx builtin) m) =>
+  Name ->
   m (Maybe (Either (GenericDecl ()) Ix))
 lookupMaybeVariable name = do
   maybeIx <- lookupBoundVariable name
@@ -253,9 +253,9 @@ lookupMaybeVariable name = do
 
 -- | The declarations with the name. There is more than one only if the name is
 -- declared in more than one of the imported modules.
-lookupFreeVariables :: 
-  (MonadReader (LocalCtx builtin) m) => 
-  Name -> 
+lookupFreeVariables ::
+  (MonadReader (LocalCtx builtin) m) =>
+  Name ->
   m [GenericDecl()]
 lookupFreeVariables name = do
   LocalCtx {..} <- ask
@@ -266,9 +266,9 @@ lookupBoundVariable name = do
   boundCtx <- asks boundCtx
   return (Ix <$> elemIndex (Just name) boundCtx)
 
-lookupRecordDefinitionByField :: 
-  (MonadScopeExpr builtin m) => 
-  FieldName -> 
+lookupRecordDefinitionByField ::
+  (MonadScopeExpr builtin m) =>
+  FieldName ->
   m (GenericDecl (), GenericTelescope ())
 lookupRecordDefinitionByField field = do
   results <- lookupAllInNonLocalCtx (Map.lookup field . recordIdentifiersByField)

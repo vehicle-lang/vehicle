@@ -58,7 +58,7 @@ getInstanceRecordType ::
 getInstanceRecordType = \case
   Pi _ _ body -> getInstanceRecordType body
   App _ args
-    | arg : _ <- filter isExplicit (NonEmpty.toList args) -> 
+    | arg : _ <- filter isExplicit (NonEmpty.toList args) ->
       case recordOfType (argExpr arg) of
         Just (ident, _) -> do
           decl <- getDeclEntry (Proxy @builtin) ident

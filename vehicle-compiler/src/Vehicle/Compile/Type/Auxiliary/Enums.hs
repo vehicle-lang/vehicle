@@ -66,7 +66,7 @@ generateAuxiliaryEnumDeclarations p ident constructors = do
        ]
 
 generateAuxiliaryEnumScopingDecls ::
-  Identifier -> 
+  Identifier ->
   [(Provenance, Name)] ->
   [GenericDecl ()]
 generateAuxiliaryEnumScopingDecls ident constructors = do

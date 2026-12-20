@@ -185,7 +185,7 @@ scopeVar p symbol = do
   return $ case maybeVariable of
     Right ix -> BoundVar p ix
     Left decl -> scopeDeclReference p decl
-      
+
 scopeDeclReference :: ScopableBuiltin builtin => Provenance -> GenericDecl () -> ScopedExpr builtin
 scopeDeclReference p decl = case scopedReferenceTo p decl of
   Just expr -> expr
