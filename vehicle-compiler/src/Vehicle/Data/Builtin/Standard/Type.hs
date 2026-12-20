@@ -208,7 +208,7 @@ restrictStandardDeclType declSort (ident, p) typ = do
         RestrictedNetwork -> FreeVar p validNetworkTypeIdent
 
   let expr = App tc [explicit typ]
-  let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env (ident, provenanceOf typ) (Left declSort) typ
+  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env (ident, provenanceOf typ) (Left declSort) typ
   _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
   return typ
 
@@ -224,7 +224,7 @@ restrictStandardRecordAnnotatedAsTensorType (ident, p) fields = case fields of
     env <- getFreeCtx (Proxy @Builtin)
     let expr = App (FreeVar p validTensorLikeTypeIdent) [explicit firstFieldType]
     let restrictionDetails = Right (FieldTypeIsAllowed firstFieldName)
-    let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env (ident, p) restrictionDetails firstFieldType
+    let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env (ident, p) restrictionDetails firstFieldType
     _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
 
     traverse_ (checkRecordFieldTypesMatch (ident, p) (firstFieldName, firstFieldType)) restFields
@@ -240,7 +240,7 @@ checkRecordFieldTypesMatch ::
 checkRecordFieldTypesMatch (ident, p) (firstFieldName, firstFieldType) (currFieldName, currFieldType) = do
   env <- getFreeCtx (Proxy @Builtin)
   let restrictionDetails = Right (FieldTypesMatch firstFieldName currFieldName)
-  let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env (ident, p) restrictionDetails firstFieldType
+  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env (ident, p) restrictionDetails firstFieldType
   _ <- createFreshUnificationConstraint p mempty (CheckingInstanceType origin) firstFieldType currFieldType
   return ()
 

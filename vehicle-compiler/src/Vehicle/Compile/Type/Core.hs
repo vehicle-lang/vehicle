@@ -139,11 +139,7 @@ data InstanceArgOrigin builtin = ArgOrigin
   { checkedInstanceOp :: CheckingExpr builtin,
     checkedInstanceOpArgs :: [UncheckedArg builtin],
     checkedInstanceOpType :: CheckingType builtin,
-    checkedInstanceType :: CheckingType builtin,
-    -- | If the constraint was derived from the constraints of the instance
-    -- used to solve `checkedInstanceType`, then the record fields that led
-    -- to it, outermost first. See `RecordFieldDerivation`.
-    checkedInstanceDerivation :: [RecordFieldDerivation]
+    checkedInstanceType :: CheckingType builtin
   }
   deriving stock (Show)
 
@@ -172,10 +168,25 @@ data InstanceTypeRestrictionOrigin builtin = TypeRestrictionOrigin
   }
   deriving stock (Show)
 
-data InstanceConstraintOrigin builtin
+-- | What caused the original instance constraint to be created.
+data InstanceConstraintSource builtin
   = InstanceArgOrigin (InstanceArgOrigin builtin)
   | InstanceTypeRestrictionOrigin (InstanceTypeRestrictionOrigin builtin)
   deriving stock (Show)
+
+data InstanceConstraintOrigin builtin = InstanceConstraintOrigin
+  { instanceSource :: InstanceConstraintSource builtin,
+    -- | If the constraint was derived from the constraints of the instances
+    -- used to solve the original constraint, then the record fields that led
+    -- to it, outermost first. See `RecordFieldDerivation`.
+    instanceDerivation :: [RecordFieldDerivation]
+  }
+  deriving stock (Show)
+
+-- | The origin of an instance constraint that has not been derived from
+-- another one.
+freshInstanceOrigin :: InstanceConstraintSource builtin -> InstanceConstraintOrigin builtin
+freshInstanceOrigin source = InstanceConstraintOrigin source []
 
 type InstanceHead builtin = Either Identifier builtin
 

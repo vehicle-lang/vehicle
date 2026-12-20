@@ -260,7 +260,7 @@ restrictLinearityDeclType ::
   m (CheckingType LinearityBuiltin)
 restrictLinearityDeclType rDecl declProv declType = do
   freeEnv <- getFreeCtx (Proxy @LinearityBuiltin)
-  let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv (Left rDecl) declType
+  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv (Left rDecl) declType
   case rDecl of
     RestrictedNetwork -> restrictLinearityNetworkType origin declProv declType
     RestrictedDataset -> assertConstantLinearity origin declProv declType

@@ -6,7 +6,7 @@ where
 import Control.Monad.State (MonadState (..), evalStateT, modify)
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Type.Core (InstanceConstraintOrigin (..), InstanceTypeRestrictionOrigin (..))
+import Vehicle.Compile.Type.Core (InstanceConstraintSource (..), InstanceTypeRestrictionOrigin (..), freshInstanceOrigin)
 import Vehicle.Compile.Type.Meta.Map (MetaMap (..))
 import Vehicle.Compile.Type.Meta.Map qualified as MetaMap
 import Vehicle.Compile.Type.Monad
@@ -92,7 +92,7 @@ addFunctionConstraint constraint declProv@(_, declP) position existingExpr = do
 
   freeEnv <- getFreeCtx (Proxy @builtin)
   let declSort = developerError "function IO constraints should never fail"
-  let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv declSort existingExpr
+  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv declSort existingExpr
   _ <- createFreshInstanceConstraint True mempty declP origin Irrelevant tcExpr
 
   return newExpr

@@ -53,6 +53,12 @@ class (Show builtin, Pretty builtin, ConvertableBuiltin builtin Builtin) => Prin
   -- in terms of what the user wrote, rather than in terms of the instances.
   explainInstanceFailure :: InstanceFailure builtin a -> Maybe (InstanceFailureExplanation a)
 
+  -- | An explanation, specific to the type class, of why the type of a
+  -- declaration does not satisfy the restrictions on the types of
+  -- declarations with its annotation (e.g. `@network`), if there is a more
+  -- helpful one than the generic explanation.
+  explainTypeRestrictionFailure :: TypeRestrictionFailure builtin a -> Maybe (InstanceFailureExplanation a)
+
 -- | A description of an instance constraint that could not be satisfied.
 data InstanceFailure builtin a = InstanceFailure
   { -- | Prints an expression for the user.
@@ -70,6 +76,26 @@ data InstanceFailure builtin a = InstanceFailure
     -- `RecordFieldDerivation`), then the arguments of the original constraint
     -- (fully normalised) and the path to the field, e.g. `["inner", "flag"]`.
     failedRecordField :: Maybe ([CheckingArg builtin], NonEmpty Name)
+  }
+
+-- | A description of an instance constraint, arising from the restrictions on
+-- the type of an annotated declaration, that could not be satisfied.
+data TypeRestrictionFailure builtin a = TypeRestrictionFailure
+  { -- | Prints an expression for the user.
+    prettyRestrictionExpr :: CheckingExpr builtin -> Doc a,
+    -- | The declaration whose type is restricted.
+    restrictedIdent :: Identifier,
+    -- | The type of the declaration, which is fully normalised.
+    restrictedType :: CheckingExpr builtin,
+    -- | The type class of the constraint that failed, which is either the
+    -- restriction itself or one derived from it by an instance.
+    restrictionFailedTypeClass :: Either Identifier builtin,
+    -- | The arguments of the failed type class, which are fully normalised.
+    restrictionFailedTypeClassArgs :: [CheckingArg builtin],
+    -- | If the failed constraint was required by a field of a record (see
+    -- `RecordFieldDerivation`), then the outermost record (if they are nested)
+    -- and the path from it to the field, e.g. `["inner", "flag"]`.
+    restrictionFailedRecordField :: Maybe (Identifier, NonEmpty Name)
   }
 
 -- | An explanation of why an instance constraint could not be satisfied.

@@ -245,7 +245,8 @@ readGoldenStdout = do
   lift $ do
     stdoutGoldenFileExists <- doesFileExist stdoutGoldenFile
     if stdoutGoldenFileExists
-      then LazyIO.readFile stdoutGoldenFile
+      then -- Read strictly, so that the file is closed before it is overwritten.
+        Lazy.fromStrict <$> TextIO.readFile stdoutGoldenFile
       else return Lazy.empty
 
 -- | Write the golden file for the standard output.
@@ -290,7 +291,8 @@ readGoldenStderr = do
   lift $ do
     stderrGoldenFileExists <- doesFileExist stderrGoldenFile
     if stderrGoldenFileExists
-      then LazyIO.readFile stderrGoldenFile
+      then -- Read strictly, so that the file is closed before it is overwritten.
+        Lazy.fromStrict <$> TextIO.readFile stderrGoldenFile
       else return ""
 
 -- | Write the golden file for the standard error.

@@ -567,6 +567,7 @@ instance ConvertableBuiltin (LossBuiltin mode) Builtin where
 instance PrintableBuiltin (LossBuiltin mode) where
   coercionArgs = const Nothing
   explainInstanceFailure _ = Nothing
+  explainTypeRestrictionFailure _ = Nothing
 
 tGradient :: DSLExpr (LossBuiltin mode)
 tGradient = builtin $ LossBuiltinType GradientType

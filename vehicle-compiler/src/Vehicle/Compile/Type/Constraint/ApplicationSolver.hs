@@ -198,14 +198,14 @@ instantiateArgForNonExplicitBinder boundCtx p (fun, funArgs, funType) binder = d
     Implicit {} -> freshMetaExpr p binderType (relevanceOf binder) boundCtx
     Instance {} -> do
       let origin =
-            InstanceArgOrigin $
-              ArgOrigin
-                { checkedInstanceOp = fun,
-                  checkedInstanceOpArgs = funArgs,
-                  checkedInstanceOpType = funType,
-                  checkedInstanceType = binderType,
-                  checkedInstanceDerivation = []
-                }
+            freshInstanceOrigin $
+              InstanceArgOrigin $
+                ArgOrigin
+                  { checkedInstanceOp = fun,
+                    checkedInstanceOpArgs = funArgs,
+                    checkedInstanceOpType = funType,
+                    checkedInstanceType = binderType
+                  }
       let isAuxiliary = case auxiliaryConstraints @builtin of
             Just aux -> isAuxiliaryConstraint aux binderType
             Nothing -> False

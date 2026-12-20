@@ -1,0 +1,5 @@
+{
+  "name": "TypeCheck",
+  "run": "vehicle typecheck -s multipleInputs.vcl",
+  "needs": ["multipleInputs.vcl"]
+}

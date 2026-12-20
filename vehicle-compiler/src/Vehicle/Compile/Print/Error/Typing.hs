@@ -27,6 +27,7 @@ import Vehicle.Compile.Type.Meta.Substitution qualified as MetaSubstitution
 import Vehicle.Data.Builtin.Core (BuiltinType (..))
 import Vehicle.Data.Builtin.Core.StdlibTypeClassOp (lookupStdlibTypeClassOp)
 import Vehicle.Data.Builtin.Interface.Print
+import Vehicle.Data.Builtin.Standard.Print (supportedNetworkTypes)
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.ForcedValue qualified as Forced
 import Vehicle.Data.Variable.Bound.Context.Generic
@@ -89,8 +90,8 @@ typingErrorDetails = \case
               <+> squotes (prettyFriendly $ WithContext checkedExprExpectedType originNameCtx)
               <+> "but was unable to prove it."
           CheckingInstanceType instanceOrigin ->
-            instanceOriginConstraintMessage instanceOrigin
-        InstanceConstraint (Resolve instanceOrigin _ _ _ _) -> instanceOriginConstraintMessage instanceOrigin
+            instanceOriginConstraintMessage (instanceSource instanceOrigin)
+        InstanceConstraint (Resolve instanceOrigin _ _ _ _) -> instanceOriginConstraintMessage (instanceSource instanceOrigin)
         -- AuxiliaryConstraint (Auxiliary auxiliaryOrigin _ _) -> auxiliaryOriginConstraintMessage auxiliaryOrigin
         ApplicationConstraint {} ->
           "unsolved application constraint: " <+> prettyFriendly (WithContext constraint ctx)
@@ -360,7 +361,7 @@ instanceTypeMismatchError ::
   VehicleError
 instanceTypeMismatchError ctx origin e1 e2 = do
   let namedBoundCtx = toNamedBoundCtx (boundContextOf ctx)
-  let originMessage = case origin of
+  let originMessage = case instanceSource origin of
         InstanceArgOrigin ArgOrigin {..} ->
           "unable to find a consistent type for the overloaded expression"
             <+> squotes (prettyTypeClassConstraintOriginExpr ctx checkedInstanceOp checkedInstanceOpArgs)
@@ -369,7 +370,7 @@ instanceTypeMismatchError ctx origin e1 e2 = do
         InstanceTypeRestrictionOrigin {} ->
           ""
 
-  let problemDescription = case origin of
+  let problemDescription = case instanceSource origin of
         InstanceTypeRestrictionOrigin (TypeRestrictionOrigin _ (ident, _) (Right (FieldTypesMatch f1 f2)) _) ->
           "."
             <> line
@@ -393,7 +394,7 @@ instanceTypeMismatchError ctx origin e1 e2 = do
             <+> squotes (prettyFriendly (WithContext e2 namedBoundCtx))
             <> "."
 
-  let fixDescription = case origin of
+  let fixDescription = case instanceSource origin of
         InstanceTypeRestrictionOrigin (TypeRestrictionOrigin _ _ (Right (FieldTypesMatch f1 f2)) _) ->
           "either remove the @tensor annotation or ensure"
             <+> quotePretty (nameOf f1)
@@ -418,32 +419,78 @@ failedInstanceConstraintError ::
   FailedInstanceConstraintError builtin ->
   VehicleError
 failedInstanceConstraintError (FailedInstanceConstraintError freeEnv (WithContext constraint ctx) candidates) =
-  case instanceOrigin constraint of
-    InstanceTypeRestrictionOrigin t -> typeRestrictionError ctx t candidates
-    InstanceArgOrigin t -> do
-      -- The goal of the constraint that actually failed. This differs from the
-      -- type class constraint in the origin if the constraint was derived from
-      -- the constraints of another instance.
-      let failedGoal = unnormalise (contextDBLevel ctx) (goalExpr (instanceGoal constraint))
-      instanceArgOriginError freeEnv ctx t failedGoal candidates
+  case instanceSource origin of
+    InstanceTypeRestrictionOrigin t -> typeRestrictionError freeEnv ctx t derivation failedGoal
+    InstanceArgOrigin t -> instanceArgOriginError freeEnv ctx t derivation failedGoal candidates
+  where
+    origin = instanceOrigin constraint
+    derivation = instanceDerivation origin
+
+    -- The goal of the constraint that actually failed. This differs from the
+    -- type class constraint in the origin if the constraint was derived from
+    -- the constraints of another instance.
+    failedGoal = unnormalise (contextDBLevel ctx) (goalExpr (instanceGoal constraint))
 
 typeRestrictionError ::
-  (Eq builtin, NormalisableBuiltin builtin) =>
+  forall builtin.
+  (Eq builtin, NormalisableBuiltin builtin, PrintableBuiltin builtin) =>
+  FreeCtx builtin ->
   ConstraintContext builtin ->
   InstanceTypeRestrictionOrigin builtin ->
-  [FailedInstanceCandidate builtin] ->
+  [RecordFieldDerivation] ->
+  CheckingType builtin ->
   VehicleError
-typeRestrictionError _ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort typ) _candidates = do
-  VehicleUserError
-    { provenance = Just p,
-      problem = problemDescription,
-      fix =
-        Just $
-          "change the type of"
-            <+> fixIdent
-            <+> "to a supported type"
-    }
+typeRestrictionError freeCtx ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort typ) derivation failedGoal =
+  case typeClassExplanation of
+    -- If the type class gives a specific explanation then it is used instead
+    -- of the generic one.
+    Just InstanceFailureExplanation {..} ->
+      VehicleUserError
+        { provenance = Just $ fromMaybe p explanationProvenance,
+          problem = explanationProblem,
+          fix = explanationFix
+        }
+    Nothing ->
+      VehicleUserError
+        { provenance = Just p,
+          problem = problemDescription,
+          fix =
+            Just $
+              "change the type of"
+                <+> fixIdent
+                <+> "to a supported type"
+        }
   where
+    -- An explanation specific to the type class of the failed constraint, if
+    -- the builtins provide one. The restrictions on the fields of records
+    -- annotated with `@tensor` are explained below.
+    typeClassExplanation :: Maybe (InstanceFailureExplanation Void)
+    typeClassExplanation = case sort of
+      Right {} -> Nothing
+      Left {} -> do
+        typeClass <- case failedGoal of
+          App (Builtin _ b) _ -> Just (Right b)
+          App (FreeVar _ ident') _ -> Just (Left ident')
+          _ -> Nothing
+        explainTypeRestrictionFailure
+          TypeRestrictionFailure
+            { prettyRestrictionExpr = \e -> prettyFriendly (WithContext e (toNamedBoundCtx (boundContextOf ctx))),
+              restrictedIdent = ident,
+              -- The type of the declaration is closed.
+              restrictedType = normaliseExprIn emptyBoundCtx typ,
+              restrictionFailedTypeClass = typeClass,
+              restrictionFailedTypeClassArgs = fmap (fmap (normaliseExprIn (boundContextOf ctx))) (typeClassArgsOf failedGoal),
+              restrictionFailedRecordField = case derivation of
+                [] -> Nothing
+                d : ds -> Just (derivedFromRecord d, fmap derivedFromField (d :| ds))
+            }
+
+    normaliseExprIn :: BoundCtx (CheckingType builtin) -> CheckingExpr builtin -> CheckingExpr builtin
+    normaliseExprIn boundCtx e =
+      fst $
+        runFreeContext freeCtx $
+          MetaSubstitution.deepForceWithUnsolvedMetas (toNamedBoundCtx boundCtx) (Unforced (boundContextToEnv boundCtx) e)
+
     gluedType = Glued @MetaID typ (Unforced emptyBoundEnv typ)
 
     fixIdent = case sort of
@@ -465,26 +512,36 @@ typeRestrictionError _ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort typ) _
             <+> quotePretty sort
             <+> "must have the same type and must be either:"
           <> line
-          <> indent 2 (prettyAllowedTypes supportedTypes)
-      _ -> do
-        let Glued expr normExpr = gluedType
-        let fnormExpr = Forced.Unforced Forced.emptyBoundEnv $ unnormalise 0 normExpr
-        let gluedType' = Forced.Glued expr fnormExpr
-        unsupportedAnnotationTypeDescription (pretty sort) ident gluedType'
+          <> indent 2 (prettyAllowedTypes supportedTensorFieldTypes)
+      -- Only unification constraints check that the fields have the same type.
+      Right FieldTypesMatch {} ->
+        developerError "Unexpected instance constraint checking that the fields of a record have the same type"
+      Left declSort ->
+        unsupportedDeclTypeDescription
           <> "."
-            <+> "The possible valid types for"
-            <+> quotePretty sort
-            <+> "annotated declarations are:"
-          <> line
-          <> indent 2 (prettyAllowedTypes supportedTypes)
+          <> supportedDeclTypes declSort
 
-    supportedTypes = case sort of
-      Left RestrictedProperty -> ["Bool", "Vector Bool n", "Tensor Bool ns"]
-      Left (RestrictedParameter Inferable) -> [pretty NatType]
-      Left (RestrictedParameter NonInferable) -> map pretty [BoolType, IndexType, NatType, RatType]
-      Left RestrictedDataset -> ["List A    " <+> datasetElementTypes, "Vector A n" <+> datasetElementTypes]
-      Left RestrictedNetwork -> ["S -> T, where S and T are either of the form Tensor Rat [a_1, ..., a_n] (and a_1 through a_n are compile-time constants), or a record whose fields are such tensors."]
-      Right _ -> ["The element of a tensor (e.g. Real), or", "A tensor (e.g. Tensor Real [...])"]
+    unsupportedDeclTypeDescription = do
+      let Glued expr normExpr = gluedType
+      let fnormExpr = Forced.Unforced Forced.emptyBoundEnv $ unnormalise 0 normExpr
+      let gluedType' = Forced.Glued expr fnormExpr
+      unsupportedAnnotationTypeDescription (pretty sort) ident gluedType'
+
+    supportedDeclTypes declSort = case declSort of
+      RestrictedProperty -> allowedTypes ["Bool", "Vector Bool n", "Tensor Bool ns"]
+      RestrictedParameter Inferable -> allowedTypes [pretty NatType]
+      RestrictedParameter NonInferable -> allowedTypes (map pretty [BoolType, IndexType, NatType, RatType])
+      RestrictedDataset -> allowedTypes ["List A    " <+> datasetElementTypes, "Vector A n" <+> datasetElementTypes]
+      RestrictedNetwork -> line <> supportedNetworkTypes
+
+    allowedTypes ts =
+      " The possible valid types for"
+        <+> quotePretty sort
+        <+> "annotated declarations are:"
+        <> line
+        <> indent 2 (prettyAllowedTypes ts)
+
+    supportedTensorFieldTypes = ["The element of a tensor (e.g. Real), or", "A tensor (e.g. Tensor Real [...])"]
 
     datasetElementTypes = "(where A is either `Index n`, `Nat`, `Rat`, `List A`, `Vector A n`)"
 
@@ -497,10 +554,11 @@ instanceArgOriginError ::
   FreeCtx builtin ->
   ConstraintContext builtin ->
   InstanceArgOrigin builtin ->
+  [RecordFieldDerivation] ->
   CheckingType builtin ->
   [FailedInstanceCandidate builtin] ->
   VehicleError
-instanceArgOriginError freeCtx ctx (ArgOrigin tcOp tcOpArgs tcOpType tc derivation) failedGoal candidates =
+instanceArgOriginError freeCtx ctx (ArgOrigin tcOp tcOpArgs tcOpType tc) derivation failedGoal candidates =
   case typeClassExplanation of
     -- If the type class gives a specific explanation then it is used instead
     -- of the generic one (in particular the candidates are omitted, as the
@@ -657,7 +715,7 @@ candidateRejectionReason opProvenance = \case
 -- overloaded expression at the provided location.
 isOriginOf :: Provenance -> UnificationConstraintOrigin builtin -> Bool
 isOriginOf opProvenance = \case
-  CheckingInstanceType (InstanceArgOrigin ArgOrigin {..}) ->
+  CheckingInstanceType (InstanceConstraintOrigin (InstanceArgOrigin ArgOrigin {..}) _) ->
     sameSourceRange (provenanceOf checkedInstanceOp) opProvenance
   _ -> False
   where
