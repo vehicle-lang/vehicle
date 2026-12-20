@@ -1,4 +1,5 @@
 {-# OPTIONS_GHC -Wno-orphans #-}
+
 module Vehicle.Data.AST.Decl where
 
 import Control.DeepSeq (NFData)

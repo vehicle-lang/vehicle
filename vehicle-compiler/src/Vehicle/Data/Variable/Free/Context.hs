@@ -59,13 +59,13 @@ getInstanceRecordType = \case
   Pi _ _ body -> getInstanceRecordType body
   App _ args
     | arg : _ <- filter isExplicit (NonEmpty.toList args) ->
-      case recordOfType (argExpr arg) of
-        Just (ident, _) -> do
-          decl <- getDeclEntry (Proxy @builtin) ident
-          return $ case decl of
-            DefRecord {} -> Just ident
-            _ -> Nothing
-        Nothing -> return Nothing
+        case recordOfType (argExpr arg) of
+          Just (ident, _) -> do
+            decl <- getDeclEntry (Proxy @builtin) ident
+            return $ case decl of
+              DefRecord {} -> Just ident
+              _ -> Nothing
+          Nothing -> return Nothing
   _ -> return Nothing
 
 -- | The record that the type is the type of, if any, along with the

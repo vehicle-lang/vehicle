@@ -13,16 +13,16 @@ where
 
 import Control.Monad (zipWithM, (>=>))
 import Control.Monad.Except (MonadError (..))
-import Data.Void (Void)
-import Vehicle.Compile.Error (BackendError (..), MonadBackend)
 import Data.List (elemIndex)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Proxy (Proxy (..))
+import Data.Void (Void)
 import Vehicle.Compile.Erase.Enums (eraseEnums)
 import Vehicle.Compile.Erase.RecordQuantifiers (eraseRecordQuantifiers)
+import Vehicle.Compile.Error (BackendError (..), MonadBackend)
 import Vehicle.Compile.Normalise.Evaluate (getDims)
 import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.TypedValue

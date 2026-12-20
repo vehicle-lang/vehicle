@@ -7,8 +7,8 @@
 -- output can't necessarily be type-checked again (e.g. the instance argument
 -- of the `Tensor` type is the type itself).
 module Vehicle.Compile.Type.Auxiliary.Records
-  ( generateAuxiliaryRecordDeclarations
-  , generateAuxiliaryRecordScopingDecls
+  ( generateAuxiliaryRecordDeclarations,
+    generateAuxiliaryRecordScopingDecls,
   )
 where
 

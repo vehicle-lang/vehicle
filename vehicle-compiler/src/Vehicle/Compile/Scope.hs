@@ -15,11 +15,11 @@ import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
 import Vehicle.Compile.Scope.Core
 import Vehicle.Compile.Scope.Generalise
+import Vehicle.Compile.Type.Auxiliary.Enums (generateAuxiliaryEnumScopingDecls)
+import Vehicle.Compile.Type.Auxiliary.Records (generateAuxiliaryRecordScopingDecls)
 import Vehicle.Data.AST.Expr.Desugared qualified as S
 import Vehicle.Data.Code.ModuleInterface
 import Vehicle.Data.Universe (UniverseLevel (..))
-import Vehicle.Compile.Type.Auxiliary.Enums (generateAuxiliaryEnumScopingDecls)
-import Vehicle.Compile.Type.Auxiliary.Records (generateAuxiliaryRecordScopingDecls)
 
 --------------------------------------------------------------------------------
 -- Decl scoping
@@ -186,7 +186,7 @@ scopeVar p symbol = do
     Right ix -> BoundVar p ix
     Left decl -> scopeDeclReference p decl
 
-scopeDeclReference :: ScopableBuiltin builtin => Provenance -> GenericDecl () -> ScopedExpr builtin
+scopeDeclReference :: (ScopableBuiltin builtin) => Provenance -> GenericDecl () -> ScopedExpr builtin
 scopeDeclReference p decl = case scopedReferenceTo p decl of
   Just expr -> expr
   Nothing -> FreeVar p (identifierOf decl)

@@ -256,7 +256,7 @@ lookupMaybeVariable name = do
 lookupFreeVariables ::
   (MonadReader (LocalCtx builtin) m) =>
   Name ->
-  m [GenericDecl()]
+  m [GenericDecl ()]
 lookupFreeVariables name = do
   LocalCtx {..} <- ask
   return $ lookupAllInCombinedContext scopingInterface (Map.lookup name . scopedDeclsByName) currentModuleCtx importedCtx
