@@ -39,6 +39,7 @@ simplifyTensor value = do
     (getExpr accessAtTensor -> Just args) -> simplifyAtTensor simplifyTensor args
     (getExpr accessForeachTensor -> Just args) -> simplifyForeachTensor simplifyTensor args
     (getExpr accessMapTensor -> Just args) -> simplifyMapTensor args
+    (getExpr accessQuantifyFiniteTensor -> Just (q, args)) -> simplifyQuantifyFiniteTensor q args
     (getExpr accessReduceAnd -> Just args) -> simplifyReduceAndTensor simplifyTensor args
     (getExpr accessReduceOr -> Just args) -> simplifyReduceOrTensor simplifyTensor args
     (getExpr accessReduceMinRat -> Just args) -> simplifyReduceMinTensor simplifyTensor args
@@ -94,6 +95,21 @@ simplifyMapTensor args = logCompilerSection2 MaxDetail "simplify-mapTensor" $ do
   case result of
     Evaluated value -> simplifyTensor value
     Unevaluable -> return $ mkExpr accessMapTensor args
+
+-----------------------------------------------------------------------------
+-- Quantifiers over tensors of finite types
+
+-- | Expands the quantifier if enough of the shape of the tensors is known.
+simplifyQuantifyFiniteTensor ::
+  (MonadNorm Builtin m) =>
+  Quantifier ->
+  QuantifyFiniteTensorArgs (Thunk Builtin) ->
+  m (ForcedValue Builtin)
+simplifyQuantifyFiniteTensor q args = logCompilerSection2 MaxDetail "simplify-quantifyFiniteTensor" $ do
+  result <- evalQuantifyFiniteTensor q args
+  case result of
+    Evaluated value -> simplifyTensor value
+    Unevaluable -> return $ mkExpr accessQuantifyFiniteTensor (q, args)
 
 -----------------------------------------------------------------------------
 -- Stack

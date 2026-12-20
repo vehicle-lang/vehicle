@@ -1,0 +1,19 @@
+DL2Loss : DifferentiableTensorLogic;
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \dims -> \x -> const 1.0 dims / x, pointwiseConjunction = \dims -> \x -> \y -> x + y, pointwiseDisjunction = \dims -> \x -> \y -> x * y, pointwiseLessThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseLessEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseGreaterThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseGreaterEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseEqual = \dims -> \x -> \y -> max (x - y) (y - x), pointwiseNotEqual = \dims -> \x -> \y -> const 1.0 dims / max (x - y) (y - x), reduceConjunction = \dims -> \xs -> reduceAdd xs, reduceDisjunction = \dims -> \xs -> reduceMul xs} 
+
+x : Tensor Real -> Tensor Real;
+x r = r ! 0
+
+y : Tensor Real -> Tensor Real;
+y r = r ! 1
+
+inUnitSquare : Tensor Real -> Tensor Real;
+inUnitSquare q = DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseLessEqualThan [] 0.0 (x q)) (DL2Loss.pointwiseLessEqualThan [] (x q) 1.0)) (DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseLessEqualThan [] 0.0 (y q)) (DL2Loss.pointwiseLessEqualThan [] (y q) 1.0))
+
+@property;
+direct : (Tensor Real -> Tensor Real) -> Tensor Real;
+direct f = search [3, 2] (const -infinity [3, 2]) (const infinity [3, 2]) (\ps -> DL2Loss.pointwiseConjunction [] (DL2Loss.reduceConjunction [3] (foreach i. inUnitSquare (ps ! i))) (DL2Loss.pointwiseGreaterThan [] (f [x (ps ! 1), y (ps ! 2)] ! 0) 0.0))
+
+@property;
+field : (Tensor Real -> Tensor Real) -> Tensor Real;
+field f = DL2Loss.pointwiseNegation [] (search [3, 2] (const -infinity [3, 2]) (const infinity [3, 2]) (\path.points -> search [] 0.0 1.0 (\path.scale -> DL2Loss.pointwiseConjunction [] (DL2Loss.reduceConjunction [3] (foreach i. inUnitSquare (path.points ! i))) (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f [path.scale + x (path.points ! 2), y (path.points ! 0)] ! 0) 0.0)))))

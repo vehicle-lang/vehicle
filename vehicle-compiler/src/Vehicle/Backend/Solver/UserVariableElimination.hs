@@ -107,7 +107,8 @@ eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure domain) = do
 -- specification. Type synonyms, e.g. `Image`, are preserved, as the type of
 -- the binder has not yet been normalised. The type of a record variable has
 -- already been replaced by its tensor representation, so the name of the
--- record is used instead.
+-- record is used instead, including as the type of the elements of a tensor
+-- of records.
 getUserVariableTypeName ::
   (MonadQueryStructure m) =>
   UnforcedBinder Builtin ->
@@ -116,7 +117,9 @@ getUserVariableTypeName ::
 getUserVariableTypeName binder = \case
   RecordTensor ident _ -> return $ nameOf ident
   PlainTensor {} -> layoutAsText <$> prettyFriendlyInCtx (typeOf binder)
-  TensorOfRecords {} -> layoutAsText <$> prettyFriendlyInCtx (typeOf binder)
+  TensorOfRecords dims recordRep -> do
+    recordTypeName <- getUserVariableTypeName binder recordRep
+    return $ "Tensor " <> recordTypeName <> " " <> layoutAsText (pretty dims)
 
 eliminateExistless ::
   (MonadQueryStructure m) =>
@@ -174,6 +177,7 @@ compileBoolExprStructure value = do
     VCompareNat {} -> unblockAndRec forcedValue
     VCompareIndex {} -> unblockAndRec forcedValue
     VReduceAndTensor {} -> unblockAndRec forcedValue
+    VQuantifyFiniteTensor {} -> unblockAndRec forcedValue
     VReduceOrTensor {} -> unblockAndRec forcedValue
     VBoolTensorAt {} -> unblockAndRec forcedValue
     VBoolVectorAt {} -> unblockAndRec forcedValue

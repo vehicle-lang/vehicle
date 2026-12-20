@@ -272,6 +272,9 @@ delabBuiltinFunction fun args = case fun of
   V.Exp _dom -> delabApp (B.Exp tokExp) args
   V.QuantifyRatTensor q _ -> delabQuantifier q (rawHead fun) args
   V.QuantifyRecord q -> delabQuantifier q (rawHead fun) args
+  V.QuantifyFiniteTensor q -> case q of
+    V.Forall -> delabApp (B.QuantifyForallFiniteTensor tokQuantifyForallFiniteTensor) args
+    V.Exists -> delabApp (B.QuantifyExistsFiniteTensor tokQuantifyExistsFiniteTensor) args
   V.CompareRatTensor op -> case args of
     [V.isEmptyList . argExpr -> True, _rDims, xs, ys] -> delabCompareReduced op [xs, ys]
     [_pDims, V.isEmptyList . argExpr -> True, xs, ys] -> delabComparePointwise op [xs, ys]

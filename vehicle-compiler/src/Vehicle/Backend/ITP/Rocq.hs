@@ -594,6 +594,7 @@ compileBuiltin p b args = case b of
     EnumFromIndex {} -> unsupportedError
     Iterate -> unsupportedError
     MapTensor -> unsupportedError
+    QuantifyFiniteTensor {} -> unsupportedError
     Pow {} -> unsupportedError
     Log {} -> unsupportedError
     Exp {} -> unsupportedError

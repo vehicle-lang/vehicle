@@ -50,6 +50,7 @@ typeOfBuiltinFunction = \case
   QuantifyRatTensor _ _ -> forAllDims $ \pointwiseDims ->
     forAllDims $ \baseDims ->
       typeOfQuantifier (tRatTensor (append tNat pointwiseDims baseDims)) pointwiseDims
+  QuantifyFiniteTensor _ -> typeOfQuantifyFiniteTensor
   QuantifyRecord _ -> forAllTypes $ \ts -> typeOfQuantifier ts dimNil
   If -> typeOfIf
   Case patterns -> typeOfCase patterns
@@ -120,6 +121,16 @@ typeOfBuiltinFunction = \case
         ~> tRatTensor dims
   EnumToIndex e -> tEnumTensor e dimNil ~> tEnumIndex e
   EnumFromIndex e -> tEnumIndex e ~> tEnumTensor e dimNil
+
+-- | The dimensions are relevant as they are needed to evaluate the quantifier.
+typeOfQuantifyFiniteTensor :: (HasStandardBuiltins builtin) => DSLExpr builtin
+typeOfQuantifyFiniteTensor =
+  forAll "t" type0 $ \t ->
+    forAllIrrelevantNat "n" $ \n ->
+      forAll "ds" tDims $ \ds ->
+        (tIndexTensor n dimNil ~> tTensor t dimNil)
+          ~> (tTensor t ds ~> tBoolTensor dimNil)
+          ~> tBoolTensor dimNil
 
 -- | The type of the indices of the constructors of an enum.
 tEnumIndex :: (HasStandardBuiltins builtin) => Enumeration -> DSLExpr builtin

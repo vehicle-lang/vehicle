@@ -505,6 +505,8 @@ elabExpr expr = case expr of
   B.FoldList tk -> builtinFunction V.FoldList tk []
   B.QuantifyForallRealTensor tk -> elabQuantifyRatTensor V.Forall tk []
   B.QuantifyExistsRealTensor tk -> elabQuantifyRatTensor V.Exists tk []
+  B.QuantifyForallFiniteTensor tk -> builtinFunction (V.QuantifyFiniteTensor V.Forall) tk []
+  B.QuantifyExistsFiniteTensor tk -> builtinFunction (V.QuantifyFiniteTensor V.Exists) tk []
   B.QuantifyForallTensorLike tk -> builtinFunction (V.QuantifyRecord V.Forall) tk []
   B.QuantifyExistsTensorLike tk -> builtinFunction (V.QuantifyRecord V.Exists) tk []
   B.CompareIndexEq tk -> builtinFunction (V.CompareIndex V.Eq) tk []

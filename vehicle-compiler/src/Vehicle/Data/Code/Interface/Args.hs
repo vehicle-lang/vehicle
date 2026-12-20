@@ -669,6 +669,28 @@ accessQuantifyRatTensorSpine =
         )
     }
 
+-- | Arguments for `QuantifyFiniteTensor`. Neither function need be a lambda.
+data QuantifyFiniteTensorArgs expr = QuantifyFiniteTensorArgs
+  { -- | The type of the elements of the tensors quantified over.
+    quantifyFiniteTensorElemType :: expr,
+    -- | The number of values of the element type.
+    quantifyFiniteTensorSize :: expr,
+    quantifyFiniteTensorDims :: expr,
+    -- | The conversion from the indices to the values of the element type.
+    quantifyFiniteTensorFromIndex :: expr,
+    quantifyFiniteTensorPredicate :: expr
+  }
+
+instance IsArgs QuantifyFiniteTensorArgs where
+  accessSpine =
+    Access
+      { getExpr = \case
+          (fmap argExpr -> [t, n, ds, fromIndex, fn]) -> Just $ QuantifyFiniteTensorArgs t n ds fromIndex fn
+          _ -> Nothing,
+        mkExpr = \(QuantifyFiniteTensorArgs t n ds fromIndex fn) ->
+          [implicit t, implicitIrrelevant n, implicit ds, explicit fromIndex, explicit fn]
+      }
+
 accessLambda :: (HasCallStack, HasLambdaConstructor expr thunk closure) => thunk builtin -> (GenericBinder (thunk builtin), closure builtin)
 accessLambda fn = case getExpr accessForcedLamC fn of
   Just (binder, body) -> (binder, body)

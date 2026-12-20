@@ -143,9 +143,9 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
     quantifiableTypes =
       vsep
         ( [ "1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')",
-            "2. Bool",
-            "3. Index n",
-            "4. a record whose fields all have one of these types"
+            "2. Bool, Index n or an enum, or a tensor of one of them (e.g. 'Tensor Bool [2]')",
+            "3. a record whose fields all have one of these types",
+            "4. a tensor of '@tensor' records whose fields all have one of these types"
           ] ::
             [Doc a]
         )

@@ -16,6 +16,7 @@ import Vehicle.Backend.Prelude
 import Vehicle.Compile.Dependency (ProgramRoots, isRequestedDecl, pruneUnusedDeclarations)
 import Vehicle.Compile.Erase.DerivedBuiltins (eraseDerivedBuiltins, removeDerivedBuiltinDecls)
 import Vehicle.Compile.Erase.Enums (eraseEnums)
+import Vehicle.Compile.Erase.FiniteQuantifiers (expandFiniteQuantifiers)
 import Vehicle.Compile.Erase.ImplicitArgs (eraseImplicitArgs)
 import Vehicle.Compile.Erase.Instances (eraseInstancesAndCasts)
 import Vehicle.Compile.Erase.Irrelevance (eraseIrrelevantCode)
@@ -98,6 +99,9 @@ gradientTypeCheck ::
 gradientTypeCheck roots lossMode differentiableLogic prog = do
   enumFreeProg <- eraseEnums prog
   unfoldedProg <- eraseDerivedBuiltins enumFreeProg
+  -- The loss type system cannot type quantifiers over finite types, so they
+  -- are expanded into reductions.
+  expandedProg <- expandFiniteQuantifiers unfoldedProg
   -- The loss backends generate new properties (e.g. the domain-extracted
   -- properties of the search backend) that the user cannot have requested,
   -- and so every property is kept.
@@ -108,7 +112,7 @@ gradientTypeCheck roots lossMode differentiableLogic prog = do
       (lossBuiltinInstances lossMode differentiableLogic)
       "determining the parts of the program with gradients for export to a loss function"
       keepDecl
-      unfoldedProg
+      expandedProg
 
   let isGradientType = \case
         Builtin _ b -> b == LossBuiltinType GradientType

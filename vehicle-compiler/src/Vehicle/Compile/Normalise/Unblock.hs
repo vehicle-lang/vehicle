@@ -14,6 +14,7 @@ module Vehicle.Compile.Normalise.Unblock
     unblockTransposeTensor,
     unblockForeachTensor,
     unblockMapTensor,
+    unblockQuantifyFiniteTensor,
     unblockReduceTensor,
     unblockMinRatTensor,
     unblockMaxRatTensor,
@@ -165,6 +166,7 @@ unblockBoolTensorValue actions value = showEntry value $ do
     VBoolTensorVectorAt args -> unblockAtVector unblock (unblockVectorValue actions) (unblockIndexTensorValue actions) args
     VBoolTensorForeach args -> unblockForeachTensor actions args
     VBoolTensorMap args -> unblockMapTensor actions unblock args
+    VBoolTensorQuantifyFinite (q, args) -> unblockQuantifyFiniteTensor actions unblock q args
     VBoolTensorFoldList args -> unblockFoldList actions args
     VBoolTensorParameter ident -> unblockDatasetOrParameter actions unblock ident
     VBoolTensorBoundVar v spine -> unblockBoundVar actions unblock v spine
@@ -450,6 +452,27 @@ unblockForeachTensor actions (ForeachTensorArgs tElem d ds fn) = do
     IfLeaf <$> do
       let result = evalOrError evalForeachTensor
       result $ ForeachTensorArgs tElem d'' ds fn
+
+-- | A quantifier over the tensors of a finite type is blocked only by its
+-- outermost dimension. Once that is known, one step of it is expanded (see
+-- `evalQuantifyFiniteTensor`), and the result is unblocked in turn.
+unblockQuantifyFiniteTensor ::
+  (MonadUnblock m) =>
+  UnblockingActions m ->
+  TypeUnblockingFunction (Thunk Builtin) m ->
+  Quantifier ->
+  OperationUnblockingFunction QuantifyFiniteTensorArgs (Thunk Builtin) m
+unblockQuantifyFiniteTensor actions unblock q args = do
+  unblockedList <- unblockListValue actions (quantifyFiniteTensorDims args)
+  unblockedDims <- forIfTreeM unblockedList $ \dims -> do
+    forcedDims <- forceThunk dims
+    case forcedDims of
+      IDimCons d rowDims -> do
+        unblockedDim <- unblockNatValue actions d
+        forIfTreeM unblockedDim $ \d' -> return $ IfLeaf $ Forced $ IDimCons d' rowDims
+      _ -> return $ IfLeaf dims
+  forIfTreeM unblockedDims $ \dims ->
+    unblock =<< evalOrError (evalQuantifyFiniteTensor q) args {quantifyFiniteTensorDims = dims}
 
 -- | A map is blocked only by the shape of its list of dimensions. Once that
 -- is known, it becomes a `foreach` (see `evalMapTensor`), which is unblocked

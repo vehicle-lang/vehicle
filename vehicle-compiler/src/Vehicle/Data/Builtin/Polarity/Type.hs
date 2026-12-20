@@ -59,6 +59,7 @@ typeOfBuiltinFunction = \case
   ReduceOrTensor -> forAllPolarities $ \p -> p ~> p
   QuantifyRatTensor q _ -> typeOfQuantifier q
   QuantifyRecord q -> typeOfQuantifier q
+  QuantifyFiniteTensor {} -> typeOfQuantifyFiniteTensor
   If -> typeOfIf
   -- Comparisons
   CompareNat {} -> typeOfOp2 maxPolarity
@@ -156,6 +157,11 @@ typeOfIf =
 
 typeOfAt :: PolarityDSLExpr
 typeOfAt = typeOfOp2 maxPolarity
+
+-- | A quantifier over the tensors of a finite type is a finite conjunction or
+-- disjunction of its predicate applied to constants.
+typeOfQuantifyFiniteTensor :: PolarityDSLExpr
+typeOfQuantifyFiniteTensor = forAllPolarities $ \pol -> (unquantified ~> unquantified) ~> (unquantified ~> pol) ~> pol
 
 typeOfForeach :: PolarityDSLExpr
 typeOfForeach = forAllPolarities $ \pol -> (unquantified ~> pol) ~> pol

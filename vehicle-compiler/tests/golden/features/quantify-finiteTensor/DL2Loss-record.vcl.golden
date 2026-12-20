@@ -1,0 +1,9 @@
+a : Tensor Bool -> Tensor Bool;
+a r = r ! 0
+
+b : Tensor Bool -> Tensor Bool;
+b r = r ! 1
+
+@property;
+flags : Tensor Bool;
+flags = reduceAnd (foreach i. reduceAnd (foreach i2. reduceAnd (foreach i3. reduceAnd (foreach i4. a [[i == 1, i2 == 1], [i3 == 1, i4 == 1]] ! 0 or not b [[i == 1, i2 == 1], [i3 == 1, i4 == 1]] ! 1))))

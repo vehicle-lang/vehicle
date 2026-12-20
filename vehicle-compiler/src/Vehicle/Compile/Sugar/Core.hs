@@ -229,6 +229,10 @@ tokMap = mkToken B.TokMap "map"
 
 tokMapTensor = mkToken B.TokMapTensor "mapTensor"
 
+tokQuantifyForallFiniteTensor = mkToken B.TokQuantifyForallFiniteTensor "quantifyForallFiniteTensor"
+
+tokQuantifyExistsFiniteTensor = mkToken B.TokQuantifyExistsFiniteTensor "quantifyExistsFiniteTensor"
+
 tokFold = mkToken B.TokFold "fold"
 
 tokReduceAnd = mkToken B.TokReduceAnd "reduceAnd"

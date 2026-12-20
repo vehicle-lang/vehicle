@@ -173,6 +173,11 @@ accessQuantifyRatTensor =
         mkBuiltin accessQuantifyRatTensorBuiltin (q, domain) spine
     }
 
+accessQuantifyFiniteTensor ::
+  (HasBoolExpr expr thunk builtin) =>
+  Accessor (expr builtin) (Quantifier, QuantifyFiniteTensorArgs (thunk builtin))
+accessQuantifyFiniteTensor = accessOpAndArgs accessQuantifyFiniteTensorBuiltin
+
 accessQuantifyRecord ::
   (HasBoolExpr expr thunk builtin, HasLambdaConstructor expr thunk closure) =>
   Accessor (expr builtin) (Quantifier, QuantifyRecordArgs (thunk builtin) (closure builtin))

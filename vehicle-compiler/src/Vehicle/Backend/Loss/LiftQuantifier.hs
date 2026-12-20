@@ -73,6 +73,7 @@ compileHardBooleanTree value = do
     VBoolVectorAt {} -> unblock
     VBoolFoldList {} -> unblock
     VReduceAndTensor {} -> unblock
+    VQuantifyFiniteTensor {} -> unblock
     VReduceOrTensor {} -> unblock
     VBoolTensorAt {} -> unblock
     VBoolParameter {} -> unblock
@@ -121,6 +122,7 @@ liftQuantifiers (value, liftedBinders) = logEntryAndExit value $ do
     VBoolVectorAt {} -> unblock
     VBoolFoldList {} -> unblock
     VReduceAndTensor {} -> unblock
+    VQuantifyFiniteTensor {} -> unblock
     VReduceOrTensor {} -> unblock
     VBoolTensorAt {} -> unblock
     VBoolParameter {} -> unblock

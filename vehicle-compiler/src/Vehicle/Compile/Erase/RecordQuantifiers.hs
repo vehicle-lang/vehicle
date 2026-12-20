@@ -2,6 +2,7 @@
 -- `@tensor`, by splitting them into quantifiers over the records' fields.
 module Vehicle.Compile.Erase.RecordQuantifiers
   ( eraseRecordQuantifiers,
+    quantifyTensor,
   )
 where
 
@@ -28,10 +29,11 @@ import Vehicle.Libraries.Stdlib (boolIsFiniteIdent, indexIsFiniteIdent)
 -- then `forall (x : Pair) . body` becomes
 -- `forall (va : Real) . forall (vb : Index 3) . body[{a = va, b = vb} / x]`.
 --
--- The quantifier used for each field depends on its type: tensors are
--- quantified over by `QuantifyRatTensor`, indices and Booleans by
+-- The quantifier used for each field depends on its type: tensors of reals are
+-- quantified over by `QuantifyRatTensor`, tensors of indices and Booleans by
 -- `QuantifyFinite`, records that are not annotated with `@tensor` are split
--- in turn, and `@tensor` records are quantified over by `QuantifyRecord`. The
+-- in turn, and tensors of `@tensor` records (including the records
+-- themselves) are quantified over by `QuantifyRecord`. The
 -- type-checker guarantees, via the generated `HasQuantifier` instance for the
 -- record, that every field has one of these types.
 --
@@ -107,11 +109,6 @@ splitRecordQuantifier q recordIdent typeArgs recordType fn = do
   let substVar i = if i == 0 then Right recordValue else Left (Ix (unIx i + numberOfFields - 1))
   let newBody = reduceFieldProjections recordIdent $ substituteDB 0 substVar body
 
-  -- A quantifier over a finite type with the provided size and `IsFinite` instance.
-  let quantifyFinite domain size instArg fieldFn = do
-        let quantifier = Builtin p (DerivedFunction (QuantifyFinite q))
-        normAppList quantifier [implicit domain, implicit size, instanceArg instArg, fieldFn]
-
   -- Quantify over each field in turn, with the first field outermost. Each
   -- field is quantified over in the context of the variables for the
   -- preceding fields, so that the types of the fields, which may refer to
@@ -132,25 +129,16 @@ splitRecordQuantifier q recordIdent typeArgs recordType fn = do
           case toTypeValue forcedFieldType of
             VTensorType elemType dims -> do
               forcedElemType <- forceThunk elemType
-              forcedDims <- forceThunk dims
-              case (forcedElemType, forcedDims) of
-                -- Fields whose type is a `@tensor` record, whose name is
-                -- scoped as a tensor of rank zero.
-                (VTensorRecordType {}, IDimNil) ->
+              case forcedElemType of
+                -- Fields whose type is a tensor of `@tensor` records,
+                -- including the record itself, whose name is scoped as a
+                -- tensor of rank zero.
+                VTensorRecordType {} ->
                   eraseRecordQuantifier p q (implicitIrrelevant fieldTypeExpr) fieldFn
-                -- Fields of type `Bool` are quantified over using its `IsFinite` instance.
-                (IBoolType, IDimNil) -> do
-                  let instArg = FreeVar p boolIsFiniteIdent
-                  return $ quantifyFinite fieldTypeExpr (INatLiteral 2) instArg fieldFn
-                -- Fields of type `Index n` are quantified over using its `IsFinite` instance.
-                (IIndexType size, IDimNil) -> do
-                  sizeExpr <- deepEval size
-                  let instArg = App (FreeVar p indexIsFiniteIdent) [implicit sizeExpr]
-                  return $ quantifyFinite fieldTypeExpr sizeExpr instArg fieldFn
                 _ -> do
-                  baseDims <- deepEval dims
-                  let quantifier = Builtin p (BuiltinFunction (QuantifyRatTensor q TensorDomain))
-                  return $ normAppList quantifier [implicit IDimNil, implicitIrrelevant baseDims, fieldFn]
+                  elemTypeExpr <- deepEval elemType
+                  dimsExpr <- deepEval dims
+                  return $ quantifyTensor p q TensorDomain elemTypeExpr dimsExpr fieldFn
             VTypeFreeVar {} ->
               eraseRecordQuantifier p q (implicitIrrelevant fieldTypeExpr) fieldFn
             _ ->
@@ -163,6 +151,22 @@ splitRecordQuantifier q recordIdent typeArgs recordType fn = do
                     <+> prettyVerbose forcedFieldType
 
   quantifyFields fields
+
+-- | A quantifier over the tensors with the provided type of elements and
+-- dimensions. Tensors of `Bool` and `Index n` are quantified over using their
+-- `IsFinite` instances, and tensors of reals over the provided domain.
+quantifyTensor :: Provenance -> Quantifier -> QuantifierDomain -> Expr Builtin -> Expr Builtin -> Arg Builtin -> Expr Builtin
+quantifyTensor p q domain elemType dims fn = case elemType of
+  IBoolType -> quantifyFinite (INatLiteral 2) (FreeVar p boolIsFiniteIdent)
+  IIndexType size -> quantifyFinite size (App (FreeVar p indexIsFiniteIdent) [implicit size])
+  IRatType -> do
+    let quantifier = Builtin p (BuiltinFunction (QuantifyRatTensor q domain))
+    normAppList quantifier [implicit IDimNil, implicitIrrelevant dims, fn]
+  _ -> developerError $ "Unexpected type of elements of quantified tensor" <+> prettyVerbose elemType
+  where
+    quantifyFinite size instArg = do
+      let quantifier = Builtin p (DerivedFunction (QuantifyFinite q))
+      normAppList quantifier [implicit elemType, implicit size, implicit dims, instanceArg instArg, fn]
 
 -- | Reduces applications of the provided record's projection functions to
 -- record literals.
