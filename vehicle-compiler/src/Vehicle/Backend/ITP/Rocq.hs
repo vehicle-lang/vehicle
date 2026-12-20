@@ -20,7 +20,7 @@ import Data.Text.Internal.Read qualified as Text.Read
 import Data.Version (makeVersion)
 import GHC.Real (denominator, numerator)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarIndexTensorTypeSize, scalarIndexTypeSize, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarIndexTensorTypeSize, scalarTensorRecordType, scalarIndexTypeSize, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -308,7 +308,7 @@ compileDecl opts = \case
     EnumConstructorDecl -> throwError [UnimplementedFeature p "Compiling enums to Rocq"]
   DefRecord p n _ telescope fields _supports ->
     Just <$> compileRecordDecl p n telescope fields
-  DefEnum p _ _ _ -> throwError [UnimplementedFeature p "Compiling enums to Rocq"]
+  DefEnum p _ _ -> throwError [UnimplementedFeature p "Compiling enums to Rocq"]
 
 compileFunctionDecl ::
   (MonadRocqCompile m) =>
@@ -519,8 +519,10 @@ compileBuiltin p b args = case b of
     TensorType
       | isScalarBoolTensorType args -> return $ annotateConstant [] "bool"
       | Just size <- scalarIndexTensorTypeSize args -> compileBuiltin p (StandardBuiltinType IndexType) [size]
+      | Just r <- scalarTensorRecordType args -> return $ annotateConstant [] (pretty (nameOf r))
       | otherwise -> compileTensorType args
     EnumType {} -> unsupportedError
+    TensorRecordType {} -> unsupportedError
     IndexType -> compileNotationAndArgs [MathcompImport Boot] NotAssociative Nothing "'I_$0" (Just "ordinal") args
     VectorType -> compileNotationAndArgs [MathcompImport Boot] NotAssociative (Just 2) "$0.-tuple $1" Nothing args
   StandardBuiltinConstructor c -> case c of

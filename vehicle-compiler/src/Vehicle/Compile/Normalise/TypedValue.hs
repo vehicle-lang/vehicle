@@ -1,10 +1,6 @@
 module Vehicle.Compile.Normalise.TypedValue where
 
-import Data.List.NonEmpty (NonEmpty (..))
 import GHC.Stack (HasCallStack)
-import Vehicle.Compile.Normalise.Core
-import Vehicle.Compile.Normalise.Evaluate (getDims)
-import Vehicle.Compile.Normalise.Force (forceThunk)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyVerbose)
 import Vehicle.Data.Builtin.Interface
@@ -12,8 +8,6 @@ import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Tensor
-import Vehicle.Data.Variable.Bound.Context.Name
-import Vehicle.Data.Variable.Free.Context
 
 -----------------------------------------------------------------------------
 -- Abstracting over the return type
@@ -487,17 +481,7 @@ etaReduceTensor typ dim dims tensor = do
   let mkAt i = Forced $ mkExpr accessAtTensor (mkAtArgs i)
   fmap mkAt [0 .. (dim - 1)]
 
-getTensorRecordShape ::
-  (MonadFreeContext Builtin m, MonadNameContext m, NormalisableBuiltin Builtin) =>
-  NonEmpty (Name, Expr Builtin) ->
-  m TensorShape
-getTensorRecordShape [] = developerError "@tensor record should not have empty fields"
-getTensorRecordShape fields@((_n, typ) :| _) = do
-  value <- forceThunk $ Unforced emptyBoundEnv typ
-  case toTypeValue value of
-    VTensorType _ dims -> do
-      maybeDims <- getDims dims
-      return $ case maybeDims of
-        Just d -> length fields : d
-        Nothing -> [length fields]
-    _ -> return [length fields]
+-- | The type of the elements of the tensors of a `@tensor` record. The name of
+-- the record is scoped as the tensor of rank zero of them.
+pattern VTensorRecordType :: Identifier -> ForcedValue Builtin
+pattern VTensorRecordType ident = VBuiltin (BuiltinType (TensorRecordType ident)) []

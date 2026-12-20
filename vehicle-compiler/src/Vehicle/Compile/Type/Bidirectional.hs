@@ -27,6 +27,7 @@ import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin (..))
 import Vehicle.Data.Universe (UniverseLevel (..))
 import Vehicle.Data.Variable.Bound.Context.Generic
 import Vehicle.Data.Variable.Bound.Context.Name (MonadReadableNameContext (..))
+import Vehicle.Data.Variable.Free.Context (recordOfType)
 import Prelude hiding (pi)
 
 --------------------------------------------------------------------------------
@@ -309,10 +310,9 @@ checkRecordTypeAndCalculateRecordFieldTypes ::
 checkRecordTypeAndCalculateRecordFieldTypes p uncheckedRecordType = do
   checkedRecordType <- checkExpr (Universe p 0) uncheckedRecordType
 
-  (recordIdent, recordParameters) <- case checkedRecordType of
-    App (FreeVar _ ident) args -> return (ident, NonEmpty.toList args)
-    FreeVar _ ident -> return (ident, [])
-    _ ->
+  (recordIdent, recordParameters) <- case recordOfType checkedRecordType of
+    Just result -> return result
+    Nothing ->
       developerError $
         "Ill-formed record type found during type-checking:"
           <> lineIndent (prettyVerbose checkedRecordType)

@@ -75,6 +75,29 @@ class RecordTensor(TensorRepresentation[_Dims]):
 
 
 @haskell
+@dataclass(frozen=True)
+class TensorOfRecords(TensorRepresentation[_Dims]):
+    """
+    A tensor whose elements are `@tensor` records, which is stored as a tensor
+    with the dimensions of the records innermost. The dimensions are never
+    empty.
+    """
+
+    dimensions: _Dims
+    element: TensorRepresentation[_Dims]
+
+    @property
+    @override
+    def shape(self) -> TensorShape:
+        dimensions: object = self.dimensions
+        if isinstance(dimensions, DimsSummary):
+            outer = dimensions.shape
+        else:
+            outer = cast(TensorShape, dimensions)
+        return (*outer, *self.element.shape)
+
+
+@haskell
 @dataclass(frozen=True, init=False)
 class IOModality(Generic[_Dims], metaclass=ABCMeta):
     """The representation of the input or output of a network."""

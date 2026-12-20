@@ -234,6 +234,7 @@ convertToLinearityTypes p b args = case b of
     RatType {} -> weakenHoles <$> freshLinearityMeta p
     IndexType -> weakenHoles <$> freshLinearityMeta p
     EnumType {} -> weakenHoles <$> freshLinearityMeta p
+    TensorRecordType r -> return $ FreeVar p r
     NatType -> weakenHoles <$> freshLinearityMeta p
     ListType -> return $ extractElementType b args
     VectorType -> return $ extractElementType b args

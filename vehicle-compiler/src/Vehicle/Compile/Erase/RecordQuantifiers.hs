@@ -8,7 +8,7 @@ where
 import Control.Monad.Identity (Identity (..))
 import Data.Maybe (fromMaybe)
 import Vehicle.Compile.Normalise.Force (deepEval, forceThunk)
-import Vehicle.Compile.Normalise.TypedValue (TypeValue (..), toTypeValue)
+import Vehicle.Compile.Normalise.TypedValue (TypeValue (..), toTypeValue, pattern VTensorRecordType)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly, prettyVerbose)
 import Vehicle.Data.Builtin.Standard
@@ -16,7 +16,7 @@ import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Variable.Bound.Context.Name (runFreshNameBoundContextT)
 import Vehicle.Data.Variable.Bound.Context.Name.Class (MonadNameContext (..), getNameContext)
-import Vehicle.Data.Variable.Free.Context (MonadFreeContext, getInstantiatedRecordFields, getRecordProvenance, isTensorRecord, traverseProgDecls)
+import Vehicle.Data.Variable.Free.Context (MonadFreeContext, getInstantiatedRecordFields, getRecordProvenance, traverseProgDecls)
 import Vehicle.Libraries.Stdlib (boolIsFiniteIdent, indexIsFiniteIdent)
 
 -- | Splits every quantifier over a record that is not annotated with
@@ -73,11 +73,9 @@ eraseRecordQuantifier p q typeArg fnArg = do
   env <- namedBoundContextToEnv <$> getNameContext
   forcedType <- forceThunk (Unforced env recordType)
   case forcedType of
-    VFreeVar recordIdent typeArgs -> do
-      isTensor <- isTensorRecord recordIdent
-      if isTensor
-        then return $ normAppList (Builtin p (BuiltinFunction (QuantifyRecord q))) [typeArg, fnArg]
-        else splitRecordQuantifier q recordIdent typeArgs recordType (argExpr fnArg)
+    -- The name of a `@tensor` record is scoped as a tensor of rank zero.
+    ITensorType {} -> return $ normAppList (Builtin p (BuiltinFunction (QuantifyRecord q))) [typeArg, fnArg]
+    VFreeVar recordIdent typeArgs -> splitRecordQuantifier q recordIdent typeArgs recordType (argExpr fnArg)
     _ -> developerError $ "Expected the type of a record quantifier to be a record but found" <+> prettyVerbose forcedType
 
 splitRecordQuantifier ::
@@ -136,6 +134,10 @@ splitRecordQuantifier q recordIdent typeArgs recordType fn = do
               forcedElemType <- forceThunk elemType
               forcedDims <- forceThunk dims
               case (forcedElemType, forcedDims) of
+                -- Fields whose type is a `@tensor` record, whose name is
+                -- scoped as a tensor of rank zero.
+                (VTensorRecordType {}, IDimNil) ->
+                  eraseRecordQuantifier p q (implicitIrrelevant fieldTypeExpr) fieldFn
                 -- Fields of type `Bool` are quantified over using its `IsFinite` instance.
                 (IBoolType, IDimNil) -> do
                   let instArg = FreeVar p boolIsFiniteIdent

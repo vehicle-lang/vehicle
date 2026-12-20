@@ -250,6 +250,7 @@ convertToPolarityTypes p b args = case b of
     BoolType {} -> weakenHoles <$> freshPolarityMeta p
     IndexType -> return $ PolarityExpr p Unquantified
     EnumType {} -> return $ PolarityExpr p Unquantified
+    TensorRecordType r -> return $ FreeVar p r
     NatType -> return $ PolarityExpr p Unquantified
     ListType -> return $ extractElementType b args
     VectorType -> return $ extractElementType b args

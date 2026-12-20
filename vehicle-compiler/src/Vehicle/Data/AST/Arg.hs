@@ -92,7 +92,7 @@ traverseExplicitArgExpr f arg
   | isExplicit arg = traverse f arg
   | otherwise = return arg
 
-argFromBinder :: GenericBinder expr -> expr -> GenericArg expr
+argFromBinder :: GenericBinder expr1 -> expr2 -> GenericArg expr2
 argFromBinder (Binder _ v r _) = Arg v r
 
 -- | Constructs a relevant explicit argument

@@ -106,7 +106,6 @@ instance (HasProvenance expr) => HasProvenance (GenericBinder expr) where
     expandByArgVisibility binderVisibility nameAndTypeProv
 
 instance HasVisibility (GenericBinder expr) where
-  visibilityOf :: GenericBinder expr -> Visibility
   visibilityOf = binderVisibility
   setVisibility r Binder {..} = Binder {binderVisibility = r, ..}
 

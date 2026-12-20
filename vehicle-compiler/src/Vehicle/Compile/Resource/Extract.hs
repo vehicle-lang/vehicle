@@ -10,13 +10,13 @@ module Vehicle.Compile.Resource.Extract
   )
 where
 
-import Control.Monad (filterM, unless)
+import Control.Monad (filterM)
 import Data.Proxy (Proxy (..))
 import Data.Set qualified as Set
 import Data.Text (Text, pack)
 import Data.Void (Void)
 import Vehicle.Compile.Normalise.Force (deepEval, forceThunk)
-import Vehicle.Compile.Normalise.TypedValue (TypeValue (..), toTypeValue)
+import Vehicle.Compile.Normalise.TypedValue (TypeValue (..), toTypeValue, pattern VTensorRecordType)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendlyEmptyCtx, prettyVerbose)
 import Vehicle.Compile.Resource
@@ -29,7 +29,6 @@ import Vehicle.Data.Variable.Free.Context
     getInstantiatedRecordFields,
     getRecordFields,
     getTensorisableRecordFields,
-    isTensorRecord,
   )
 
 type MonadExtract m =
@@ -78,14 +77,26 @@ getDatasetType typ = do
   case toTypeValue forcedType of
     VListType tElem -> DatasetListType <$> getDatasetType tElem
     VVectorType tElem dim -> DatasetVectorType <$> getDatasetType tElem <*> pure dim
-    VTensorType tElem dims -> DatasetTensorType <$> getDatasetElementType tElem <*> pure dims
+    VTensorType tElem dims -> do
+      forcedTElem <- runFreshNameBoundContextT $ forceThunk tElem
+      forcedDims <- runFreshNameBoundContextT $ forceThunk dims
+      case (forcedTElem, forcedDims) of
+        -- The name of a `@tensor` record is scoped as a tensor of rank zero.
+        (VTensorRecordType ident, IDimNil) -> getDatasetRecordType ident
+        _ -> DatasetTensorType <$> getDatasetElementType tElem <*> pure dims
     VTypeFreeVar ident spine -> case spine of
       _ : _ -> developerError "Parameterised dataset types not yet supported"
-      [] -> do
-        fieldDeclarations <- getRecordFields (Proxy @Builtin) ident
-        fieldTypes <- traverse (\(field, fieldType) -> (nameOf field,) <$> getDatasetType (Unforced emptyBoundEnv fieldType)) fieldDeclarations
-        return $ DatasetRecordType ident fieldTypes
+      [] -> getDatasetRecordType ident
     _ -> DatasetElementType <$> getDatasetElementType (Forced forcedType)
+
+getDatasetRecordType ::
+  (MonadExtract m) =>
+  Identifier ->
+  m (DatasetType (Thunk Builtin) (Thunk Builtin))
+getDatasetRecordType ident = do
+  fieldDeclarations <- getRecordFields (Proxy @Builtin) ident
+  fieldTypes <- traverse (\(field, fieldType) -> (nameOf field,) <$> getDatasetType (Unforced emptyBoundEnv fieldType)) fieldDeclarations
+  return $ DatasetRecordType ident fieldTypes
 
 getDatasetElementType ::
   (MonadExtract m) =>
@@ -124,36 +135,38 @@ getNetworkType tensorDimensions networkType = do
     _ -> developerError "Should have caught the fact that the network type is not a function during type-checking"
   where
     -- The type-checker guarantees that the input and output types of the network
-    -- are either a tensor, a `@tensor` record, or a record whose fields are
-    -- tensors or `@tensor` records. In the last case, the network is
-    -- multi-modal, with an input (or output) for each field of the record in
-    -- the order in which the fields are declared.
+    -- are either a tensor, a tensor of `@tensor` records (including a single
+    -- record), or a record whose fields are such tensors. In the last case, the
+    -- network is multi-modal, with an input (or output) for each field of the
+    -- record in the order in which the fields are declared. The name of a
+    -- `@tensor` record is scoped as a tensor, and so the type is only a free
+    -- variable for a record that is not annotated with `@tensor`.
     ioType :: InputOrOutput -> UnforcedType Builtin -> m (NetworkIOType dims)
     ioType io tElem = do
       forcedType <- forceThunk tElem
       case toTypeValue forcedType of
         VTypeFreeVar ident typeArgs -> do
-          isTensor <- isTensorRecord ident
-          if isTensor
-            then UniModal <$> tensorRepresentation io tElem
-            else do
-              fields <- getInstantiatedRecordFields ident typeArgs
-              MultiModal ident <$> traverse (\(name, typ) -> (name,) <$> tensorRepresentation io typ) fields
+          fields <- getInstantiatedRecordFields ident typeArgs
+          MultiModal ident <$> traverse (\(name, typ) -> (name,) <$> tensorRepresentation io typ) fields
         _ -> UniModal <$> tensorRepresentation io tElem
 
-    -- The representation of a tensor or a `@tensor` record.
+    -- The representation of a tensor or of a tensor of `@tensor` records.
     tensorRepresentation :: InputOrOutput -> UnforcedType Builtin -> m (TensorRepresentation NetworkBaseType dims)
     tensorRepresentation io tElem = do
       forcedType <- forceThunk tElem
       case toTypeValue forcedType of
-        VTensorType _ dims -> PlainTensor NetworkRatType <$> tensorDimensions io dims
-        VTypeFreeVar ident _spine -> do
-          isTensor <- isTensorRecord ident
-          unless isTensor $
-            resourceTypingError ("network" <+> pretty io <+> "tensor") forcedType
-          fields <- getTensorisableRecordFields ident
-          recFields <- traverse (\(name, typ) -> (name,) <$> tensorRepresentation io (Unforced emptyBoundEnv typ)) fields
-          return $ RecordTensor ident recFields
+        VTensorType tensorElem dims -> do
+          forcedTensorElem <- forceThunk tensorElem
+          case forcedTensorElem of
+            VTensorRecordType ident -> do
+              fields <- getTensorisableRecordFields ident
+              recFields <- traverse (\(name, typ) -> (name,) <$> tensorRepresentation io (Unforced emptyBoundEnv typ)) fields
+              let recordRep = RecordTensor ident recFields
+              forcedDims <- forceThunk dims
+              case forcedDims of
+                IDimNil -> return recordRep
+                _ -> TensorOfRecords <$> tensorDimensions io dims <*> pure recordRep
+            _ -> PlainTensor NetworkRatType <$> tensorDimensions io dims
         _ -> resourceTypingError ("network" <+> pretty io <+> "tensor") forcedType
 
 --------------------------------------------------------------------------------

@@ -28,8 +28,7 @@ import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Maybe (fromMaybe, mapMaybe)
-import Data.Set (Set)
-import Data.Set qualified as Set (fromList, member, unions)
+import Data.Set qualified as Set (member, unions)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Void (Void)
@@ -78,7 +77,7 @@ monomorphiseKeepingOpaque ::
   m (Prog builtin, [Decl builtin])
 monomorphiseKeepingOpaque prog builtinReferences defaultArgumentsOf opaqueDecls rootDecls =
   logCompilerSection2 MinDetail "monomorphisation" $ do
-    let initialState = CollectState mempty mempty []
+    let initialState = CollectState mempty []
     let env = CollectEnv builtinReferences defaultArgumentsOf
     let collect = runReaderT (runWriterT (monomorphiseProg opaqueDecls rootDecls prog)) env
     ((prog2, substitutions), finalState) <- runStateT collect initialState
@@ -114,8 +113,6 @@ type SubsitutionSolutions builtin = Map Identifier (Type builtin, HashMap [Arg b
 data CollectState builtin = CollectState
   { -- | The applications of the declarations found so far.
     candidateApplications :: CandidateApplications builtin,
-    -- | The declarations referred to by the builtins found so far.
-    builtinReferenced :: Set Identifier,
     -- | The polymorphic roots found so far that have no applications, and so
     -- can't be specialised. As the declarations are traversed in reverse,
     -- these are in the order they appear in the program.
@@ -151,9 +148,7 @@ monomorphiseDecls ::
 monomorphiseDecls opaqueDecls rootDecls decl
   | opaqueDecls decl = do
       let ident = identifierOf decl
-      isApplied <- gets (Map.member ident . candidateApplications)
-      isReferencedByBuiltin <- gets (Set.member ident . builtinReferenced)
-      let isUsed = isApplied || isReferencedByBuiltin
+      isUsed <- gets (Map.member ident . candidateApplications)
       modifyApplications (Map.delete ident)
       if isUsed || rootDecls decl
         then do
@@ -307,7 +302,7 @@ collectReferences decl =
     collectBuiltinReferences :: BuiltinUpdate m Void Void builtin builtin
     collectBuiltinReferences p b args = do
       references <- asks (`builtinReferences` b)
-      modify (\st -> st {builtinReferenced = builtinReferenced st <> Set.fromList references})
+      traverse_ (`foundApplication` []) references
       return $ normAppList (Builtin p b) args
 
     collectReference :: FreeVarUpdate m Void Void builtin

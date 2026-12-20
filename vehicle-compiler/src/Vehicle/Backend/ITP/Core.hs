@@ -58,6 +58,14 @@ scalarEnumTensorType args = case argExpr <$> args of
   [Builtin _ (StandardBuiltinType (EnumType e)), IDimNil] -> Just e
   _ -> Nothing
 
+-- | The record if the arguments of the tensor type are those of a `@tensor`
+-- record itself, i.e. `Tensor <TensorRecordType r> []`, which the backends
+-- represent by the record.
+scalarTensorRecordType :: [GenericArg (Expr DecidabilityBuiltin)] -> Maybe Identifier
+scalarTensorRecordType args = case argExpr <$> args of
+  [Builtin _ (StandardBuiltinType (TensorRecordType r)), IDimNil] -> Just r
+  _ -> Nothing
+
 -- | The argument giving the size `n` if the type is `Index n`.
 scalarIndexTypeSize :: Expr DecidabilityBuiltin -> Maybe (Arg DecidabilityBuiltin)
 scalarIndexTypeSize = \case

@@ -245,3 +245,4 @@ tensorSizes = fmap (go . snd) . modalityComponents
       RecordTensor _ fields -> do
         let fieldDimension = KnownDim (length fields)
         fmap (fieldDimension :) <$> concatMap (go . snd) (NonEmpty.toList fields)
+      TensorOfRecords dims rep -> fmap (dims <>) (go rep)

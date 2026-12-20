@@ -41,7 +41,7 @@ eraseEnums prog@(Main decls)
         return result
   where
     enums :: [Enumeration]
-    enums = [Enumeration ident (fmap snd constructors) | DefEnum _ ident constructors _ <- decls]
+    enums = [Enumeration ident (fmap snd constructors) | DefEnum _ ident constructors <- decls]
 
     enumSizes :: Map Identifier Int
     enumSizes = Map.fromList [(enumIdentifier e, enumSize e) | e <- enums]

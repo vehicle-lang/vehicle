@@ -116,6 +116,7 @@ getUserVariableTypeName ::
 getUserVariableTypeName binder = \case
   RecordTensor ident _ -> return $ nameOf ident
   PlainTensor {} -> layoutAsText <$> prettyFriendlyInCtx (typeOf binder)
+  TensorOfRecords {} -> layoutAsText <$> prettyFriendlyInCtx (typeOf binder)
 
 eliminateExistless ::
   (MonadQueryStructure m) =>
