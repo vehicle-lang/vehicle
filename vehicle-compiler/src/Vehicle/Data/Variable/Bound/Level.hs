@@ -267,21 +267,17 @@ findSlice parentVar var = go [] (nestedTensorRep parentVar) (toLv parentVar)
 
     go steps rep start
       | start == target = (NestedSliceVariable rep (SliceVariable start), reverse steps)
-      | otherwise = case rep of
-          PlainTensor t (_d : ds) -> do
-            let subSize = numberOfSliceVariablesIn ds
-            let index = (unLv (target - start) - 1) `div` subSize
-            go (TensorLookup index : steps) (PlainTensor t ds) (start + 1 + Lv (subSize * index))
-          RecordTensor _ fields -> do
-            -- The field whose pyramid contains the target is the last one
+      | otherwise = case sliceChildren rep of
+          Nothing -> developerError "Malformed slice variable"
+          Just children -> do
+            -- The slice whose pyramid contains the target is the last one
             -- that starts at or before it.
-            let fieldSizes = [Lv (numberOfSliceVariablesIn (shapeOf fieldRep)) | (_, fieldRep) <- NonEmpty.toList fields]
-            let fieldStarts = scanl (+) (start + 1) fieldSizes
-            let candidates = takeWhile (\(_, fieldStart) -> fieldStart <= target) (zip (NonEmpty.toList fields) fieldStarts)
+            let childSizes = [Lv (numberOfSliceVariablesIn (shapeOf childRep)) | (_, childRep) <- children]
+            let childStarts = scanl (+) (start + 1) childSizes
+            let candidates = takeWhile (\(_, childStart) -> childStart <= target) (zip children childStarts)
             case reverse candidates of
-              ((name, fieldRep), fieldStart) : _ -> go (RecordLookup name : steps) fieldRep fieldStart
+              ((op, childRep), childStart) : _ -> go (op : steps) childRep childStart
               [] -> developerError "Malformed slice variable"
-          PlainTensor _ [] -> developerError "Malformed slice variable"
 
 -- | Returns the representation of the provided slice variable
 findSliceRepresentation :: NestedSliceVariable -> SliceVariable -> TensorRepresentation () TensorShape

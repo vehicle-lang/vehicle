@@ -21,7 +21,7 @@ import GHC.Real (denominator, numerator)
 import GHC.Stack (HasCallStack)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
 import System.FilePath (takeBaseName)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarEnumTensorType, scalarIndexTensorTypeSize, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarEnumTensorType, scalarIndexTensorTypeSize, scalarTensorRecordType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.CapitaliseTypeNames (capitaliseTypeNames)
 import Vehicle.Compile.Error
@@ -377,7 +377,7 @@ compileDecl opts = \case
     EnumConstructorDecl -> return Nothing
   DefRecord p n _sort telescope fields _supports ->
     Just <$> compileRecordDecl p n telescope fields
-  DefEnum _ n constructors _ ->
+  DefEnum _ n constructors ->
     return $ Just $ compileEnumDecl (Enumeration n (fmap snd constructors))
 
 -- | Compiles an enum to a data type, along with the functions that convert
@@ -645,6 +645,7 @@ compileBuiltinType t args = case t of
   BoolType -> return $ annotateConstant [DataBool] (boolQualifier <> ".Bool")
   IndexType -> annotateApp [DataFin] Nothing "Fin" args
   EnumType e -> return $ compileIdentifier (enumIdentifier e)
+  TensorRecordType r -> return $ annotateConstant [] (pretty (nameOf r))
   NatType -> return $ annotateConstant [DataNat] natQualifier
   RatType -> return $ annotateConstant [DataRat] ratQualifier
   ListType -> annotateApp [DataList] Nothing "List" args
@@ -653,6 +654,7 @@ compileBuiltinType t args = case t of
     | isScalarBoolTensorType args -> return $ annotateConstant [DataBool] (boolQualifier <> ".Bool")
     | Just size <- scalarIndexTensorTypeSize args -> compileBuiltinType IndexType [size]
     | Just e <- scalarEnumTensorType args -> compileBuiltinType (EnumType e) []
+    | Just r <- scalarTensorRecordType args -> compileBuiltinType (TensorRecordType r) []
     | otherwise -> annotateApp [DataTensor] Nothing "Tensor" args
 
 compileBuiltinConstructor ::

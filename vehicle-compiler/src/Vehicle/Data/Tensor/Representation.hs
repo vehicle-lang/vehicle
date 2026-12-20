@@ -5,6 +5,7 @@
 -- the representation can be stored in builtins (see `QuantifierDomain`).
 module Vehicle.Data.Tensor.Representation
   ( TensorRepresentation (..),
+    tensorOfRecords,
     TensorSliceOp (..),
     TensorSlicePath (..),
     extendSlicePath,
@@ -36,21 +37,35 @@ import Vehicle.Prelude.Prettyprinter
 -- The dimensions and elemType are type parameters to allow us to generalise
 -- to scenarious where we may or may not know their value (e.g. from inferable
 -- parameters). Once the shape is known then `dims` is `TensorShape`.
+--
+-- TODO: can the elemType just be `TensorElementType`?
 data TensorRepresentation elemType dims
   = PlainTensor elemType dims
-  | RecordTensor Identifier (NonEmpty (Name, TensorRepresentation elemType dims))
+  | -- | A record that is annoated with `@tensor`
+    RecordTensor Identifier (NonEmpty (Name, TensorRepresentation elemType dims))
+  | -- | A tensor whose elements are `@tensor`records with the provided representation.
+    TensorOfRecords dims (TensorRepresentation elemType dims)
   deriving stock (Eq, Ord, Show, Generic, Functor)
   deriving anyclass (NFData, Hashable, Serialize, ToJSON, FromJSON)
+
+-- | The representation of a tensor of `@tensor` records with the provided
+-- dimensions, which is the record itself if there are no dimensions.
+tensorOfRecords :: TensorShape -> TensorRepresentation a TensorShape -> TensorRepresentation a TensorShape
+tensorOfRecords dims rep
+  | null dims = rep
+  | otherwise = TensorOfRecords dims rep
 
 instance Bifunctor TensorRepresentation where
   bimap f g = \case
     PlainTensor t shape -> PlainTensor (f t) (g shape)
     RecordTensor ident fields -> RecordTensor ident (fmap (fmap (bimap f g)) fields)
+    TensorOfRecords dims rep -> TensorOfRecords (g dims) (bimap f g rep)
 
 instance HasShape (TensorRepresentation elemType TensorShape) where
   shapeOf = \case
     PlainTensor _ shape -> shape
     RecordTensor _ fields -> length fields : shapeOf (snd $ NonEmpty.head fields)
+    TensorOfRecords dims rep -> dims <> shapeOf rep
 
 instance (Pretty elemType, Pretty dims) => Pretty (TensorRepresentation elemType dims) where
   pretty = \case
@@ -61,6 +76,8 @@ instance (Pretty elemType, Pretty dims) => Pretty (TensorRepresentation elemType
         <+> ":"
         <> line
         <> prettyMapEntries (bimap pretty pretty <$> NonEmpty.toList fields)
+    TensorOfRecords dims rep ->
+      "Tensor" <+> pretty dims <+> "of" <> line <> indent 2 (pretty rep)
 
 data TensorSliceOp
   = TensorLookup Int
@@ -91,6 +108,8 @@ sliceChildren = \case
   PlainTensor _ [] -> Nothing
   PlainTensor t (d : ds) -> Just [(TensorLookup i, PlainTensor t ds) | i <- [0 .. d - 1]]
   RecordTensor _ fields -> Just [(RecordLookup name, rep) | (name, rep) <- NonEmpty.toList fields]
+  TensorOfRecords [] rep -> sliceChildren rep
+  TensorOfRecords (d : ds) rep -> Just [(TensorLookup i, tensorOfRecords ds rep) | i <- [0 .. d - 1]]
 
 -- | Applies a single slice operation to a value with the given representation,
 -- returning the index of the slice in the underlying tensor and the
@@ -101,6 +120,9 @@ lookupSliceOp rep op = case (rep, op) of
     | 0 <= i && i < d -> (i, PlainTensor t ds)
   (RecordTensor _ fields, RecordLookup name)
     | (i, (_, fieldRep)) : _ <- filter ((== name) . fst . snd) (zip [0 ..] (NonEmpty.toList fields)) -> (i, fieldRep)
+  (TensorOfRecords (d : ds) recordRep, TensorLookup i)
+    | 0 <= i && i < d -> (i, tensorOfRecords ds recordRep)
+  (TensorOfRecords [] recordRep, _) -> lookupSliceOp recordRep op
   _ -> developerError $ "Slice operation" <+> quotePretty op <+> "is not valid for a value of shape" <+> pretty (shapeOf rep)
 
 -- | Converts a slice path into the indices into the underlying tensor.

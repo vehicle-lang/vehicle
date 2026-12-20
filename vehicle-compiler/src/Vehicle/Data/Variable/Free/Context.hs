@@ -3,10 +3,10 @@ module Vehicle.Data.Variable.Free.Context
     addDeclToContext,
     getRecordFields,
     getInstanceRecordType,
+    recordOfType,
     getRecordProvenance,
     getTensorisableRecordFields,
     getInstantiatedRecordFields,
-    isTensorRecord,
     traverseProgDecls,
     isFunctionWhoseReturnType,
   )
@@ -19,7 +19,7 @@ import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Normalise.Core (NormalisableBuiltin)
 import Vehicle.Compile.Normalise.Force (forceThunk)
 import Vehicle.Compile.Prelude
-import Vehicle.Data.Builtin.Interface.Print (PrintableBuiltin)
+import Vehicle.Data.Builtin.Interface.Print (ConvertableBuiltin (..), PrintableBuiltin)
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Variable.Bound.Context.Name (NameBoundContextT, runFreshNameBoundContextT)
@@ -48,7 +48,8 @@ getRecordFields proxy ident = do
 
 -- | The record (if any) that an instance with the provided type is an
 -- instance for, e.g. `Point` for `{{HasQuantifier Real}} -> HasQuantifier Point`.
--- The record is the head of the first explicit argument of the type class.
+-- The record is the first explicit argument of the type class (see
+-- `recordOfType`).
 getInstanceRecordType ::
   forall hole meta builtin m.
   (MonadFreeContext builtin m) =>
@@ -57,13 +58,37 @@ getInstanceRecordType ::
 getInstanceRecordType = \case
   Pi _ _ body -> getInstanceRecordType body
   App _ args
-    | arg : _ <- filter isExplicit (NonEmpty.toList args),
-      (FreeVar _ ident, _) <- toHead (argExpr arg) -> do
-        decl <- getDeclEntry (Proxy @builtin) ident
-        return $ case decl of
-          DefRecord {} -> Just ident
-          _ -> Nothing
+    | arg : _ <- filter isExplicit (NonEmpty.toList args) ->
+        case recordOfType (argExpr arg) of
+          Just (ident, _) -> do
+            decl <- getDeclEntry (Proxy @builtin) ident
+            return $ case decl of
+              DefRecord {} -> Just ident
+              _ -> Nothing
+          Nothing -> return Nothing
   _ -> return Nothing
+
+-- | The record that the type is the type of, if any, along with the
+-- arguments of the record's parameters. The type of a record is the record
+-- applied to these arguments, except that the name of a `@tensor` record,
+-- which has no parameters, is scoped as the type of its tensors of rank zero.
+-- The type of tensors is the application of a builtin (which need not be the
+-- standard one, e.g. it is a type-class operation in the decidability type
+-- system) to the type of the elements. Note that a free variable at the head
+-- of the type is not checked to be a record.
+recordOfType ::
+  forall hole meta builtin.
+  (PrintableBuiltin builtin) =>
+  GenericExpr hole meta builtin ->
+  Maybe (Identifier, [GenericArg (GenericExpr hole meta builtin)])
+recordOfType expr = case toHead expr of
+  (FreeVar _ ident, args) -> Just (ident, args)
+  (Builtin {}, args)
+    | tElem : _ <- filter isExplicit args,
+      (Builtin p b, _) <- toHead (argExpr tElem),
+      Builtin _ (BuiltinType (TensorRecordType ident)) <- convertBuiltin @builtin @Builtin @hole @meta p b ->
+        Just (ident, [])
+  _ -> Nothing
 
 getTensorisableRecordFields ::
   (MonadFreeContext Builtin m) =>
@@ -76,17 +101,6 @@ getTensorisableRecordFields ident = do
   case NonEmpty.nonEmpty fields of
     Just nonEmptyFields -> return $ fmap (first nameOf) nonEmptyFields
     Nothing -> developerError "Record contains no fields when fields are expected"
-
--- | Whether the record is annotated with `@tensor`.
-isTensorRecord ::
-  (MonadFreeContext Builtin m) =>
-  Identifier ->
-  m Bool
-isTensorRecord ident = do
-  decl <- getDeclEntry (Proxy @Builtin) ident
-  return $ case decl of
-    DefRecord _ _ sort _ _ _ -> isAnnotatedAsTensor sort
-    _ -> False
 
 -- | The fields of the record applied to the provided type arguments, in the
 -- order in which they are declared. The type of each field is instantiated

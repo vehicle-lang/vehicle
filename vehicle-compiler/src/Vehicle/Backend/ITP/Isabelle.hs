@@ -21,7 +21,7 @@ import GHC.Real (denominator, numerator)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
 import Prettyprinter.Render.Text (renderStrict)
 import System.FilePath (takeBaseName)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarIndexTensorTypeSize, scalarIndexTypeSize, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarIndexTensorTypeSize, scalarIndexTypeSize, scalarTensorRecordType, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -451,7 +451,7 @@ compileDecl _opts localeAssms = \case
     ProjectionDecl {} -> developerError "ProjectionDecl should have been filtered out"
     EnumConstructorDecl -> throwError [UnimplementedFeature p "Compiling enums to Isabelle"]
   DefRecord p n _ telescope fields _supports -> compileRecordDecl localeAssms p n telescope fields
-  DefEnum p _ _ _ -> throwError [UnimplementedFeature p "Compiling enums to Isabelle"]
+  DefEnum p _ _ -> throwError [UnimplementedFeature p "Compiling enums to Isabelle"]
 
 filterRelevantDecls :: Set Identifier -> Decl DecidabilityBuiltin -> Bool
 filterRelevantDecls typedefDeps = \case
@@ -802,6 +802,7 @@ compileBuiltin isOutType localeAssms p b args = case b of
     TensorType
       | isScalarBoolTensorType args -> return "bool"
       | Just size <- scalarIndexTensorTypeSize args -> compileBuiltin isOutType localeAssms p (StandardBuiltinType IndexType) [size]
+      | Just r <- scalarTensorRecordType args -> return $ annotateConstant [] (pretty (nameOf r))
       | otherwise ->
           annotateNotation
             localeAssms
@@ -811,6 +812,7 @@ compileBuiltin isOutType localeAssms p b args = case b of
             Nothing
             args
     EnumType {} -> unsupportedError
+    TensorRecordType {} -> unsupportedError
     IndexType -> annotateNotation localeAssms [] 0 (if isOutType then "FlexIndex" else "nat") (Just "ordinal") args
     VectorType -> annotateNotation localeAssms [] 2 "$0 list" Nothing args
   StandardBuiltinConstructor c -> case c of

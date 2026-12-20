@@ -366,6 +366,7 @@ convertBuiltinType b spine = case b of
     B.TensorType -> convertTensorType spine
     B.VectorType -> convertVectorType spine
     B.EnumType {} -> developerError "Enums should have been erased before JSON conversion"
+    B.TensorRecordType {} -> developerError "@tensor records should have been erased before JSON conversion"
   _ -> dependentTypesError b
 
 convertIndexType :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JType

@@ -59,6 +59,9 @@ instance ProvenanceTraversable Identifier where
 instance ProvenanceTraversable Void where
   traverseProvenances _ = absurd
 
+instance ProvenanceTraversable () where
+  traverseProvenances _ = pure
+
 -- Containers
 
 instance (ProvenanceTraversable a) => ProvenanceTraversable (Maybe a) where
@@ -94,7 +97,7 @@ class GHasProvenances rep where
   gtraverseProvenances :: (Applicative f) => (Provenance -> f Provenance) -> rep x -> f (rep x)
 
 instance GHasProvenances V1 where
-  gtraverseProvenances _ v = pure v
+  gtraverseProvenances _ = pure
 
 instance GHasProvenances U1 where
   gtraverseProvenances _ = pure

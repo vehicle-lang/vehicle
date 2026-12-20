@@ -380,7 +380,7 @@ searchDecl decl = do
       | isTypeDeclSort sort -> addType p ident (Unforced emptyBoundEnv body)
       | otherwise -> return ()
     DefRecord {} -> return ()
-    DefEnum p ident constructors _ -> addEnum p ident (fmap snd constructors)
+    DefEnum p ident constructors -> addEnum p ident (fmap snd constructors)
 
 addEnum :: (MonadList m) => Provenance -> Identifier -> [Name] -> m ()
 addEnum p ident constructors = do

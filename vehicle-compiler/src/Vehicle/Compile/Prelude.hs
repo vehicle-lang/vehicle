@@ -20,14 +20,6 @@ import Vehicle.Prelude.Logging.Class as X
 import Vehicle.Resource as X
 
 --------------------------------------------------------------------------------
--- Type synonyms
-
-type DeclProvenance = (Identifier, Provenance)
-
-instance HasName DeclProvenance Name where
-  nameOf = nameOf . fst
-
---------------------------------------------------------------------------------
 -- Other
 
 data Contextualised object context = WithContext

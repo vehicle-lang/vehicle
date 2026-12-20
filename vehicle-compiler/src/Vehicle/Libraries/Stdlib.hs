@@ -34,6 +34,7 @@ module Vehicle.Libraries.Stdlib
     stdlibCompareRatTensorReduced,
     validDatasetTypeIdent,
     validDatasetListElementTypeIdent,
+    validDatasetTensorElementTypeIdent,
     differentiableTensorLogicIdent,
   )
 where
@@ -127,6 +128,9 @@ validDatasetTypeIdent = stdlibIdentifier "HasValidDatasetType"
 
 validDatasetListElementTypeIdent :: Identifier
 validDatasetListElementTypeIdent = stdlibIdentifier "HasValidDatasetListElementType"
+
+validDatasetTensorElementTypeIdent :: Identifier
+validDatasetTensorElementTypeIdent = stdlibIdentifier "HasValidDatasetTensorElementType"
 
 hasQuantifierIdent :: Identifier
 hasQuantifierIdent = stdlibIdentifier "HasQuantifier"

@@ -13,41 +13,19 @@ import Vehicle.Data.Builtin.Standard.Core
 --------------------------------------------------------------------------------
 --- ScopingState
 
--- | A parameter of a record. The scope-checker needs to know about the
--- parameters of a record in order to construct the type of a record
--- expression, which is the record applied to a hole for each parameter.
-data RecordParameter = RecordParameter
-  { recordParameterProvenance :: Provenance,
-    recordParameterName :: Name,
-    recordParameterVisibility :: Visibility,
-    recordParameterRelevance :: Relevance
-  }
-  deriving stock (Generic)
-  deriving anyclass (Serialize, ProvenanceTraversable)
-
--- | The information about a record parameter that the scope-checker needs.
-toRecordParameter :: GenericBinder expr -> RecordParameter
-toRecordParameter binder = do
-  let (name, p) = getNamedBinderInfo binder
-  RecordParameter
-    { recordParameterProvenance = p,
-      recordParameterName = name,
-      recordParameterVisibility = visibilityOf binder,
-      recordParameterRelevance = relevanceOf binder
-    }
-
 --- | The public interface to a module, i.e. the set of declarations that
 --- it exports.
 data ModuleScopingInterface = ModuleScopingInterface
-  { recordIdentifiersByField :: Map FieldName (Identifier, [RecordParameter]),
-    recordIdentifiersByFields :: Map (Set FieldName) (Identifier, [RecordParameter]),
+  { recordIdentifiersByField :: Map FieldName (Identifier, GenericTelescope ()),
+    recordIdentifiersByFields :: Map (Set FieldName) (Identifier, GenericTelescope ()),
     fieldsByRecordIdentifier :: Map Identifier (Set FieldName),
-    -- | The identifiers of the declarations in the module, along with the
-    -- location at which they were declared.
-    declsProvenanceByName :: Map Name DeclProvenance
+    scopedDeclsByName :: Map Name (GenericDecl ())
   }
   deriving stock (Generic)
-  deriving anyclass (Serialize, ProvenanceTraversable)
+
+instance Serialize ModuleScopingInterface
+
+instance ProvenanceTraversable ModuleScopingInterface
 
 emptyModuleScopingInterface :: ModuleScopingInterface
 emptyModuleScopingInterface =
@@ -55,7 +33,7 @@ emptyModuleScopingInterface =
     { recordIdentifiersByField = mempty,
       recordIdentifiersByFields = mempty,
       fieldsByRecordIdentifier = mempty,
-      declsProvenanceByName = mempty
+      scopedDeclsByName = mempty
     }
 
 data ModuleTypingInterface builtin = ModuleTypingInterface

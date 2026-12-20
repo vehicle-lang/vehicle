@@ -36,7 +36,7 @@ descopeDecl decl = do
     DefRecord p ident sort t f s -> do
       let (t', f') = descopeRecordTelescope t f
       DefRecord p ident sort t' f' s
-    DefEnum p ident cs t -> DefEnum p ident cs (descopeExprInEmptyCtx t)
+    DefEnum p ident cs -> DefEnum p ident cs
 
 descopeRecordTelescope ::
   forall hole meta.
