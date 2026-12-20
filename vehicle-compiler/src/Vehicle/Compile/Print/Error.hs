@@ -1583,6 +1583,7 @@ describeUnboundedInput ctx input@UnboundedNetworkInput {..} = do
   let applicationDoc = case unboundedInput of
         UniModal (RecordTensor {}, _) -> pretty unboundedNetworkName <+> parensUnless isVariable inputDoc
         UniModal (PlainTensor {}, _) -> prettyApplication
+        UniModal (TensorOfRecords {}, _) -> prettyApplication
         -- Where possible refer to the record by the user's quantified variable.
         MultiModal {} -> case eliminatedRecordVariableName ctx argValue of
           Just name -> pretty unboundedNetworkName <+> pretty name

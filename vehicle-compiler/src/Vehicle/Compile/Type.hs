@@ -122,7 +122,7 @@ typeCheckDecl uncheckedDecl =
       DefAbstract p n s t -> typeCheckAbstractDef p n s t
       DefFunction p n s t e -> typeCheckFunctionDef p n s t e
       DefRecord p n s t f o -> typeCheckRecordDef p n s t f o
-      DefEnum p n cs t -> typeCheckEnumDef p n cs t
+      DefEnum p n cs -> return $ DefEnum p n cs
     checkAllUnknownsSolved (Proxy @builtin)
     substDecl <- substMetaVariables decl
     checkedDecl <- additionalChecksAfterTyping substDecl
@@ -154,23 +154,6 @@ typeCheckAbstractDef p ident defSort uncheckedType = do
   logUnsolvedUnknowns (Proxy @builtin)
 
   generaliseOverUnsolvedMetasAndConstraints substDecl
-
--- | Checks the type that the name of the enum stands for. It is closed, and
--- so, unlike the types of other declarations, it is not generalised.
-typeCheckEnumDef ::
-  forall builtin m.
-  (TCM builtin m) =>
-  Provenance ->
-  Identifier ->
-  [(Provenance, Name)] ->
-  UncheckedType builtin ->
-  m (CheckingDecl builtin)
-typeCheckEnumDef p ident constructors uncheckedType = do
-  checkedType <- checkDeclType ident uncheckedType
-  let checkedDecl = DefEnum p ident constructors checkedType
-  setCurrentDecl $ Just checkedDecl
-  solveConstraints (Proxy @builtin)
-  substMetaVariables checkedDecl
 
 typeCheckFunctionDef ::
   forall builtin m.

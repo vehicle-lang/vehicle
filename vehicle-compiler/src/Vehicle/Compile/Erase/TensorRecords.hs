@@ -12,6 +12,9 @@ module Vehicle.Compile.Erase.TensorRecords
 where
 
 import Control.Monad (zipWithM, (>=>))
+import Control.Monad.Except (MonadError (..))
+import Data.Void (Void)
+import Vehicle.Compile.Error (BackendError (..), MonadBackend)
 import Data.List (elemIndex)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
@@ -25,7 +28,7 @@ import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly, prettyVerbose)
-import Vehicle.Compile.Resource (TensorRepresentation (..))
+import Vehicle.Compile.Resource (TensorRepresentation (..), tensorOfRecords)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ForcedValue
@@ -46,7 +49,7 @@ import Vehicle.Data.Variable.Free.Context (MonadFreeContext, addDeclToContext, r
 --
 -- Note that this must happen after the resources are expanded, as the types
 -- of the networks are calculated from the original records.
-eraseEnumsAndTensorRecordsAndRecordQuantifiers :: (MonadLogger m) => Prog Builtin -> m (Prog Builtin)
+eraseEnumsAndTensorRecordsAndRecordQuantifiers :: (MonadBackend m) => Prog Builtin -> m (Prog Builtin)
 eraseEnumsAndTensorRecordsAndRecordQuantifiers = eraseEnums >=> eraseRecordQuantifiers >=> eraseTensorRecords
 
 --------------------------------------------------------------------------------
@@ -60,16 +63,21 @@ eraseEnumsAndTensorRecordsAndRecordQuantifiers = eraseEnums >=> eraseRecordQuant
 --
 -- then:
 --
---   * the type `Pair` becomes `Tensor Rat [2]`,
+--   * the type `Pair` becomes `Tensor Rat [2]`, and the type of tensors of
+--     pairs `Tensor Pair [n]` becomes `Tensor Rat [n, 2]`, i.e. the
+--     dimensions of the record are innermost,
 --   * the record literal `{a = e1, b = e2}` becomes `stack [e1, e2]`,
 --   * the projection `e.b` becomes `e ! 1`,
+--   * the operations on tensors of pairs (e.g. `!`, `foreach` and tensor
+--     literals) become the same operations on the underlying tensor, as the
+--     dimensions of the records are innermost,
 --   * the quantifier over `Pair` becomes a quantifier over `Tensor Rat [2]`
 --     whose domain records the structure of the record, so that the backends
 --     can still describe the variable in terms of the original record.
 --
 -- The declarations of the records themselves are removed from the program.
 eraseTensorRecords ::
-  (MonadLogger m) =>
+  (MonadBackend m) =>
   Prog Builtin ->
   m (Prog Builtin)
 eraseTensorRecords (Main decls) =
@@ -124,17 +132,29 @@ data TensorRecordTable = TensorRecordTable
 emptyTable :: TensorRecordTable
 emptyTable = TensorRecordTable mempty mempty
 
--- | Returns the `@tensor` record, if any, that the identifier refers to.
-lookupTensorRecordIdent :: TensorRecordTable -> Identifier -> Maybe Identifier
-lookupTensorRecordIdent table ident
-  | Map.member ident (tensorRecords table) = Just ident
-  | otherwise = Map.lookup ident (tensorRecordSynonyms table)
-
--- | Returns the `@tensor` record, if any, that the type refers to.
+-- | Returns the `@tensor` record, if any, that the type refers to: either
+-- the record itself, whose name is scoped as the type of its tensors of rank
+-- zero, or a type synonym for it.
 lookupTensorRecordType :: TensorRecordTable -> Type Builtin -> Maybe Identifier
 lookupTensorRecordType table = \case
-  FreeVar _ ident -> lookupTensorRecordIdent table ident
+  ITensorType (Builtin _ (BuiltinType (TensorRecordType ident))) IDimNil -> Just ident
+  FreeVar _ ident -> Map.lookup ident (tensorRecordSynonyms table)
   _ -> Nothing
+
+-- | Returns the `@tensor` record, if any, that the type of the elements of a
+-- tensor refers to.
+lookupRecordElementInfo :: TensorRecordTable -> Type Builtin -> Maybe TensorRecordInfo
+lookupRecordElementInfo table = \case
+  Builtin _ (BuiltinType (TensorRecordType ident)) -> lookupTensorRecordInfo table ident
+  _ -> Nothing
+
+-- | Appends the dimensions of the record to the dimensions of a tensor of
+-- records, i.e. the dimensions of the underlying tensor.
+appendRecordDims :: TensorRecordInfo -> Expr Builtin -> Expr Builtin
+appendRecordDims info = \case
+  IDimNil -> recordTensorDims info
+  IDimCons d ds -> IDimCons d (appendRecordDims info ds)
+  ds -> normAppList (Builtin mempty (BuiltinFunction AppendList)) [implicit INatType, explicit ds, explicit (recordTensorDims info)]
 
 lookupTensorRecordInfo :: TensorRecordTable -> Identifier -> Maybe TensorRecordInfo
 lookupTensorRecordInfo table ident = Map.lookup ident (tensorRecords table)
@@ -143,29 +163,31 @@ lookupTensorRecordInfo table ident = Map.lookup ident (tensorRecords table)
 -- the declaration should be kept, and the updated information about the
 -- records encountered so far.
 eliminateTensorRecordsInDecl ::
-  (MonadLogger m, MonadFreeContext Builtin m) =>
+  (MonadBackend m, MonadFreeContext Builtin m) =>
   TensorRecordTable ->
   Decl Builtin ->
   m (Decl Builtin, Bool, TensorRecordTable)
-eliminateTensorRecordsInDecl table decl = do
-  let decl' = fmap (eliminateInExpr table) decl
-  let keep = return (decl', True, table)
-  case decl of
-    DefRecord _ ident sort _ fields _
-      | isAnnotatedAsTensor sort -> do
-          table' <- addTensorRecord table ident fields
-          return (decl', False, table')
-      | otherwise -> keep
-    DefFunction _ ident sort _ body
-      | isTypeDeclSort sort,
-        Just recordIdent <- lookupTensorRecordType table body ->
-          return (decl', True, addTensorRecordSynonym ident recordIdent table)
-      | otherwise -> keep
-    _ -> keep
+eliminateTensorRecordsInDecl table decl = case decl of
+  -- The declaration of a `@tensor` record is removed, and so is left as it is
+  -- (it refers to the type of the elements of its own tensors).
+  DefRecord _ ident sort _ fields _
+    | isAnnotatedAsTensor sort -> do
+        table' <- addTensorRecord table ident fields
+        return (decl, False, table')
+  _ -> do
+    decl' <- traverse (eliminateInExpr table) decl
+    let keep = return (decl', True, table)
+    case decl of
+      DefFunction _ ident sort _ body
+        | isTypeDeclSort sort,
+          Just recordIdent <- lookupTensorRecordType table body ->
+            return (decl', True, addTensorRecordSynonym ident recordIdent table)
+        | otherwise -> keep
+      _ -> keep
 
 -- | Records a new `@tensor` record in the table.
 addTensorRecord ::
-  (MonadLogger m, MonadFreeContext Builtin m) =>
+  (MonadBackend m, MonadFreeContext Builtin m) =>
   TensorRecordTable ->
   Identifier ->
   RecordFields Builtin ->
@@ -184,14 +206,15 @@ addTensorRecordSynonym synonymIdent recordIdent table =
 -- fields of a `@tensor` record are all tensors of the same type and shape (as
 -- guaranteed by `restrictRecordAnnotatedAsTensor` in the type-checker).
 getTensorRecordInfo ::
-  (MonadLogger m, MonadFreeContext Builtin m) =>
+  (MonadBackend m, MonadFreeContext Builtin m) =>
   TensorRecordTable ->
   Identifier ->
   RecordFields Builtin ->
   m TensorRecordInfo
 getTensorRecordInfo table ident fields = runFreshNameBoundContextT $ do
   let fieldNames = fmap (nameOf . fst) fields
-  forcedFieldTypes <- traverse (\(_, t) -> forceThunk $ Unforced emptyBoundEnv (eliminateInExpr table t)) fields
+  erasedFieldTypes <- traverse (eliminateInExpr table . snd) fields
+  forcedFieldTypes <- traverse (forceThunk . Unforced emptyBoundEnv) erasedFieldTypes
   (elementType, fieldDims) <- case forcedFieldTypes of
     firstFieldType : _
       | VTensorType elementType dims <- toTypeValue firstFieldType ->
@@ -204,8 +227,13 @@ getTensorRecordInfo table ident fields = runFreshNameBoundContextT $ do
   let fieldRepresentation (_, fieldType) forcedFieldType =
         case lookupTensorRecordType table fieldType of
           Just recordIdent -> return $ recordRepresentation =<< lookupTensorRecordInfo table recordIdent
-          Nothing -> case toTypeValue forcedFieldType of
-            VTensorType _ dims -> fmap (PlainTensor ()) <$> getDims dims
+          Nothing -> case (fieldType, toTypeValue forcedFieldType) of
+            -- A tensor of records, whose dimensions are those of the
+            -- erased type without the dimensions of the records.
+            (ITensorType (lookupRecordElementInfo table -> Just info) dims, _) -> do
+              maybeDims <- getDims (Unforced emptyBoundEnv dims)
+              return $ tensorOfRecords <$> maybeDims <*> recordRepresentation info
+            (_, VTensorType _ dims) -> fmap (PlainTensor ()) <$> getDims dims
             _ -> return Nothing
   fieldReps <- sequence <$> zipWithM fieldRepresentation fields forcedFieldTypes
   let representation = do
@@ -223,61 +251,99 @@ getTensorRecordInfo table ident fields = runFreshNameBoundContextT $ do
 
 -- | Replaces the `@tensor` records in an expression with their underlying
 -- tensors.
-eliminateInExpr :: TensorRecordTable -> Expr Builtin -> Expr Builtin
+eliminateInExpr ::
+  forall m.
+  (MonadBackend m) =>
+  TensorRecordTable ->
+  Expr Builtin ->
+  m (Expr Builtin)
 eliminateInExpr table = go
   where
-    go :: Expr Builtin -> Expr Builtin
+    go :: Expr Builtin -> m (Expr Builtin)
     go expr = case expr of
-      FreeVar _ ident
-        | Just info <- lookupTensorRecordInfo table =<< lookupTensorRecordIdent table ident ->
-            recordTensorType info
-        | otherwise -> expr
+      -- A type synonym for a record.
+      FreeVar {}
+        | Just info <- lookupTensorRecordInfo table =<< lookupTensorRecordType table expr ->
+            return $ recordTensorType info
+        | otherwise -> return expr
+      -- The record, or a tensor of records.
+      ITensorType (recordElementInfo -> Just info) dims ->
+        ITensorType (recordElementType info) . appendRecordDims info <$> go dims
+      -- The operations on tensors that are generic in the type of their
+      -- elements become the same operations on the underlying tensor. Those
+      -- that are not (e.g. `map`) are not supported.
+      (getExpr accessAtTensor -> Just (AtTensorArgs (recordElementInfo -> Just info) d ds xs i)) -> do
+        args' <- AtTensorArgs (recordElementType info) <$> go d <*> (appendRecordDims info <$> go ds) <*> go xs <*> go i
+        return $ mkExpr accessAtTensor args'
+      (getExpr accessStackTensor -> Just (StackTensorArgs (recordElementInfo -> Just info) d ds xs)) -> do
+        args' <- StackTensorArgs (recordElementType info) <$> go d <*> (appendRecordDims info <$> go ds) <*> traverse go xs
+        return $ mkExpr accessStackTensor args'
+      (getExpr accessForeachTensor -> Just (ForeachTensorArgs (recordElementInfo -> Just info) d ds f)) -> do
+        args' <- ForeachTensorArgs (recordElementType info) <$> go d <*> (appendRecordDims info <$> go ds) <*> go f
+        return $ mkExpr accessForeachTensor args'
+      (getExpr accessConstTensor -> Just (ConstTensorArgs (recordElementInfo -> Just {}) _ _)) -> unsupported "Creating a constant tensor of `@tensor` records"
+      (getExpr accessMapTensor -> Just (MapTensorArgs a b _ _ _))
+        | Just {} <- recordElementInfo a -> unsupported "Mapping over a tensor of `@tensor` records"
+        | Just {} <- recordElementInfo b -> unsupported "Mapping to a tensor of `@tensor` records"
+      (getExpr accessTransposeTensor -> Just (TransposeTensorArgs (recordElementInfo -> Just {}) _ _)) -> unsupported "Transposing a tensor of `@tensor` records"
       App fun args -> goApp fun args
-      Pi p binder result -> Pi p (fmap go binder) (go result)
-      Lam p binder body -> Lam p (fmap go binder) (go body)
-      Let p bound binder body -> Let p (go bound) (fmap go binder) (go body)
+      Pi p binder result -> Pi p <$> traverse go binder <*> go result
+      Lam p binder body -> Lam p <$> traverse go binder <*> go body
+      Let p bound binder body -> Let p <$> go bound <*> traverse go binder <*> go body
       Record p recordType fields
         | Just info <- recordInfoOf recordType -> stackFields info fields
-        | otherwise -> Record p (go recordType) (fmap (fmap go) fields)
+        | otherwise -> Record p <$> go recordType <*> traverse (traverse go) fields
       RecordProj p recordType record field
         | Just info <- recordInfoOf recordType -> projectField info record field
-        | otherwise -> RecordProj p (go recordType) (go record) field
-      Universe {} -> expr
-      Builtin {} -> expr
-      BoundVar {} -> expr
+        | otherwise -> RecordProj p <$> go recordType <*> go record <*> pure field
+      -- Any other use of the type of the elements of the tensors of a record.
+      Builtin _ (BuiltinType (TensorRecordType ident)) ->
+        unsupported $ "Using the `@tensor` record" <+> quotePretty (nameOf ident :: Name) <+> "in this way"
+      Universe {} -> return expr
+      Builtin {} -> return expr
+      BoundVar {} -> return expr
+      where
+        unsupported :: Doc Void -> m a
+        unsupported feature = throwError (UnimplementedFeature (provenanceOf expr) feature :| [])
 
-    goApp :: Expr Builtin -> NonEmpty (Arg Builtin) -> Expr Builtin
+    goApp :: Expr Builtin -> NonEmpty (Arg Builtin) -> m (Expr Builtin)
     goApp fun args = case (fun, args) of
       -- Quantifiers over a record become quantifiers over its underlying tensor.
       (Builtin p (BuiltinFunction (QuantifyRecord q)), typeArg :| rest)
         | Just info <- recordInfoOf (argExpr typeArg) -> do
             let quantifier = Builtin p (BuiltinFunction (QuantifyRatTensor q (recordDomain info)))
             let dimArgs = [implicit IDimNil, implicitIrrelevant (recordTensorDims info)]
-            normAppList quantifier (dimArgs <> fmap (fmap go) rest)
-      _ -> normApp (go fun) (fmap (fmap go) args)
+            rest' <- traverse (traverse go) rest
+            return $ normAppList quantifier (dimArgs <> rest')
+      _ -> normApp <$> go fun <*> traverse (traverse go) args
 
     recordInfoOf :: Type Builtin -> Maybe TensorRecordInfo
     recordInfoOf recordType = lookupTensorRecordInfo table =<< lookupTensorRecordType table recordType
 
+    recordElementInfo :: Type Builtin -> Maybe TensorRecordInfo
+    recordElementInfo = lookupRecordElementInfo table
+
     -- `{a = e1, b = e2}` becomes `stack [e1, e2]`, with the fields in the
     -- order in which they are declared.
-    stackFields :: TensorRecordInfo -> RecordFields Builtin -> Expr Builtin
+    stackFields :: TensorRecordInfo -> RecordFields Builtin -> m (Expr Builtin)
     stackFields info fields = do
       let values = [(nameOf field, value) | (field, value) <- fields]
       let lookupField name = case lookup name values of
             Just value -> go value
             Nothing -> developerError $ "Missing field" <+> quotePretty name <+> "in @tensor record literal"
-      mkExpr accessStackTensor $
-        StackTensorArgs
-          { stackType = recordElementType info,
-            stackFirstDim = recordNumberOfFields info,
-            stackRemainingDims = recordFieldDims info,
-            stackElements = fmap lookupField (recordFieldNames info)
-          }
+      elements <- traverse lookupField (recordFieldNames info)
+      return $
+        mkExpr accessStackTensor $
+          StackTensorArgs
+            { stackType = recordElementType info,
+              stackFirstDim = recordNumberOfFields info,
+              stackRemainingDims = recordFieldDims info,
+              stackElements = elements
+            }
 
     -- `e.b` becomes `e ! 1`, or directly the value of the field if `e` is a
     -- record literal.
-    projectField :: TensorRecordInfo -> Expr Builtin -> FieldName -> Expr Builtin
+    projectField :: TensorRecordInfo -> Expr Builtin -> FieldName -> m (Expr Builtin)
     projectField info record field = case record of
       Record _ _ fields
         | Just value <- lookup (nameOf field) [(nameOf f, v) | (f, v) <- fields] -> go value
@@ -285,14 +351,16 @@ eliminateInExpr table = go
         let index = case elemIndex (nameOf field) (recordFieldNames info) of
               Just i -> i
               Nothing -> developerError $ "Unknown field" <+> quotePretty (nameOf field) <+> "of @tensor record"
-        mkExpr accessAtTensor $
-          AtTensorArgs
-            { atType = recordElementType info,
-              atFirstDim = recordNumberOfFields info,
-              atRemainingDims = recordFieldDims info,
-              atTensor = go record,
-              atIndex = IIndexLiteral index (recordNumberOfFields info)
-            }
+        record' <- go record
+        return $
+          mkExpr accessAtTensor $
+            AtTensorArgs
+              { atType = recordElementType info,
+                atFirstDim = recordNumberOfFields info,
+                atRemainingDims = recordFieldDims info,
+                atTensor = record',
+                atIndex = IIndexLiteral index (recordNumberOfFields info)
+              }
 
 --------------------------------------------------------------------------------
 -- Representations of quantified variables

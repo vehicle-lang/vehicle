@@ -21,7 +21,7 @@ module Vehicle.Compile.Scope.Core
   )
 where
 
-import Control.Monad (unless)
+import Control.Monad (unless, void)
 import Control.Monad.Reader (MonadReader (..), ReaderT, asks, runReaderT)
 import Control.Monad.State (MonadState (..), StateT (..))
 import Control.Monad.Writer.Strict (MonadWriter (..), WriterT (..))
@@ -44,11 +44,12 @@ import Vehicle.Libraries.Stdlib (isBuiltinModule)
 -- Builtin interface
 
 class (PrintableBuiltin builtin, Ord builtin) => ScopableBuiltin builtin where
-  -- | The builtin, if any, that references to the given declaration are
-  -- scoped as, e.g. the stdlib declarations that define derived builtins.
-  builtinForDeclaration ::
-    Identifier ->
-    Maybe builtin
+  -- | What references to the declaration are scoped as, if not as a free
+  -- variable, e.g. 
+  --   * references to stdlib declarations for derived builtins get
+  --     scoped as DerivedBuiltin
+  --   * enum types get scoped `EnumType r`.
+  scopedReferenceTo :: Provenance -> GenericDecl () -> Maybe (ScopedExpr builtin)
 
 --------------------------------------------------------------------------------
 -- Scope checking over declarations
@@ -83,7 +84,7 @@ runMonadScopeT modulePath importedCtx action =
 addNewRecordDefField ::
   (MonadScopeExpr builtin m) =>
   Identifier ->
-  [RecordParameter] ->
+  ScopedTelescope builtin ->
   FieldName ->
   m ()
 addNewRecordDefField ident parameters newField = do
@@ -97,7 +98,7 @@ addNewRecordDefField ident parameters newField = do
   ModuleScopingInterface {..} <- get
   put $
     ModuleScopingInterface
-      { recordIdentifiersByField = Map.insert newField (ident, parameters) recordIdentifiersByField,
+      { recordIdentifiersByField = Map.insert newField (ident, fmap void parameters) recordIdentifiersByField,
         ..
       }
 
@@ -107,7 +108,7 @@ addNewRecordDefField ident parameters newField = do
 addNewRecordDef ::
   (MonadState ModuleScopingInterface m) =>
   Identifier ->
-  [RecordParameter] ->
+  ScopedTelescope builtin ->
   [FieldName] ->
   m ()
 addNewRecordDef ident parameters fields = do
@@ -115,7 +116,7 @@ addNewRecordDef ident parameters fields = do
   let fieldSet = Set.fromList fields
   put $
     ModuleScopingInterface
-      { recordIdentifiersByFields = Map.insert fieldSet (ident, parameters) recordIdentifiersByFields,
+      { recordIdentifiersByFields = Map.insert fieldSet (ident, fmap void parameters) recordIdentifiersByFields,
         fieldsByRecordIdentifier = Map.insert ident fieldSet fieldsByRecordIdentifier,
         ..
       }
@@ -132,20 +133,20 @@ lookupFieldDeclaration field ModuleScopingInterface {..} = do
 
 -- | Adds a declaration with the given identifier, declared at the given
 -- location, to the current module.
-addNewDecl :: (MonadScope builtin m) => DeclProvenance -> m ()
-addNewDecl (ident, p) = do
+addNewDecl :: (MonadScope builtin m) => GenericDecl () -> m ()
+addNewDecl decl = do
   currentCtx <- get
   (_, imports) <- ask
-  let name = nameOf ident
-  case lookupAllInCombinedContext scopingInterface (Map.lookup name . declsProvenanceByName) currentCtx imports of
+  let name = nameOf decl
+  case lookupAllInCombinedContext scopingInterface (Map.lookup name . scopedDeclsByName) currentCtx imports of
     [] -> return ()
     existingDecl : _ ->
-      tell [DeclarationDeclarationShadowing p (Right name) existingDecl]
+      tell [DeclarationDeclarationShadowing (provenanceOf decl) (Right name) (declProvenanceOf existingDecl)]
 
   ModuleScopingInterface {..} <- get
   put $
     ModuleScopingInterface
-      { declsProvenanceByName = Map.insert name (ident, p) declsProvenanceByName,
+      { scopedDeclsByName = Map.insert name decl scopedDeclsByName,
         ..
       }
 
@@ -201,7 +202,7 @@ checkShadowing binder = case getMaybeNamedBinderInfo binder of
         -- This restriction is needed so that
         -- `Vehicle.Compile.ResourceFunctionalisation`
         -- doesn't accidentally capture variables.
-        tell [DeclarationBoundShadowing p name existingDecl]
+        tell [DeclarationBoundShadowing p name (declProvenanceOf existingDecl)]
         return ()
       [] -> return ()
 
@@ -217,26 +218,29 @@ addBinder binder continuation =
 -- over declarations, as they are in an inner scope. Note that a bound variable
 -- with the same name as a declaration is an error (see `checkShadowing`), and so
 -- this only affects which variable is used after that error has been reported.
-lookupVariable :: (MonadScopeExpr builtin m) => Provenance -> Name -> m (Either Identifier Ix)
+lookupVariable :: (MonadScopeExpr builtin m) => Provenance -> Name -> m (Either (GenericDecl ()) Ix)
 lookupVariable p name = do
   maybeIx <- lookupBoundVariable name
   freeVars <- lookupFreeVariables name
   case (maybeIx, freeVars) of
     (Just ix, _) -> return $ Right ix
-    (Nothing, (ident, _) : otherFreeVars) -> do
+    (Nothing, decl : otherDecla) -> do
       -- The name is declared in more than one of the imported modules.
-      unless (null otherFreeVars) $
-        tell [AmbiguousName p name freeVars]
-      return $ Left ident
+      unless (null otherDecla) $
+        tell [AmbiguousName p name (fmap declProvenanceOf freeVars)]
+      return $ Left decl
     (Nothing, []) -> do
-      nonLocalNames <- concatInNonLocalCtx (Map.keys . declsProvenanceByName)
+      nonLocalNames <- concatInNonLocalCtx (Map.keys . scopedDeclsByName)
       localNames <- asks (catMaybes . boundCtx)
       let closestMatches = misspellingsSortedByLikelihood name (localNames <> nonLocalNames)
       tell [UnboundName p name closestMatches]
-      -- Return it as an identifier for now, the error will be picked up later.
-      return $ Left $ Identifier userModulePath name
+      -- Return it as a fake declaration for now, the `UnboundName` error will be picked up later.
+      return $ Left $ DefAbstract mempty (stdlibIdentifier "Unknown") BuiltinDef ()
 
-lookupMaybeVariable :: (MonadReader (LocalCtx builtin) m) => Name -> m (Maybe (Either Identifier Ix))
+lookupMaybeVariable :: 
+  (MonadReader (LocalCtx builtin) m) => 
+  Name -> 
+  m (Maybe (Either (GenericDecl ()) Ix))
 lookupMaybeVariable name = do
   maybeIx <- lookupBoundVariable name
   case maybeIx of
@@ -244,57 +248,72 @@ lookupMaybeVariable name = do
     Nothing -> do
       freeVars <- lookupFreeVariables name
       case freeVars of
-        (ident, _) : _ -> return $ Just $ Left ident
+        decl : _ -> return $ Just $ Left decl
         [] -> return Nothing
 
 -- | The declarations with the name. There is more than one only if the name is
 -- declared in more than one of the imported modules.
-lookupFreeVariables :: (MonadReader (LocalCtx builtin) m) => Name -> m [DeclProvenance]
+lookupFreeVariables :: 
+  (MonadReader (LocalCtx builtin) m) => 
+  Name -> 
+  m [GenericDecl()]
 lookupFreeVariables name = do
   LocalCtx {..} <- ask
-  return $ lookupAllInCombinedContext scopingInterface (Map.lookup name . declsProvenanceByName) currentModuleCtx importedCtx
+  return $ lookupAllInCombinedContext scopingInterface (Map.lookup name . scopedDeclsByName) currentModuleCtx importedCtx
 
 lookupBoundVariable :: (MonadReader (LocalCtx builtin) m) => Name -> m (Maybe Ix)
 lookupBoundVariable name = do
   boundCtx <- asks boundCtx
   return (Ix <$> elemIndex (Just name) boundCtx)
 
-lookupRecordDefinitionByField :: (MonadScopeExpr builtin m) => FieldName -> m (Identifier, [RecordParameter])
+lookupRecordDefinitionByField :: 
+  (MonadScopeExpr builtin m) => 
+  FieldName -> 
+  m (GenericDecl (), GenericTelescope ())
 lookupRecordDefinitionByField field = do
   results <- lookupAllInNonLocalCtx (Map.lookup field . recordIdentifiersByField)
   case results of
-    result : otherResults -> do
+    (ident, telescope) : otherResults -> do
       unless (null otherResults) $
         tell [AmbiguousRecord (provenanceOf field) [field] (fmap fst results)]
-      return result
+      decls <- lookupFreeVariables (nameOf ident)
+      case decls of
+        [] -> developerError "Missing record"
+        (decl : _) -> return (decl, telescope)
     [] -> do
       allFieldsInScope <- concatInNonLocalCtx (Map.keys . recordIdentifiersByField)
       let fieldName = nameOf field
       let suggestions = misspellingsSortedByLikelihood fieldName (fmap nameOf allFieldsInScope)
       tell [UnboundRecordAccessor (provenanceOf field) fieldName suggestions]
-      return (Identifier userModulePath "unknownRecord", mempty)
+      return (fakeRecord, mempty)
 
 lookupRecordDefinitionByFields ::
   (MonadScopeExpr builtin m) =>
   Provenance ->
   [FieldName] ->
-  m (Identifier, [RecordParameter])
+  m (GenericDecl (), GenericTelescope ())
 lookupRecordDefinitionByFields p fields = do
   let fieldSet = Set.fromList fields
   results <- lookupAllInNonLocalCtx (Map.lookup fieldSet . recordIdentifiersByFields)
   case results of
-    result : otherResults -> do
+    (ident, telescope) : otherResults -> do
       unless (null otherResults) $
         tell [AmbiguousRecord p fields (fmap fst results)]
-      return result
+      decls <- lookupFreeVariables (nameOf ident)
+      case decls of
+        [] -> developerError "Missing record"
+        (decl : _) -> return (decl, telescope)
     [] -> do
       allFieldsByIdentifier <- concatInNonLocalCtx (Map.toList . fieldsByRecordIdentifier)
       let bestMatch = findBestRecordMatch fields allFieldsByIdentifier
       tell [UnmatchedRecord p fields bestMatch]
-      return (Identifier userModulePath "unknownRecord", mempty)
+      return (fakeRecord, mempty)
 
 isScopingBuiltinModule :: (MonadScopeExpr builtin m) => m Bool
 isScopingBuiltinModule = asks $ isBuiltinModule . currentModulePath
+
+fakeRecord :: GenericDecl ()
+fakeRecord = DefRecord mempty (stdlibIdentifier "unknownRecord") Nothing mempty mempty mempty
 
 --------------------------------------------------------------------------------
 -- Utility functions

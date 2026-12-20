@@ -78,7 +78,7 @@ instance Delaborate (V.Decl V.Builtin) [B.Decl] where
       V.EnumConstructorDecl -> delabFunctionDecl n 0 Nothing t e
     V.DefRecord _ n sort t e s -> do
       delabRecordDecl n sort t e s
-    V.DefEnum _ n cs _ -> do
+    V.DefEnum _ n cs -> do
       let constructors = fmap (B.EnumCon . mkToken B.Name . snd) cs
       return [B.DefEnum (mkToken B.TokEnum "enum") (delabIdentifier n) constructors]
 
@@ -317,6 +317,7 @@ delabBuiltinType fun args = case fun of
   V.VectorType -> delabApp (B.Vector tokVector) args
   V.TensorType -> delabApp (B.Tensor tokTensor) args
   V.EnumType e -> delabApp (B.Var (delabIdentifier (V.enumIdentifier e))) args
+  V.TensorRecordType r -> delabApp (B.Var (delabIdentifier r)) args
 
 delabTypeClass :: (MonadDelab m) => V.TypeClass -> [V.Arg V.Builtin] -> m B.Expr
 delabTypeClass tc args = delabApp (B.Var (delabSymbol (layoutAsText $ pretty tc))) args

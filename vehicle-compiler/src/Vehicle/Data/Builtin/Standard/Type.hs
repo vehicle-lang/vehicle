@@ -46,12 +46,18 @@ instance DesugarableBuiltin Builtin where
     let fromRat = D.Builtin p (TypeClassOp FromRatTC)
     D.normAppList fromRat $ fmap explicit [D.Builtin p $ BuiltinConstructor $ RatTensorLiteral $ ZeroDimTensor r]
 
-instance ScopableBuiltin Builtin where
-  builtinForDeclaration ident = Map.lookup ident derivedFunctionsByIdentifier
-
 -- | References to the stdlib declarations that define the derived builtins
 -- are scoped as the builtins themselves, so that later passes (e.g. the ITP
--- backends) can recognise them.
+-- backends) can recognise them. The names of enums and `@tensor` records are
+-- shorthand for the types of tensors of rank zero of them.
+instance ScopableBuiltin Builtin where
+  scopedReferenceTo p = \case
+    DefEnum _ ident constructors -> Just $ rankZeroTensorOf $ EnumType $ Enumeration ident (fmap snd constructors)
+    DefRecord _ ident sort _ _ _ | isAnnotatedAsTensor sort -> Just $ rankZeroTensorOf $ TensorRecordType ident
+    decl -> Builtin (provenanceOf decl) <$> Map.lookup (identifierOf decl) derivedFunctionsByIdentifier
+    where
+      rankZeroTensorOf elementType = fromDSL p $ tTensor (builtinType elementType) dimNil
+
 derivedFunctionsByIdentifier :: Map Identifier Builtin
 derivedFunctionsByIdentifier =
   Map.fromList [(identifierOf f, DerivedFunction f) | f <- enumerate]
@@ -169,7 +175,7 @@ standardAuxiliaryDeclarations :: ScopedDecl Builtin -> [ScopedDecl Builtin]
 standardAuxiliaryDeclarations = \case
   DefRecord p ident sort telescope fields operations ->
     generateAuxiliaryRecordDeclarations p ident sort telescope fields operations
-  DefEnum p ident constructors _ ->
+  DefEnum p ident constructors ->
     generateAuxiliaryEnumDeclarations p ident constructors
   DefAbstract {} -> []
   DefFunction {} -> []

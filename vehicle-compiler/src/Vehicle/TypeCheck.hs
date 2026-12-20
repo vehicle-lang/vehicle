@@ -27,8 +27,9 @@ import Data.Set qualified as Set
 import System.Directory (doesFileExist)
 import System.FilePath (normalise, takeDirectory)
 import Vehicle.Backend.Prelude
-import Vehicle.Compile.Dependency (AdjacencyGraph, ProgramRoots, allUserDeclarations, emptyAdjacencyGraph, insertEdge, insertNode, isRequestedDecl, isRoot, pruneUnusedDeclarations, requestedUserDeclarations, requestsAllUserDeclarations, topologicalSort, withBackendDeclarations)
+import Vehicle.Compile.Dependency (AdjacencyGraph, ProgramRoots, allUserDeclarations, builtinDependencies, emptyAdjacencyGraph, insertEdge, insertNode, isRequestedDecl, isRoot, pruneUnusedDeclarations, requestedUserDeclarations, requestsAllUserDeclarations, topologicalSort, withBackendDeclarations)
 import Vehicle.Compile.Erase.Instances (eraseInstancesAndCasts)
+import Vehicle.Compile.Erase.TensorRecords (eraseEnumsAndTensorRecordsAndRecordQuantifiers)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Monomorphisation (monomorphiseKeepingOpaque)
 import Vehicle.Compile.Prelude
@@ -50,7 +51,7 @@ import Vehicle.Data.Builtin.Standard.Type ()
 import Vehicle.Data.Code.ModuleInterface (ImportedModuleContext, ModuleInterface (..), mergeImportedFreeCtxs, typedModule)
 import Vehicle.Libraries (ensureLatestVersionOfLibraryInstalled, resolveLibrary)
 import Vehicle.Libraries.Core (ResolvedLibrary (..), calculateModuleFilePath)
-import Vehicle.Libraries.Stdlib (getStdlib, isCompilerReferenced, stdlibContent, stdlibDependenciesOfBuiltin, stdlibName)
+import Vehicle.Libraries.Stdlib (getStdlib, isCompilerReferenced, stdlibContent, stdlibName)
 import Vehicle.Prelude.Logging.Instance
 import Vehicle.Prelude.Warning (CompileWarning (..))
 import Vehicle.Verify.Specification.IO.Read (MonadReadSpecification, readSpecification)
@@ -63,16 +64,22 @@ data TypeCheckOptions = TypeCheckOptions
   deriving stock (Eq, Show)
 
 typeCheck :: (MonadStdIO IO) => LoggingSettings -> OutputAsJSON -> TypeCheckOptions -> IO ()
-typeCheck loggingSettings outputAsJSON options@TypeCheckOptions {..} =
-  runCompileMonad loggingSettings outputAsJSON $ do
-    (roots, prog) <- typeCheckUserProg (const $ return mempty) options
-    case secondaryTypeSystem of
-      Nothing -> return ()
-      Just typeSystem -> case typeSystem of
-        LinearityTypes -> printPropertyTypes =<< linearityTypeCheck roots prog
-        PolarityTypes -> printPropertyTypes =<< polarityTypeCheck roots prog
-        DecidabilityTypes -> printPropertyTypes . Right =<< decidabilityTypeCheck roots prog
-        GradientCarryingTypes -> printPropertyTypes . Right =<< gradientTypeCheck @_ @'Train roots Train (logicIdentifier (BuiltinLogic VehicleLoss)) prog
+typeCheck loggingSettings outputAsJSON options@TypeCheckOptions {..} = do
+  (roots, prog) <- runCompileMonad loggingSettings outputAsJSON $ typeCheckUserProg (const $ return mempty) options
+  case secondaryTypeSystem of
+    Nothing -> return ()
+    Just typeSystem -> case typeSystem of
+      LinearityTypes -> runFrontend $ printPropertyTypes =<< linearityTypeCheck roots prog
+      PolarityTypes -> runFrontend $ printPropertyTypes =<< polarityTypeCheck roots prog
+      DecidabilityTypes -> runFrontend $ printPropertyTypes . Right =<< decidabilityTypeCheck roots prog
+      GradientCarryingTypes -> do
+        -- As in the loss backend, the gradient type-system is applied once the
+        -- `@tensor` records have been replaced by their underlying tensors.
+        erasedProg <- runCompileMonad loggingSettings outputAsJSON $ eraseEnumsAndTensorRecordsAndRecordQuantifiers prog
+        runFrontend $ printPropertyTypes . Right =<< gradientTypeCheck @_ @'Train roots Train (logicIdentifier (BuiltinLogic VehicleLoss)) erasedProg
+  where
+    runFrontend :: ExceptT (NonEmpty FrontendError) (LoggerT IO) a -> IO a
+    runFrontend = runCompileMonad loggingSettings outputAsJSON
 
 --------------------------------------------------------------------------------
 -- Useful functions that apply to multiple compiler passes
@@ -134,7 +141,7 @@ checkDeclarationNamesPresent (Main decls) requestedDeclNames = do
 --
 -- The declarations of the standard library that the compiler itself refers to
 -- by name (see `stdlibCompilerReferencedDecls`) are never specialised. They are
--- kept if they are used, including by builtins (see `stdlibDependenciesOfBuiltin`).
+-- kept if they are used, including by builtins (see `builtinDependencies`).
 --
 -- A polymorphic root that isn't used by any other declaration being compiled
 -- has no applications from which to work out the values of its implicit and
@@ -145,7 +152,7 @@ checkDeclarationNamesPresent (Main decls) requestedDeclNames = do
 specialiseProgram :: (MonadFrontend m) => ImportedModuleContext Builtin -> ProgramRoots -> Prog Builtin -> m (Prog Builtin)
 specialiseProgram programCtx roots prog =
   logCompilerSection2 MinDetail "specialisation of the program" $ do
-    (monoProg, unspecialisable) <- monomorphiseKeepingOpaque prog stdlibDependenciesOfBuiltin (defaultArguments programCtx) (isCompilerReferenced . identifierOf) (isRoot roots)
+    (monoProg, unspecialisable) <- monomorphiseKeepingOpaque prog builtinDependencies (defaultArguments programCtx) (isCompilerReferenced . identifierOf) (isRoot roots)
     handleUnspecialisableRoots roots unspecialisable
     resolvedProg <- eraseInstancesAndCasts monoProg
     pruneUnusedDeclarations (isRoot roots) resolvedProg

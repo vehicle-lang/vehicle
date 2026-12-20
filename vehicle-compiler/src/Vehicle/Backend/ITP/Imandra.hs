@@ -22,7 +22,7 @@ import Data.Text qualified as Text
 import GHC.Real (denominator, numerator)
 import Prettyprinter hiding (hcat, hsep, vcat, vsep)
 import System.FilePath (takeBaseName)
-import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarIndexTensorTypeSize, scalarIndexTypeSize, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
+import Vehicle.Backend.ITP.Core (ComparisonType (..), FiniteQuantifierArgs (..), builtinAppArgs, decideIfPointwiseOrReductionComparison, finiteQuantifierBinderAndBody, getFiniteQuantifierArgs, indexQuantifierSize, isScalarBoolTensorType, scalarIndexTensorTypeSize, scalarTensorRecordType, scalarIndexTypeSize, unsupportedBuiltinFeature, unsupportedQuantifierArgsFeature)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
@@ -365,7 +365,7 @@ compileDecl _opts moduleDefs = \case
     ProjectionDecl {} -> developerError "ProjectionDecl should have been filtered out"
     EnumConstructorDecl -> throwError [UnimplementedFeature p "Compiling enums to Imandra"]
   DefRecord p n _ telescope fields _supports -> compileRecordDecl moduleDefs p n telescope fields
-  DefEnum p _ _ _ -> throwError [UnimplementedFeature p "Compiling enums to Imandra"]
+  DefEnum p _ _ -> throwError [UnimplementedFeature p "Compiling enums to Imandra"]
 
 filterRelevantDecls :: Decl DecidabilityBuiltin -> Bool
 filterRelevantDecls = \case
@@ -636,6 +636,7 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
     TensorType
       | isScalarBoolTensorType args -> return "bool"
       | Just _ <- scalarIndexTensorTypeSize args -> return "int"
+      | Just r <- scalarTensorRecordType args -> return $ annotateConstant [] (pretty (toSnakeCase (nameOf r)))
       | otherwise ->
           annotateNotation
             moduleDefs
@@ -645,6 +646,7 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
             Nothing
             args
     EnumType {} -> unsupportedError
+    TensorRecordType {} -> unsupportedError
     IndexType -> annotateNotation moduleDefs [] 0 "int" Nothing args
     VectorType -> annotateNotation moduleDefs [] 2 "$0 list" Nothing args
   StandardBuiltinConstructor c -> case c of

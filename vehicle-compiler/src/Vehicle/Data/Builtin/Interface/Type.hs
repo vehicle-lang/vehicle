@@ -38,6 +38,7 @@ typeOfBuiltinType = \case
   ListType -> type0 ~> type0
   TensorType -> type0 ~> tDims .~> type0
   EnumType {} -> type0
+  TensorRecordType {} -> type0
 
 typeOfBuiltinFunction :: (HasStandardBuiltins builtin) => BuiltinFunction -> DSLExpr builtin
 typeOfBuiltinFunction = \case

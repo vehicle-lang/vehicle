@@ -39,6 +39,7 @@ from ..common.compiler._haskell.data import (
 from ..common.compiler._haskell.resource import (
     PlainTensor,
     RecordTensor,
+    TensorOfRecords,
     TensorRepresentation,
 )
 from ..common.compiler._haskell.verification import (
@@ -177,6 +178,14 @@ def _child_variables(
             return None
         element = PlainTensor(representation.elementType, representation.dimensions[1:])
         children = [element] * representation.dimensions[0]
+    elif isinstance(representation, TensorOfRecords):
+        first, *rest = representation.dimensions
+        child: TensorRepresentation[TensorShape] = (
+            TensorOfRecords(tuple(rest), representation.element)
+            if rest
+            else representation.element
+        )
+        children = [child] * first
     else:
         assert isinstance(representation, RecordTensor)
         children = [field for _, field in representation.fields]
@@ -341,6 +350,11 @@ def _user_variable_value(
     """
     if isinstance(representation, PlainTensor):
         return value
+    if isinstance(representation, TensorOfRecords):
+        # Quantifying over a tensor of records is rejected by the type-checker.
+        raise ReconstructionError(
+            f"the variable {name} is a tensor of records, which is not yet supported"
+        )
     assert isinstance(representation, RecordTensor)
     fields = _unstack(value)
     if len(fields) != len(representation.fields):

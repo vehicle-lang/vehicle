@@ -35,6 +35,7 @@ data BuiltinType
   | VectorType
   | TensorType
   | EnumType Enumeration
+  | TensorRecordType Identifier
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (NFData, Hashable, Serialize)
 
@@ -49,6 +50,7 @@ instance Pretty BuiltinType where
     VectorType -> "Vector"
     TensorType -> "Tensor"
     EnumType e -> pretty (nameOf (enumIdentifier e))
+    TensorRecordType r -> pretty (nameOf r)
 
 --------------------------------------------------------------------------------
 -- Enumerations

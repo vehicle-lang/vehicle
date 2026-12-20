@@ -91,6 +91,7 @@ typeStandardBuiltinType = \case
   BoolType -> type0
   IndexType -> tNat ~> type0
   EnumType {} -> type0
+  TensorRecordType {} -> type0
   NatType -> type0
   RatType -> tGradient .~> type0
   ListType -> type0 ~> type0

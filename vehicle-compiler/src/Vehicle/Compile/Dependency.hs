@@ -8,6 +8,7 @@ module Vehicle.Compile.Dependency
     createDependencyGraph,
     createAdjacencyGraph,
     declDependencies,
+    builtinDependencies,
     ProgramRoots,
     allUserDeclarations,
     requestedUserDeclarations,
@@ -121,7 +122,7 @@ declDependencies d = execWriter (traverse_ go d)
       Universe {} -> return ()
       Hole {} -> return ()
       Meta {} -> return ()
-      Builtin _ b -> tell (Set.fromList (stdlibDependenciesOfBuiltin b))
+      Builtin _ b -> tell (Set.fromList (builtinDependencies b))
       FreeVar _ v -> do
         tell [v]
         return ()
@@ -131,6 +132,18 @@ declDependencies d = execWriter (traverse_ go d)
       Let _ bound binder body -> do go bound; traverse_ go binder; go body
       Record _ recordType fields -> do go recordType; traverse_ (go . snd) fields
       RecordProj _ recordType record _ -> do go recordType; go record
+
+-- | The declarations that a builtin refers to. As well as the declarations in
+-- the standard library that it is defined in terms of, the types of the
+-- elements of the tensors of enums and `@tensor` records refer to their
+-- declarations, as the names of the declarations are scoped as these types.
+builtinDependencies :: Builtin -> [Identifier]
+builtinDependencies b = declaredBy b <> stdlibDependenciesOfBuiltin b
+  where
+    declaredBy = \case
+      BuiltinType (EnumType e) -> [enumIdentifier e]
+      BuiltinType (TensorRecordType r) -> [r]
+      _ -> []
 
 --------------------------------------------------------------------------------
 -- Roots

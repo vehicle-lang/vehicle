@@ -31,6 +31,7 @@ from .._haskell.resource import (
     PlainTensor,
     RecordTensor,
     SizeSummary,
+    TensorOfRecords,
     TensorRepresentation,
     UniModal,
 )
@@ -134,6 +135,7 @@ __all__ = [
     "TensorRepresentation",
     "PlainTensor",
     "RecordTensor",
+    "TensorOfRecords",
     # Parameters
     "ParameterType",
     "ParameterBoolType",
