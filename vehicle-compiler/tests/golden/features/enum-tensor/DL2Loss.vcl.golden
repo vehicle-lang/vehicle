@@ -1,8 +1,8 @@
 DL2Loss : DifferentiableTensorLogic;
-DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \dims -> \x -> const 1.0 dims / x, pointwiseConjunction = \dims -> \x -> \y -> x + y, pointwiseDisjunction = \dims -> \x -> \y -> x * y, pointwiseLessThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseLessEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseGreaterThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseGreaterEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseEqual = \dims -> \x -> \y -> max (x - y) (y - x), pointwiseNotEqual = \dims -> \x -> \y -> const 1.0 dims / max (x - y) (y - x), reduceConjunction = \dims -> \xs -> reduceAdd xs, reduceDisjunction = \dims -> \xs -> reduceMul xs} 
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
 
 palette : Tensor Index;
-palette = [[0, 1], [2, 0]]
+palette = stack{Index} [stack{Index} [0, 1], stack{Index} [2, 0]]
 
 corner : Index;
 corner = palette ! 1 ! 0
@@ -13,4 +13,4 @@ literalColour = corner == 2
 
 @property;
 paletteOutputs : (Tensor Real -> Tensor Real) -> Tensor Real;
-paletteOutputs f = DL2Loss.pointwiseNegation [] (search [] 0.0 1.0 (\x -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [2] (foreach i. DL2Loss.reduceConjunction [2] (foreach i2. DL2Loss.pointwiseGreaterEqualThan [] (f [x] ! (palette ! i ! i2)) 0.0)))))
+paletteOutputs = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [] 0.0 1.0 (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.reduceConjunction [2] (foreach {2} (\(i2 : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x]) ! (palette ! i ! i2)) 0.0)))))))

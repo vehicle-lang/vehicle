@@ -239,13 +239,16 @@ getGoldenStdoutFile = TestT $ do
   return $ testDirectory </> testName <.> "out.golden"
 
 -- | Read the golden file for the standard output.
+-- It is read strictly, so that it is closed before an accepted output is
+-- written to it: a lazily read file that is only partly consumed stays open,
+-- and GHC refuses to open it for writing ("resource busy (file is locked)").
 readGoldenStdout :: TestIO Lazy.Text
 readGoldenStdout = do
   stdoutGoldenFile <- getGoldenStdoutFile
   lift $ do
     stdoutGoldenFileExists <- doesFileExist stdoutGoldenFile
     if stdoutGoldenFileExists
-      then LazyIO.readFile stdoutGoldenFile
+      then Lazy.fromStrict <$> TextIO.readFile stdoutGoldenFile
       else return Lazy.empty
 
 -- | Write the golden file for the standard output.
@@ -284,13 +287,16 @@ acceptStderr maybeLooseEq contents = do
       else writeGoldenStderr contents
 
 -- | Read the golden file for the standard error.
+-- It is read strictly, so that it is closed before an accepted output is
+-- written to it: a lazily read file that is only partly consumed stays open,
+-- and GHC refuses to open it for writing ("resource busy (file is locked)").
 readGoldenStderr :: TestIO Lazy.Text
 readGoldenStderr = do
   stderrGoldenFile <- getGoldenStderrFile
   lift $ do
     stderrGoldenFileExists <- doesFileExist stderrGoldenFile
     if stderrGoldenFileExists
-      then LazyIO.readFile stderrGoldenFile
+      then Lazy.fromStrict <$> TextIO.readFile stderrGoldenFile
       else return ""
 
 -- | Write the golden file for the standard error.

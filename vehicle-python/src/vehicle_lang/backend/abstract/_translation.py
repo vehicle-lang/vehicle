@@ -271,18 +271,13 @@ class PythonTranslation(metaclass=ABCMeta):
 
     def translate_DefFunction(self, declaration: vcl.DefFunction) -> py.stmt:
         body = declaration.body
-        binders = []
-        while isinstance(body, vcl.Lam):
-            binders.append(self.translate_binder(body.binder))
-            body = body.body
-
-        if binders:
+        if isinstance(body, vcl.Lam):
             return py.FunctionDef(
                 name=py_identifier(declaration.name),
-                args=py_binder(*binders),
+                args=py_binder(*map(self.translate_binder, body.binders)),
                 body=[
                     py.Return(
-                        value=self.translate_expression(body),
+                        value=self.translate_expression(body.body),
                         **asdict(MISSING),
                     )
                 ],
@@ -310,7 +305,7 @@ class PythonTranslation(metaclass=ABCMeta):
 
     def translate_Lam(self, expression: vcl.Lam) -> py.expr:
         return py.Lambda(
-            args=py_binder(self.translate_binder(expression.binder)),
+            args=py_binder(*map(self.translate_binder, expression.binders)),
             body=self.translate_expression(expression.body),
             **asdict(MISSING),
         )
@@ -343,14 +338,14 @@ class PythonTranslation(metaclass=ABCMeta):
 
     def translate_RecordAcc(self, expression: vcl.RecordAcc) -> py.expr:
         """Translate record accessor to '<expr>[field](<args>)."""
-        return py_app_sequential(
-            function=py.Subscript(
+        return py_app(
+            py.Subscript(
                 value=self.translate_expression(expression.record),
                 slice=py.Constant(value=expression.field, **asdict(MISSING)),
                 ctx=py.Load(),
                 **asdict(MISSING),
             ),
-            arguments=[self.translate_expression(arg) for arg in expression.arguments],
+            *map(self.translate_expression, expression.arguments),
         )
 
     def translate_BoolTensor(self, expression: vcl.BoolTensor) -> py.expr:
@@ -764,22 +759,6 @@ def py_app(function: py.expr, *arguments: py.expr) -> py.expr:
         args=list(arguments),
         keywords=[],
         **asdict(MISSING),
-    )
-
-
-def py_app_sequential(function: py.expr, arguments: Sequence[py.expr]) -> py.expr:
-    """Make a series of function calls: function(arguments[0])...(arguments[n])."""
-    if not arguments:
-        return function
-
-    return py_app_sequential(
-        function=py.Call(
-            func=function,
-            args=[arguments[0]],
-            keywords=[],
-            **asdict(MISSING),
-        ),
-        arguments=arguments[1:],
     )
 
 

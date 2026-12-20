@@ -137,6 +137,10 @@ Only the properties of the specification itself are compiled, not those of the m
 
 * Fixed an internal error when `log`, `exp` or `^` is applied to a quantified variable in a comparison between reals, e.g. `f x ! 0 <= exp (x ! 0)`, or when arithmetic over a quantified variable appears inside `min` or `max`, e.g. `f x ! 0 <= min (x ! 0 + 1) 0.5`.
 
+* `vehicle compile loss` without `--json` now prints exactly the program that is exported to JSON, including the information previously omitted, such as the types of lambda-bound variables, the element types of tensors and the dimensions of comparisons. Operations that previously printed the same way, e.g. indexing into vectors and tensors, are now distinguished.
+
+* The `lhsBinderCount` field has been removed from function declarations in the JSON output of `vehicle compile loss` and in the witness predicates of verification plans, as it was frequently incorrect.
+
 ### Solver backend
 
 * Networks with multiple inputs and/or outputs are now supported when compiling to VNNLIB queries. Such networks are declared by using a record as the input or output type, with a field for each input or output of the network, e.g.

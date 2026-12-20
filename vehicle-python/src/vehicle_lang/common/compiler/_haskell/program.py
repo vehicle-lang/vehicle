@@ -118,9 +118,10 @@ class BuiltinType(AST):
 @haskell
 @dataclass(frozen=True)
 class Pi(BuiltinType):
-    """Pi type: Pi input_type output_type"""
+    """Uncurried function type: Pi input_types output_type, where the output
+    type is never itself a Pi type."""
 
-    input_type: BuiltinType
+    input_types: Sequence[BuiltinType]
     output_type: BuiltinType
 
 
@@ -204,7 +205,10 @@ class Expression(AST):
 @haskell
 @dataclass(frozen=True)
 class Lam(Expression):
-    binder: Binder
+    """Uncurried lambda: there is at least one binder, and the body is never
+    itself a lambda."""
+
+    binders: Sequence[Binder]
     body: Expression
 
 
@@ -588,7 +592,6 @@ class Declaration(AST, metaclass=ABCMeta):
 @dataclass(frozen=True)
 class DefFunction(Declaration):
     name: Name
-    lhsBinderCount: int
     isProperty: bool
     type: BuiltinType
     body: Expression
