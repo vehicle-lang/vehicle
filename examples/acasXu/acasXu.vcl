@@ -35,7 +35,7 @@ intruderSpeed      = 4   -- measured in meters/second
 --------------------------------------------------------------------------------
 -- Outputs
 
--- Outputs are also a vector of 5 realach one representing the score
+-- Outputs are also a vector of 5 reals, each one representing the score
 -- for the 5 available courses of action.
 
 type OutputVector = Tensor Real [5]

@@ -165,14 +165,7 @@ class ABCBuiltins(
     # Vehicle's immutable lists are represented as Python tuples, whatever the training framework,
     # so their operations are shared by every backend. Functions passed to them
     # are curried, as Vehicle lambdas are translated to one-argument lambdas.
-
-    @final
-    def ListNil(self) -> tuple[Any, ...]:
-        return ()
-
-    @final
-    def ListCons(self, x: Any, xs: tuple[Any, ...]) -> tuple[Any, ...]:
-        return (x, *xs)
+    # Lists are built with tuple displays, which the translation emits directly.
 
     @final
     def FoldList(
@@ -204,15 +197,8 @@ class ABCBuiltins(
     ## Vectors ##
     #############
 
-    # Vehicle's vectors are represented as lists
-
-    @final
-    def VectorLiteral(self, xs: Sequence[Any]) -> Vector[Any]:
-        return list(xs)
-
-    @final
-    def AtVector(self, xs: Vector[Any], i: Index) -> Any:
-        return xs[i]
+    # Vehicle's vectors are represented as lists. Vector literals and indexing
+    # are translated directly to list displays and subscripts.
 
     @final
     def ForeachVector(self, size: int, function: Callable[[int], Any]) -> Vector[Any]:

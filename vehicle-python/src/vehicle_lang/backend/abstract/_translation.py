@@ -124,14 +124,14 @@ class PythonTranslation(metaclass=ABCMeta):
     def translate_Main(self, program: vcl.Main) -> py.Module:
         return py.Module(
             body=[
-                # NOTE: 'fractions' is imported for 'Fraction'
-                #       which is used to translate vcl.Rat
-                py.Import(
-                    names=[
-                        py.alias(name="fractions", asname=None, lineno=0, col_offset=0)
-                    ],
-                    lineno=0,
-                    col_offset=0,
+                # NOTE: 'fractions' is imported for 'Fraction', which is used
+                #       to translate finite rationals, and 'math' for 'inf'.
+                *(
+                    py.Import(
+                        names=[py.alias(name=module, asname=None, **asdict(MISSING))],
+                        **asdict(MISSING),
+                    )
+                    for module in ("fractions", "math")
                 ),
                 *self.module_header,
                 *self.translate_declarations(iter(program.declarations)),
@@ -617,16 +617,16 @@ class PythonTranslation(metaclass=ABCMeta):
         )
 
     def translate_VectorLiteral(self, expression: vcl.VectorLiteral) -> py.expr:
-        """Translate VectorLiteral to builtin call."""
-        return py_app(
-            py_builtin("VectorLiteral"),
-            py_tuple([self.translate_expression(x) for x in expression.elements]),
+        """Translate VectorLiteral to a list display, as vectors are lists."""
+        return py.List(
+            elts=[self.translate_expression(x) for x in expression.elements],
+            ctx=py.Load(),
+            **asdict(MISSING),
         )
 
     def translate_AtVector(self, expression: vcl.AtVector) -> py.expr:
-        """Translate AtVector to builtin call."""
-        return py_app(
-            py_builtin("AtVector"),
+        """Translate AtVector to a subscript, as vectors are lists."""
+        return py_subscript(
             self.translate_expression(expression.xs),
             self.translate_expression(expression.i),
         )
@@ -640,18 +640,26 @@ class PythonTranslation(metaclass=ABCMeta):
         )
 
     def translate_ListNil(self, expression: vcl.ListNil) -> py.expr:
-        """Translate ListNil to builtin call."""
-        return py.Call(
-            func=py_builtin("ListNil"), args=[], keywords=[], **asdict(MISSING)
-        )
+        """Translate ListNil to the empty tuple."""
+        return py_tuple([])
 
     def translate_ListCons(self, expression: vcl.ListCons) -> py.expr:
-        """Translate ListCons to builtin call."""
-        return py_app(
-            py_builtin("ListCons"),
-            self.translate_expression(expression.x),
-            self.translate_expression(expression.xs),
-        )
+        """Translate a chain of ListCons to a tuple display, e.g. `(x, y)`, or
+        `(x, y, *xs)` when the chain does not end in ListNil."""
+        elements: list[py.expr] = []
+        rest: vcl.Expression = expression
+        while isinstance(rest, vcl.ListCons):
+            elements.append(self.translate_expression(rest.x))
+            rest = rest.xs
+        if not isinstance(rest, vcl.ListNil):
+            elements.append(
+                py.Starred(
+                    value=self.translate_expression(rest),
+                    ctx=py.Load(),
+                    **asdict(MISSING),
+                )
+            )
+        return py_tuple(elements)
 
     def translate_FoldList(self, expression: vcl.FoldList) -> py.expr:
         """Translate FoldList to builtin call."""
@@ -794,9 +802,13 @@ def py_extended_fraction(value: vcl.ExtendedFraction) -> py.expr:
         case vcl.Finite(value=inner):
             return py_fraction(inner)
         case vcl.PosInfinity():
-            return py.Constant(value=float("inf"), **asdict(MISSING))
+            return py_qualified_name("math", "inf")
         case vcl.NegInfinity():
-            return py.Constant(value=float("-inf"), **asdict(MISSING))
+            return py.UnaryOp(
+                op=py.USub(),
+                operand=py_qualified_name("math", "inf"),
+                **asdict(MISSING),
+            )
         case _:
             raise ValueError(f"Unknown extended rational type: {type(value)}")
 
