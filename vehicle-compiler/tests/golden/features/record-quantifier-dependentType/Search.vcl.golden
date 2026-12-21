@@ -6,7 +6,7 @@ f : Tensor Real -> Tensor Real
 
 @property;
 p_0 : Tensor Real;
-p_0 = search{q.first} [2] (const 0.0 [2]) (const 1.0 [2]) (\(q.first : Tensor Real) -> search{q.second} [2] (const 0.0 [2]) (const 1.0 [2]) (\(q.second : Tensor Real) -> DL2Loss.pointwiseLessEqualThan [] (f q.first ! 0) (f q.second ! 0)))
+p_0 = search (q.first : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]], (q.second : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseLessEqualThan [] (f q.first ! 0) (f q.second ! 0)
 
 @property;
 p_0_bool : Tensor Bool;

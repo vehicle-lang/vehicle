@@ -3,8 +3,8 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 
 @property;
 p : (Tensor Real -> Tensor Real) -> Tensor Real;
-p = \(f : Tensor Real -> Tensor Real) -> DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.pointwiseNegation [] (search{o.inner.val} [] -1.0 1.0 (\(o.inner.val : Tensor Real) -> DL2Loss.pointwiseNegation [] (if i == 1 then DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [o.inner.val]) ! 0) 0.0 else DL2Loss.pointwiseLessEqualThan [] (f (stack{Real} [o.inner.val]) ! 0) 0.0)))))
+p = \(f : Tensor Real -> Tensor Real) -> DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.pointwiseNegation [] (search (o.inner.val : Tensor Real) {[]} in [-1.0, 1.0] -> DL2Loss.pointwiseNegation [] (if i == 1 then DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [o.inner.val]) ! 0) 0.0 else DL2Loss.pointwiseLessEqualThan [] (f (stack{Real} [o.inner.val]) ! 0) 0.0))))
 
 @property;
 q : (Tensor Real -> Tensor Real) -> Tensor Real;
-q = \(f : Tensor Real -> Tensor Real) -> DL2Loss.reduceDisjunction [2] (foreach {2} (\(i : Index) -> search{o.inner.val} [] -1.0 1.0 (\(o.inner.val : Tensor Real) -> where (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [o.inner.val]) ! 0) 0.0) (i == 1) DL2Loss.falseElement)))
+q = \(f : Tensor Real -> Tensor Real) -> DL2Loss.reduceDisjunction [2] (foreach {2} (\(i : Index) -> search (o.inner.val : Tensor Real) {[]} in [-1.0, 1.0] -> where (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [o.inner.val]) ! 0) 0.0) (i == 1) DL2Loss.falseElement))

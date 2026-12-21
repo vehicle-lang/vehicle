@@ -6,7 +6,7 @@ f : Tensor Real -> Tensor Real
 
 @property;
 p_0 : Tensor Real;
-p_0 = search{q.x} [] 0.0 1.0 (\(q.x : Tensor Real) -> search{q.y} [] 0.0 1.0 (\(q.y : Tensor Real) -> DL2Loss.pointwiseLessEqualThan [] (f (stack{Real} [q.x, q.y]) ! 0) 0.0))
+p_0 = search (q.x : Tensor Real) {[]} in [0.0, 1.0], (q.y : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseLessEqualThan [] (f (stack{Real} [q.x, q.y]) ! 0) 0.0
 
 @property;
 r_0 : Tensor Bool;
@@ -14,7 +14,7 @@ r_0 = False
 
 @property;
 r_1 : Tensor Real;
-r_1 = search{w.pt.x} [] 0.0 1.0 (\(w.pt.x : Tensor Real) -> search{w.pt.y} [] 0.0 1.0 (\(w.pt.y : Tensor Real) -> DL2Loss.pointwiseGreaterThan [] (f (stack{Real} [w.pt.x, w.pt.y]) ! 0) 0.0))
+r_1 = search (w.pt.x : Tensor Real) {[]} in [0.0, 1.0], (w.pt.y : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseGreaterThan [] (f (stack{Real} [w.pt.x, w.pt.y]) ! 0) 0.0
 
 @property;
 r_2 : Tensor Bool;

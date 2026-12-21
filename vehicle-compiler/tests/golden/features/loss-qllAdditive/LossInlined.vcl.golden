@@ -6,4 +6,4 @@ QLLAdditive = {trueElement = - infinity, falseElement = infinity, pointwiseNegat
 
 @property;
 p : (Tensor Real -> Tensor Real) -> Tensor Real;
-p = \(f : Tensor Real -> Tensor Real) -> QLLAdditive.pointwiseNegation [] (search{x} [1] (const -1.0 [1]) (const 1.0 [1]) (\(x : Tensor Real) -> QLLAdditive.pointwiseNegation [] (QLLAdditive.pointwiseGreaterEqualThan [] (f x ! 0) 0.0)))
+p = \(f : Tensor Real -> Tensor Real) -> QLLAdditive.pointwiseNegation [] (search (x : Tensor Real) {[1]} in [const -1.0 [1], const 1.0 [1]] -> QLLAdditive.pointwiseNegation [] (QLLAdditive.pointwiseGreaterEqualThan [] (f x ! 0) 0.0))

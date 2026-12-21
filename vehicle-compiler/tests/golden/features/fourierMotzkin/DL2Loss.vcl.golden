@@ -3,16 +3,16 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 
 @property;
 unusedVar : (Tensor Real -> Tensor Real) -> Tensor Real;
-unusedVar = \(f : Tensor Real -> Tensor Real) -> search{x} [] 0.0 1.0 (\(x : Tensor Real) -> search{y} [] -infinity infinity (\(y : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x]) ! 0) 0.0))
+unusedVar = \(f : Tensor Real -> Tensor Real) -> search (x : Tensor Real) {[]} in [0.0, 1.0], (y : Tensor Real) {[]} in [-infinity, infinity] -> DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x]) ! 0) 0.0
 
 @property;
 underConstrainedVar1 : (Tensor Real -> Tensor Real) -> Tensor Real;
-underConstrainedVar1 = \(f : Tensor Real -> Tensor Real) -> search{x} [] 1.0 2.0 (\(x : Tensor Real) -> search{y} [] 2.0 3.0 (\(y : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x + y]) ! 0) 0.0))
+underConstrainedVar1 = \(f : Tensor Real -> Tensor Real) -> search (x : Tensor Real) {[]} in [1.0, 2.0], (y : Tensor Real) {[]} in [2.0, 3.0] -> DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x + y]) ! 0) 0.0
 
 @property;
 underConstrainedVar2 : (Tensor Real -> Tensor Real) -> Tensor Real;
-underConstrainedVar2 = \(f : Tensor Real -> Tensor Real) -> search{x} [] 1.0 2.0 (\(x : Tensor Real) -> search{y} [] 1.0 3.0 (\(y : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [2.0 * x + y]) ! 0) 0.0))
+underConstrainedVar2 = \(f : Tensor Real -> Tensor Real) -> search (x : Tensor Real) {[]} in [1.0, 2.0], (y : Tensor Real) {[]} in [1.0, 3.0] -> DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [2.0 * x + y]) ! 0) 0.0
 
 @property;
 underConstrainedVars : (Tensor Real -> Tensor Real) -> Tensor Real;
-underConstrainedVars = \(f : Tensor Real -> Tensor Real) -> search{x} [5] [ 0.0, 0.0, 0.0, 2.0, 0.0 ] (const 10.0 [5]) (\(x : Tensor Real) -> DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseGreaterEqualThan [] (x ! 2 + x ! 3) 1.0) (DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseGreaterEqualThan [] (x ! 1 - 2.0 * x ! 3) 2.5) (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x ! 0 + x ! 1]) ! 0) 2.0)))
+underConstrainedVars = \(f : Tensor Real -> Tensor Real) -> search (x : Tensor Real) {[5]} in [[ 0.0, 0.0, 0.0, 2.0, 0.0 ], const 10.0 [5]] -> DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseGreaterEqualThan [] (x ! 2 + x ! 3) 1.0) (DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseGreaterEqualThan [] (x ! 1 - 2.0 * x ! 3) 2.5) (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x ! 0 + x ! 1]) ! 0) 2.0))

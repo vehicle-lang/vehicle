@@ -3,4 +3,4 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 
 @property;
 boundedByEpsilon : (Tensor Real -> Tensor Real) -> Tensor Real -> Tensor Real;
-boundedByEpsilon = \(net : Tensor Real -> Tensor Real) (epsilon : Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [1] (stack{Real} [- epsilon]) (stack{Real} [epsilon]) (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseLessThan [] (- epsilon) (net x ! 0)) (DL2Loss.pointwiseLessThan [] (net x ! 0) epsilon))))
+boundedByEpsilon = \(net : Tensor Real -> Tensor Real) (epsilon : Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[1]} in [stack{Real} [- epsilon], stack{Real} [epsilon]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseLessThan [] (- epsilon) (net x ! 0)) (DL2Loss.pointwiseLessThan [] (net x ! 0) epsilon)))

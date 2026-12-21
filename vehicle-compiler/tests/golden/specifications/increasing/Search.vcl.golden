@@ -6,7 +6,7 @@ f : Tensor Real -> Tensor Real
 
 @property;
 increasing_0 : Tensor Real;
-increasing_0 = search{x} [] 0.0 1.0 (\(x : Tensor Real) -> DL2Loss.pointwiseGreaterThan [] x (f x))
+increasing_0 = search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseGreaterThan [] x (f x)
 
 @property;
 increasing_0_bool : Tensor Bool;

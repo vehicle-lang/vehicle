@@ -3,32 +3,32 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 
 @property;
 logarithm : (Tensor Real -> Tensor Real) -> Tensor Real;
-logarithm = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [2] (const 0.1 [2]) (const 1.0 [2]) (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x ! 0) (log (x ! 0)))))
+logarithm = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.1 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x ! 0) (log (x ! 0))))
 
 @property;
 exponential : (Tensor Real -> Tensor Real) -> Tensor Real;
-exponential = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [2] (const 0.1 [2]) (const 1.0 [2]) (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x ! 0) (exp (x ! 0)))))
+exponential = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.1 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x ! 0) (exp (x ! 0))))
 
 @property;
 power : (Tensor Real -> Tensor Real) -> Tensor Real;
-power = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [2] (const 0.1 [2]) (const 1.0 [2]) (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x ! 0) (x ! 0 ^ 2.0))))
+power = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.1 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x ! 0) (x ! 0 ^ 2.0)))
 
 @property;
 insideIf : (Tensor Real -> Tensor Real) -> Tensor Real;
-insideIf = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseDisjunction [] (search{x} [2] [ 0.5, 0.1 ] (const 1.0 [2]) (\(x : Tensor Real) -> DL2Loss.pointwiseGreaterThan [] (f x ! 0) (exp (x ! 0)))) (search{x} [2] (const 0.1 [2]) [ 0.5, 1.0 ] (\(x : Tensor Real) -> DL2Loss.pointwiseGreaterThan [] (f x ! 0) (exp 1.0))))
+insideIf = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseDisjunction [] (search (x : Tensor Real) {[2]} in [[ 0.5, 0.1 ], const 1.0 [2]] -> DL2Loss.pointwiseGreaterThan [] (f x ! 0) (exp (x ! 0))) (search (x : Tensor Real) {[2]} in [const 0.1 [2], [ 0.5, 1.0 ]] -> DL2Loss.pointwiseGreaterThan [] (f x ! 0) (exp 1.0)))
 
 @property;
 reduced : (Tensor Real -> Tensor Real) -> Tensor Real;
-reduced = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [2] (const 0.1 [2]) (const 1.0 [2]) (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x ! 0) (reduceAdd (exp x) + reduceAdd (x ^ 2.0)))))
+reduced = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.1 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x ! 0) (reduceAdd (exp x) + reduceAdd (x ^ 2.0))))
 
 @property;
 linearInsideMin : (Tensor Real -> Tensor Real) -> Tensor Real;
-linearInsideMin = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseDisjunction [] (search{x} [2] (const 0.1 [2]) (const 1.0 [2]) (\(x : Tensor Real) -> DL2Loss.pointwiseGreaterThan [] (f x ! 0) 0.5)) (search{x} [2] (const 0.1 [2]) [ -0.5, 1.0 ] (\(x : Tensor Real) -> DL2Loss.pointwiseGreaterThan [] (f x ! 0) (x ! 0 + 1.0))))
+linearInsideMin = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseDisjunction [] (search (x : Tensor Real) {[2]} in [const 0.1 [2], const 1.0 [2]] -> DL2Loss.pointwiseGreaterThan [] (f x ! 0) 0.5) (search (x : Tensor Real) {[2]} in [const 0.1 [2], [ -0.5, 1.0 ]] -> DL2Loss.pointwiseGreaterThan [] (f x ! 0) (x ! 0 + 1.0)))
 
 @property;
 usableBound : (Tensor Real -> Tensor Real) -> Tensor Real;
-usableBound = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [2] (const 0.1 [2]) (const 1.0 [2]) (\(x : Tensor Real) -> search{y} [] 0.0 (exp (x ! 0)) (\(y : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x ! 0) y))))
+usableBound = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.1 [2], const 1.0 [2]], (y : Tensor Real) {[]} in [0.0, exp (x ! 0)] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x ! 0) y))
 
 @property;
 unusableBound : (Tensor Real -> Tensor Real) -> Tensor Real;
-unusableBound = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [2] (const 0.1 [2]) (const 1.0 [2]) (\(x : Tensor Real) -> DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseLessEqualThan [] (x ! 0) (exp (x ! 1))) (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x ! 0) 1.0))))
+unusableBound = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.1 [2], const 1.0 [2]] -> DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseLessEqualThan [] (x ! 0) (exp (x ! 1))) (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x ! 0) 1.0)))

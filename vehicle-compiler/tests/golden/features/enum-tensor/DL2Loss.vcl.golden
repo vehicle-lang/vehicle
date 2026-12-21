@@ -13,4 +13,4 @@ literalColour = corner == 2
 
 @property;
 paletteOutputs : (Tensor Real -> Tensor Real) -> Tensor Real;
-paletteOutputs = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [] 0.0 1.0 (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.reduceConjunction [2] (foreach {2} (\(i2 : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x]) ! (palette ! i ! i2)) 0.0)))))))
+paletteOutputs = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.reduceConjunction [2] (foreach {2} (\(i2 : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x]) ! (palette ! i ! i2)) 0.0))))))

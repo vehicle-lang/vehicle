@@ -3,4 +3,4 @@ QLLAdditive = \(qllTemperature : Tensor Real) -> {trueElement = - infinity, fals
 
 @property;
 p : Tensor Real -> (Tensor Real -> Tensor Real) -> Tensor Real;
-p = \(qllTemperature : Tensor Real) (f : Tensor Real -> Tensor Real) -> (QLLAdditive qllTemperature).pointwiseNegation [] (search{x} [1] (const -1.0 [1]) (const 1.0 [1]) (\(x : Tensor Real) -> (QLLAdditive qllTemperature).pointwiseNegation [] ((QLLAdditive qllTemperature).pointwiseGreaterEqualThan [] (f x ! 0) 0.0)))
+p = \(qllTemperature : Tensor Real) (f : Tensor Real -> Tensor Real) -> (QLLAdditive qllTemperature).pointwiseNegation [] (search (x : Tensor Real) {[1]} in [const -1.0 [1], const 1.0 [1]] -> (QLLAdditive qllTemperature).pointwiseNegation [] ((QLLAdditive qllTemperature).pointwiseGreaterEqualThan [] (f x ! 0) 0.0))

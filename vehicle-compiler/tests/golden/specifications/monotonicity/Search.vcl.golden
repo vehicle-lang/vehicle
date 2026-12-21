@@ -6,7 +6,7 @@ f : Tensor Real -> Tensor Real
 
 @property;
 monotonic_0 : Tensor Real;
-monotonic_0 = search{x1} [] 0.0 1.0 (\(x1 : Tensor Real) -> search{x2} [] (max x1 0.0) 1.0 (\(x2 : Tensor Real) -> DL2Loss.pointwiseGreaterThan [] (f x1) (f x2)))
+monotonic_0 = search (x1 : Tensor Real) {[]} in [0.0, 1.0], (x2 : Tensor Real) {[]} in [max x1 0.0, 1.0] -> DL2Loss.pointwiseGreaterThan [] (f x1) (f x2)
 
 @property;
 monotonic_0_bool : Tensor Bool;

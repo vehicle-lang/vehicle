@@ -3,8 +3,8 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 
 @property;
 expandedExpr : (Tensor Real -> Tensor Real) -> Tensor Real;
-expandedExpr = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [] 0.0 1.0 (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] x (f x))))
+expandedExpr = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] x (f x)))
 
 @property;
 parallel : (Tensor Real -> Tensor Real) -> Tensor Real;
-parallel = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseNegation [] (search{x} [] 0.0 1.0 (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x) 0.0)))) (search{y} [] 0.0 1.0 (\(y : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f y) 5.0))
+parallel = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x) 0.0))) (search (y : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseGreaterEqualThan [] (f y) 5.0)

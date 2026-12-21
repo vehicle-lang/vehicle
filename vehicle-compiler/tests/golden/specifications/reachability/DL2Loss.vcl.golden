@@ -3,4 +3,4 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 
 @property;
 reachable : (Tensor Real -> Tensor Real) -> Tensor Real;
-reachable = \(f : Tensor Real -> Tensor Real) -> search{x} [2] (const 0.0 [2]) (const 1.0 [2]) (\(x : Tensor Real) -> DL2Loss.pointwiseEqual [] (f x) 0.0)
+reachable = \(f : Tensor Real -> Tensor Real) -> search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseEqual [] (f x) 0.0

@@ -6,11 +6,11 @@ f : Tensor Real -> Tensor Real
 
 @property;
 bounded_0 : Tensor Real;
-bounded_0 = search{x} [] 0.0 1.0 (\(x : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] 0.0 (f x))
+bounded_0 = search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseGreaterEqualThan [] 0.0 (f x)
 
 @property;
 bounded_1 : Tensor Real;
-bounded_1 = search{x} [] 0.0 1.0 (\(x : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f x) 1.0)
+bounded_1 = search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseGreaterEqualThan [] (f x) 1.0
 
 @property;
 bounded_0_bool : Tensor Bool;

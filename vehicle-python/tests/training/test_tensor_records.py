@@ -51,9 +51,22 @@ def loss_arguments(
     return {"f": pair_network}
 
 
+# The variables that are sampled when training.
+SAMPLED_VARIABLES = ["x", "r.point", "r.weight"]
+
+
 def _load(framework: Framework) -> Dict[str, Any]:
+    # These tests only check the values and gradients of the losses, not how
+    # good the search is, so use a cheap sampler. The variables of the record
+    # in `nestedInPlainRecord` are sampled in nested loops, which with the
+    # default sampler is slow. Will be fixed when samplers optimise
+    # over multiple variables at once.
+    sampler = framework.default_sampler(num_samples=2, num_steps=1)
     return load_loss_functions(
-        SPEC_PATH, backend=framework.backend(), logic=vcl.DL2DifferentiableLogic()
+        SPEC_PATH,
+        backend=framework.backend(),
+        logic=vcl.DL2DifferentiableLogic(),
+        samplers={name: sampler for name in SAMPLED_VARIABLES},
     )
 
 
