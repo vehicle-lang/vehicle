@@ -59,6 +59,7 @@ typeOfBuiltinFunction = \case
   ReduceOrTensor -> forAllPolarities $ \p -> p ~> p
   QuantifyRatTensor q _ -> typeOfQuantifier q
   QuantifyRecord q -> typeOfQuantifier q
+  QuantifyFiniteTensor {} -> typeOfQuantifyFiniteTensor
   If -> typeOfIf
   -- Comparisons
   CompareNat {} -> typeOfOp2 maxPolarity
@@ -156,6 +157,11 @@ typeOfIf =
 
 typeOfAt :: PolarityDSLExpr
 typeOfAt = typeOfOp2 maxPolarity
+
+-- | A quantifier over the tensors of a finite type is a finite conjunction or
+-- disjunction of its predicate applied to constants.
+typeOfQuantifyFiniteTensor :: PolarityDSLExpr
+typeOfQuantifyFiniteTensor = forAllPolarities $ \pol -> (unquantified ~> unquantified) ~> (unquantified ~> pol) ~> pol
 
 typeOfForeach :: PolarityDSLExpr
 typeOfForeach = forAllPolarities $ \pol -> (unquantified ~> pol) ~> pol
@@ -270,7 +276,7 @@ restrictDeclPolarityType ::
   m (CheckingType PolarityBuiltin)
 restrictDeclPolarityType rDecl declProv declType = do
   freeEnv <- getFreeCtx (Proxy @PolarityBuiltin)
-  let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv (Left rDecl) declType
+  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv (Left rDecl) declType
 
   case rDecl of
     RestrictedNetwork -> restrictPolarityNetworkType origin declProv declType

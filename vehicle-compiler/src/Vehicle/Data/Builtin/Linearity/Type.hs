@@ -57,6 +57,7 @@ typeOfBuiltinFunction p = \case
   Or {} -> typeOfOp2 maxLinearity
   QuantifyRatTensor q _ -> typeOfQuantifier q
   QuantifyRecord q -> typeOfQuantifier q
+  QuantifyFiniteTensor {} -> typeOfQuantifyFiniteTensor
   If -> typeOfIf
   ReduceAndTensor -> typeOfOp1
   ReduceOrTensor -> typeOfOp1
@@ -147,6 +148,11 @@ typeOfIf =
 
 typeOfAt :: LinearityDSLExpr
 typeOfAt = typeOfOp2 maxLinearity
+
+-- | A quantifier over the tensors of a finite type is a finite conjunction or
+-- disjunction of its predicate applied to constants.
+typeOfQuantifyFiniteTensor :: LinearityDSLExpr
+typeOfQuantifyFiniteTensor = forAllLinearities $ \l -> (constant ~> constant) ~> (constant ~> l) ~> l
 
 typeOfForeach :: LinearityDSLExpr
 typeOfForeach = forAllLinearities $ \l -> (constant ~> l) ~> l
@@ -254,7 +260,7 @@ restrictLinearityDeclType ::
   m (CheckingType LinearityBuiltin)
 restrictLinearityDeclType rDecl declProv declType = do
   freeEnv <- getFreeCtx (Proxy @LinearityBuiltin)
-  let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv (Left rDecl) declType
+  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv (Left rDecl) declType
   case rDecl of
     RestrictedNetwork -> restrictLinearityNetworkType origin declProv declType
     RestrictedDataset -> assertConstantLinearity origin declProv declType

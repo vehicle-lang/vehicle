@@ -29,7 +29,8 @@ predict : Measurements -> Tensor Real [1]
 p : Bool
 p = forall x . 0 <= x.humidity <= 0.1 => predict x ! 0 <= 0.1
 ```
-  Fields can then be referred to by name (e.g. `x.humidity` rather than `x ! 2`). These can be used as inputs and outputs of networks and elements of datasets. The loss and
+  Fields can then be referred to by name (e.g. `x.humidity` rather than `x ! 2`). These can be used as inputs and outputs of networks and elements of datasets,
+  and tensors of them (e.g. `Tensor Measurements [5]`) can be quantified over, both directly and as the fields of other records. The loss and
   verification backends still compile the records down to their underlying tensors (here `Tensor Real [3]`), while ITP backends use the record interface.
   See the documentation for documentation.
 
@@ -179,6 +180,8 @@ f : Tensor Real [n] -> Tensor Real [1]
 * Fixed an internal error when a property contains a non-linear constraint involving `exp` or `log`, or a power that is not rational (e.g. `2 ^ 0.5`). These are now reported as unsupported non-linear constraints.
 
 * Fixed an internal error when `reduceMin` or `reduceMax` is applied to a tensor that depends on a quantified variable or the output of a network, e.g. `f x ! 0 <= reduceMin x`.
+
+* Fixed internal errors when indexing into a boolean tensor computed from the output of a network, e.g. `nonNegative (f x) ! 0 ! 0` or `forall i j . nonNegative (f x) ! i ! j` where `nonNegative y = foreach i j . y ! i ! j >= 0`.
 
 * Fixed a bug where the parts of a conjunction bracketed to the left, e.g. `(a and b) and c`, were not verified in the order in which they are written.
 

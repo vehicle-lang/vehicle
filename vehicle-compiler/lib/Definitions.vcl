@@ -157,11 +157,14 @@ boolIsFinite =
   , fromIndex = \i -> compareIndexEq i 1
   }
 
-forallFinite : {t : Type} -> {n : Nat} -> {{IsFinite t n}} -> (t -> Bool) -> Bool
-forallFinite f = reduceAnd (foreach i . f (fromIndex i))
+-- Quantifiers over the tensors of a finite type `t`, i.e. a type of which the
+-- tensors of rank zero are finite. The conversion from the indices is
+-- eta-expanded, as type-class operations must be applied.
+forallFinite : {t : Type} -> {n : Nat} -> {ds : List Nat} -> {{IsFinite (NonCastingTensor t []) n}} -> (NonCastingTensor t ds -> Bool) -> Bool
+forallFinite f = quantifyForallFiniteTensor (\i -> fromIndex i) f
 
-existsFinite : {t : Type} -> {n : Nat} -> {{IsFinite t n}} -> (t -> Bool) -> Bool
-existsFinite f = reduceOr (foreach i . f (fromIndex i))
+existsFinite : {t : Type} -> {n : Nat} -> {ds : List Nat} -> {{IsFinite (NonCastingTensor t []) n}} -> (NonCastingTensor t ds -> Bool) -> Bool
+existsFinite f = quantifyExistsFiniteTensor (\i -> fromIndex i) f
 
 -- Quantifiers
 @typeclass
@@ -171,15 +174,15 @@ record HasQuantifier t where
   }
 
 @instance
-indexHasQuantifier : HasQuantifier (Index n)
-indexHasQuantifier =
+indexTensorHasQuantifier : HasQuantifier (NonCastingTensor (NonCastingIndex n) ds)
+indexTensorHasQuantifier =
   { forallTC = forallFinite
   , existsTC = existsFinite
   }
 
 @instance
-boolHasQuantifier : HasQuantifier Bool
-boolHasQuantifier =
+boolTensorHasQuantifier : HasQuantifier (Tensor Bool ds)
+boolTensorHasQuantifier =
   { forallTC = forallFinite
   , existsTC = existsFinite
   }

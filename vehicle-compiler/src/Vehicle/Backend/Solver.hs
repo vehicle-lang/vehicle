@@ -262,6 +262,7 @@ compileQueries expr = do
     -------------------------
     VReduceAndTensor {} -> unblock forcedValue
     VReduceOrTensor {} -> unblock forcedValue
+    VQuantifyFiniteTensor {} -> unblock forcedValue
     VBoolTensorAt {} -> unblock forcedValue
     VBoolVectorAt {} -> unblock forcedValue
     VBoolFoldList {} -> unblock forcedValue

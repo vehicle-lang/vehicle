@@ -196,6 +196,7 @@ typeStandardFunction :: BuiltinFunction -> DSLExpr (LossBuiltin mode)
 typeStandardFunction f = case f of
   QuantifyRatTensor Exists _ -> typeOfQuantifierOrSearch tBool
   QuantifyRecord {} -> removed
+  QuantifyFiniteTensor {} -> removed
   QuantifyRatTensor Forall _ -> removed
   CompareRatTensor {} -> typeOfCompareRatTensor tRatWithoutGradients tRatWithoutGradients tBool
   Neg NegRatTensor -> typeOfGenericGradOp1
@@ -518,6 +519,7 @@ convertToLossBuiltins uncheckedDecl = do
             -- Should have been eliminated
             QuantifyRatTensor Forall _ -> developerError "`forall`s should have been eliminated"
             QuantifyRecord {} -> developerError "quantifiers should have been eliminated"
+            QuantifyFiniteTensor {} -> developerError "quantifiers over finite types should have been expanded"
         BuiltinConstructor c -> return $ case c of
           BoolTensorLiteral {} -> castWith FromBoolTensorTC (sameConstructor c)
           _ -> sameConstructor c
@@ -564,7 +566,7 @@ restrictDecidabilityDeclType declSort (ident, p) declType = do
     Just tc -> do
       freeEnv <- getFreeCtx (Proxy @(LossBuiltin mode))
       let expr = App (Builtin p (LossBuiltinTypeClass tc)) [explicit declType]
-      let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf declType) (Left declSort) declType
+      let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf declType) (Left declSort) declType
       _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
       return ()
 

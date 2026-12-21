@@ -1,0 +1,9 @@
+Error in file 'multipleInputs.vcl' at Line 2, Columns 5-47: The type of @network 'f':
+  Tensor Real [2] -> Tensor Real [2] -> Real
+is not supported. A network must have a single input, but @network 'f' takes another input after the first one, as its output would have type 'Tensor Real [2] -> Real'.
+A network must have a type of the form 'S -> T', where its input 'S' and its output 'T' are each either:
+  1. a tensor of Reals, e.g. 'Real' or 'Tensor Real [2, 3]',
+  2. a tensor of '@tensor' records whose fields are tensors of Reals, or
+  3. a record whose fields are of one of the above types, for a network with several inputs or outputs.
+The dimensions of the tensors must be constants at compile time.
+Fix: if the network has several inputs, then declare a record with one field for each of them, and make the record the type of the input of the network.

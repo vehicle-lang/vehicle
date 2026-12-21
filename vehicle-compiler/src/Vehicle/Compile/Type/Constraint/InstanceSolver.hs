@@ -293,11 +293,8 @@ addRecordFieldDerivation ::
   RecordFieldDerivation ->
   InstanceConstraintOrigin builtin ->
   InstanceConstraintOrigin builtin
-addRecordFieldDerivation derivation = \case
-  InstanceArgOrigin argOrigin -> do
-    let newDerivation = checkedInstanceDerivation argOrigin <> [derivation]
-    InstanceArgOrigin $ argOrigin {checkedInstanceDerivation = newDerivation}
-  origin -> origin
+addRecordFieldDerivation derivation origin =
+  origin {instanceDerivation = instanceDerivation origin <> [derivation]}
 
 {-
 -- | Sees if one of the candidates is provably less general than all the

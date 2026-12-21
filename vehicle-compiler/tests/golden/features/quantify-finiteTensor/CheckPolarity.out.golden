@@ -1,0 +1,3 @@
+boolTensor : Quantified forall
+indexTensor : Quantified forall
+enumTensor : Quantified forall

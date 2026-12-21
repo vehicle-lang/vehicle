@@ -138,6 +138,7 @@ data BuiltinFunction
   | Or
   | Implies
   | QuantifyRatTensor Quantifier QuantifierDomain
+  | QuantifyFiniteTensor Quantifier
   | QuantifyRecord Quantifier
   | If
   | CompareIndex ComparisonOp
@@ -195,6 +196,9 @@ instance Pretty BuiltinFunction where
     Not -> "not"
     Implies -> "=>"
     QuantifyRatTensor q _ -> pretty q
+    QuantifyFiniteTensor q -> case q of
+      Forall -> "quantifyForallFiniteTensor"
+      Exists -> "quantifyExistsFiniteTensor"
     QuantifyRecord q -> pretty q
     If -> "if"
     Case {} -> "case"

@@ -465,6 +465,7 @@ compileBoolValue value = logEntryAndExit value $ do
     -- Blocked cases --
     -------------------
     VReduceAndTensor {} -> unblock forcedValue
+    VQuantifyFiniteTensor {} -> unblock forcedValue
     VReduceOrTensor {} -> unblock forcedValue
     VBoolTensorAt {} -> unblock forcedValue
     VBoolVectorAt {} -> unblock forcedValue

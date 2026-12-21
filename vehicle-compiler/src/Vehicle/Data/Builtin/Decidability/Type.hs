@@ -263,6 +263,7 @@ convertToDecidabilityBuiltins p b args = return $
         QuantifyRatTensor q d -> quantifier q d
         -- Nothing needs to change
         QuantifyRecord {} -> sameFunction f
+        QuantifyFiniteTensor {} -> sameFunction f
         If -> sameFunction f
         Neg {} -> sameFunction f
         Add {} -> sameFunction f
@@ -310,8 +311,8 @@ convertToDecidabilityBuiltins p b args = return $
         -- needed to determine decidability, nor by the ITP backends which
         -- quantify over the type directly, so they are removed here. This
         -- avoids having to type the `IsFinite` record in this system.
-        [tElem, _size, InstanceArg {}, predicate] ->
-          normAppList (Builtin p $ DecidabilityBuiltinTypeClassOp (TensorTypeClassFieldTC $ FieldQuantifyFinite q)) [implicit (Hole p "_"), finiteDomain tElem, predicate]
+        [tElem, _size, dims, InstanceArg {}, predicate] ->
+          normAppList (Builtin p $ DecidabilityBuiltinTypeClassOp (TensorTypeClassFieldTC $ FieldQuantifyFinite q)) [implicit (Hole p "_"), finiteDomain tElem dims, predicate]
         _ -> developerError $ "Malformed" <+> quotePretty (QuantifyFinite q) <+> "with" <+> pretty (length args) <+> "arguments"
       QuantifyInList q -> insertTypeArgumentAndConvertTo (TensorTypeClassFieldTC $ FieldQuantifyInList q)
     _ -> monomorphisationError b args
@@ -325,15 +326,15 @@ convertToDecidabilityBuiltins p b args = return $
       _pDims : as -> normAppList (Builtin p (StandardBuiltinFunction $ QuantifyRatTensor q d)) as
 
     -- The variable bound by a quantifier over a finite type ranges over the
-    -- values of that type, and so if the type is `Bool` (i.e. `Tensor Bool []`)
-    -- it must be the decidable `Bool` rather than `Prop`. Otherwise, e.g.
+    -- tensors of that type, and so if the type is `Bool` they must be the
+    -- tensors of the decidable `Bool` rather than of `Prop`. Otherwise, e.g.
     -- `exists (b : Bool) . b` would be translated to `exists (b : Prop) . b`.
     -- Any use of the variable as a `Prop` (e.g. `b and (forall x . ...)`) is
     -- then handled by the coercion from `Bool` to `Prop` (see `decidabilitySubtyping`).
-    finiteDomain tElem = flip fmap tElem $ \case
-      App (Builtin p' (DecidabilityBuiltinTypeClassOp TensorTypeTC)) tensorArgs ->
-        App (Builtin p' (StandardBuiltinType TensorType)) tensorArgs
-      t -> t
+    -- Hence the domain is the type of the tensors itself, rather than the
+    -- type-class operation that would choose between them.
+    finiteDomain tElem dims = flip fmap tElem $ \t ->
+      normAppList (Builtin p (StandardBuiltinType TensorType)) [explicit t, explicit (argExpr dims)]
 
     -- Apply a cast
     castWith f original = normAppList (Builtin p $ DecidabilityBuiltinTypeClassOp f) [explicit original]
@@ -359,7 +360,7 @@ restrictDecidabilityDeclType declSort (ident, p) declType = do
     Just tc -> do
       freeEnv <- getFreeCtx (Proxy @DecidabilityBuiltin)
       let expr = App (Builtin p (DecidabilityBuiltinTypeClass tc)) [explicit declType]
-      let origin = InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf declType) (Left declSort) declType
+      let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf declType) (Left declSort) declType
       _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
       return ()
 

@@ -732,6 +732,7 @@ compileBuiltinFunction p f args = case f of
   StackTensor {} -> compileStack args
   Transpose -> unsupportedError
   MapTensor -> unsupportedError
+  QuantifyFiniteTensor {} -> unsupportedError
   SearchRatTensor {} -> unsupportedError
   WhereTensor {} -> unsupportedError
   Case {} -> unsupportedError

@@ -169,10 +169,9 @@ resourceErrorDetails = \case
             <+> "is not a constant at compile time.",
         fix =
           Just $
-            supportedNetworkTypeDescription
-              <+> "ensure that the size of the"
+            "ensure that the size of the"
               <+> pretty io
-              <+> "tensor is constant."
+              <+> "tensor is a constant at compile time."
       }
   NetworkTypeHasImplicitSizeTensor (ident, p) networkType implIdent io failure ->
     VehicleUserError
@@ -1464,14 +1463,6 @@ prettyCount n object = pretty n <+> object <> (if n == 1 then "" else "s")
 -- | Unlike the instance for lists, never splits the shape over several lines.
 prettyONNXShape :: ONNXShape -> Doc a
 prettyONNXShape shape = brackets $ hcat $ punctuate ", " $ fmap pretty shape
-
-supportedNetworkTypeDescription :: Doc a
-supportedNetworkTypeDescription =
-  "Only networks of the following types are allowed:"
-    <> line
-    <> indent 2 "Tensor Rat [a_1, ..., a_n] -> Tensor Rat [b_1, ..., b_n]"
-    <> line
-    <> "where 'a_i' and 'b_i' are all constants at compile time."
 
 multipleNetworkErrorMessages :: Doc a -> CompleteNamedBoundCtx -> [(Name, IOModality (Thunk Builtin))] -> Doc a
 multipleNetworkErrorMessages solver ctx networkNames = do

@@ -1,5 +1,8 @@
 Error in file 'recordNotValidFieldType.vcl' at Line 13, Columns 5-25: The type of @network 'f':
   InvalidInput -> Real
-is not supported. The possible valid types for '@network' annotated declarations are:
-  1. S -> T, where S and T are either of the form Tensor Rat [a_1, ..., a_n] (and a_1 through a_n are compile-time constants), or a record whose fields are such tensors.
-Fix: change the type of 'f' to a supported type
+is not supported. The input of @network 'f' has type 'InvalidInput', whose field 'element' has type 'InvalidField', which is not a tensor of Reals.
+A network must have a type of the form 'S -> T', where its input 'S' and its output 'T' are each either:
+  1. a tensor of Reals, e.g. 'Real' or 'Tensor Real [2, 3]',
+  2. a tensor of '@tensor' records whose fields are tensors of Reals, or
+  3. a record whose fields are of one of the above types, for a network with several inputs or outputs.
+The dimensions of the tensors must be constants at compile time.

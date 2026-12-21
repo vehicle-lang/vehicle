@@ -3,14 +3,19 @@ module Vehicle.Compile.Normalise.Evaluate.Tensor where
 import Control.Applicative ((<|>))
 import Control.Monad (foldM, zipWithM)
 import Data.Bifunctor (first)
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Maybe (isJust)
 import Data.Vector qualified as Vector
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Normalise.Evaluate.Core
 import Vehicle.Compile.Prelude
+import Vehicle.Data.Builtin.Core (BuiltinFunction (StackTensor))
+import Vehicle.Data.Builtin.Core.BasicOperations (Quantifier (..))
 import Vehicle.Data.Builtin.Interface
+import Vehicle.Data.Code.DSL (builtinFunction, dimCons, dimNil, foreachTensor, natLit, quantifyFiniteTensor, reduceAndTensor, reduceOrTensor, stackTensor, tBool, tIndexTensor, tTensor)
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
+import Vehicle.Data.DSL (DSLExpr, boundVar, explLam, fromDSLAt, (@@), (@@@))
 import Vehicle.Data.Tensor
 import Vehicle.Data.Tensor qualified as Tensor
 
@@ -352,6 +357,92 @@ evalMapTensor (MapTensorArgs a b ds f xs) = do
       let fn = mkExpr accessForcedLamC (binder, Closure env body)
       return $ Evaluated $ Forced $ mkExpr accessForeachTensor $ ForeachTensorArgs b d ds' fn
     _ -> return Unevaluable
+
+-----------------------------------------------------------------------------
+-- Quantification over tensors of finite types
+
+-- | One step of the expansion of `QuantifyFiniteTensor`, given the other
+-- arguments of the quantifier: the type of the elements `t`, their number
+-- `n`, the conversion `fromIndex` from their indices and the predicate `f`.
+-- A quantifier over a single value, i.e. a tensor of rank zero, is the
+-- reduction of a `foreach` over its index, e.g. `forall (x : t) . f x`
+-- becomes `reduceAnd (foreach i . f (fromIndex i))`. A quantifier over
+-- tensors whose outermost dimension is a literal `d` becomes `d` quantifiers
+-- over their rows, which have the remaining dimensions, e.g.
+-- `forall (xs : Tensor t [2, 3]) . f xs` becomes
+-- `forall (x0 : Tensor t [3]) . forall (x1 : Tensor t [3]) . f [x0, x1]`.
+--
+-- TODO: Got to come up with a better place for this...
+quantifyFiniteTensorStep ::
+  forall builtin.
+  (HasStandardBuiltins builtin) =>
+  Quantifier ->
+  -- | The outermost dimension and the remaining dimensions, if the rank is
+  -- not zero.
+  Maybe (Int, DSLExpr builtin) ->
+  DSLExpr builtin ->
+  DSLExpr builtin ->
+  DSLExpr builtin ->
+  DSLExpr builtin ->
+  DSLExpr builtin
+quantifyFiniteTensorStep q outerDim t n fromIndex f = case outerDim of
+  Nothing -> do
+    let predicate = explLam "i" (tIndexTensor n dimNil) $ \i -> f @@ [fromIndex @@ [i]]
+    reduce (dimCons n dimNil) (foreachTensor tBool n dimNil predicate)
+  Just (rows, rowDims) -> quantifyRows rows rowDims [] rows
+  where
+    reduce :: DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin
+    reduce = case q of
+      Forall -> reduceAndTensor
+      Exists -> reduceOrTensor
+
+    -- Quantifies over the given number of remaining rows, given the
+    -- preceding rows, most recent first.
+    quantifyRows :: Int -> DSLExpr builtin -> [DSLExpr builtin] -> Int -> DSLExpr builtin
+    quantifyRows rows rowDims xs remaining
+      | remaining == 0 = f @@ [stackRows rows rowDims (reverse xs)]
+      | otherwise = do
+          let predicate = explLam "x" (tTensor t rowDims) $ \x -> quantifyRows rows rowDims (x : xs) (remaining - 1)
+          quantifyFiniteTensor q t n rowDims fromIndex predicate
+
+    stackRows :: Int -> DSLExpr builtin -> [DSLExpr builtin] -> DSLExpr builtin
+    stackRows rows rowDims xs = case NonEmpty.nonEmpty xs of
+      Just ys -> stackTensor t (natLit rows) rowDims ys
+      Nothing -> builtinFunction StackTensor @@@ [t, natLit rows, rowDims]
+
+-- | Takes one step of the expansion of a quantifier over the tensors of a
+-- finite type once their outermost dimension is known (see
+-- `quantifyFiniteTensorStep`).
+evalQuantifyFiniteTensor ::
+  forall meta builtin m.
+  ( MonadLogger m,
+    NormalisableExpr (GenericForcedValue meta) (GenericThunk meta) builtin m,
+    HasNatType (GenericForcedValue meta) (GenericThunk meta) builtin,
+    HasNatExpr (GenericForcedValue meta) (GenericThunk meta) builtin,
+    HasListExpr (GenericForcedValue meta) (GenericThunk meta) builtin,
+    HasStandardBuiltins builtin
+  ) =>
+  Quantifier ->
+  QuantifyFiniteTensorArgs (GenericThunk meta builtin) ->
+  m (BuiltinEvaluationResult (GenericThunk meta) builtin)
+evalQuantifyFiniteTensor q (QuantifyFiniteTensorArgs t n ds fromIndex f) = do
+  forcedDims <- force @(GenericForcedValue meta) ds
+  case forcedDims of
+    IDimNil -> return $ expand [] Nothing
+    IDimCons d rowDims -> do
+      maybeRows <- getDim @(GenericForcedValue meta) d
+      return $ maybe Unevaluable (expand [rowDims] . Just) maybeRows
+    _ -> return Unevaluable
+  where
+    -- The step is evaluated in an environment of the other arguments, which
+    -- it refers to by the levels of their variables.
+    expand :: [GenericThunk meta builtin] -> Maybe Int -> BuiltinEvaluationResult (GenericThunk meta) builtin
+    expand rowDims maybeRows = do
+      let args = [t, n, fromIndex, f] <> rowDims
+      let env = BoundEnv [(mkExplicitBinder () Nothing, arg) | arg <- reverse args]
+      let outerDim = (,boundVar 4) <$> maybeRows
+      let step = quantifyFiniteTensorStep q outerDim (boundVar 0) (boundVar 1) (boundVar 2) (boundVar 3)
+      Evaluated $ Unforced env (fromDSLAt mempty (Lv (length args)) step)
 
 -----------------------------------------------------------------------------
 -- Stack

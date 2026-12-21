@@ -463,6 +463,8 @@ collectSyntaxTokensFromExpr = \case
   FoldList tk -> return [mkKeywordTok tk]
   QuantifyForallRealTensor tk -> return [mkKeywordTok tk]
   QuantifyExistsRealTensor tk -> return [mkKeywordTok tk]
+  QuantifyForallFiniteTensor tk -> return [mkKeywordTok tk]
+  QuantifyExistsFiniteTensor tk -> return [mkKeywordTok tk]
   QuantifyForallTensorLike tk -> return [mkKeywordTok tk]
   QuantifyExistsTensorLike tk -> return [mkKeywordTok tk]
   CompareIndexEq tk -> return [mkKeywordTok tk]

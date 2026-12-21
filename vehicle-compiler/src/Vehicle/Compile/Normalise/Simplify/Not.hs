@@ -48,6 +48,8 @@ lowerNotStep negateArg dims = \case
     done accessQuantifyRatTensor (neg q, negateQuantifierBody args)
   (getExpr accessQuantifyRecord -> Just (q, args)) ->
     done accessQuantifyRecord (neg q, negateRecordQuantifierBody args)
+  (getExpr accessQuantifyFiniteTensor -> Just (q, args)) ->
+    done accessQuantifyFiniteTensor (neg q, negateFiniteTensorPredicate args)
   (getExpr accessForeachTensor -> Just args) ->
     done accessForeachTensor =<< negateForeachArgs args
   -- Recursive cases
@@ -118,6 +120,19 @@ negateRecordQuantifierBody (QuantifyRecordArgs typ binder (Closure env body)) = 
       quantifyRecordBinder = binder,
       quantifyRecordBody = Closure env newBody
     }
+
+-- | Negates the predicate, which need not be a lambda, i.e. `f` becomes
+-- `\x -> not (f x)`.
+negateFiniteTensorPredicate ::
+  QuantifyFiniteTensorArgs (Thunk Builtin) ->
+  QuantifyFiniteTensorArgs (Thunk Builtin)
+negateFiniteTensorPredicate args = do
+  let env = BoundEnv [(mkExplicitBinder () Nothing, quantifyFiniteTensorPredicate args)]
+  let binderType = Forced $ ITensorType (quantifyFiniteTensorElemType args) (quantifyFiniteTensorDims args)
+  let binder = mkExplicitBinder binderType (Just (mempty, "x"))
+  let application = normAppList (BoundVar mempty (Ix 1)) [explicit (BoundVar mempty (Ix 0))]
+  let body = mkExpr accessNotTensor $ TensorOp1Args IDimNil application
+  args {quantifyFiniteTensorPredicate = Forced $ VLam binder (Closure env body)}
 
 negateForeachArgs ::
   (MonadNorm Builtin m) =>

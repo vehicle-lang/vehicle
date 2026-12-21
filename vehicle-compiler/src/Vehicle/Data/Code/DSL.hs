@@ -201,6 +201,18 @@ constTensor t x dims = builtinFunction ConstTensor @@@ [t] @@ [x, dims]
 stackTensor :: (BuiltinHasStandardData builtin) => DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> NonEmpty (DSLExpr builtin) -> DSLExpr builtin
 stackTensor t d ds xs = builtinFunction StackTensor @@@ [t, d, ds] @@ xs
 
+foreachTensor :: (BuiltinHasStandardData builtin) => DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin
+foreachTensor t d ds fn = builtinFunction ForeachTensor @@@ [t, d, ds] @@ [fn]
+
+quantifyFiniteTensor :: (BuiltinHasStandardData builtin) => Quantifier -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin
+quantifyFiniteTensor q t n ds fromIndex fn = builtinFunction (QuantifyFiniteTensor q) @@@ [t] .@@@ [n] @@@ [ds] @@ [fromIndex, fn]
+
+reduceAndTensor :: (BuiltinHasStandardData builtin) => DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin
+reduceAndTensor ds xs = builtinFunction ReduceAndTensor .@@@ [ds] @@ [xs]
+
+reduceOrTensor :: (BuiltinHasStandardData builtin) => DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin
+reduceOrTensor ds xs = builtinFunction ReduceOrTensor .@@@ [ds] @@ [xs]
+
 atTensor :: (BuiltinHasStandardData builtin) => DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin
 atTensor t d ds tens idx = builtinFunction AtTensor @@@ [t] .@@@ [d, ds] @@ [tens, idx]
 
