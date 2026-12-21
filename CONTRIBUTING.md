@@ -432,7 +432,7 @@ Each check has a `prover` field (`agda`, `rocq` or `isabelle`), and passes if th
 - `cache`: For files generated with a verification cache, whose proofs run `vehicle validate`. See below.
 - `enabled`: Whether the check is enabled.
 
-The Agda and Rocq libraries check the proofs in files generated with a verification cache by running `vehicle validate --cache=<folder>`, which passes if its output contains `Status: verified`. To test this without Vehicle, such checks run the theorem prover with a mock `vehicle`, `scripts/mock-vehicle/vehicle`, which prints a given output. Its outputs are golden files that a Python test, `test_itp_outputs` in `vehicle-python/tests/interface/test_validate.py`, checks are the output of the real `vehicle validate`, so the two cannot drift apart. For example, `vehicle-compiler/tests/golden/specifications/andGate/itp-tests.json` contains:
+The Agda and Rocq libraries check the proofs in files generated with a verification cache by running `vehicle validate --cache=<folder>`, which passes if its output contains `Status: verified`. To test this without Vehicle, such checks run the theorem prover with a mock `vehicle`, `scripts/mock-vehicle/vehicle`, which prints a given output. Its outputs are golden files that a Python test, `test_itp_outputs` in `vehicle-python/tests/validation/test_validate.py`, checks are the output of the real `vehicle validate`, so the two cannot drift apart. For example, `vehicle-compiler/tests/golden/specifications/andGate/itp-tests.json` contains:
 
 ```json
 {
@@ -622,11 +622,18 @@ Ensure that you have the source code, GHC, Cabal and `uv`.
 
 Ensure that you have completed the [setup](#setup). The tests for the Python bindings are in `vehicle-python/tests/` and use [pytest]. The pytest configuration is in `vehicle-python/pyproject.toml`.
 
-The tests are organised as follows:
+The tests are organised by feature, with the tests of a feature's public interface and of its internal modules in the same folder:
 
-- `tests/interface/`: tests of the public interface of `vehicle_lang`, _e.g._, the `vehicle` executable (`test_main.py`), verification and loss functions.
-- `tests/internals/`: tests of internal modules, _e.g._, the backends and [the Pygments syntax highlighter] integration (`test_pygments.py`).
-- `tests/*.py`: tests of training, search, records and the golden specifications.
+- `tests/package/`: the structure and imports of the package, the error classes, the `vehicle` executable's choice of implementation for each command, and [the Pygments syntax highlighter] integration (`test_pygments.py`).
+- `tests/compiler/`: the bindings to the Haskell compiler, _i.e._, `compile`, `export`, `list`, and the errors and warnings that it reports.
+- `tests/cache/`: reading verification caches and checking the integrity of their resources.
+- `tests/training/`: loading specifications as loss functions and training with them.
+- `tests/backend/`: the PyTorch and TensorFlow backends and their samplers.
+- `tests/searching/`: searching for counterexamples and witnesses.
+- `tests/verification/`: `vehicle verify`, from running a single query through a solver to the command itself.
+- `tests/validation/`: `vehicle validate`.
+- `tests/data/`: the specifications and networks used by the tests.
+- `tests/helpers/`: helpers shared by more than one test module, _e.g._, for compiling a specification to a verification cache, and solvers whose answers the tests control. Test modules import these from here rather than from each other. A test that takes the `framework` fixture is run with each machine learning framework that is installed, through the interface in `tests/helpers/frameworks.py`, so tests of the loss backends are written once rather than once per framework.
 
 ##### Running all tests
 
@@ -643,7 +650,7 @@ Add `--extra pytorch` or `--extra tensorflow` to also run the tests for those ba
 Pass a file or directory to pytest to run only the tests in it, _e.g._:
 
 ```sh
-uv run python -m pytest tests/interface/test_main.py
+uv run python -m pytest tests/package/test_package.py
 ```
 
 Use pytest selectors such as `-k` to run only the tests whose names match, _e.g._:

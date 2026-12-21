@@ -1,0 +1,142 @@
+"""Test that specifications using `@tensor` records can be used for training and search.
+
+`@tensor` records are compiled away into the tensors that underlie them, so the
+networks, datasets and quantified variables of type `Pair` are all tensors of
+shape [2], and those of type `Image` are tensors of shape [2, 2]. The networks
+are also given a batch dimension, as they are declared to have one.
+"""
+
+from typing import Any, Callable, Dict, Tuple
+
+import pytest
+import vehicle_lang.common as vcl
+from vehicle_lang.searching import search
+from vehicle_lang.training import load_loss_functions
+
+from ..config import PYTHON_TEST_SPECS_PATH
+from ..helpers.frameworks import Flatten, Framework, Linear
+
+SPEC_PATH = PYTHON_TEST_SPECS_PATH / "test_tensor_records.vcl"
+
+# The properties in the specification.
+PROPERTIES = [
+    "networkIO",
+    "literalAndProjection",
+    "tensorFields",
+    "nestedInPlainRecord",
+    "dataset",
+]
+
+# The properties that use each network.
+USES_IMAGE_NETWORK = {"tensorFields"}
+
+# The values of the points in the dataset `points`.
+POINTS = [[0.1, 0.2], [0.3, -0.4], [0.5, 0.6]]
+
+# A network that swaps the fields of a `Pair`.
+SWAP = Linear([[0.0, 1.0], [1.0, 0.0]])
+
+
+def loss_arguments(
+    property_name: str,
+    pair_network: Callable[[Any], Any],
+    image_network: Callable[[Any], Any],
+    points: Tuple[Any, ...],
+) -> Dict[str, Any]:
+    """The arguments that the loss function for the property takes."""
+    if property_name in USES_IMAGE_NETWORK:
+        return {"g": image_network}
+    if property_name == "dataset":
+        return {"n": len(points), "f": pair_network, "points": points}
+    return {"f": pair_network}
+
+
+def _load(framework: Framework) -> Dict[str, Any]:
+    return load_loss_functions(
+        SPEC_PATH, backend=framework.backend(), logic=vcl.DL2DifferentiableLogic()
+    )
+
+
+@pytest.mark.parametrize("property_name", PROPERTIES)  # type: ignore[untyped-decorator]
+def test_tensor_records_training(framework: Framework, property_name: str) -> None:
+    declarations = _load(framework)
+    framework.seed(0)
+    pair_model = framework.network(Linear.random(2, 2))
+    image_model = framework.network(Flatten(), Linear.random(4, 2))
+
+    def pair_network(x: Any) -> Any:
+        assert tuple(x.shape) == (1, 2), f"`f` was given a tensor of shape {x.shape}"
+        return pair_model(x)
+
+    def image_network(x: Any) -> Any:
+        assert tuple(x.shape) == (1, 2, 2), f"`g` was given a tensor of shape {x.shape}"
+        return image_model(x)
+
+    points = tuple(framework.tensor(point) for point in POINTS)
+    model = image_model if property_name in USES_IMAGE_NETWORK else pair_model
+
+    loss, gradients = framework.loss_and_gradients(
+        model,
+        lambda: declarations[property_name](
+            **loss_arguments(property_name, pair_network, image_network, points)
+        ),
+    )
+
+    assert framework.is_finite(loss), f"Loss for {property_name} is not finite: {loss}"
+    for gradient in gradients:
+        assert gradient is not None, f"No gradient flows for {property_name}"
+
+
+def test_tensor_records_dataset_value(framework: Framework) -> None:
+    """The fields of a `@tensor` record in a dataset are the rows of its tensor."""
+    declarations = _load(framework)
+    points = tuple(framework.tensor(point) for point in POINTS)
+
+    # `dataset` states `(f p).a >= p.b` for every point `p`, which holds for the
+    # network that swaps its inputs...
+    swap = framework.network(SWAP)
+    assert float(declarations["dataset"](n=len(points), f=swap, points=points)) == 0
+
+    # ... but not for the network that returns zero.
+    def zero(x: Any) -> Any:
+        return framework.tensor([[0.0, 0.0]])
+
+    assert float(declarations["dataset"](n=len(points), f=zero, points=points)) > 0
+
+
+def test_tensor_records_search(framework: Framework) -> None:
+    # Sums the rows of an `Image`.
+    image_network = framework.network(
+        Flatten(), Linear([[1.0, 0.0, 1.0, 0.0], [0.0, 1.0, 0.0, 1.0]])
+    )
+
+    search_results = search(
+        SPEC_PATH,
+        backend=framework.backend(),
+        logic=vcl.DL2DifferentiableLogic(),
+        # Search cannot yet be used for properties that quantify over the
+        # indices of a dataset.
+        declarations=["networkIO", "nestedInPlainRecord"],
+        networks={"f": framework.network(SWAP), "g": image_network},
+        num_searches=3,
+    )
+
+    assert set(search_results) == {"networkIO", "nestedInPlainRecord"}
+
+    # `networkIO` states `x.b >= x.a` for the swapping network, so any
+    # counter-example found must violate it. The variable `x` is a tensor
+    # whose elements are the fields of the record.
+    for samples in search_results["networkIO"]:
+        for sample in samples:
+            assert set(sample) == {"x"}
+            x = sample["x"]
+            assert tuple(x.shape) == (2,)
+            assert float(x[1]) < float(x[0])
+
+    # `nestedInPlainRecord` quantifies over a record that is not annotated
+    # with `@tensor`, so its fields are searched for separately.
+    for samples in search_results["nestedInPlainRecord"]:
+        for sample in samples:
+            assert set(sample) == {"r.point", "r.weight"}
+            assert tuple(sample["r.point"].shape) == (2,)
+            assert tuple(sample["r.weight"].shape) == ()
