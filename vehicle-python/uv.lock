@@ -1497,36 +1497,6 @@ wheels = [
 ]
 
 [[package]]
-name = "types-docutils"
-version = "0.22.2.20251006"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/30/79/3b5419ad9af32d99c1a953f2c96faa396280fddba22201d3788ff5b41b8a/types_docutils-0.22.2.20251006.tar.gz", hash = "sha256:c36c0459106eda39e908e9147bcff9dbd88535975cde399433c428a517b9e3b2", size = 56658, upload-time = "2025-10-06T02:55:19.477Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/d1/47/c1eed8aef21d010e8d726855c1a6346f526c40ce1f76ceabf5cd6775f6a1/types_docutils-0.22.2.20251006-py3-none-any.whl", hash = "sha256:1e61afdeb4fab4ae802034deea3e853ced5c9b5e1d156179000cb68c85daf384", size = 91880, upload-time = "2025-10-06T02:55:18.119Z" },
-]
-
-[[package]]
-name = "types-pygments"
-version = "2.19.0.20250809"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "types-docutils" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/51/1b/a6317763a8f2de01c425644273e5fbe3145d648a081f3bad590b3c34e000/types_pygments-2.19.0.20250809.tar.gz", hash = "sha256:01366fd93ef73c792e6ee16498d3abf7a184f1624b50b77f9506a47ed85974c2", size = 18454, upload-time = "2025-08-09T03:17:14.322Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/8d/c4/d9f0923a941159664d664a0b714242fbbd745046db2d6c8de6fe1859c572/types_pygments-2.19.0.20250809-py3-none-any.whl", hash = "sha256:8e813e5fc25f741b81cadc1e181d402ebd288e34a9812862ddffee2f2b57db7c", size = 25407, upload-time = "2025-08-09T03:17:13.223Z" },
-]
-
-[[package]]
-name = "types-setuptools"
-version = "80.9.0.20250822"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/19/bd/1e5f949b7cb740c9f0feaac430e301b8f1c5f11a81e26324299ea671a237/types_setuptools-80.9.0.20250822.tar.gz", hash = "sha256:070ea7716968ec67a84c7f7768d9952ff24d28b65b6594797a464f1b3066f965", size = 41296, upload-time = "2025-08-22T03:02:08.771Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b6/2d/475bf15c1cdc172e7a0d665b6e373ebfb1e9bf734d3f2f543d668b07a142/types_setuptools-80.9.0.20250822-py3-none-any.whl", hash = "sha256:53bf881cb9d7e46ed12c76ef76c0aaf28cfe6211d3fab12e0b83620b1a8642c3", size = 63179, upload-time = "2025-08-22T03:02:07.643Z" },
-]
-
-[[package]]
 name = "typing-extensions"
 version = "4.15.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1555,15 +1525,8 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
-dev = [
-    { name = "pre-commit" },
-]
 jax = [
     { name = "jax" },
-]
-mypy = [
-    { name = "types-pygments" },
-    { name = "types-setuptools" },
 ]
 numpy = [
     { name = "numpy" },
@@ -1576,6 +1539,16 @@ pytorch = [
 ]
 tensorflow = [
     { name = "tensorflow" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "numpy" },
+    { name = "packaging" },
+    { name = "pre-commit" },
+    { name = "pygments" },
+    { name = "pytest" },
+    { name = "vnnlib-test-solver" },
 ]
 test = [
     { name = "numpy" },
@@ -1592,28 +1565,39 @@ wheel = [
 
 [package.metadata]
 requires-dist = [
-    { name = "auditwheel", marker = "sys_platform == 'linux' and extra == 'wheel'" },
     { name = "black", specifier = ">=24.0.0" },
-    { name = "build", marker = "extra == 'wheel'" },
-    { name = "delocate", marker = "sys_platform == 'darwin' and extra == 'wheel'" },
     { name = "jax", marker = "extra == 'jax'", specifier = ">=0.4.26" },
     { name = "jaxtyping", specifier = ">=0.2,<0.4" },
     { name = "numpy", marker = "extra == 'numpy'", specifier = ">=1.21,<3" },
-    { name = "numpy", marker = "extra == 'test'", specifier = ">=1.21,<3" },
-    { name = "packaging", marker = "extra == 'test'", specifier = ">=23" },
-    { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=4.3.0" },
     { name = "pygments", marker = "extra == 'pygments'", specifier = ">=2.14,<3" },
-    { name = "pygments", marker = "extra == 'test'", specifier = ">=2.14,<3" },
-    { name = "pytest", marker = "extra == 'test'", specifier = ">=7.1,<10" },
     { name = "tensorflow", marker = "extra == 'tensorflow'", specifier = ">=2,<3" },
     { name = "torch", marker = "extra == 'pytorch'", specifier = ">=2,<3" },
-    { name = "types-pygments", marker = "extra == 'mypy'", specifier = ">=2.14,<3" },
-    { name = "types-setuptools", marker = "extra == 'mypy'", specifier = ">=45" },
     { name = "typing-extensions", specifier = ">=4.6,<5" },
     { name = "vnnlib", specifier = ">=1.2,<2" },
-    { name = "vnnlib-test-solver", marker = "extra == 'test'", specifier = ">=2.0.1,<3" },
 ]
-provides-extras = ["test", "mypy", "pygments", "numpy", "jax", "dev", "wheel", "tensorflow", "pytorch"]
+provides-extras = ["pygments", "numpy", "jax", "tensorflow", "pytorch"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "numpy", specifier = ">=1.21,<3" },
+    { name = "packaging", specifier = ">=23" },
+    { name = "pre-commit", specifier = ">=4.3.0" },
+    { name = "pygments", specifier = ">=2.14,<3" },
+    { name = "pytest", specifier = ">=7.1,<10" },
+    { name = "vnnlib-test-solver", specifier = ">=2.0.1,<3" },
+]
+test = [
+    { name = "numpy", specifier = ">=1.21,<3" },
+    { name = "packaging", specifier = ">=23" },
+    { name = "pygments", specifier = ">=2.14,<3" },
+    { name = "pytest", specifier = ">=7.1,<10" },
+    { name = "vnnlib-test-solver", specifier = ">=2.0.1,<3" },
+]
+wheel = [
+    { name = "auditwheel", marker = "sys_platform == 'linux'" },
+    { name = "build" },
+    { name = "delocate", marker = "sys_platform == 'darwin'" },
+]
 
 [[package]]
 name = "virtualenv"
