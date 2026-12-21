@@ -29,7 +29,6 @@ UNSUPPORTED = {
 # internal error, rather than the user error that it should.
 INTERNAL_ERRORS = {
     "test_trivial.vcl": "'fromBoolTensorTC' is given a type with gradients",
-    "test_resource_types.vcl": "Unsupported network types are internal errors",
 }
 
 

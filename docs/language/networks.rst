@@ -135,7 +135,8 @@ network, rather than one per field.
 
 Networks with multiple inputs or outputs can currently only be verified using the
 ``VNNLibQueries`` query format, as the ``MarabouQueries`` format does not support them.
-They are also not yet supported when training.
+When training, the implementations of networks with multiple inputs take one argument
+per input (see :doc:`../training`), and networks with multiple outputs are not yet supported.
 
 .. _batch-dimensions:
 

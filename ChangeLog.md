@@ -142,6 +142,10 @@ Only the properties of the specification itself are compiled, not those of the m
 
 * The `lhsBinderCount` field has been removed from function declarations in the JSON output of `vehicle compile loss` and in the witness predicates of verification plans, as it was frequently incorrect.
 
+* Networks with multiple inputs (i.e. whose input type is a record that is not annotated with `@tensor`) are now supported by `load_loss_functions` and `search`.
+  Their implementations are called with one argument per field of the input record, in the order in which the fields are declared.
+  Networks with multiple outputs are not yet supported.
+
 * **Soundness**: Fixed a bug where loss functions and searches combined a loss with a boolean that does not depend on a network or quantified variable incorrectly. For example `b and l`, where `b` is false, had the loss of a true property rather than of a false one,
   and `forall j . j != i => f x ! i > f x ! j`, as in the definition of `advises` in the MNIST robustness example, only constrained the score of `i` against itself rather than against every other label.
 

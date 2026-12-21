@@ -409,39 +409,17 @@ networkInstances :: LossMode -> [TempCandidate mode]
 networkInstances mode =
   [ case mode of
       -- In train mode, where we differentiate with respect to the network weights,
-      -- the output of a network always has gradients...
+      -- the outputs of a network always have gradients...
       Train ->
-        ( forAllTypePairs $ \t1 t2 ->
-            forAllGradients $ \g ->
-              validNetworkIOType g t1
-                .~~~> validNetworkIOType withGradients t2
-                .~~~> validNetworkType (t1 ~> t2),
-          lamType $ \t1 ->
-            lamType $ \t2 ->
-              implLam "g" tGradient $ \g ->
-                instLam "r1" (validNetworkIOType g t1) $
-                  const $
-                    instLam "r2" (validNetworkIOType withGradients t2) $
-                      const
-                        unitLit,
+        ( forAllGradients $ \g -> validNetworkGradients g withGradients,
+          implLam "g" tGradient $ const unitLit,
           Nothing
         )
       -- In search mode, where we differentiate with respect to the quantified variables,
       -- a network application simply preserves gradients...
       Search ->
-        ( forAllTypePairs $ \t1 t2 ->
-            forAllGradients $ \g ->
-              validNetworkIOType g t1
-                .~~~> validNetworkIOType g t2
-                .~~~> validNetworkType (t1 ~> t2),
-          lamType $ \t1 ->
-            lamType $ \t2 ->
-              implLam "g" tGradient $ \g ->
-                instLam "r1" (validNetworkIOType g t1) $
-                  const $
-                    instLam "r2" (validNetworkIOType g t2) $
-                      const
-                        unitLit,
+        ( forAllGradients $ \g -> validNetworkGradients g g,
+          implLam "g" tGradient $ const unitLit,
           Nothing
         ),
     ( forAllGradients $ \g ->

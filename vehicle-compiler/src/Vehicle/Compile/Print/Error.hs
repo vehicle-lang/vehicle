@@ -684,6 +684,17 @@ backendErrorDetails = \case
         problem = "Cannot compile `if` statements whose condition contains useful gradient information",
         fix = Just "rewrite the specification to avoid using an `if` or move it to a location where it can be be lifted automatically to the Boolean level and eliminated."
       }
+  UnsupportedLossMultiOutputNetwork (ident, p) ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "Cannot compile the network"
+            <+> quotePretty (nameOf ident)
+            <+> "to a loss function, as it has multiple outputs (i.e. its output type"
+            <+> "is a record that is not annotated with @tensor), and loss functions do"
+            <+> "not yet support such networks.",
+        fix = Just "if the outputs can be combined into a single tensor, change the output type to that tensor or to a record annotated with @tensor."
+      }
   DuplicateQuantifierNames (identifier, p) name ->
     VehicleUserError
       { provenance = Just p,

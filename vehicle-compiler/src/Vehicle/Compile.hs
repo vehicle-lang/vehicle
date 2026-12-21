@@ -22,9 +22,9 @@ import Vehicle.Backend.ITP.Core (unsupportedBuiltinFeature)
 import Vehicle.Backend.ITP.Imandra
 import Vehicle.Backend.ITP.Isabelle
 import Vehicle.Backend.ITP.Rocq
-import Vehicle.Backend.Loss.BatchDimensions (makeBatchDimensionsExplicit)
 import Vehicle.Backend.Loss.JSON (convertToJSONSearchProg)
 import Vehicle.Backend.Loss.LogicCompilation (findLogicDeclaration)
+import Vehicle.Backend.Loss.NetworkCalls (makeNetworkCallsExplicit)
 import Vehicle.Backend.LossSearch (convertToSearchTree)
 import Vehicle.Backend.LossTraining (convertToLossTensors)
 import Vehicle.Backend.Prelude
@@ -253,7 +253,7 @@ compileToTrainingLoss ::
   m ()
 compileToTrainingLoss roots differentiableLogicID outputFile typedProg outputAsJSON = do
   lossTensorProg <- convertToLossTensors roots differentiableLogicID typedProg
-  batchedProg <- makeBatchDimensionsExplicit lossTensorProg
+  batchedProg <- makeNetworkCallsExplicit lossTensorProg
   hoistedProg <- hoistInferableParameters batchedProg
   functionalisedProg <- functionaliseResources hoistedProg
   jsonProg <- convertToJSONProg functionalisedProg
@@ -275,7 +275,7 @@ compileToSearchLoss roots differentiableLogicID outputFile typedProg outputAsJSO
   (booleanTrees, boolDecls, domainExtractedProg) <- convertToSearchTree typedProg
   -- boolDecls are not converted into loss
   lossTensorProg <- convertToLossTensors roots differentiableLogicID domainExtractedProg
-  searchProg <- makeBatchDimensionsExplicit $ Main (programDeclarations lossTensorProg ++ boolDecls)
+  searchProg <- makeNetworkCallsExplicit $ Main (programDeclarations lossTensorProg ++ boolDecls)
   jsonSearchProg <- convertToJSONSearchProg (booleanTrees, searchProg)
   let outputText
         | outputAsJSON = prettyAsJSON jsonSearchProg

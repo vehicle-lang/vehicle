@@ -5,12 +5,15 @@ module Vehicle.Data.Builtin.Loss.Type
   )
 where
 
+import Control.Monad (foldM, void)
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Proxy (Proxy (..))
 import Vehicle.Backend.ITP.Core (ComparisonType (..), decideIfPointwiseOrReductionComparison)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad
-import Vehicle.Compile.Type.Monad.Class (prependMissingFreeVarImplicitArgs)
+import Vehicle.Compile.Type.Monad.Class (getDecl, prependMissingFreeVarImplicitArgs)
 import Vehicle.Compile.Type.System
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Interface.Type
@@ -26,6 +29,7 @@ import Vehicle.Data.Code.Interface.Args (IfArgs (..), IsArgs (..), StackTensorAr
 import Vehicle.Data.Code.Interface.Patterns
 import Vehicle.Data.DSL
 import Vehicle.Data.DifferentiableLogic (TensorDifferentiableLogicField (..))
+import Vehicle.Data.Variable.Bound.Context.Generic (BoundCtx)
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..))
 import Vehicle.Libraries.Stdlib (differentiableTensorLogicIdent)
 import Prelude hiding (iterate, pi)
@@ -133,7 +137,7 @@ typeLossTypeClass = \case
   HasIfRatTensor -> type0 ~> type0
   HasIfNonRatTensor -> type0 ~> type0
   MaxGradients {} -> tGradient ~> tGradient ~> tGradient ~> tGradient
-  ValidNetworkType -> type0 ~> type0
+  ValidNetworkGradients -> tGradient ~> tGradient ~> type0
   ValidNetworkIOType -> tGradient ~> type0 ~> type0
   ValidDatasetType -> type0 ~> type0
   ValidParamType -> type0 ~> type0
@@ -555,22 +559,88 @@ restrictDecidabilityDeclType ::
   CheckingType (LossBuiltin mode) ->
   m (CheckingType (LossBuiltin mode))
 restrictDecidabilityDeclType declSort (ident, p) declType = do
-  maybeTypeClass <- case declSort of
-    RestrictedNetwork -> return (Just ValidNetworkType)
-    RestrictedDataset -> return (Just ValidDatasetType)
-    RestrictedParameter {} -> return (Just ValidParamType)
-    RestrictedProperty -> return Nothing
+  freeEnv <- getFreeCtx (Proxy @(LossBuiltin mode))
+  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf declType) (Left declSort) declType
+  let addConstraint ctx tc args = do
+        let expr = App (Builtin p (LossBuiltinTypeClass tc)) (fmap explicit args)
+        void $ createFreshInstanceConstraint False ctx p origin Irrelevant expr
 
-  case maybeTypeClass of
-    Nothing -> return ()
-    Just tc -> do
-      freeEnv <- getFreeCtx (Proxy @(LossBuiltin mode))
-      let expr = App (Builtin p (LossBuiltinTypeClass tc)) [explicit declType]
-      let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf declType) (Left declSort) declType
-      _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
-      return ()
+  case declSort of
+    RestrictedNetwork -> restrictLossNetworkType p addConstraint declType
+    RestrictedDataset -> addConstraint mempty ValidDatasetType (declType :| [])
+    RestrictedParameter {} -> addConstraint mempty ValidParamType (declType :| [])
+    RestrictedProperty -> return ()
 
   return declType
+
+-- | Restricts the type of a network. The input of a network is either a tensor
+-- or, for a network with several inputs, a record whose fields are tensors
+-- (`@tensor` records have already been erased). Its output is a tensor, as
+-- networks with several outputs are rejected before type-checking. The fields
+-- of the input may have different gradients, in which case the gradient of the
+-- input as a whole is the maximum of them, and the gradient of the output is
+-- determined from it by `ValidNetworkGradients`, which depends on the loss mode.
+restrictLossNetworkType ::
+  forall m mode.
+  (MonadTypeChecker (LossBuiltin mode) m, TypableBuiltin (LossBuiltin mode)) =>
+  Provenance ->
+  (BoundCtx (CheckingType (LossBuiltin mode)) -> LossBuiltinTypeClass -> NonEmpty (CheckingExpr (LossBuiltin mode)) -> m ()) ->
+  CheckingType (LossBuiltin mode) ->
+  m ()
+restrictLossNetworkType p addConstraint declType = case declType of
+  Pi _ binder outputType -> do
+    inputComponents <- components (typeOf binder)
+    inputGradients <- traverse componentGradient inputComponents
+    inputGradient <- foldM maxGradient (NonEmpty.head inputGradients) (NonEmpty.tail inputGradients)
+    outputGradient <- freshGradient
+    addConstraint mempty ValidNetworkGradients (inputGradient :| [outputGradient])
+    -- The output type is in the scope of the input (although it cannot depend on it).
+    addConstraint [binder] ValidNetworkIOType (outputGradient :| [outputType])
+  _ -> developerError "Network type should have been checked to be a function by the standard type system"
+  where
+    freshGradient :: m (CheckingExpr (LossBuiltin mode))
+    freshGradient = freshMetaExpr p (Builtin p (LossBuiltinType GradientType)) Irrelevant mempty
+
+    componentGradient :: CheckingType (LossBuiltin mode) -> m (CheckingExpr (LossBuiltin mode))
+    componentGradient component = do
+      g <- freshGradient
+      addConstraint mempty ValidNetworkIOType (g :| [component])
+      return g
+
+    maxGradient :: CheckingExpr (LossBuiltin mode) -> CheckingExpr (LossBuiltin mode) -> m (CheckingExpr (LossBuiltin mode))
+    maxGradient g1 g2 = do
+      g3 <- freshGradient
+      addConstraint mempty MaxGradients (g1 :| [g2, g3])
+      return g3
+
+    -- The tensors that make up the input of the network.
+    components :: CheckingType (LossBuiltin mode) -> m (NonEmpty (CheckingType (LossBuiltin mode)))
+    components typ = case toHead typ of
+      (FreeVar _ recordIdent, typeArgs) -> do
+        decl <- getDecl (Proxy @(LossBuiltin mode)) recordIdent
+        case decl of
+          DefRecord (DefRecordInfo _ _ _ telescope fields _)
+            | length telescope == length typeArgs,
+              Just nonEmptyFields <- NonEmpty.nonEmpty fields -> do
+                -- The types of the fields may refer to the record's type parameters,
+                -- which are substituted simultaneously as the arguments may refer to
+                -- variables bound outside the record type.
+                let args = reverse (fmap argExpr typeArgs)
+                let substParam i = maybe (Left (i - Ix (length args))) Right (args !!? unIx i)
+                let instantiate fieldType = substituteDB 0 substParam (weakenMetas fieldType)
+                return $ fmap (instantiate . snd) nonEmptyFields
+            | otherwise -> developerError $ "Malformed record type" <+> quotePretty recordIdent
+          -- A type synonym, which is unfolded.
+          DefFunction DefFunctionInfo {defFunctionBody = body} -> components (substArgs (weakenMetas body) typeArgs)
+          DefPostulate {} -> unexpectedType recordIdent
+          DefNetwork {} -> unexpectedType recordIdent
+          DefDataset {} -> unexpectedType recordIdent
+          DefParameter {} -> unexpectedType recordIdent
+          DefEnum {} -> unexpectedType recordIdent
+      _ -> return (typ :| [])
+
+    unexpectedType :: Identifier -> m a
+    unexpectedType ident = developerError $ "Unexpected type of network input" <+> quotePretty ident
 
 restrictDecidabilityRecordAnnotatedAsTensor ::
   forall m mode.

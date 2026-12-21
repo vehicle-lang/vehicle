@@ -276,8 +276,28 @@ The way that quantified variables are sampled depends on the type of the variabl
 These are the names that should be used as the keys of the ``samplers``
 dictionary described above.
 
-Networks with multiple inputs or outputs (i.e. whose input or output type is a
-record that is not annotated with ``@tensor``) are not yet supported when training.
+Networks with multiple inputs (i.e. whose input type is a record that is not
+annotated with ``@tensor``, see :doc:`language/networks`) are called with one
+argument for each field of the input record, in the order in which the fields
+are declared. For example, given the following specification:
+
+.. code-block:: agda
+
+   record Input where
+     { image : Tensor Real [28, 28]
+     , meta  : Measurements
+     }
+
+   @network
+   classify : Input -> Tensor Real [10]
+
+the Python callable passed for ``classify`` will be called as ``classify(image, meta)``,
+where ``image`` is a tensor of shape ``(28, 28)`` and ``meta`` is a tensor of
+shape ``(3,)``. If the network is declared to have batch dimensions, then they
+are added to each of the inputs.
+
+Networks with multiple outputs (i.e. whose output type is a record that is not
+annotated with ``@tensor``) are not yet supported when training or searching.
 
 Loss API reference
 ------------------
