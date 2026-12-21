@@ -177,6 +177,8 @@ f : Tensor Real [n] -> Tensor Real [1]
 
 * Fixed an internal error when `reduceMin` or `reduceMax` is applied to a tensor that depends on a quantified variable or the output of a network, e.g. `f x ! 0 <= reduceMin x`.
 
+* Fixed internal errors when indexing into a boolean tensor computed from the output of a network, e.g. `nonNegative (f x) ! 0 ! 0` or `forall i j . nonNegative (f x) ! i ! j` where `nonNegative y = foreach i j . y ! i ! j >= 0`.
+
 * Fixed a bug where the parts of a conjunction bracketed to the left, e.g. `(a and b) and c`, were not verified in the order in which they are written.
 
 * Fixed a soundness bug where compiling a specification into an existing verification cache left the results of the previous verification in it, so `vehicle validate` could report the new properties as verified before they had been. The existing cache is now deleted before the new one is written. To avoid deleting other files, compiling into a non-empty folder that is not a verification cache is now an error.

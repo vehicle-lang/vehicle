@@ -162,7 +162,7 @@ unblockBoolTensorValue actions value = showEntry value $ do
     VBoolTensorReduceOr args -> unblockReduceTensor unblock (evalOrError evalReduceOrTensor) args
     VBoolTensorCompareIndex (op, args) -> unblockIndexOp2 (unblockIndexTensorValue actions) (evalCompareIndex op) args
     VBoolTensorCompareNat (op, args) -> unblockOp2 (unblockNatValue actions) (evalCompareNat op) args
-    VBoolTensorTensorAt args -> unblockAtTensor actions (return . IfLeaf) unblock (unblockIndexTensorValue actions) args
+    VBoolTensorTensorAt args -> unblockAtTensor actions unblock unblock (unblockIndexTensorValue actions) args
     VBoolTensorVectorAt args -> unblockAtVector unblock (unblockVectorValue actions) (unblockIndexTensorValue actions) args
     VBoolTensorForeach args -> unblockForeachTensor actions args
     VBoolTensorMap args -> unblockMapTensor actions unblock args
@@ -367,7 +367,7 @@ unblockCompareRatTensor actions op (TensorComparisonArgs pDims rDims xs ys) = do
   forIfTreeM xs' $ \xs'' ->
     forIfTreeM ys' $ \ys'' -> do
       IfLeaf
-        <$> evalOrError (evalCompareRatTensor op) (TensorComparisonArgs pDims rDims xs'' ys'')
+        <$> evalOrRebuild (applyAccessor accessCompareRatTensor op) (evalCompareRatTensor op) (TensorComparisonArgs pDims rDims xs'' ys'')
 
 unblockTransposeTensor ::
   (MonadUnblock m) =>
