@@ -1,0 +1,10 @@
+indicator : Index -> Tensor Real;
+indicator = \(x : Index) -> foreach {3} (\(i : Index) -> if i == x then 1.0 else 0.0)
+
+@property;
+greenIndicator : Tensor Bool;
+greenIndicator = == {[]}{[3]} (indicator 1) [ 0.0, 1.0, 0.0 ]
+
+@property;
+indicators : Tensor Bool;
+indicators = reduceAnd (foreach {3} (\(i : Index) -> <= {[]}{[]} (indicator i ! 0) 1.0))

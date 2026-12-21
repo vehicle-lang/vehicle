@@ -17,6 +17,7 @@ import Control.Monad.State
   )
 import Control.Monad.Writer.Strict (MonadWriter (..), runWriterT)
 import Data.Bifunctor (Bifunctor (..))
+import Data.Bitraversable (bitraverse)
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Foldable (Foldable (..), traverse_)
 import Data.HashMap.Strict (HashMap)
@@ -28,7 +29,8 @@ import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Maybe (fromMaybe, mapMaybe)
-import Data.Set qualified as Set (member, unions)
+import Data.Set (Set)
+import Data.Set qualified as Set (fromList, insert, intersection, isSubsetOf, member, unions)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Void (Void)
@@ -80,8 +82,9 @@ monomorphiseKeepingOpaque prog builtinReferences defaultArgumentsOf opaqueDecls 
     let initialState = CollectState mempty []
     let env = CollectEnv builtinReferences defaultArgumentsOf
     let collect = runReaderT (runWriterT (monomorphiseProg opaqueDecls rootDecls prog)) env
-    ((prog2, substitutions), finalState) <- runStateT collect initialState
-    result <- runReaderT (replacePreviousApplications prog2) substitutions
+    ((placedDecls, substitutions), finalState) <- runStateT collect initialState
+    replacedDecls <- runReaderT (traverse (bitraverse replaceInPlacement replacePreviousApplications) placedDecls) substitutions
+    let result = Main (placeDecls replacedDecls)
     logCompilerPassOutput $ prettyExternal result
     return (result, unspecialisableRoots finalState)
 
@@ -95,6 +98,20 @@ type DeclarationFilter builtin = Decl builtin -> Bool
 -- polymorphic declaration, if there are any. This is passed in, rather than
 -- monomorphisation depending on the type-checker that finds them.
 type DefaultArguments builtin = forall n. (MonadLogger n) => Decl builtin -> n (Maybe [Arg builtin])
+
+-- | Where a declaration produced by monomorphisation goes in the program.
+data Placement builtin
+  = -- | Where the declaration it was produced from was.
+    InPlace
+  | -- | Where the declaration it was produced from was, or immediately after
+    -- the last declaration that the arguments refer to if that is later. The
+    -- copies of a declaration specialised to the arguments of its
+    -- applications are placed like this, as they refer to what the original
+    -- declaration refers to and to what the arguments refer to. The arguments
+    -- may refer to declarations that come after the original declaration,
+    -- e.g. when a declaration in the standard library is applied to an
+    -- instance in the user's program.
+    AfterArguments [Arg builtin]
 
 -- | The environment of the backward pass.
 data CollectEnv builtin = CollectEnv
@@ -133,18 +150,18 @@ monomorphiseProg ::
   DeclarationFilter builtin ->
   DeclarationFilter builtin ->
   Prog builtin ->
-  m (Prog builtin)
+  m [(Placement builtin, Decl builtin)]
 monomorphiseProg opaqueDecls rootDecls (Main decls) = do
   logCompilerSection2 MaxDetail "collecting monomorphisation sites" $ do
     monoedDecls <- traverse (monomorphiseDecls opaqueDecls rootDecls) (reverse decls)
-    return $ Main $ reverse $ concat monoedDecls
+    return $ reverse $ concat monoedDecls
 
 monomorphiseDecls ::
   (MonadCollect builtin m) =>
   DeclarationFilter builtin ->
   DeclarationFilter builtin ->
   Decl builtin ->
-  m [Decl builtin]
+  m [(Placement builtin, Decl builtin)]
 monomorphiseDecls opaqueDecls rootDecls decl
   | opaqueDecls decl = do
       let ident = identifierOf decl
@@ -153,21 +170,21 @@ monomorphiseDecls opaqueDecls rootDecls decl
       if isUsed || rootDecls decl
         then do
           collectReferences decl
-          return [decl]
+          return [(InPlace, decl)]
         else return []
   | otherwise = do
       let ident = identifierOf decl
       logCompilerSection2 MaxDetail (quotePretty ident) $ do
         logDebug MaxDetail $ prettyExternal decl <> line
         newDecls <- monomorphiseDecl rootDecls decl
-        forM_ newDecls collectReferences
+        forM_ newDecls (collectReferences . snd)
         return newDecls
 
 monomorphiseDecl ::
   (MonadCollect builtin m) =>
   DeclarationFilter builtin ->
   Decl builtin ->
-  m [Decl builtin]
+  m [(Placement builtin, Decl builtin)]
 monomorphiseDecl rootDecls decl =
   logCompilerSection2 MaxDetail "monomorphising based on previous applications" $ do
     let ident = identifierOf decl
@@ -182,7 +199,7 @@ handleUsedDecl ::
   (MonadCollect builtin m) =>
   NonEmpty [Arg builtin] ->
   Decl builtin ->
-  m [Decl builtin]
+  m [(Placement builtin, Decl builtin)]
 handleUsedDecl applications decl = do
   logDebug MaxDetail $
     "Found applications:"
@@ -207,18 +224,18 @@ handleUsedDecl applications decl = do
       let allFreeVarsInArgs = Set.unions (freeVarsIn . argExpr <$> concat monomorphisations)
       let createNewName = keepOriginal || numberOfApplications > 1 || ident `Set.member` allFreeVarsInArgs
       monomorphisationResults <- traverse (performMonomorphisation (p, ident, anns, typ, body) createNewName) monomorphisations
-      let (newDecls, substitutions) = unzip monomorphisationResults
-      tell (Map.singleton ident (typ, HashMap.fromList substitutions))
-      return $ if keepOriginal then decl : newDecls else newDecls
+      tell (Map.singleton ident (typ, HashMap.fromList (fmap snd monomorphisationResults)))
+      let placedNewDecls = [(AfterArguments args, newDecl) | (newDecl, (args, _)) <- monomorphisationResults]
+      return $ if keepOriginal then (InPlace, decl) : placedNewDecls else placedNewDecls
     _ -> do
       logDebug MaxDetail "Not monomorphising as an abstract declaration"
-      return [decl]
+      return [(InPlace, decl)]
 
 handleUnusedDecl ::
   (MonadCollect builtin m) =>
   DeclarationFilter builtin ->
   Decl builtin ->
-  m [Decl builtin]
+  m [(Placement builtin, Decl builtin)]
 handleUnusedDecl keepDecl decl = do
   logDebug MaxDetail $ "No applications of declaration" <+> quotePretty (identifierOf decl) <+> "found."
 
@@ -238,7 +255,7 @@ handleUnusedDecl keepDecl decl = do
               return []
         else do
           logDebug MaxDetail "Keeping declaration"
-          return [decl]
+          return [(InPlace, decl)]
     else do
       logDebug MaxDetail "Discarding declaration"
       return []
@@ -343,15 +360,30 @@ type MonadInsert builtin m =
 replacePreviousApplications ::
   forall builtin m.
   (MonadInsert builtin m) =>
-  Prog builtin ->
-  m (Prog builtin)
-replacePreviousApplications prog =
-  logCompilerSection2 MaxDetail "applying monomorphisation sites" $ do
-    traverse (traverseFreeVarsM (const id) replaceCandidateApplication) prog
+  Decl builtin ->
+  m (Decl builtin)
+replacePreviousApplications decl =
+  logCompilerSection2 MaxDetail ("applying monomorphisation sites in" <+> quotePretty (identifierOf decl)) $ do
+    traverse replaceApplications decl
+
+-- | The arguments that a copy was specialised to may themselves contain
+-- applications that have been specialised.
+replaceInPlacement ::
+  (MonadInsert builtin m) =>
+  Placement builtin ->
+  m (Placement builtin)
+replaceInPlacement = \case
+  InPlace -> return InPlace
+  AfterArguments args -> AfterArguments <$> traverse (traverse replaceApplications) args
+
+replaceApplications ::
+  forall builtin m.
+  (MonadInsert builtin m) =>
+  Expr builtin ->
+  m (Expr builtin)
+replaceApplications = traverseFreeVarsM (const id) replaceCandidateApplication
   where
-    replaceCandidateApplication ::
-      (MonadInsert builtin m) =>
-      FreeVarUpdate m Void Void builtin
+    replaceCandidateApplication :: FreeVarUpdate m Void Void builtin
     replaceCandidateApplication recGo p ident args = do
       maybeSolution <- asks (Map.lookup ident)
       case maybeSolution of
@@ -402,6 +434,54 @@ toIdentifierPart =
     . Text.replace "->" " to "
   where
     isIdentifierChar c = isAsciiUpper c || isAsciiLower c || isDigit c
+
+--------------------------------------------------------------------------------
+-- Placement
+
+-- | A declaration, together with the declarations in the program it must be
+-- placed after.
+type DeclWithDependencies builtin = (Decl builtin, Set Identifier)
+
+-- | Assembles the program from the declarations in the order they were
+-- produced in, except that a copy placed after its arguments that refer to
+-- declarations that haven't been emitted yet waits until they have been.
+-- The order of the other declarations is unchanged.
+placeDecls :: forall builtin. [(Placement builtin, Decl builtin)] -> [Decl builtin]
+placeDecls placedDecls = go mempty [] (fmap withDependencies placedDecls)
+  where
+    -- Only the declarations in the program can be waited for.
+    declared :: Set Identifier
+    declared = Set.fromList (fmap (identifierOf . snd) placedDecls)
+
+    withDependencies :: (Placement builtin, Decl builtin) -> DeclWithDependencies builtin
+    withDependencies (placement, decl) = case placement of
+      InPlace -> (decl, mempty)
+      AfterArguments args ->
+        let references = foldMap (freeVarsIn . argExpr) args
+         in (decl, Set.intersection declared references)
+
+    isReady :: Set Identifier -> DeclWithDependencies builtin -> Bool
+    isReady emitted (_, dependencies) = dependencies `Set.isSubsetOf` emitted
+
+    -- The waiting declarations are those that refer to declarations that
+    -- haven't been emitted yet, in their original order.
+    go :: Set Identifier -> [DeclWithDependencies builtin] -> [DeclWithDependencies builtin] -> [Decl builtin]
+    go emitted waiting = \case
+      []
+        | null waiting -> []
+        | otherwise -> developerError $ "Cyclic dependencies between the copies of declarations" <+> pretty (fmap (identifierOf . fst) waiting)
+      next : rest
+        | isReady emitted next -> emit emitted waiting rest next
+        | otherwise -> go emitted (waiting <> [next]) rest
+
+    -- Emits the declaration, followed by any waiting declarations that are
+    -- now ready.
+    emit :: Set Identifier -> [DeclWithDependencies builtin] -> [DeclWithDependencies builtin] -> DeclWithDependencies builtin -> [Decl builtin]
+    emit emitted waiting rest (decl, _) =
+      let emitted' = Set.insert (identifierOf decl) emitted
+       in decl : case break (isReady emitted') waiting of
+            (_, []) -> go emitted' waiting rest
+            (before, ready : after) -> emit emitted' (before <> after) rest ready
 
 --------------------------------------------------------------------------------
 -- Utilities
