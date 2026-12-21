@@ -73,12 +73,15 @@ processDecl :: (MonadBackend m, MonadFreeContext Builtin m) => Decl Builtin -> m
 processDecl decl =
   logCompilerSection2 MaxDetail ("searching" <+> quotePretty (identifierOf decl)) $
     case decl of
-      DefAbstract {} -> return decl
+      DefPostulate {} -> return decl
+      DefNetwork {} -> return decl
+      DefDataset {} -> return decl
+      DefParameter {} -> return decl
       DefRecord {} -> return decl
       DefEnum {} -> return decl
-      DefFunction p n b t e -> do
-        e' <- runFreshTensorBoundContextT $ runReaderT (processExpr e) (n, p)
-        return $ DefFunction p n b t e'
+      DefFunction info@(DefFunctionInfo p ident _ _ _ body) -> do
+        e' <- runFreshTensorBoundContextT $ runReaderT (processExpr body) (ident, p)
+        return $ DefFunction info {defFunctionBody = e'}
 
 type MonadDomain m =
   ( MonadBackend m,

@@ -158,8 +158,8 @@ compileDecls settings = \case
   [] -> return []
   (d : ds) -> do
     property <- case d of
-      DefFunction p ident anns typ body
-        | isAnnotatedAsProperty anns ->
+      DefFunction (DefFunctionInfo p ident anns _ typ body)
+        | isPropertySort anns ->
             Just <$> do
               let name = nameOf ident
               let prov = (ident, p)

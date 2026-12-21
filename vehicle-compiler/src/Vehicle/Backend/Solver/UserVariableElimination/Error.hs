@@ -82,7 +82,7 @@ findDeclType propIdent (Main decls) = do
   where
     getPropertyType :: Decl builtin -> Maybe (Type builtin)
     getPropertyType = \case
-      DefFunction _ ident _ t _ | propIdent == ident -> Just t
+      DefFunction info | propIdent == defFunctionIdentifier info -> Just (defFunctionType info)
       _ -> Nothing
 
 unexpectedOriginType :: Identifier -> a

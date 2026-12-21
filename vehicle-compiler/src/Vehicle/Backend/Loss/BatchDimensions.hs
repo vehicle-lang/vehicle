@@ -49,23 +49,24 @@ data BatchedNetwork = BatchedNetwork
 
 findBatchedNetwork :: Decl Builtin -> Maybe (Identifier, BatchedNetwork)
 findBatchedNetwork = \case
-  DefAbstract _ ident (NetworkDef (Just numBatchDims)) typ | numBatchDims > 0 -> case typ of
-    Pi _ binder result
-      | Just inputType <- getExpr accessTensorType (typeOf binder),
-        -- The output type cannot depend on the input, so the value substituted is irrelevant.
-        Just outputType <- getExpr accessTensorType (typeOf binder `substDBInto` result) ->
-          Just (ident, BatchedNetwork {..})
-    _ ->
-      -- Networks with multiple inputs or outputs are rejected by the loss type system.
-      developerError $ "Unexpected type of network" <+> quotePretty ident
+  DefNetwork (DefNetworkInfo _ ident (Just numBatchDims) typ)
+    | numBatchDims > 0 -> case typ of
+        Pi _ binder result
+          | Just inputType <- getExpr accessTensorType (typeOf binder),
+            -- The output type cannot depend on the input, so the value substituted is irrelevant.
+            Just outputType <- getExpr accessTensorType (typeOf binder `substDBInto` result) ->
+              Just (ident, BatchedNetwork {..})
+        _ ->
+          -- Networks with multiple inputs or outputs are rejected by the loss type system.
+          developerError $ "Unexpected type of network" <+> quotePretty ident
   _ -> Nothing
 
 addBatchDimensionsToDecl :: Map Identifier BatchedNetwork -> Decl Builtin -> Decl Builtin
 addBatchDimensionsToDecl networks decl = case decl of
-  DefAbstract p ident NetworkDef {} _
+  DefNetwork (DefNetworkInfo p ident _ _)
     | Just network <- Map.lookup ident networks ->
         -- The batch dimensions are now part of the type, so there are no additional ones.
-        DefAbstract p ident (NetworkDef (Just 0)) (batchedNetworkType p network)
+        DefNetwork (DefNetworkInfo p ident (Just 0) (batchedNetworkType p network))
   _ -> fmap (runIdentity . traverseFreeVarsM (const id) updateFreeVar) decl
   where
     updateFreeVar :: FreeVarUpdate Identity Void Void Builtin

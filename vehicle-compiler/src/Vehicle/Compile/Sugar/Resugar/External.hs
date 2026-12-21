@@ -17,7 +17,6 @@ import Vehicle.Compile.Sugar.Binders
 import Vehicle.Compile.Sugar.Core
 import Vehicle.Data.AST qualified as V
 import Vehicle.Data.AST.Arg
-import Vehicle.Data.AST.Decl (LHSBinderCount)
 import Vehicle.Data.AST.Expr.Desugared qualified as V
 import Vehicle.Data.Builtin.Core.StdlibTypeClassOp
 import Vehicle.Data.Builtin.Standard.Core qualified as V
@@ -59,28 +58,27 @@ instance Delaborate V.ImportStatement B.ImportStatement where
 
 instance Delaborate (V.Decl V.Builtin) [B.Decl] where
   delabM = \case
-    V.DefAbstract _ n a t -> do
-      defFun <- B.DefFunType (delabIdentifier n) tokElemOf <$> delabM t
-
-      defAnn <- case a of
-        V.BuiltinDef -> return $ delabAnn builtinAnn []
-        V.NetworkDef batchDims -> return $ delabAnn networkAnn (mkBatchDimsAnnOption <$> maybeToList batchDims)
-        V.DatasetDef -> return $ delabAnn datasetAnn []
-        V.ParameterDef sort -> return $ case sort of
-          V.NonInferable -> delabAnn parameterAnn []
-          V.Inferable -> delabAnn parameterAnn [mkBoolAnnOption InferableOption True]
-
-      return [defAnn, defFun]
-    V.DefFunction _ n sort t e -> case sort of
-      V.TypeDecl binderCount -> delabTypeDecl n binderCount e
-      V.FunctionDecl binderCount ann -> delabFunctionDecl n binderCount ann t e
-      V.ProjectionDecl binderCount -> delabFunctionDecl n binderCount Nothing t e
-      V.EnumConstructorDecl -> delabFunctionDecl n 0 Nothing t e
-    V.DefRecord _ n sort t e s -> do
-      delabRecordDecl n sort t e s
-    V.DefEnum _ n cs -> do
+    V.DefPostulate (V.DefPostulateInfo _ ident typ) ->
+      delabAbstractDecl (delabAnn builtinAnn []) ident typ
+    V.DefNetwork (V.DefNetworkInfo _ ident batchDims typ) ->
+      delabAbstractDecl (delabAnn networkAnn (mkBatchDimsAnnOption <$> maybeToList batchDims)) ident typ
+    V.DefDataset (V.DefDatasetInfo _ ident typ) ->
+      delabAbstractDecl (delabAnn datasetAnn []) ident typ
+    V.DefParameter (V.DefParameterInfo _ ident sort typ) -> do
+      let ann = case sort of
+            V.NonInferable -> delabAnn parameterAnn []
+            V.Inferable -> delabAnn parameterAnn [mkBoolAnnOption InferableOption True]
+      delabAbstractDecl ann ident typ
+    V.DefFunction info@(V.DefFunctionInfo _ _ sort _ _ _) -> case sort of
+      V.TypeDecl -> delabTypeDecl info
+      V.FunctionDecl ann -> delabFunctionDecl info ann
+      V.ProjectionDecl -> delabFunctionDecl info Nothing
+      V.EnumConstructorDecl -> delabFunctionDecl info Nothing
+    V.DefRecord info -> do
+      delabRecordDecl info
+    V.DefEnum (V.DefEnumInfo _ ident cs) -> do
       let constructors = fmap (B.EnumCon . mkToken B.Name . snd) cs
-      return [B.DefEnum (mkToken B.TokEnum "enum") (delabIdentifier n) constructors]
+      return [B.DefEnum (mkToken B.TokEnum "enum") (delabIdentifier ident) constructors]
 
 instance Delaborate (V.Expr V.Builtin) B.Expr where
   delabM expr = case expr of
@@ -458,29 +456,29 @@ delabLam binder body = do
   body' <- delabM foldedBody
   return $ B.Lam tokLambda binders' tokArrow body'
 
+delabAbstractDecl :: (MonadDelab m) => B.Decl -> V.Identifier -> V.Expr V.Builtin -> m [B.Decl]
+delabAbstractDecl ann ident typ = do
+  defFun <- B.DefFunType (delabIdentifier ident) tokElemOf <$> delabM typ
+  return [ann, defFun]
+
 delabFunctionDecl ::
   (MonadDelab m) =>
-  V.Identifier ->
-  LHSBinderCount ->
+  V.DefFunctionInfo (V.Expr V.Builtin) ->
   Maybe V.FunctionDeclAnnotation ->
-  V.Expr V.Builtin ->
-  V.Expr V.Builtin ->
   m [B.Decl]
-delabFunctionDecl name lhsBinderCount maybeAnn typ expr = do
+delabFunctionDecl (V.DefFunctionInfo _ ident _ binderCount typ expr) maybeAnn = do
   annDecls <- maybeToList <$> traverse delabM maybeAnn
-  let n' = delabIdentifier name
-  let (binders, body) = foldDeclBinders lhsBinderCount expr
+  let n' = delabIdentifier ident
+  let (binders, body) = foldDeclBinders binderCount expr
   defType <- B.DefFunType n' tokElemOf <$> delabM typ
   defExpr <- B.DefFunExpr n' <$> traverse delabNameBinder binders <*> delabM body
   return $ annDecls <> [defType, defExpr]
 
 delabTypeDecl ::
   (MonadDelab m) =>
-  V.Identifier ->
-  LHSBinderCount ->
-  V.Expr V.Builtin ->
+  V.DefFunctionInfo (V.Expr V.Builtin) ->
   m [B.Decl]
-delabTypeDecl ident binderCount expr = do
+delabTypeDecl (V.DefFunctionInfo _ ident _ binderCount _ expr) = do
   let (binders, body) = foldDeclBinders binderCount expr
   let n' = delabIdentifier ident
   defType <- B.DefType tokTypeDef n' <$> traverse delabNameBinder binders <*> delabM body
@@ -488,18 +486,14 @@ delabTypeDecl ident binderCount expr = do
 
 delabRecordDecl ::
   (MonadDelab m) =>
-  V.Identifier ->
-  Maybe V.DefRecordSort ->
-  V.Telescope V.Builtin ->
-  V.RecordFields V.Builtin ->
-  [V.DerivableRecordOperation] ->
+  V.DefRecordInfo (V.Expr V.Builtin) ->
   m [B.Decl]
-delabRecordDecl ident sort telescope fields supports = do
+delabRecordDecl (V.DefRecordInfo _ ident sort params fields ops) = do
   annDecl <- traverse delabM $ maybeToList sort
   let n' = delabIdentifier ident
-  telescope' <- traverse delabNameBinder telescope
+  telescope' <- traverse delabNameBinder params
   fields' <- traverse delabM fields
-  let supports' = delabSupportedOperations supports
+  let supports' = delabSupportedOperations ops
   return $ annDecl <> [B.DefRecord tokRecord n' telescope' tokWhere fields' supports']
 
 delabSupportedOperations :: [V.DerivableRecordOperation] -> B.RecordSupports

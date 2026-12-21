@@ -235,7 +235,9 @@ lookupVariable p name = do
       let closestMatches = misspellingsSortedByLikelihood name (localNames <> nonLocalNames)
       tell [UnboundName p name closestMatches]
       -- Return it as a fake declaration for now, the `UnboundName` error will be picked up later.
-      return $ Left $ DefAbstract mempty (stdlibIdentifier "Unknown") BuiltinDef ()
+      return $
+        Left $
+          DefPostulate (DefPostulateInfo mempty (stdlibIdentifier "Unknown") ())
 
 lookupMaybeVariable ::
   (MonadReader (LocalCtx builtin) m) =>
@@ -313,7 +315,8 @@ isScopingBuiltinModule :: (MonadScopeExpr builtin m) => m Bool
 isScopingBuiltinModule = asks $ isBuiltinModule . currentModulePath
 
 fakeRecord :: GenericDecl ()
-fakeRecord = DefRecord mempty (stdlibIdentifier "unknownRecord") Nothing mempty mempty mempty
+fakeRecord =
+  DefRecord (DefRecordInfo mempty (stdlibIdentifier "unknownRecord") Nothing mempty mempty mempty)
 
 --------------------------------------------------------------------------------
 -- Utility functions

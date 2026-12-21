@@ -64,7 +64,7 @@ eraseTypeSynonymsInExpr = traverseFreeVarsM (const id) go
       if isTypeDecl
         then case decl of
           -- The definition may itself refer to other type synonyms.
-          DefFunction _ _ _ _ e -> eraseTypeSynonymsInExpr (substArgs e args')
+          DefFunction info -> eraseTypeSynonymsInExpr (substArgs (defFunctionBody info) args')
           _ -> developerError $ "Unexpected form of type synonym" <+> pretty ident
         else return $ normAppList (FreeVar p ident) args'
 

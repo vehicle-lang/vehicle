@@ -333,59 +333,70 @@ compileProg opts moduleDefs (Main ds) = do
 
 isTypeLevelDecl :: Decl DecidabilityBuiltin -> Bool
 isTypeLevelDecl = \case
-  DefFunction _ _ (TypeDecl _) _ _ -> True
+  DefPostulate {} -> False
+  DefNetwork {} -> False
+  DefDataset {} -> False
+  DefParameter {} -> False
+  DefFunction info -> isTypeSynonymSort (defFunctionSort info)
   DefRecord {} -> True
-  _ -> False
+  DefEnum {} -> False
 
 gatherModuleNetworks :: (MonadImandraCompile m) => ImandraOptions -> Decl DecidabilityBuiltin -> m [ModuleDef]
 gatherModuleNetworks _opts = \case
-  DefAbstract _ n _ t -> do
-    cExpr <- compileExpr False [] t
-    pure [compilePostulate (compileIdentifier n) cExpr]
-  _ -> pure []
+  DefPostulate (DefPostulateInfo _ ident typ) -> compileModuleNetwork ident typ
+  DefNetwork (DefNetworkInfo _ ident _ typ) -> compileModuleNetwork ident typ
+  DefDataset (DefDatasetInfo _ ident typ) -> compileModuleNetwork ident typ
+  DefParameter (DefParameterInfo _ ident _ typ) -> compileModuleNetwork ident typ
+  DefFunction {} -> pure []
+  DefRecord {} -> pure []
+  DefEnum {} -> pure []
+  where
+    compileModuleNetwork ident typ = do
+      cExpr <- compileExpr False [] typ
+      pure [compilePostulate (compileIdentifier ident) cExpr]
 
 gatherModuleProperties :: (MonadImandraCompile m) => ImandraOptions -> [ModuleDef] -> Decl DecidabilityBuiltin -> m [ModuleDef]
 gatherModuleProperties _opts moduleDefs = \case
-  DefFunction _ n funSort _ e -> case funSort of
-    FunctionDecl _ (Just AnnProperty) -> do
-      cExpr <- compilePropertyExpr moduleDefs n e
-      pure [PropertyDefStmt cExpr]
-    _ -> pure []
+  DefFunction (DefFunctionInfo _ ident sort _ _ body)
+    | isPropertySort sort -> do
+        cExpr <- compilePropertyExpr moduleDefs ident body
+        pure [PropertyDefStmt cExpr]
   _ -> pure []
 
 compileDecl :: (MonadImandraCompile m) => ImandraOptions -> [ModuleDef] -> Decl DecidabilityBuiltin -> m Code
 compileDecl _opts moduleDefs = \case
-  DefAbstract _ _ _ _ -> do
-    developerError "DefAbstract should have been filtered out"
-  DefFunction p n funSort t e -> case funSort of
-    TypeDecl binderCount -> compileFunctionDecl moduleDefs n binderCount t e
-    FunctionDecl binderCount Nothing -> compileFunctionDecl moduleDefs n binderCount t e
-    FunctionDecl _ (Just AnnProperty) -> developerError "Properties should have been filtered out"
-    FunctionDecl _ (Just AnnInstance {}) -> throwError [UnimplementedFeature p "Compiling instances to Imandra"]
-    ProjectionDecl {} -> developerError "ProjectionDecl should have been filtered out"
+  DefPostulate {} -> developerError "Abstract declarations should have been filtered out"
+  DefNetwork {} -> developerError "Abstract declarations should have been filtered out"
+  DefDataset {} -> developerError "Abstract declarations should have been filtered out"
+  DefParameter {} -> developerError "Abstract declarations should have been filtered out"
+  DefFunction info@(DefFunctionInfo p _ sort _ _ _) -> case sort of
+    TypeDecl -> compileFunctionDecl moduleDefs info
+    FunctionDecl Nothing -> compileFunctionDecl moduleDefs info
+    FunctionDecl (Just AnnProperty) -> developerError "Properties should have been filtered out"
+    FunctionDecl (Just AnnInstance {}) -> throwError [UnimplementedFeature p "Compiling instances to Imandra"]
+    ProjectionDecl -> developerError "ProjectionDecl should have been filtered out"
     EnumConstructorDecl -> throwError [UnimplementedFeature p "Compiling enums to Imandra"]
-  DefRecord p n _ telescope fields _supports -> compileRecordDecl moduleDefs p n telescope fields
-  DefEnum p _ _ -> throwError [UnimplementedFeature p "Compiling enums to Imandra"]
+  DefRecord (DefRecordInfo p ident _ params fields _) -> compileRecordDecl moduleDefs p ident params fields
+  DefEnum info -> throwError [UnimplementedFeature (defEnumProvenance info) "Compiling enums to Imandra"]
 
 filterRelevantDecls :: Decl DecidabilityBuiltin -> Bool
 filterRelevantDecls = \case
-  DefAbstract _ _ _ _ -> False
-  DefFunction _ _ funSort _ _ -> case funSort of
-    FunctionDecl _ (Just AnnProperty) -> False
-    ProjectionDecl {} -> False
-    _ -> True
+  DefPostulate {} -> False
+  DefNetwork {} -> False
+  DefDataset {} -> False
+  DefParameter {} -> False
+  DefFunction info -> do
+    let sort = defFunctionSort info
+    not (isPropertySort sort || isProjectionSort sort)
   DefRecord {} -> True
   DefEnum {} -> True
 
 compileFunctionDecl ::
   (MonadImandraCompile m) =>
   [ModuleDef] ->
-  Identifier ->
-  LHSBinderCount ->
-  Type DecidabilityBuiltin ->
-  Expr DecidabilityBuiltin ->
+  DefFunctionInfo (Expr DecidabilityBuiltin) ->
   m Code
-compileFunctionDecl moduleDefs ident binderCount t e = do
+compileFunctionDecl moduleDefs (DefFunctionInfo _ ident _ binderCount t e) = do
   let (binders, body) = extractDeclBinders binderCount t e
   compileFunDef moduleDefs ident t binders body
 

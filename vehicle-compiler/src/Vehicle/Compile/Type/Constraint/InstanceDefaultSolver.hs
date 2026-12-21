@@ -59,7 +59,7 @@ getDefaultableConstraints ::
 getDefaultableConstraints proxy possibleConstraints = do
   maybeDecl <- getCurrentDecl @builtin
   result <- case maybeDecl of
-    Just (DefFunction _ _ anns t _) | not (isAnnotatedAsProperty anns) -> do
+    Just (DefFunction (DefFunctionInfo _ _ anns _ t _)) | not (isPropertySort anns) -> do
       -- We only want to generate default solutions for constraints
       -- that *don't* appear in the type of the declaration, as those will be
       -- quantified over later. Properties are never generalised, and so any

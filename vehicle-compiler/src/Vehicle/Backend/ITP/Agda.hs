@@ -366,19 +366,21 @@ compileProg opts (Main ds) = do
 
 compileDecl :: (MonadAgdaCompile m) => AgdaOptions -> Decl DecidabilityBuiltin -> m (Maybe Code)
 compileDecl opts = \case
-  DefAbstract _ n _ t ->
-    Just <$> compilePostulate n t
-  DefFunction _ n funSort t e -> case funSort of
-    TypeDecl binderCount -> Just <$> compileFunctionDecl n binderCount t e
-    FunctionDecl binderCount Nothing -> Just <$> compileFunctionDecl n binderCount t e
-    FunctionDecl _ (Just AnnProperty) -> Just <$> compileProperty opts n e
-    FunctionDecl binderCount (Just AnnInstance {}) -> Just <$> compileFunctionDecl n binderCount t e
-    ProjectionDecl _ -> return Nothing
+  DefPostulate (DefPostulateInfo _ ident typ) -> Just <$> compilePostulate ident typ
+  DefNetwork (DefNetworkInfo _ ident _ typ) -> Just <$> compilePostulate ident typ
+  DefDataset (DefDatasetInfo _ ident typ) -> Just <$> compilePostulate ident typ
+  DefParameter (DefParameterInfo _ ident _ typ) -> Just <$> compilePostulate ident typ
+  DefFunction info@(DefFunctionInfo _ ident funSort _ _ body) -> case funSort of
+    TypeDecl -> Just <$> compileFunctionDecl info
+    FunctionDecl Nothing -> Just <$> compileFunctionDecl info
+    FunctionDecl (Just AnnProperty) -> Just <$> compileProperty opts ident body
+    FunctionDecl (Just AnnInstance {}) -> Just <$> compileFunctionDecl info
+    ProjectionDecl -> return Nothing
     EnumConstructorDecl -> return Nothing
-  DefRecord p n _sort telescope fields _supports ->
-    Just <$> compileRecordDecl p n telescope fields
-  DefEnum _ n constructors ->
-    return $ Just $ compileEnumDecl (Enumeration n (fmap snd constructors))
+  DefRecord (DefRecordInfo p ident _ params fields _) ->
+    Just <$> compileRecordDecl p ident params fields
+  DefEnum (DefEnumInfo _ ident constructors) ->
+    return $ Just $ compileEnumDecl (Enumeration ident (fmap snd constructors))
 
 -- | Compiles an enum to a data type, along with the functions that convert
 -- its constructors to and from their indices, e.g.
@@ -467,12 +469,9 @@ compileRecordDecl p ident telescope fields = do
 
 compileFunctionDecl ::
   (MonadAgdaCompile m) =>
-  Identifier ->
-  LHSBinderCount ->
-  Type DecidabilityBuiltin ->
-  Expr DecidabilityBuiltin ->
+  DefFunctionInfo (Expr DecidabilityBuiltin) ->
   m Code
-compileFunctionDecl ident binderCount t e = do
+compileFunctionDecl (DefFunctionInfo _ ident _ binderCount t e) = do
   let (binders, body) = foldDeclBinders binderCount e
   let binders' = mapMaybe compileTopLevelBinder binders
   (_, cbody) <- compileBinders binders (compileExpr body)

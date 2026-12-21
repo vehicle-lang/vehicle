@@ -28,51 +28,47 @@ import Prelude hiding (pi)
 -- Auxiliary declarations
 
 generateAuxiliaryRecordDeclarations ::
-  Provenance ->
-  Identifier ->
-  Maybe DefRecordSort ->
-  ScopedTelescope Builtin ->
-  ScopedRecordFields Builtin ->
-  [DerivableRecordOperation] ->
+  DefRecordInfo (ScopedExpr Builtin) ->
   [ScopedDecl Builtin]
-generateAuxiliaryRecordDeclarations p ident sort telescope fields derivedOps = do
-  -- Create the projection functions for the record
-  let visibility = if isAnnotatedAsTypeClass sort then Instance True else Explicit
-  let recordRef = recordReference sort ident
-  let recordProjectionFunctions = fmap (createRecordProjectionFn p ident recordRef telescope visibility) fields
+generateAuxiliaryRecordDeclarations
+  (DefRecordInfo p ident sort telescope fields derivedOps) = do
+    -- Create the projection functions for the record
+    let visibility = if isTypeClassSort sort then Instance True else Explicit
+    let recordRef = recordReference sort ident
+    let recordProjectionFunctions = fmap (createRecordProjectionFn p ident recordRef telescope visibility) fields
 
-  -- All records can be used as inputs and outputs to networks
-  -- so generate the marker instances that allow them to pass type-checking.
-  -- For a `@tensor` record the instance is instead for all tensors of the
-  -- record (see `createTensorRecordInstances`).
-  let validNetworkIOInstances
-        | isStdlibIdent ident = []
-        | otherwise =
-            [createRecordHasValidIOTypeInstance p ident telescope fields | not (isAnnotatedAsTensor sort)]
-              <> [ createRecordComparisonInstance hasEqIdent [Eq, Ne] p ident recordRef telescope fields,
-                   createRecordComparisonInstance hasOrderIdent [Le, Lt, Ge, Gt] p ident recordRef telescope fields
-                 ]
+    -- All records can be used as inputs and outputs to networks
+    -- so generate the marker instances that allow them to pass type-checking.
+    -- For a `@tensor` record the instance is instead for all tensors of the
+    -- record (see `createTensorRecordInstances`).
+    let validNetworkIOInstances
+          | isStdlibIdent ident = []
+          | otherwise =
+              [createRecordHasValidIOTypeInstance p ident telescope fields | not (isTensorRecordSort sort)]
+                <> [ createRecordComparisonInstance hasEqIdent [Eq, Ne] p ident recordRef telescope fields,
+                     createRecordComparisonInstance hasOrderIdent [Le, Lt, Ge, Gt] p ident recordRef telescope fields
+                   ]
 
-  -- Generate the instances for `@tensor` records
-  let tensorInstances
-        | isAnnotatedAsTensor sort = createTensorRecordInstances p ident telescope fields
-        | otherwise = []
+    -- Generate the instances for `@tensor` records
+    let tensorInstances
+          | isTensorRecordSort sort = createTensorRecordInstances p ident telescope fields
+          | otherwise = []
 
-  -- Records can be quantified over if all their fields can be quantified over.
-  -- For a `@tensor` record the instance is instead for all tensors of the
-  -- record (see `createTensorRecordInstances`).
-  let quantifierInstances
-        | isStdlibIdent ident || isAnnotatedAsTypeClass sort || isAnnotatedAsTensor sort = []
-        | otherwise = [createRecordHasQuantifierInstance p ident recordRef telescope fields]
+    -- Records can be quantified over if all their fields can be quantified over.
+    -- For a `@tensor` record the instance is instead for all tensors of the
+    -- record (see `createTensorRecordInstances`).
+    let quantifierInstances
+          | isStdlibIdent ident || isTypeClassSort sort || isTensorRecordSort sort = []
+          | otherwise = [createRecordHasQuantifierInstance p ident recordRef telescope fields]
 
-  -- Generate the instances for the supports
-  let derivedInstances = generateDerivedInstances p ident recordRef telescope fields derivedOps
+    -- Generate the instances for the supports
+    let derivedInstances = generateDerivedInstances p ident recordRef telescope fields derivedOps
 
-  recordProjectionFunctions
-    <> validNetworkIOInstances
-    <> tensorInstances
-    <> quantifierInstances
-    <> derivedInstances
+    recordProjectionFunctions
+      <> validNetworkIOInstances
+      <> tensorInstances
+      <> quantifierInstances
+      <> derivedInstances
 
 generateAuxiliaryRecordScopingDecls ::
   Provenance ->
@@ -90,7 +86,7 @@ generateAuxiliaryRecordScopingDecls p ident telescope fields = do
 -- declarations refer to it in the same way.
 recordReference :: Maybe DefRecordSort -> Identifier -> DSLExpr Builtin
 recordReference sort ident
-  | isAnnotatedAsTensor sort = tTensorRecordTensor ident dimNil
+  | isTensorRecordSort sort = tTensorRecordTensor ident dimNil
   | otherwise = freeVar ident
 
 -- | The record applied to the arguments for its parameters.
@@ -161,9 +157,8 @@ createGenericRecordProjectionFn ::
 createGenericRecordProjectionFn p ident telescope (field, _fieldType) typ body = do
   -- Create the identifier
   let fnIdent = fieldAccessIdentifier ident field
-  let fnSort = ProjectionDecl (length telescope + 1)
   -- Create the declaration
-  DefFunction p fnIdent fnSort typ body
+  DefFunction (DefFunctionInfo p fnIdent ProjectionDecl (length telescope + 1) typ body)
 
 --------------------------------------------------------------------------------
 -- ValidNetworkIOType instance generation
@@ -220,9 +215,7 @@ createRecordHasValidIOTypeInstance p recordIdent telescope fields = do
   -- Create the function
   let functionType = foldr (Pi p) resultType binderList
   let functionBody = foldr (Lam p) (Record p resultType instanceMethods) binderList
-  let functionSort = FunctionDecl 1 (Just (AnnInstance Nothing))
-
-  DefFunction p instanceIdent functionSort functionType functionBody
+  DefFunction (DefFunctionInfo p instanceIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 functionType functionBody)
 
 -- | Creates the instance of the given comparison type-class (i.e. `HasEq` or
 -- `HasOrder`), whose methods are the given comparison operations, for a record.
@@ -329,8 +322,7 @@ createRecordComparisonInstance classIdent ops p recordIdent recordRef telescope 
 
   let functionType = foldr (Pi p) resultType binderList
   let functionBody = foldr (Lam p) (Record p resultType instanceMethods) binderList
-  let functionSort = FunctionDecl 1 (Just (AnnInstance Nothing))
-  DefFunction p instanceIdent functionSort functionType functionBody
+  DefFunction (DefFunctionInfo p instanceIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 functionType functionBody)
 
 --------------------------------------------------------------------------------
 -- HasQuantifier instance generation
@@ -399,8 +391,7 @@ createRecordHasQuantifierInstance p recordIdent recordRef telescope fields = do
 
   let functionType = foldr (Pi p) resultType binderList
   let functionBody = foldr (Lam p) (Record p resultType instanceMethods) binderList
-  let functionSort = FunctionDecl 1 (Just (AnnInstance Nothing))
-  DefFunction p instanceIdent functionSort functionType functionBody
+  DefFunction (DefFunctionInfo p instanceIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 functionType functionBody)
 
 --------------------------------------------------------------------------------
 -- @tensor annotations
@@ -472,7 +463,7 @@ createTensorOfRecordsInstance fieldClassIdent classIdent methods p recordIdent f
   let functionIdent = Identifier (modulePath recordIdent) functionName
   let functionType = foldr (Pi p) resultType binders
   let functionBody = foldr (Lam p) (Record p resultType methods) binders
-  DefFunction p functionIdent (FunctionDecl 1 (Just (AnnInstance Nothing))) functionType functionBody
+  DefFunction (DefFunctionInfo p functionIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 functionType functionBody)
 
 -- | For a `@tensor` record `R`, generates the instance:
 --
@@ -494,7 +485,7 @@ createValidDatasetTensorElementTypeInstance p recordIdent = do
   let functionName = Text.pack "_" <> nameOf recordIdent <> "HasValidDatasetTensorElementType"
   let functionIdent = Identifier (modulePath recordIdent) functionName
 
-  DefFunction p functionIdent (FunctionDecl 1 (Just (AnnInstance Nothing))) instanceType functionBody
+  DefFunction (DefFunctionInfo p functionIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 instanceType functionBody)
 
 --------------------------------------------------------------------------------
 -- Derivable operations
@@ -565,7 +556,7 @@ deriveArithmeticOp2 typeclassIdent typeclassOp p recordIdent recordRef telescope
 
           record (mkInstanceType args) [(FieldName p (nameOf typeclassOp), operation)]
 
-  DefFunction p instanceIdent (FunctionDecl 1 (Just (AnnInstance Nothing))) instanceType instanceBody
+  DefFunction (DefFunctionInfo p instanceIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 instanceType instanceBody)
 
 -- -----------------------------------------------------------------------------------------------
 -- Record/Tensorisable util functions

@@ -138,31 +138,33 @@ loadResourcesInDecls = \case
 
 loadResourceInDecl :: (MonadIO m, MonadExpandResources m) => Decl Builtin -> m LoadedDecl
 loadResourceInDecl decl = case decl of
-  DefAbstract p ident defType typ -> case defType of
-    BuiltinDef -> return (decl, Nothing)
-    ParameterDef Inferable -> do
+  DefPostulate {} -> return (decl, Nothing)
+  DefParameter (DefParameterInfo p ident sort typ) -> case sort of
+    Inferable -> do
       noteInferableParameter p ident typ
       return (decl, Nothing)
-    ParameterDef NonInferable -> do
+    NonInferable -> do
       isIndex <- isIndexParameter typ
       if isIndex
-        then load Parameter $ return . LoadedParameter
+        then load Parameter (ident, p) typ $ return . LoadedParameter
         else -- The types of the networks and datasets may depend on the values of
         -- these parameters, and so they must be substituted in immediately.
           loadAndExpandParameter decl typ
-    DatasetDef -> load Dataset $ \file -> do
-      idxData <- readDatasetFile (ident, p) file
-      inferDatasetSizes (ident, p) typ idxData
-      return $ LoadedDataset file idxData
-    NetworkDef batchDims -> load Network $ \file -> do
-      contents <- readResourceFile (ident, p) Network file
-      LoadedNetworkFile <$> loadNetwork (ident, p) batchDims typ file contents
-    where
-      load resourceType loadValue = do
-        maybeValue <- findResourceValue resourceType (ident, p)
-        maybeLoadedValue <- recoverFromErrors resourceType (ident, p) $ traverse loadValue maybeValue
-        return (decl, ((ident, p),typ,) <$> maybeLoadedValue)
-  _ -> return (decl, Nothing)
+  DefDataset (DefDatasetInfo p ident typ) -> load Dataset (ident, p) typ $ \file -> do
+    idxData <- readDatasetFile (ident, p) file
+    inferDatasetSizes (ident, p) typ idxData
+    return $ LoadedDataset file idxData
+  DefNetwork (DefNetworkInfo p ident batchDims typ) -> load Network (ident, p) typ $ \file -> do
+    contents <- readResourceFile (ident, p) Network file
+    LoadedNetworkFile <$> loadNetwork (ident, p) batchDims typ file contents
+  DefFunction {} -> return (decl, Nothing)
+  DefRecord {} -> return (decl, Nothing)
+  DefEnum {} -> return (decl, Nothing)
+  where
+    load resourceType declProv typ loadValue = do
+      maybeValue <- findResourceValue resourceType declProv
+      maybeLoadedValue <- recoverFromErrors resourceType declProv $ traverse loadValue maybeValue
+      return (decl, (declProv,typ,) <$> maybeLoadedValue)
 
 loadAndExpandParameter ::
   (MonadExpandResources m) =>
@@ -241,9 +243,8 @@ mkFunctionDefFromResource ::
   Thunk Builtin ->
   Decl Builtin
 mkFunctionDefFromResource p ident typ normValue = do
-  let sort = FunctionDecl 0 Nothing
   let body = unnormalise 0 normValue
-  DefFunction p ident sort typ body
+  DefFunction (DefFunctionInfo p ident (FunctionDecl Nothing) 0 typ body)
 
 -- | If processing the resource fails, then records the errors and returns `Nothing`.
 -- Any changes to the state made whilst processing it are discarded.
@@ -301,7 +302,7 @@ warnIfUnusedResourceType resourceType notFound = do
 -- | The inferable parameters that have not been replaced by a definition.
 uninferredParameters :: [Decl Builtin] -> [UninferableParameter]
 uninferredParameters decls =
-  [(ident, p) | DefAbstract p ident (ParameterDef Inferable) _ <- decls]
+  [(ident, p) | DefParameter (DefParameterInfo p ident Inferable _) <- decls]
 
 inDeclarationOrder :: [Decl Builtin] -> [InvalidResource] -> [InvalidResource]
 inDeclarationOrder decls resources = do

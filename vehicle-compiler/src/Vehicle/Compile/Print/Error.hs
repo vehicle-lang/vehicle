@@ -35,6 +35,7 @@ import Vehicle.Compile.Print.Error.Property (propertyTraversalErrorDetails)
 import Vehicle.Compile.Print.Error.Typing
 import Vehicle.Compile.Resource (IOModality (..), NetworkBaseType, NetworkName, TensorRepresentation (..), TensorSlicePath (..))
 import Vehicle.Compile.Sugar.Core (pattern BatchDimsOption)
+import Vehicle.Compile.Type.Core (RestrictedDecl (..))
 import Vehicle.Data.Builtin.Linearity
 import Vehicle.Data.Builtin.Polarity
 import Vehicle.Data.Builtin.Standard.Core
@@ -161,7 +162,7 @@ resourceErrorDetails = \case
     VehicleUserError
       { provenance = Just $ provenanceOf networkType,
         problem =
-          unsupportedAnnotationTypeDescription (pretty (NetworkDef Nothing)) ident networkType
+          unsupportedAnnotationTypeDescription (pretty RestrictedNetwork) ident networkType
             <+> "as the size of the"
             <+> pretty io
             <+> "tensor"
@@ -177,7 +178,7 @@ resourceErrorDetails = \case
     VehicleUserError
       { provenance = Just p,
         problem =
-          unsupportedAnnotationTypeDescription (pretty (NetworkDef Nothing)) ident networkType
+          unsupportedAnnotationTypeDescription (pretty RestrictedNetwork) ident networkType
             <+> "as the size of the"
             <+> pretty io
             <+> "tensor depends on the inferable parameter"
@@ -210,7 +211,7 @@ resourceErrorDetails = \case
     VehicleUserError
       { provenance = Just p,
         problem =
-          annotationTypeDescription (pretty (NetworkDef Nothing)) ident networkType
+          annotationTypeDescription (pretty RestrictedNetwork) ident networkType
             <> "does not match the file"
               <+> quotePretty file
             <> ", as"
@@ -271,7 +272,7 @@ resourceErrorDetails = \case
     VehicleUserError
       { provenance = Just p,
         problem =
-          unsupportedAnnotationTypeDescription (pretty DatasetDef) ident datasetType
+          unsupportedAnnotationTypeDescription (pretty RestrictedDataset) ident datasetType
             <+> "as the dimension size"
             <> line
             <> indent 2 (prettyFriendlyEmptyCtx variableDim)
@@ -423,7 +424,7 @@ resourceErrorDetails = \case
     VehicleUserError
       { provenance = Just p,
         problem =
-          unsupportedAnnotationTypeDescription (pretty (ParameterDef NonInferable)) ident parameterType
+          unsupportedAnnotationTypeDescription (pretty (RestrictedParameter NonInferable)) ident parameterType
             <+> "as the size"
             <+> squotes (prettyFriendlyEmptyCtx size)
             <+> "for the"
@@ -928,11 +929,11 @@ parseErrorDetails = \case
             "either provide a definition for"
               <+> prettyIdentName name
               <+> "or mark it as an external resource by adding an appropriate annotation, i.e."
-              <+> pretty (NetworkDef Nothing)
+              <+> pretty RestrictedNetwork
               <> ","
-                <+> pretty DatasetDef
+                <+> pretty RestrictedDataset
                 <+> "or"
-                <+> pretty (ParameterDef NonInferable)
+                <+> pretty (RestrictedParameter NonInferable)
               <> "."
       }
   MultiplyAnnotatedDef p name ann1 ann2 ->

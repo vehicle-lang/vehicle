@@ -139,9 +139,10 @@ checkResourceNamesAreUnique (Main decls) = go mempty decls
     go :: (MonadBackend m) => Map Name (DeclProvenance, ExternalResource) -> [Decl Builtin] -> m ()
     go seen = \case
       [] -> return ()
-      DefAbstract p ident sort _ : ds
-        | Just resourceType <- resourceTypeOf sort -> do
-            let resource = ((ident, p), resourceType)
+      decl : ds
+        | Just resourceType <- resourceTypeOf decl -> do
+            let ident = identifierOf decl
+            let resource = ((ident, provenanceOf decl), resourceType)
             case Map.lookup (nameOf ident) seen of
               Just existing -> throwError [ResourceError $ DuplicateResourceNames existing resource]
               Nothing -> go (Map.insert (nameOf ident) resource seen) ds
@@ -296,7 +297,7 @@ hoistInferableParameters (Main ds) =
     goDecls (decl : decls) = do
       decls' <- goDecls decls
       case decl of
-        DefAbstract _ _ (ParameterDef Inferable) _ -> do
+        DefParameter DefParameterInfo {defParameterSort = Inferable} -> do
           tell [decl]
           return decls'
         _ -> return $ decl : decls'

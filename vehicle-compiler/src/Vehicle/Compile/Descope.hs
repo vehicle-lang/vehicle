@@ -31,12 +31,15 @@ descopeDecl :: (PrintableBuiltin builtin, Pretty hole, Pretty meta) => GenericDe
 descopeDecl decl = do
   let builtinDecl = fmap convertExprBuiltins decl
   case builtinDecl of
-    DefFunction p ident sort t e -> DefFunction p ident sort (descopeExprInEmptyCtx t) (descopeExprInEmptyCtx e)
-    DefAbstract p ident sort t -> DefAbstract p ident sort (descopeExprInEmptyCtx t)
-    DefRecord p ident sort t f s -> do
-      let (t', f') = descopeRecordTelescope t f
-      DefRecord p ident sort t' f' s
-    DefEnum p ident cs -> DefEnum p ident cs
+    DefFunction info -> DefFunction (fmap descopeExprInEmptyCtx info)
+    DefPostulate info -> DefPostulate (fmap descopeExprInEmptyCtx info)
+    DefNetwork info -> DefNetwork (fmap descopeExprInEmptyCtx info)
+    DefDataset info -> DefDataset (fmap descopeExprInEmptyCtx info)
+    DefParameter info -> DefParameter (fmap descopeExprInEmptyCtx info)
+    DefRecord info -> do
+      let (t', f') = descopeRecordTelescope (defRecordParameters info) (defRecordFields info)
+      DefRecord info {defRecordParameters = t', defRecordFields = f'}
+    DefEnum info -> DefEnum info
 
 descopeRecordTelescope ::
   forall hole meta.

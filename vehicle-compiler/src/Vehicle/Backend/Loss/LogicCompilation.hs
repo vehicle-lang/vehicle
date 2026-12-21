@@ -56,9 +56,9 @@ findLogicDeclaration logicID prog = do
 findAvailableLogics :: (MonadLogger m) => Prog Builtin -> m [DeclProvenance]
 findAvailableLogics prog =
   execWriterT $ traverseProgDecls prog $ \d -> case d of
-    DefFunction p i _ t _ -> do
-      whenM (isLogicDecl t) $ do
-        lift $ tell [(i, p)]
+    DefFunction (DefFunctionInfo p ident _ _ typ _) -> do
+      whenM (isLogicDecl typ) $ do
+        lift $ tell [(ident, p)]
       return $ Just d
     _ -> return $ Just d
 
@@ -157,7 +157,7 @@ searchLogicDecl ::
   m ()
 searchLogicDecl logicID decl =
   case decl of
-    DefFunction p ident _ann typ body -> do
+    DefFunction (DefFunctionInfo p ident _ _ typ body) -> do
       isLogic <- isLogicDecl typ
       if not isLogic
         then return ()

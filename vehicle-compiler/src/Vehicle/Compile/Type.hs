@@ -119,37 +119,49 @@ typeCheckDecl uncheckedDecl =
       return result
 
     decl <- case convertedDecl of
-      DefAbstract p n s t -> typeCheckAbstractDef p n s t
-      DefFunction p n s t e -> typeCheckFunctionDef p n s t e
-      DefRecord p n s t f o -> typeCheckRecordDef p n s t f o
-      DefEnum p n cs -> return $ DefEnum p n cs
+      DefPostulate info -> typeCheckAbstractDef DefPostulate Nothing (declProvenanceOf convertedDecl) info
+      DefNetwork info -> typeCheckAbstractDef DefNetwork (Just RestrictedNetwork) (declProvenanceOf convertedDecl) info
+      DefDataset info -> typeCheckAbstractDef DefDataset (Just RestrictedDataset) (declProvenanceOf convertedDecl) info
+      DefParameter info -> typeCheckAbstractDef DefParameter (Just (RestrictedParameter (defParameterSort info))) (declProvenanceOf convertedDecl) info
+      DefFunction info -> typeCheckFunctionDef info
+      DefRecord info -> typeCheckRecordDef info
+      DefEnum info -> return $ DefEnum info
     checkAllUnknownsSolved (Proxy @builtin)
     substDecl <- substMetaVariables decl
     checkedDecl <- additionalChecksAfterTyping substDecl
     let finalDecl = removeDeclMetas checkedDecl
     case finalDecl of
-      DefFunction _ _ (FunctionDecl _ (Just (AnnInstance isDefault))) _ _ ->
+      DefFunction DefFunctionInfo {defFunctionSort = FunctionDecl (Just (AnnInstance isDefault))} ->
         addInstanceToInstanceDatabase finalDecl isDefault
       _ -> return ()
     logCompilerPassOutput $ prettyExternal finalDecl
 
     return finalDecl
 
+-- | Type-checks an abstract declaration, i.e. one whose only expression is its
+-- type, restricting the type according to the kind of declaration.
 typeCheckAbstractDef ::
-  forall builtin m.
-  (TCM builtin m) =>
-  Provenance ->
-  Identifier ->
-  DefAbstractSort ->
-  UncheckedType builtin ->
+  forall builtin m info.
+  (TCM builtin m, Traversable info) =>
+  (info (CheckingType builtin) -> CheckingDecl builtin) ->
+  Maybe RestrictedDecl ->
+  DeclProvenance ->
+  info (UncheckedType builtin) ->
   m (CheckingDecl builtin)
-typeCheckAbstractDef p ident defSort uncheckedType = do
-  checkedType <- checkDeclType ident uncheckedType
-  finalCheckedType <- restrictAbstractDefType defSort (ident, p) checkedType
-  setCurrentDecl $ Just (DefAbstract p ident defSort finalCheckedType)
+typeCheckAbstractDef mkDecl restriction declProv@(ident, _) info = do
+  checkedInfo <- flip traverse info $ \uncheckedType -> do
+    checkedType <- checkDeclType ident uncheckedType
+    case restriction of
+      Nothing -> return checkedType
+      Just restrictedDecl -> do
+        let resourceName = pretty restrictedDecl <+> quotePretty ident
+        logCompilerSection2 MaxDetail ("checking suitability of the type of" <+> resourceName) $
+          restrictDeclType restrictedDecl declProv checkedType
+  let checkedDecl = mkDecl checkedInfo
+  setCurrentDecl $ Just checkedDecl
 
   solveConstraints (Proxy @builtin)
-  let substDecl = DefAbstract p ident defSort finalCheckedType
+  let substDecl = checkedDecl
 
   logUnsolvedUnknowns (Proxy @builtin)
 
@@ -158,16 +170,12 @@ typeCheckAbstractDef p ident defSort uncheckedType = do
 typeCheckFunctionDef ::
   forall builtin m.
   (TCM builtin m) =>
-  Provenance ->
-  Identifier ->
-  DefFunctionSort ->
-  UncheckedType builtin ->
-  UncheckedExpr builtin ->
+  DefFunctionInfo (UncheckedExpr builtin) ->
   m (CheckingDecl builtin)
-typeCheckFunctionDef p ident anns typ body = do
+typeCheckFunctionDef info@(DefFunctionInfo p ident anns _ typ body) = do
   checkedType <- checkDeclType ident typ
   finalCheckedType <-
-    if isAnnotatedAsProperty anns
+    if isPropertySort anns
       then logCompilerSection2 MaxDetail "checking suitability of type as @property" $ do
         restrictDeclType RestrictedProperty (ident, p) checkedType
       else return checkedType
@@ -179,19 +187,16 @@ typeCheckFunctionDef p ident anns typ body = do
       checkExprType mempty Relevant finalCheckedType body
 
   -- Reconstruct the function.
-  let checkedDecl = DefFunction p ident anns finalCheckedType checkedBody
+  let checkedDecl = DefFunction info {defFunctionType = finalCheckedType, defFunctionBody = checkedBody}
 
   -- Solve constraints and substitute through.
   setCurrentDecl $ Just checkedDecl
   solveConstraints (Proxy @builtin)
   substDecl <- substMetaVariables checkedDecl
 
-  case anns of
-    FunctionDecl _ (Just AnnProperty) ->
-      return substDecl
-    FunctionDecl _ (Just AnnInstance {}) ->
-      return substDecl
-    _ -> do
+  if isPropertySort anns || isInstanceSort anns
+    then return substDecl
+    else do
       checkedDecl1 <-
         if isUserCode ident
           then case auxiliaryConstraints @builtin of
@@ -205,26 +210,21 @@ typeCheckFunctionDef p ident anns typ body = do
 typeCheckRecordDef ::
   forall builtin m.
   (TCM builtin m) =>
-  Provenance ->
-  Identifier ->
-  Maybe DefRecordSort ->
-  UncheckedTelescope builtin ->
-  UncheckedRecordFields builtin ->
-  [DerivableRecordOperation] ->
+  DefRecordInfo (UncheckedExpr builtin) ->
   m (CheckingDecl builtin)
-typeCheckRecordDef p ident anns uncheckedTelescope uncheckedFields operations = do
+typeCheckRecordDef info@(DefRecordInfo p ident anns uncheckedTelescope uncheckedFields _) = do
   -- Type check the body.
   let pass = bidirectionalPassDoc <+> "fields of" <+> quotePretty ident
   (checkedTelescope, checkedFields) <-
     logCompilerSection2 MaxDetail pass $
       checkRecordDefinition uncheckedTelescope uncheckedFields
 
-  when (isAnnotatedAsTensor anns) $
+  when (isTensorRecordSort anns) $
     logCompilerSection2 MaxDetail "checking suitability of type as @tensor" $ do
       restrictRecordAnnotatedAsTensor (ident, p) checkedFields
 
   -- Reconstruct the function.
-  let checkedDecl = DefRecord p ident anns checkedTelescope checkedFields operations
+  let checkedDecl = DefRecord info {defRecordParameters = checkedTelescope, defRecordFields = checkedFields}
 
   -- Solve constraints and substitute through.
   setCurrentDecl $ Just checkedDecl
@@ -251,21 +251,6 @@ checkDeclType ident declType = do
   -- ill-typed type, as doing so only produces spurious follow-on errors.
   haltIfTypingErrorsRecorded @builtin
   return checkedType
-
-restrictAbstractDefType ::
-  (TCM builtin m) =>
-  DefAbstractSort ->
-  DeclProvenance ->
-  CheckingType builtin ->
-  m (CheckingType builtin)
-restrictAbstractDefType resource decl@(ident, _) defType = do
-  let resourceName = pretty resource <+> quotePretty ident
-  logCompilerSection2 MaxDetail ("checking suitability of the type of" <+> resourceName) $ do
-    case resource of
-      ParameterDef sort -> restrictDeclType (RestrictedParameter sort) decl defType
-      DatasetDef -> restrictDeclType RestrictedDataset decl defType
-      NetworkDef {} -> restrictDeclType RestrictedNetwork decl defType
-      BuiltinDef {} -> return defType
 
 -- | Runs the type-checking of a single declaration, collecting any typing
 -- errors, both those recorded during checking and any error thrown. If there

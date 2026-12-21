@@ -207,7 +207,7 @@ handleUsedDecl applications decl = do
       <> indent 2 (prettyMultiLineList $ NonEmpty.toList (fmap prettyVerbose applications))
 
   case decl of
-    DefFunction p ident anns typ body -> do
+    DefFunction info@(DefFunctionInfo _ ident _ _ typ _) -> do
       -- Applications whose arguments refer to variables bound locally (e.g. the
       -- implicit arguments of the fields of the differentiable logic records)
       -- can't be specialised, so the original declaration is kept for them.
@@ -223,7 +223,7 @@ handleUsedDecl applications decl = do
       let numberOfApplications = length monomorphisations
       let allFreeVarsInArgs = Set.unions (freeVarsIn . argExpr <$> concat monomorphisations)
       let createNewName = keepOriginal || numberOfApplications > 1 || ident `Set.member` allFreeVarsInArgs
-      monomorphisationResults <- traverse (performMonomorphisation (p, ident, anns, typ, body) createNewName) monomorphisations
+      monomorphisationResults <- traverse (performMonomorphisation info createNewName) monomorphisations
       tell (Map.singleton ident (typ, HashMap.fromList (fmap snd monomorphisationResults)))
       let placedNewDecls = [(AfterArguments args, newDecl) | (newDecl, (args, _)) <- monomorphisationResults]
       return $ if keepOriginal then (InPlace, decl) : placedNewDecls else placedNewDecls
@@ -275,17 +275,23 @@ calculateMonomorphisations declType allApplications = do
 
 performMonomorphisation ::
   (MonadCollect builtin m) =>
-  (Provenance, Identifier, DefFunctionSort, Type builtin, Expr builtin) ->
+  DefFunctionInfo (Expr builtin) ->
   Bool ->
   [Arg builtin] ->
   m (Decl builtin, ([Arg builtin], Identifier))
-performMonomorphisation (p, ident, sort, typ, body) createNewName args = do
+performMonomorphisation info@(DefFunctionInfo _ ident _ _ typ body) createNewName args = do
   newIdent <-
     if createNewName
       then changeName ident <$> getMonomorphisedName (nameOf ident) args
       else return ident
   (newType, newBody) <- substituteArgsThrough (typ, body, args)
-  let newDecl = DefFunction p newIdent sort newType newBody
+  let newDecl =
+        DefFunction
+          info
+            { defFunctionIdentifier = newIdent,
+              defFunctionType = newType,
+              defFunctionBody = newBody
+            }
   logDebug MaxDetail $ "Result:" <> lineIndent (prettyFriendly newDecl)
   return (newDecl, (args, newIdent))
 
@@ -490,7 +496,7 @@ placeDecls placedDecls = go mempty [] (fmap withDependencies placedDecls)
 -- only be specialised via the applications of it elsewhere in the program.
 isPolymorphicDecl :: Decl builtin -> Bool
 isPolymorphicDecl = \case
-  DefFunction _ _ _ (Pi _ binder _) _ -> not (isExplicit binder)
+  DefFunction DefFunctionInfo {defFunctionType = Pi _ binder _} -> not (isExplicit binder)
   _ -> False
 
 -- | Whether the expression contains no variables bound outside of it.

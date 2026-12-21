@@ -193,16 +193,16 @@ eliminateTensorRecordsInDecl ::
 eliminateTensorRecordsInDecl table decl = case decl of
   -- The declaration of a `@tensor` record is removed, and so is left as it is
   -- (it refers to the type of the elements of its own tensors).
-  DefRecord _ ident sort _ fields _
-    | isAnnotatedAsTensor sort -> do
+  DefRecord (DefRecordInfo _ ident sort _ fields _)
+    | isTensorRecordSort sort -> do
         table' <- addTensorRecord table ident fields
         return (decl, False, table')
   _ -> do
     decl' <- traverse (eliminateInExpr table) decl
     let keep = return (decl', True, table)
     case decl of
-      DefFunction _ ident sort _ body
-        | isTypeDeclSort sort,
+      DefFunction (DefFunctionInfo _ ident sort _ _ body)
+        | isTypeSynonymSort sort,
           Just recordIdent <- lookupTensorRecordType table body ->
             return (decl', True, addTensorRecordSynonym ident recordIdent table)
         | otherwise -> keep

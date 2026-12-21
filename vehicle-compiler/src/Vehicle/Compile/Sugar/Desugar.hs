@@ -153,7 +153,22 @@ elabDeclGroup anns = \case
 data AnnotationResult
   = FunDeclAnn V.FunctionDeclAnnotation
   | RecordDeclAnn V.DefRecordSort
-  | AbstractDeclAnn V.DefAbstractSort
+  | AbstractDeclAnn AbstractDeclAnnotation
+
+-- | The annotations of abstract declarations, each of which determines the
+-- kind of declaration that is created.
+data AbstractDeclAnnotation
+  = PostulateAnn
+  | NetworkAnn V.DeclaredBatchDimensions
+  | DatasetAnn
+  | ParameterAnn V.ParameterSort
+
+instance Pretty AbstractDeclAnnotation where
+  pretty = \case
+    PostulateAnn -> "@postulate"
+    NetworkAnn {} -> "@network"
+    DatasetAnn -> "@dataset"
+    ParameterAnn {} -> "@parameter"
 
 instance Pretty AnnotationResult where
   pretty = \case
@@ -165,14 +180,14 @@ parseAnnotation :: (MonadElab m) => Annotation -> m AnnotationResult
 parseAnnotation (tkName, opts) = case tkSymbol tkName of
   "@Builtin" -> do
     validateEmptyOpts tkName opts
-    return $ AbstractDeclAnn V.BuiltinDef
+    return $ AbstractDeclAnn PostulateAnn
   "@network" -> do
     let allowedOptions = Set.fromList [BatchDimsOption]
     optsList <- validateOpts tkName allowedOptions opts
     return $ AbstractDeclAnn $ elabNetworkOptions optsList
   "@dataset" -> do
     validateEmptyOpts tkName opts
-    return $ AbstractDeclAnn V.DatasetDef
+    return $ AbstractDeclAnn DatasetAnn
   "@parameter" -> do
     let allowedOptions = Set.fromList [InferableOption]
     optsList <- validateOpts tkName allowedOptions opts
@@ -213,7 +228,11 @@ elabDefAbstract annotations n t = do
       throwError $ AbstractDefWithNonAbstractAnnotation p ident (pretty ann)
 
   typ <- elabDeclType t
-  return $ V.DefAbstract p ident annotation typ
+  return $ case annotation of
+    PostulateAnn -> V.DefPostulate (V.DefPostulateInfo p ident typ)
+    NetworkAnn batchDims -> V.DefNetwork (V.DefNetworkInfo p ident batchDims typ)
+    DatasetAnn -> V.DefDataset (V.DefDatasetInfo p ident typ)
+    ParameterAnn sort -> V.DefParameter (V.DefParameterInfo p ident sort typ)
 
 elabTypeDef ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
@@ -232,9 +251,7 @@ elabTypeDef annotations name binders expr = do
     [] -> return ()
 
   typeTyp <- elabTelescopeType binders (tokType 0)
-  let sort = V.TypeDecl (length binders)
-
-  elabGenericDefFun p ident sort typeTyp binders expr
+  elabGenericDefFun p ident V.TypeDecl typeTyp binders expr
 
 elabFunctionDef ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
@@ -254,7 +271,7 @@ elabFunctionDef annotations name1 name2 maybeType binders expr = do
     throwError $ FunctionWithMismatchedNames p ident1 ident2
 
   sort <-
-    V.FunctionDecl (length binders) <$> case annotations of
+    V.FunctionDecl <$> case annotations of
       [FunDeclAnn funAnn] ->
         return $ Just funAnn
       [] ->
@@ -300,7 +317,8 @@ elabRecordDefinition annotations name telescope fields supports = do
   fields' <- traverse elabRecordFieldDef fields
   supports' <- elabSupportedOperations supports
 
-  return $ V.DefRecord p ident sort telescope' fields' supports'
+  return $
+    V.DefRecord (V.DefRecordInfo p ident sort telescope' fields' supports')
 
 elabEnumDefinition ::
   (MonadElab m) =>
@@ -315,7 +333,8 @@ elabEnumDefinition annotations name constructors = do
     [] -> return ()
     ann : _ -> throwError $ EnumDefWithAnnotation p ident (pretty ann)
   constructors' <- traverse (\(B.EnumCon c) -> (,tkSymbol c) <$> mkProvenance c) constructors
-  return $ V.DefEnum p ident constructors'
+  return $
+    V.DefEnum (V.DefEnumInfo p ident constructors')
 
 elabGenericDefFun ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
@@ -333,7 +352,8 @@ elabGenericDefFun p ident sort t' binders e = do
         [] -> e
         _ -> B.Lam tokLambda binders tokArrow e
   e' <- elabDeclType body
-  return $ V.DefFunction p ident sort t' e'
+  return $
+    V.DefFunction (V.DefFunctionInfo p ident sort (length binders) t' e')
 
 elabSupportedOperations ::
   forall m.
@@ -382,13 +402,13 @@ validateOpts token allowedNames (B.DeclAnnWithOpts opts) = do
 validateEmptyOpts :: (MonadElab m, IsToken token) => token -> B.DeclAnnOpts -> m ()
 validateEmptyOpts name opts = do _ <- validateOpts name mempty opts; return ()
 
-elabNetworkOptions :: [B.DeclAnnOption] -> V.DefAbstractSort
+elabNetworkOptions :: [B.DeclAnnOption] -> AbstractDeclAnnotation
 elabNetworkOptions opts =
-  V.NetworkDef $ listToMaybe [readNatLiteral value | B.BatchDimsAnnOption _ value <- opts]
+  NetworkAnn $ listToMaybe [readNatLiteral value | B.BatchDimsAnnOption _ value <- opts]
 
-elabParameterOptions :: (MonadElab m) => [B.DeclAnnOption] -> m V.DefAbstractSort
+elabParameterOptions :: (MonadElab m) => [B.DeclAnnOption] -> m AbstractDeclAnnotation
 elabParameterOptions opts =
-  V.ParameterDef <$> case mapMaybe getInferOption opts of
+  ParameterAnn <$> case mapMaybe getInferOption opts of
     [] -> return V.NonInferable
     (_, value) : _
       | value -> return V.Inferable

@@ -92,11 +92,14 @@ capitaliseIdentifierIfType ident = do
 
 isTypeDef :: (MonadCapitalise m) => Decl DecidabilityBuiltin -> m Bool
 isTypeDef decl = case decl of
-  DefAbstract {} -> return False
+  DefPostulate {} -> return False
+  DefNetwork {} -> return False
+  DefDataset {} -> return False
+  DefParameter {} -> return False
   DefRecord {} -> return False
   DefEnum {} -> return False
-  DefFunction _ _ _ t _ -> runFreshNameBoundContextT $ do
-    forcedType <- forceThunk $ Unforced emptyBoundEnv t
+  DefFunction info -> runFreshNameBoundContextT $ do
+    forcedType <- forceThunk $ Unforced emptyBoundEnv (defFunctionType info)
     case forcedType of
       -- We don't capitalise things of type `Bool` because they will be lifted
       -- to the type level, only things of type `X -> Bool`.

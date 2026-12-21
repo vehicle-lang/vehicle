@@ -421,9 +421,9 @@ class RawMetaSubstitutable m builtin a | a -> builtin where
 
 instance (MetaSubstitutable m builtin expr) => RawMetaSubstitutable m builtin (GenericDecl expr) where
   substMetas s = \case
-    DefRecord p ident sort telescope fields ops -> do
-      (telescope', fields') <- substMetasInRecordDef s telescope fields
-      return $ DefRecord p ident sort telescope' fields' ops
+    DefRecord info@(DefRecordInfo _ _ _ params fields _) -> do
+      (telescope', fields') <- substMetasInRecordDef s params fields
+      return $ DefRecord info {defRecordParameters = telescope', defRecordFields = fields'}
     decl -> traverse (substMetasAt mempty s) decl
 
 -- | Substitutes meta-variables through a record definition. The parameters of

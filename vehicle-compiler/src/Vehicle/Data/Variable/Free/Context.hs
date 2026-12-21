@@ -43,7 +43,7 @@ getRecordFields ::
 getRecordFields proxy ident = do
   decl <- getDeclEntry proxy ident
   case decl of
-    DefRecord _ _ _ _ fields _ -> return fields
+    DefRecord info -> return (defRecordFields info)
     _ -> developerError "Record declaration is not of expected format."
 
 -- | The record (if any) that an instance with the provided type is an
@@ -113,7 +113,7 @@ getInstantiatedRecordFields ::
 getInstantiatedRecordFields ident typeArgs = do
   decl <- getDeclEntry (Proxy @Builtin) ident
   case decl of
-    DefRecord _ _ _ telescope fields _
+    DefRecord (DefRecordInfo _ _ _ telescope fields _)
       | length telescope == length typeArgs -> do
           -- The types of the fields may refer to the record's type parameters.
           let extendEnv env (binder, arg) = extendEnvWithDefined (argExpr arg) binder env
@@ -128,7 +128,7 @@ getRecordProvenance ::
 getRecordProvenance ident = do
   decl <- getDeclEntry (Proxy @Builtin) ident
   case decl of
-    (DefRecord p _ _ _ _ _) -> return p
+    DefRecord info -> return (defRecordProvenance info)
     _ -> developerError "Record declaration is not of expected format."
 
 traverseProgDecls ::
@@ -158,10 +158,13 @@ isFunctionWhoseReturnType ::
   Decl builtin ->
   m Bool
 isFunctionWhoseReturnType predicate decl = case decl of
-  DefAbstract {} -> return False
+  DefPostulate {} -> return False
+  DefNetwork {} -> return False
+  DefDataset {} -> return False
+  DefParameter {} -> return False
   DefRecord {} -> return False
   DefEnum {} -> return False
-  DefFunction _ _ _ t _ -> runFreshNameBoundContextT $ go $ Unforced emptyBoundEnv t
+  DefFunction info -> runFreshNameBoundContextT $ go $ Unforced emptyBoundEnv (defFunctionType info)
   where
     go :: Thunk builtin -> NameBoundContextT m Bool
     go t = do

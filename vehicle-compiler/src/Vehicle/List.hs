@@ -275,7 +275,7 @@ resourceDependencies (Main decls) ident = do
   [i | i <- resources, i `Set.member` reachable]
   where
     graph = createAdjacencyGraph decls
-    resources = [i | DefAbstract _ i sort _ <- decls, isJust (resourceTypeOf sort)]
+    resources = [identifierOf decl | decl <- decls, isJust (resourceTypeOf decl)]
 
 --------------------------------------------------------------------------------
 -- Differentiable logics
@@ -368,19 +368,16 @@ searchDecls = \case
 searchDecl :: (MonadList m) => Decl Builtin -> m ()
 searchDecl decl = do
   case decl of
-    DefAbstract p ident sort typ -> do
-      let normType = Unforced emptyBoundEnv typ
-      case sort of
-        NetworkDef {} -> addNetwork p ident typ
-        DatasetDef -> addDataset p ident normType
-        ParameterDef s -> addParameter p ident normType s
-        BuiltinDef -> return ()
-    DefFunction p ident sort typ body
-      | isAnnotatedAsProperty sort -> addProperty p ident (Unforced emptyBoundEnv typ)
-      | isTypeDeclSort sort -> addType p ident (Unforced emptyBoundEnv body)
+    DefPostulate {} -> return ()
+    DefNetwork (DefNetworkInfo p ident _ typ) -> addNetwork p ident typ
+    DefDataset (DefDatasetInfo p ident typ) -> addDataset p ident (Unforced emptyBoundEnv typ)
+    DefParameter (DefParameterInfo p ident sort typ) -> addParameter p ident (Unforced emptyBoundEnv typ) sort
+    DefFunction (DefFunctionInfo p ident sort _ typ body)
+      | isPropertySort sort -> addProperty p ident (Unforced emptyBoundEnv typ)
+      | isTypeSynonymSort sort -> addType p ident (Unforced emptyBoundEnv body)
       | otherwise -> return ()
     DefRecord {} -> return ()
-    DefEnum p ident constructors -> addEnum p ident (fmap snd constructors)
+    DefEnum (DefEnumInfo p ident constructors) -> addEnum p ident (fmap snd constructors)
 
 addEnum :: (MonadList m) => Provenance -> Identifier -> [Name] -> m ()
 addEnum p ident constructors = do

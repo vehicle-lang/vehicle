@@ -53,11 +53,9 @@ import Vehicle.Libraries.Stdlib (hasEqIdent, hasQuantifierIdent, isFiniteIdent)
 -- They are quantified over using their `IsFinite` instance, in the same way as
 -- the other finite types.
 generateAuxiliaryEnumDeclarations ::
-  Provenance ->
-  Identifier ->
-  [(Provenance, Name)] ->
+  DefEnumInfo ->
   [ScopedDecl Builtin]
-generateAuxiliaryEnumDeclarations p ident constructors = do
+generateAuxiliaryEnumDeclarations (DefEnumInfo p ident constructors) = do
   let enum = Enumeration ident (fmap snd constructors)
   zipWith (createConstructor enum) constructors [0 ..]
     <> [ createIsFiniteInstance p enum,
@@ -81,7 +79,7 @@ createConstructor enum (p, name) i = do
 createEnumConstructor :: Enumeration -> (Provenance, Name) -> expr -> expr -> GenericDecl expr
 createEnumConstructor enum (p, name) t e = do
   let constructorIdent = Identifier (modulePath (enumIdentifier enum)) name
-  DefFunction p constructorIdent EnumConstructorDecl t e
+  DefFunction (DefFunctionInfo p constructorIdent EnumConstructorDecl 0 t e)
 
 createIsFiniteInstance :: Provenance -> Enumeration -> ScopedDecl Builtin
 createIsFiniteInstance p enum = do
@@ -136,7 +134,7 @@ createInstanceWithParameters p enum className parameters instanceType methods = 
   let fields = [(FieldName p name, method) | (name, method) <- methods]
   let body = foldr (Lam p) (Record p instanceType fields) parameters
   let declType = foldr (Pi p) instanceType parameters
-  DefFunction p instanceIdent (FunctionDecl (length parameters) (Just (AnnInstance Nothing))) declType body
+  DefFunction (DefFunctionInfo p instanceIdent (FunctionDecl (Just (AnnInstance Nothing))) (length parameters) declType body)
 
 -- | The type that the name of the enum stands for, i.e. the type of its
 -- tensors of rank zero, as references to the name are scoped as this type
