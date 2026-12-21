@@ -3,4 +3,4 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 
 @property;
 p : (Tensor Real -> Tensor Real) -> Tensor Real;
-p = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{y} [2] (const -infinity [2]) (const infinity [2]) (\(y : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceDisjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f y) (y ! i))))))
+p = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (y : Tensor Real) {[2]} in [const -infinity [2], const infinity [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceDisjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f y) (y ! i)))))

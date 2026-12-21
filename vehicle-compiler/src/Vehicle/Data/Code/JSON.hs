@@ -14,6 +14,7 @@ module Vehicle.Data.Code.JSON
     JType (..),
     JSort (..),
     JExpr (..),
+    JSearchVariable (..),
   )
 where
 
@@ -30,7 +31,7 @@ import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..), braces, concatWith, hsep, parens, vsep, (<+>))
 import Vehicle.Compile.Arity
 import Vehicle.Compile.Error
-import Vehicle.Compile.Prelude (DeclProvenance, HasProvenance (..), Ix (..), getBinderName)
+import Vehicle.Compile.Prelude (DeclProvenance, HasProvenance (..), Ix (..))
 import Vehicle.Compile.Prelude qualified as S (Arg, Binder, Decl, Expr, GenericDecl (..), GenericExpr (..), GenericProg (..), Prog, mapBinderNamingForm, mapBindingNamingFormName)
 import Vehicle.Compile.Prelude.Utils (getNamedBinderInfo)
 import Vehicle.Compile.Print
@@ -155,7 +156,10 @@ data JExpr
   | ForeachTensor JExpr JExpr
   | MapTensor JExpr JExpr
   | AtTensor JExpr JExpr
-  | SearchRatTensor Name JExpr JExpr JExpr JExpr -- (Dims, LowerBound, UpperBound, SearchLambda)
+  | -- | A search for the minimum of the body over the variables. Directly
+    -- nested searches are merged, so that the body of a search is never a
+    -- search: build them with `mkSearch`, which maintains this.
+    SearchRatTensor (NonEmpty JSearchVariable) JExpr
   | WhereTensor JExpr JExpr JExpr
   | -- Vector
     VectorLiteral [JExpr]
@@ -178,6 +182,13 @@ data JExpr
   | Transpose JExpr
   deriving stock (Show, Generic)
 
+-- | A variable of a search, with its dimensions and its lower and upper
+-- bounds. They are in the scope of the variables of the search before it, so
+-- its bounds may depend on them.
+data JSearchVariable
+  = SearchVariable JBinder JExpr JExpr JExpr
+  deriving stock (Show, Generic)
+
 data JTensorElementType
   = BoolElementType
   | RatElementType
@@ -196,6 +207,14 @@ mkLam binder = \case
   Lam binders body -> Lam (binder <| binders) body
   body -> Lam (binder :| []) body
 
+-- | A search, merged with its body if that is also a search. As the minimum
+-- over `x` of the minimum over `y` is the minimum over `x` and `y`, the merged
+-- search has the same value, but can search over its variables jointly.
+mkSearch :: JSearchVariable -> JExpr -> JExpr
+mkSearch variable = \case
+  SearchRatTensor variables body -> SearchRatTensor (variable <| variables) body
+  body -> SearchRatTensor (variable :| []) body
+
 instance ToJSON JDecl where
   toJSON = genericToJSON jsonOptions
 
@@ -209,6 +228,9 @@ instance ToJSON JSort where
   toJSON = genericToJSON jsonOptions
 
 instance ToJSON JBinder where
+  toJSON = genericToJSON jsonOptions
+
+instance ToJSON JSearchVariable where
   toJSON = genericToJSON jsonOptions
 
 instance ToJSON ComparisonOp where
@@ -676,12 +698,16 @@ convertTranspose convert spine = case getExpr accessSpine spine of
 
 convertSearch :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
 convertSearch = convertNonNullaryOp B.SearchRatTensor 4 $
-  \(SearchRatTensorArgs dims lowerBound upperBound fn) -> do
-    let name = case fn of
-          S.Lam _ binder _ -> getBinderName binder
-          _ -> developerError "Malformed search operation"
-
-    SearchRatTensor name <$> convertExpr dims <*> convertExpr lowerBound <*> convertExpr upperBound <*> convertExpr fn
+  \(SearchRatTensorArgs dims lowerBound upperBound fn) -> case fn of
+    S.Lam _ binder body -> do
+      dims' <- convertExpr dims
+      lowerBound' <- convertExpr lowerBound
+      upperBound' <- convertExpr upperBound
+      binder' <- ensureUniqueBinderName binder
+      binder'' <- convertBinder binder'
+      body' <- addNameToContext binder' $ convertExpr body
+      return $ mkSearch (SearchVariable binder'' dims' lowerBound' upperBound') body'
+    _ -> developerError "Malformed search operation"
 
 convertWhere :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
 convertWhere = convertNonNullaryOp B.WhereTensor 3 $
@@ -755,6 +781,10 @@ instance Pretty JSort where
 
 instance Pretty JBinder where
   pretty (Binder _ name typ) = parens (pretty name <+> ":" <+> pretty typ)
+
+instance Pretty JSearchVariable where
+  pretty (SearchVariable binder dims lower upper) =
+    pretty binder <+> braces (prettyExpr lowestLevel dims) <+> "in" <+> "[" <> prettyExpr lowestLevel lower <> "," <+> prettyExpr lowestLevel upper <> "]"
 
 instance Pretty JType where
   pretty = prettyType lowestLevel
@@ -846,7 +876,9 @@ prettyExpr p = \case
   ForeachTensor d fn -> app ("foreach" <+> implicits [d]) [fn]
   MapTensor f xs -> app "mapTensor" [f, xs]
   AtTensor xs i -> infixL atLevel "!" xs i
-  SearchRatTensor name dims lower upper fn -> app ("search" <> braces (pretty name)) [dims, lower, upper, fn]
+  SearchRatTensor variables body ->
+    parensIf (p > lowestLevel) $
+      "search" <+> commaSep (fmap pretty (NonEmpty.toList variables)) <+> "->" <+> prettyExpr lowestLevel body
   WhereTensor input cond value -> app "where" [input, cond, value]
   VectorLiteral xs -> prettyApp p "vector" [prettyListLiteral xs]
   AtVector xs i -> app "atVector" [xs, i]

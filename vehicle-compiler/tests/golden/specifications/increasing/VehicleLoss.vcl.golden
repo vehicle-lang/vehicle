@@ -3,4 +3,4 @@ VehicleLoss = {trueElement = - infinity, falseElement = infinity, pointwiseNegat
 
 @property;
 increasing : (Tensor Real -> Tensor Real) -> Tensor Real;
-increasing = \(f : Tensor Real -> Tensor Real) -> VehicleLoss.pointwiseNegation [] (search{x} [] 0.0 1.0 (\(x : Tensor Real) -> VehicleLoss.pointwiseNegation [] (VehicleLoss.pointwiseLessEqualThan [] x (f x))))
+increasing = \(f : Tensor Real -> Tensor Real) -> VehicleLoss.pointwiseNegation [] (search (x : Tensor Real) {[]} in [0.0, 1.0] -> VehicleLoss.pointwiseNegation [] (VehicleLoss.pointwiseLessEqualThan [] x (f x)))

@@ -6,19 +6,19 @@ andGate : Tensor Real -> Tensor Real
 
 @property;
 andGateCorrect_0 : Tensor Real;
-andGateCorrect_0 = search{x1} [] 0.5 1.0 (\(x1 : Tensor Real) -> search{x2} [] 0.5 1.0 (\(x2 : Tensor Real) -> DL2Loss.pointwiseLessThan [] (andGate (stack{Real} [x1, x2]) ! 0) 0.5))
+andGateCorrect_0 = search (x1 : Tensor Real) {[]} in [0.5, 1.0], (x2 : Tensor Real) {[]} in [0.5, 1.0] -> DL2Loss.pointwiseLessThan [] (andGate (stack{Real} [x1, x2]) ! 0) 0.5
 
 @property;
 andGateCorrect_1 : Tensor Real;
-andGateCorrect_1 = search{x1} [] 0.5 1.0 (\(x1 : Tensor Real) -> search{x2} [] 0.0 0.5 (\(x2 : Tensor Real) -> DL2Loss.pointwiseGreaterThan [] (andGate (stack{Real} [x1, x2]) ! 0) 0.5))
+andGateCorrect_1 = search (x1 : Tensor Real) {[]} in [0.5, 1.0], (x2 : Tensor Real) {[]} in [0.0, 0.5] -> DL2Loss.pointwiseGreaterThan [] (andGate (stack{Real} [x1, x2]) ! 0) 0.5
 
 @property;
 andGateCorrect_2 : Tensor Real;
-andGateCorrect_2 = search{x1} [] 0.0 0.5 (\(x1 : Tensor Real) -> search{x2} [] 0.5 1.0 (\(x2 : Tensor Real) -> DL2Loss.pointwiseGreaterThan [] (andGate (stack{Real} [x1, x2]) ! 0) 0.5))
+andGateCorrect_2 = search (x1 : Tensor Real) {[]} in [0.0, 0.5], (x2 : Tensor Real) {[]} in [0.5, 1.0] -> DL2Loss.pointwiseGreaterThan [] (andGate (stack{Real} [x1, x2]) ! 0) 0.5
 
 @property;
 andGateCorrect_3 : Tensor Real;
-andGateCorrect_3 = search{x1} [] 0.0 0.5 (\(x1 : Tensor Real) -> search{x2} [] 0.0 0.5 (\(x2 : Tensor Real) -> DL2Loss.pointwiseGreaterThan [] (andGate (stack{Real} [x1, x2]) ! 0) 0.5))
+andGateCorrect_3 = search (x1 : Tensor Real) {[]} in [0.0, 0.5], (x2 : Tensor Real) {[]} in [0.0, 0.5] -> DL2Loss.pointwiseGreaterThan [] (andGate (stack{Real} [x1, x2]) ! 0) 0.5
 
 @property;
 andGateCorrect_0_bool : Tensor Bool;

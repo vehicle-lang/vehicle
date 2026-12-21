@@ -3,4 +3,4 @@ CustomLoss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(
 
 @property;
 p : (Tensor Real -> Tensor Real) -> Tensor Real;
-p = \(f : Tensor Real -> Tensor Real) -> CustomLoss.pointwiseNegation [] (search{x} [1] (const -infinity [1]) (const infinity [1]) (\(x : Tensor Real) -> CustomLoss.pointwiseNegation [] (CustomLoss.pointwiseGreaterEqualThan [] (f x ! 0) 0.0)))
+p = \(f : Tensor Real -> Tensor Real) -> CustomLoss.pointwiseNegation [] (search (x : Tensor Real) {[1]} in [const -infinity [1], const infinity [1]] -> CustomLoss.pointwiseNegation [] (CustomLoss.pointwiseGreaterEqualThan [] (f x ! 0) 0.0))

@@ -18,4 +18,4 @@ safeOutput = \(controller : Tensor Real -> Tensor Real) (x : Tensor Real) -> let
 
 @property;
 safe : (Tensor Real -> Tensor Real) -> Tensor Real;
-safe = \(controller : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [2] (const -3.25 [2]) (const 3.25 [2]) (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (safeOutput controller x)))
+safe = \(controller : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const -3.25 [2], const 3.25 [2]] -> DL2Loss.pointwiseNegation [] (safeOutput controller x))

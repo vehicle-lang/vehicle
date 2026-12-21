@@ -5,7 +5,7 @@ advises : (Tensor Real -> Tensor Real) -> Tensor Real -> Index -> Tensor Real;
 advises = \(classifier : Tensor Real -> Tensor Real) (x : Tensor Real) (i : Index) -> DL2Loss.reduceConjunction [10] (foreach {10} (\(i2 : Index) -> where (DL2Loss.pointwiseGreaterThan [] (classifier x ! i) (classifier x ! i2)) (i2 != i) DL2Loss.trueElement))
 
 robustAround : (Tensor Real -> Tensor Real) -> Tensor Real -> Tensor Real -> Index -> Tensor Real;
-robustAround = \(classifier : Tensor Real -> Tensor Real) (epsilon : Tensor Real) (image : Tensor Real) (label : Index) -> DL2Loss.pointwiseNegation [] (search{perturbation} [28, 28] (max (image + const -1.0 [28, 28]) (const{Real} (- epsilon) [28, 28])) (min image (const{Real} epsilon [28, 28])) (\(perturbation : Tensor Real) -> DL2Loss.pointwiseNegation [] (advises classifier (image - perturbation) label)))
+robustAround = \(classifier : Tensor Real -> Tensor Real) (epsilon : Tensor Real) (image : Tensor Real) (label : Index) -> DL2Loss.pointwiseNegation [] (search (perturbation : Tensor Real) {[28, 28]} in [max (image + const -1.0 [28, 28]) (const{Real} (- epsilon) [28, 28]), min image (const{Real} epsilon [28, 28])] -> DL2Loss.pointwiseNegation [] (advises classifier (image - perturbation) label))
 
 @property;
 robust : Nat -> (Tensor Real -> Tensor Real) -> Tensor Real -> (Nat -> Vector (Tensor Real)) -> (Nat -> Vector Index) -> Vector (Tensor Real);

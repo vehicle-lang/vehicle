@@ -3,4 +3,4 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 
 @property;
 monotonic : (Tensor Real -> Tensor Real) -> Tensor Real;
-monotonic = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x1} [] 0.0 1.0 (\(x1 : Tensor Real) -> search{x2} [] (max x1 0.0) 1.0 (\(x2 : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x1) (f x2)))))
+monotonic = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x1 : Tensor Real) {[]} in [0.0, 1.0], (x2 : Tensor Real) {[]} in [max x1 0.0, 1.0] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (f x1) (f x2)))

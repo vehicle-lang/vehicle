@@ -532,19 +532,26 @@ class PythonTranslation(metaclass=ABCMeta):
         )
 
     def translate_SearchRatTensor(self, expression: vcl.SearchRatTensor) -> py.expr:
-        """Translate SearchRatTensor to builtin call."""
-        # Call sampler once to get samples
-        sampler_call = py_app(
-            py_subscript(
-                py_qualified_name("__vehicle_user_samplers__"),
-                py.Constant(value=expression.name, **asdict(MISSING)),
-            ),
-            self.translate_expression(expression.dims),
-            self.translate_expression(expression.lower_bound),
-            self.translate_expression(expression.upper_bound),
-            self.translate_expression(expression.search_lambda),
-        )
-        return py_app(py_builtin("ReduceMinRatTensor"), sampler_call)
+        """Translate SearchRatTensor to a call of the sampler of each of its
+        variables in turn, the first outermost."""
+        result = self.translate_expression(expression.body)
+        for variable in reversed(expression.variables):
+            sampler_call = py_app(
+                py_subscript(
+                    py_qualified_name("__vehicle_user_samplers__"),
+                    py.Constant(value=variable.binder.name, **asdict(MISSING)),
+                ),
+                self.translate_expression(variable.dims),
+                self.translate_expression(variable.lower_bound),
+                self.translate_expression(variable.upper_bound),
+                py.Lambda(
+                    args=py_binder(self.translate_binder(variable.binder)),
+                    body=result,
+                    **asdict(MISSING),
+                ),
+            )
+            result = py_app(py_builtin("ReduceMinRatTensor"), sampler_call)
+        return result
 
     def translate_WhereTensor(self, expression: vcl.WhereTensor) -> py.expr:
         """Translate WhereTensor to builtin call."""

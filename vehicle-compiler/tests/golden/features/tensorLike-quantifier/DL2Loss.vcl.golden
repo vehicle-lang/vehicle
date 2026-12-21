@@ -9,8 +9,8 @@ b = \(r : Tensor Real) -> r ! 1
 
 @property;
 p : (Tensor Real -> Tensor Real) -> Tensor Real;
-p = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [2] (const 0.0 [2]) (const 10.0 [2]) (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterThan [] (a (f x)) (a x))))
+p = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 10.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterThan [] (a (f x)) (a x)))
 
 @property;
 parallel : (Tensor Real -> Tensor Real) -> Tensor Real;
-parallel = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseNegation [] (search{x} [2] (const 0.0 [2]) (const 10.0 [2]) (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterThan [] (a (f x)) 0.0)))) (search{y} [2] (const 0.0 [2]) (const 10.0 [2]) (\(y : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (b (f y)) 5.0))
+parallel = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 10.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterThan [] (a (f x)) 0.0))) (search (y : Tensor Real) {[2]} in [const 0.0 [2], const 10.0 [2]] -> DL2Loss.pointwiseGreaterEqualThan [] (b (f y)) 5.0)

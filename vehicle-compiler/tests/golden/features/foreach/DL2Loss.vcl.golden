@@ -3,4 +3,4 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 
 @property;
 safe : (Tensor Real -> Tensor Real) -> Tensor Real;
-safe = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [2] (const 0.0 [2]) (const 1.0 [2]) (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] 0.0 (f (foreach {2} (\(i : Index) -> x ! i + 4.0)) ! 0))))
+safe = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] 0.0 (f (foreach {2} (\(i : Index) -> x ! i + 4.0)) ! 0)))

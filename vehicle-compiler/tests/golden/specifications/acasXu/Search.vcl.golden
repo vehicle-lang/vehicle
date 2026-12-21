@@ -36,51 +36,51 @@ normAcasXu = \(x : Tensor Real) -> acasXu (normalise x)
 
 @property;
 property1_0 : Tensor Real;
-property1_0 = search{x} [5] (stack{Real} [55947.691, max (- pi) -infinity, max (- pi) -infinity, 1145.0, 0.0]) (stack{Real} [60261.0, 3.141592, 3.141592, 1200.0, 60.0]) (\(x : Tensor Real) -> DL2Loss.pointwiseGreaterThan [] (acasXu (foreach {5} (\(i : Index) -> (x ! i - meanScalingValues ! i) / (maximumInputValues ! i - minimumInputValues ! i))) ! 0) ((1500.0 - 7.518884) / 373.94992))
+property1_0 = search (x : Tensor Real) {[5]} in [stack{Real} [55947.691, max (- pi) -infinity, max (- pi) -infinity, 1145.0, 0.0], stack{Real} [60261.0, 3.141592, 3.141592, 1200.0, 60.0]] -> DL2Loss.pointwiseGreaterThan [] (acasXu (foreach {5} (\(i : Index) -> (x ! i - meanScalingValues ! i) / (maximumInputValues ! i - minimumInputValues ! i))) ! 0) ((1500.0 - 7.518884) / 373.94992)
 
 @property;
 property2_0 : Tensor Real;
-property2_0 = search{x} [5] (stack{Real} [55947.691, max (- pi) -infinity, max (- pi) -infinity, 1145.0, 0.0]) (stack{Real} [60261.0, 3.141592, 3.141592, 1200.0, 60.0]) (\(x : Tensor Real) -> DL2Loss.reduceConjunction [5] (foreach {5} (\(i : Index) -> where (DL2Loss.pointwiseGreaterThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement)))
+property2_0 = search (x : Tensor Real) {[5]} in [stack{Real} [55947.691, max (- pi) -infinity, max (- pi) -infinity, 1145.0, 0.0], stack{Real} [60261.0, 3.141592, 3.141592, 1200.0, 60.0]] -> DL2Loss.reduceConjunction [5] (foreach {5} (\(i : Index) -> where (DL2Loss.pointwiseGreaterThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement))
 
 @property;
 property3_0 : Tensor Real;
-property3_0 = search{x} [5] (stack{Real} [1500.0, max (- pi) -6.0e-2, max (- pi) 3.1, 980.0, 960.0]) (stack{Real} [1800.0, 6.0e-2, 3.141592, 1200.0, 1200.0]) (\(x : Tensor Real) -> DL2Loss.reduceConjunction [5] (foreach {5} (\(i : Index) -> where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement)))
+property3_0 = search (x : Tensor Real) {[5]} in [stack{Real} [1500.0, max (- pi) -6.0e-2, max (- pi) 3.1, 980.0, 960.0], stack{Real} [1800.0, 6.0e-2, 3.141592, 1200.0, 1200.0]] -> DL2Loss.reduceConjunction [5] (foreach {5} (\(i : Index) -> where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement))
 
 @property;
 property4_0 : Tensor Real;
-property4_0 = search{x} [5] (stack{Real} [1500.0, max (- pi) -6.0e-2, max (- pi) 0.0, 1000.0, 700.0]) (stack{Real} [1800.0, 6.0e-2, 0.0, 1200.0, 800.0]) (\(x : Tensor Real) -> DL2Loss.reduceConjunction [5] (foreach {5} (\(i : Index) -> where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement)))
+property4_0 = search (x : Tensor Real) {[5]} in [stack{Real} [1500.0, max (- pi) -6.0e-2, max (- pi) 0.0, 1000.0, 700.0], stack{Real} [1800.0, 6.0e-2, 0.0, 1200.0, 800.0]] -> DL2Loss.reduceConjunction [5] (foreach {5} (\(i : Index) -> where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement))
 
 @property;
 property5_0 : Tensor Real;
-property5_0 = search{x} [5] (stack{Real} [250.0, max (- pi) 0.2, max (- pi) -3.141592, 100.0, 0.0]) (stack{Real} [400.0, 0.4, -3.136592, 400.0, 400.0]) (\(x : Tensor Real) -> DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! strongRight) (normAcasXu x ! i)) (strongRight != i) DL2Loss.trueElement))))
+property5_0 = search (x : Tensor Real) {[5]} in [stack{Real} [250.0, max (- pi) 0.2, max (- pi) -3.141592, 100.0, 0.0], stack{Real} [400.0, 0.4, -3.136592, 400.0, 400.0]] -> DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! strongRight) (normAcasXu x ! i)) (strongRight != i) DL2Loss.trueElement)))
 
 @property;
 property6_0 : Tensor Real;
-property6_0 = search{x} [5] (stack{Real} [12000.0, max (- pi) -3.141592, max (- pi) -3.141592, 100.0, 0.0]) (stack{Real} [60261.0, -0.7, -3.136592, 1200.0, 1200.0]) (\(x : Tensor Real) -> DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement))))
+property6_0 = search (x : Tensor Real) {[5]} in [stack{Real} [12000.0, max (- pi) -3.141592, max (- pi) -3.141592, 100.0, 0.0], stack{Real} [60261.0, -0.7, -3.136592, 1200.0, 1200.0]] -> DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement)))
 
 @property;
 property6_1 : Tensor Real;
-property6_1 = search{x} [5] (stack{Real} [12000.0, max (- pi) 0.7, max (- pi) -3.141592, 100.0, 0.0]) (stack{Real} [60261.0, 3.141592, -3.136592, 1200.0, 1200.0]) (\(x : Tensor Real) -> DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement))))
+property6_1 = search (x : Tensor Real) {[5]} in [stack{Real} [12000.0, max (- pi) 0.7, max (- pi) -3.141592, 100.0, 0.0], stack{Real} [60261.0, 3.141592, -3.136592, 1200.0, 1200.0]] -> DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement)))
 
 @property;
 property7_0 : Tensor Real;
-property7_0 = search{x} [5] (stack{Real} [0.0, max (- pi) -3.141592, max (- pi) -3.141592, 100.0, 0.0]) (stack{Real} [60261.0, 3.141592, 3.141592, 1200.0, 1200.0]) (\(x : Tensor Real) -> DL2Loss.reduceConjunction [5] (foreach {5} (\(i : Index) -> where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! strongLeft) (normAcasXu x ! i)) (strongLeft != i) DL2Loss.trueElement)))
+property7_0 = search (x : Tensor Real) {[5]} in [stack{Real} [0.0, max (- pi) -3.141592, max (- pi) -3.141592, 100.0, 0.0], stack{Real} [60261.0, 3.141592, 3.141592, 1200.0, 1200.0]] -> DL2Loss.reduceConjunction [5] (foreach {5} (\(i : Index) -> where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! strongLeft) (normAcasXu x ! i)) (strongLeft != i) DL2Loss.trueElement))
 
 @property;
 property7_1 : Tensor Real;
-property7_1 = search{x} [5] (stack{Real} [0.0, max (- pi) -3.141592, max (- pi) -3.141592, 100.0, 0.0]) (stack{Real} [60261.0, 3.141592, 3.141592, 1200.0, 1200.0]) (\(x : Tensor Real) -> DL2Loss.reduceConjunction [5] (foreach {5} (\(i : Index) -> where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! strongRight) (normAcasXu x ! i)) (strongRight != i) DL2Loss.trueElement)))
+property7_1 = search (x : Tensor Real) {[5]} in [stack{Real} [0.0, max (- pi) -3.141592, max (- pi) -3.141592, 100.0, 0.0], stack{Real} [60261.0, 3.141592, 3.141592, 1200.0, 1200.0]] -> DL2Loss.reduceConjunction [5] (foreach {5} (\(i : Index) -> where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! strongRight) (normAcasXu x ! i)) (strongRight != i) DL2Loss.trueElement))
 
 @property;
 property8_0 : Tensor Real;
-property8_0 = search{x} [5] (stack{Real} [0.0, max (- pi) -3.141592, max (- pi) -0.1, 600.0, 600.0]) (stack{Real} [60261.0, -2.356194, 0.1, 1200.0, 1200.0]) (\(x : Tensor Real) -> DL2Loss.pointwiseConjunction [] (DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement)))) (DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! weakLeft) (normAcasXu x ! i)) (weakLeft != i) DL2Loss.trueElement)))))
+property8_0 = search (x : Tensor Real) {[5]} in [stack{Real} [0.0, max (- pi) -3.141592, max (- pi) -0.1, 600.0, 600.0], stack{Real} [60261.0, -2.356194, 0.1, 1200.0, 1200.0]] -> DL2Loss.pointwiseConjunction [] (DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement)))) (DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! weakLeft) (normAcasXu x ! i)) (weakLeft != i) DL2Loss.trueElement))))
 
 @property;
 property9_0 : Tensor Real;
-property9_0 = search{x} [5] (stack{Real} [2000.0, max (- pi) -0.4, max (- pi) -3.141592, 100.0, 0.0]) (stack{Real} [7000.0, -0.14, -3.131592, 150.0, 150.0]) (\(x : Tensor Real) -> DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! strongLeft) (normAcasXu x ! i)) (strongLeft != i) DL2Loss.trueElement))))
+property9_0 = search (x : Tensor Real) {[5]} in [stack{Real} [2000.0, max (- pi) -0.4, max (- pi) -3.141592, 100.0, 0.0], stack{Real} [7000.0, -0.14, -3.131592, 150.0, 150.0]] -> DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! strongLeft) (normAcasXu x ! i)) (strongLeft != i) DL2Loss.trueElement)))
 
 @property;
 property10_0 : Tensor Real;
-property10_0 = search{x} [5] (stack{Real} [36000.0, max (- pi) 0.7, max (- pi) -3.141592, 900.0, 600.0]) (stack{Real} [60261.0, 3.141592, -3.131592, 1200.0, 1200.0]) (\(x : Tensor Real) -> DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement))))
+property10_0 = search (x : Tensor Real) {[5]} in [stack{Real} [36000.0, max (- pi) 0.7, max (- pi) -3.141592, 900.0, 600.0], stack{Real} [60261.0, 3.141592, -3.131592, 1200.0, 1200.0]] -> DL2Loss.reduceDisjunction [5] (foreach {5} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseLessThan [] (normAcasXu x ! clearOfConflict) (normAcasXu x ! i)) (clearOfConflict != i) DL2Loss.trueElement)))
 
 @property;
 property1_0_bool : Tensor Bool;

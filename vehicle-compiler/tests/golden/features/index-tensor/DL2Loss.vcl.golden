@@ -17,4 +17,4 @@ datasetLabel = \(labels : Tensor Index) -> firstLabel labels == 2
 
 @property;
 labelledOutputs : Tensor Index -> (Tensor Real -> Tensor Real) -> Tensor Real;
-labelledOutputs = \(labels : Tensor Index) (f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [2] (const 0.0 [2]) (const 1.0 [2]) (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [4] (foreach {4} (\(i : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f x ! (labels ! i)) 0.0)))))
+labelledOutputs = \(labels : Tensor Index) (f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [4] (foreach {4} (\(i : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f x ! (labels ! i)) 0.0))))

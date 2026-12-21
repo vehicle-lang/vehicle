@@ -421,12 +421,28 @@ class ReduceMaxRatTensor(Expression):
 
 @haskell
 @dataclass(frozen=True)
-class SearchRatTensor(Expression):
-    name: str
+class SearchVariable(AST):
+    """
+    A variable of a search. Its dimensions and bounds are in the scope of the
+    variables of the search before it, so its bounds may depend on them.
+    """
+
+    binder: Binder
     dims: Expression
     lower_bound: Expression
     upper_bound: Expression
-    search_lambda: Lam
+
+
+@haskell
+@dataclass(frozen=True)
+class SearchRatTensor(Expression):
+    """
+    A search for the minimum of the body over the variables. Directly nested
+    searches are merged, so the body of a search is never a search.
+    """
+
+    variables: Sequence[SearchVariable]
+    body: Expression
 
 
 @haskell

@@ -3,4 +3,4 @@ VehicleLoss = {trueElement = - infinity, falseElement = infinity, pointwiseNegat
 
 @property;
 robustAround : (Tensor Real -> Tensor Real) -> Tensor Real;
-robustAround = \(classifier : Tensor Real -> Tensor Real) -> VehicleLoss.pointwiseNegation [] (search{delta} [1] (const -infinity [1]) (const infinity [1]) (\(delta : Tensor Real) -> VehicleLoss.pointwiseNegation [] (VehicleLoss.reduceConjunction [1] (foreach {1} (\(i : Index) -> VehicleLoss.pointwiseGreaterEqualThan [] 0.0 (classifier (foreach {1} (\(k : Index) -> delta ! k)) ! i))))))
+robustAround = \(classifier : Tensor Real -> Tensor Real) -> VehicleLoss.pointwiseNegation [] (search (delta : Tensor Real) {[1]} in [const -infinity [1], const infinity [1]] -> VehicleLoss.pointwiseNegation [] (VehicleLoss.reduceConjunction [1] (foreach {1} (\(i : Index) -> VehicleLoss.pointwiseGreaterEqualThan [] 0.0 (classifier (foreach {1} (\(k : Index) -> delta ! k)) ! i)))))

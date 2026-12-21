@@ -6,8 +6,8 @@ power = - 2.0 ^ 3.0 ^ 2.0 + 2.0 ^ (- 1.0)
 
 @property;
 bounded : (Tensor Real -> Tensor Real) -> Tensor Real;
-bounded = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{v} [2] [ 0.0, -infinity ] [ 1.0, infinity ] (\(v : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] ((f v ^ 2.0) ! 0) 1.0)))
+bounded = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (v : Tensor Real) {[2]} in [[ 0.0, -infinity ], [ 1.0, infinity ]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] ((f v ^ 2.0) ! 0) 1.0))
 
 @property;
 lowerBounded : (Tensor Real -> Tensor Real) -> Tensor Real;
-lowerBounded = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{v} [2] (const -infinity [2]) (const infinity [2]) (\(v : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f v ! 0) power)))
+lowerBounded = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (v : Tensor Real) {[2]} in [const -infinity [2], const infinity [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f v ! 0) power))

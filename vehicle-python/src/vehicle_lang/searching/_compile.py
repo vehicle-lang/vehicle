@@ -24,6 +24,7 @@ from ..common.compiler._haskell.program import (
     Main,
     SearchMain,
     SearchRatTensor,
+    SearchVariable,
 )
 from ..common.compiler._utils import merge_parameters
 from ..common.compiler.typing import (
@@ -39,7 +40,7 @@ from ._tree import (
     search_properties,
 )
 
-Quantifiers = List[SearchRatTensor]
+Quantifiers = List[SearchVariable]
 Binders = List[Binder]
 
 
@@ -182,7 +183,10 @@ def translate_search_bounds(
                 declaration_context=declaration_context,
             )
             bound_var = BoundVarData(
-                name=q.name, dims=dims, lower_bound=lower_bound, upper_bound=upper_bound
+                name=q.binder.name,
+                dims=dims,
+                lower_bound=lower_bound,
+                upper_bound=upper_bound,
             )
             bound_vars.append(bound_var)
         properties_bound_vars[property_name] = bound_vars
@@ -244,27 +248,14 @@ def separate_quantifiers_binders(
     decl: DefFunction,
 ) -> tuple[Quantifiers, Binders, Expression]:
     """
-    Traverses a loss AST and separates its quantifiers, binders, and body (underneath all quantifiers).
+    Separates the variables of the search at the root of a loss AST, if there is
+    one, from its body. Directly nested searches are merged by the compiler, so
+    the body is never a search.
     """
-    all_nodes_traversed = []
-    quantifiers = []
-    binders: Binders = []
-
-    def traverse_loss(node: Expression) -> None:
-        all_nodes_traversed.append(node)
-        if isinstance(node, SearchRatTensor):
-            quantifiers.append(node)
-            binders.extend(node.search_lambda.binders)
-            traverse_loss(node.search_lambda.body)
-        else:
-            return
-
-    traverse_loss(decl.body)
-
-    if len(all_nodes_traversed) == 0:
-        raise TypeError("There should be at least one node in the loss AST.")
-
-    return quantifiers, binders, all_nodes_traversed[-1]
+    if isinstance(decl.body, SearchRatTensor):
+        variables = list(decl.body.variables)
+        return variables, [v.binder for v in variables], decl.body.body
+    return [], [], decl.body
 
 
 def reform_lambdas(binders: Binders, body: Expression) -> Expression:
