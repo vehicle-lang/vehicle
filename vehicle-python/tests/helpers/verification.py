@@ -1,0 +1,122 @@
+"""The addresses, evidence and events of verifying a specification."""
+
+from fractions import Fraction
+from pathlib import Path
+from typing import Any, Dict, List, Mapping, Union
+
+from vehicle_lang.common._cache import property_result_path
+from vehicle_lang.common.compiler._haskell.data import DenseTensor
+from vehicle_lang.verification import (
+    CounterexampleFound,
+    MultiPropertyFinish,
+    MultiPropertyStart,
+    NoCounterexampleExists,
+    NoWitnessExists,
+    ProgressEvent,
+    PropertyAddress,
+    PropertyFinish,
+    PropertyStart,
+    QuantifiedVariableAssignment,
+    QueryAddress,
+    QueryFinish,
+    QuerySkipped,
+    QueryStart,
+    VerificationFinish,
+    VerificationStart,
+    Verified,
+    WitnessFound,
+)
+
+# The properties of `MULTIPROPERTY_SPEC`.
+P0 = PropertyAddress("p", (0,))
+P1 = PropertyAddress("p", (1,))
+
+# Rules for `vnnlibTestSolver` under which both properties of
+# `MULTIPROPERTY_SPEC` hold, `p!0` with the witness `x = 0.5`.
+RULES: List[Dict[str, Any]] = [
+    {
+        "match": "p-0-query1.txt",
+        "result": "sat",
+        "assignments": {"f_X": [0.5], "f_Y": [0.25]},
+    },
+    {"match": "*", "result": "unsat"},
+]
+
+
+def record_result(cache: Path, address: PropertyAddress, verified: bool) -> None:
+    """Records the result of a property, as `vehicle verify` does."""
+    property_result_path(cache, address).write_text(str(verified), encoding="utf-8")
+
+
+################################################################################
+# Evidence
+
+
+def scalar(value: Union[int, Fraction]) -> DenseTensor:
+    return DenseTensor((), (Fraction(value),))
+
+
+def real(value: Union[int, Fraction]) -> QuantifiedVariableAssignment:
+    return QuantifiedVariableAssignment("Real", scalar(value))
+
+
+def witness(
+    query: int,
+    property: PropertyAddress,
+    name: str = "x",
+    value: Fraction = Fraction(1, 2),
+) -> WitnessFound:
+    """A witness that assigns the value to the variable `name` of type `Real`."""
+    return WitnessFound(QueryAddress(query, property), {name: real(value)})
+
+
+def counterexample(
+    query: int,
+    property: PropertyAddress,
+    name: str = "x",
+    value: Fraction = Fraction(1, 2),
+) -> CounterexampleFound:
+    """A counterexample that assigns the value to the variable `name` of type `Real`."""
+    return CounterexampleFound(QueryAddress(query, property), {name: real(value)})
+
+
+def no_witness(
+    queries: List[int], property: PropertyAddress, name: str = "x"
+) -> NoWitnessExists:
+    return NoWitnessExists(tuple(QueryAddress(q, property) for q in queries), (name,))
+
+
+def no_counterexample(
+    queries: List[int], property: PropertyAddress, name: str = "x"
+) -> NoCounterexampleExists:
+    return NoCounterexampleExists(
+        tuple(QueryAddress(q, property) for q in queries), (name,)
+    )
+
+
+################################################################################
+# Events
+
+
+def multiproperty_events(assignment: Mapping[str, Fraction]) -> List[ProgressEvent]:
+    """
+    The events of verifying `MULTIPROPERTY_SPEC`, when the first query of
+    `p!0` is satisfied by the solver's assignment, whose value of `x` is 0.5,
+    and the query of `p!1` is not satisfiable.
+    """
+    return [
+        VerificationStart(),
+        MultiPropertyStart("p"),
+        PropertyStart(P0, 2),
+        QueryStart(QueryAddress(1, P0)),
+        QueryFinish(QueryAddress(1, P0), True, dict(assignment)),
+        # The second query of `p!0` is not needed.
+        QuerySkipped(QueryAddress(2, P0)),
+        PropertyFinish(P0, Verified((witness(1, P0),))),
+        PropertyStart(P1, 1),
+        QueryStart(QueryAddress(1, P1)),
+        QueryFinish(QueryAddress(1, P1), False),
+        PropertyFinish(P1, Verified((no_counterexample([1], P1),))),
+        MultiPropertyFinish("p"),
+        VerificationFinish(),
+    ]

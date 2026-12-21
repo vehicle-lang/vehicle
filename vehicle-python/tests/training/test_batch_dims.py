@@ -1,0 +1,45 @@
+"""Tests that networks are called with the batch dimensions they were declared to have."""
+
+from typing import Any, Callable
+
+from vehicle_lang.searching import search
+from vehicle_lang.training import load_loss_functions
+
+from ..config import PYTHON_TEST_SPECS_PATH
+from ..helpers.frameworks import Flatten, Framework, Linear
+
+SPEC = PYTHON_TEST_SPECS_PATH / "test_batch_dims.vcl"
+
+
+def record_shapes(model: Any) -> tuple[Callable[[Any], Any], set[tuple[int, ...]]]:
+    """Wraps the model so that the shapes of its inputs are recorded."""
+    shapes: set[tuple[int, ...]] = set()
+
+    def network(x: Any) -> Any:
+        shapes.add(tuple(x.shape))
+        return model(x)
+
+    return network, shapes
+
+
+def test_batch_dims(framework: Framework) -> None:
+    # Flattening only gives the right shape if there is a batch dimension.
+    model = framework.network(Flatten(), Linear([[1.0, 1.0]]))
+    network, shapes = record_shapes(model)
+
+    loss_function = load_loss_functions(SPEC, backend=framework.backend())["p"]
+    loss, [gradient] = framework.loss_and_gradients(
+        model, lambda: loss_function(network)
+    )
+    assert tuple(loss.shape) == ()
+    assert gradient is not None
+    assert shapes == {(1, 2)}
+
+    shapes.clear()
+    [[counterexample]] = search(
+        SPEC, backend=framework.backend(), networks={"f": network}
+    )["p"]
+    x = counterexample["x"]
+    assert tuple(x.shape) == (2,)
+    assert float(x[0]) + float(x[1]) > 0.5
+    assert shapes == {(1, 2)}
