@@ -12,6 +12,7 @@ import Data.Map qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Data.Tuple (swap)
+import Vehicle.Compile.Type.Core (RestrictedDecl (..))
 import Vehicle.Data.Tensor (TensorIndices)
 import Vehicle.Prelude
 import Vehicle.Prelude.Warning
@@ -70,14 +71,14 @@ instance Pretty SummarisedCompileWarning where
         <> "See https://github.com/NeuralNetworkVerification/Marabou/issues/670 for details."
     BoundsOnlyQuantifierSummary propertyName quantifierName ->
       "In some cases in"
-        <+> pretty AnnProperty
+        <+> pretty RestrictedProperty
         <+> quotePretty propertyName
         <+> "the constraints on quantified variable"
         <+> quotePretty quantifierName
         <+> "consist only of direct bounds, and"
         <+> quotePretty quantifierName
         <+> "is not related to a"
-        <+> pretty (NetworkDef Nothing)
+        <+> pretty RestrictedNetwork
         <+> "declaration in any way."
     UnusedPolymorphicDeclarationsSummary names ->
       "The polymorphic"

@@ -415,7 +415,7 @@ convertToLossBuiltins uncheckedDecl = do
     -- The exception is the record declaration of a DifferentiableLogic whose operations we know
     -- will only be applied to places with gradient information and therefore `Real` is
     -- replaced with `Real WithGradients` and `Real WithoutGradients` otherwise.
-    DefRecord p ident sort telescope fields ops | identifierOf decl == differentiableTensorLogicIdent -> do
+    DefRecord info@(DefRecordInfo _ _ _ telescope fields _) | identifierOf decl == differentiableTensorLogicIdent -> do
       let mkRealTypeArgWithGradients p' = Builtin p' (LossBuiltinConstructor WithGradients)
       let mkRealTypeArgWithoutGradients p' = Builtin p' (LossBuiltinConstructor WithoutGradients)
       telescope' <- traverse (traverse (updateBuiltins mkRealTypeArg mkPropositionType)) telescope
@@ -427,10 +427,10 @@ convertToLossBuiltins uncheckedDecl = do
             return (fieldName, fieldType')
 
       fields' <- traverse updateField fields
-      return $ DefRecord p ident sort telescope' fields' ops
+      return $ DefRecord info {defRecordParameters = telescope', defRecordFields = fields'}
     -- In a resource a `Bool` is data supplied from outside rather than a proposition, so it stays
     -- a `Bool`.
-    DefAbstract _ _ sort _ | isAnnotatedAsExternalResource sort -> do
+    _ | isExternalResourceDecl decl -> do
       let mkBoolType p' = Builtin p' (StandardBuiltinType BoolType)
       traverse (updateBuiltins mkRealTypeArg mkBoolType) decl
     _ -> traverse (updateBuiltins mkRealTypeArg mkPropositionType) decl

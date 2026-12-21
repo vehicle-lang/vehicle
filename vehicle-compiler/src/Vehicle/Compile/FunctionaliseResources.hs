@@ -94,15 +94,13 @@ functionaliseDecl ::
   m (FuncState builtin -> FuncState builtin, Maybe (Decl builtin))
 functionaliseDecl d =
   logCompilerSection2 MaxDetail ("functionalising" <+> quotePretty (nameOf d)) $ case d of
-    DefAbstract p i s initialType -> do
-      typeResourceUsage <- findResourceUses initialType
-      (mkBinder, binders, binderNames) <- createBinders True p typeResourceUsage
-      finalType <- replaceResourceUses (mkBinder, binders, binderNames) initialType
-
-      return $ case s of
-        BuiltinDef {} -> (addResourceUsage i binderNames, Just (DefAbstract p i s finalType))
-        _ -> (addResourceUsage i binderNames . addResourceDeclaration i finalType, Nothing)
-    DefFunction p i anns initialType initialBody -> do
+    DefPostulate info@(DefPostulateInfo p i initialType) -> do
+      (binderNames, finalType) <- functionaliseAbstractType p initialType
+      return (addResourceUsage i binderNames, Just (DefPostulate info {defPostulateType = finalType}))
+    DefNetwork (DefNetworkInfo p i _ initialType) -> functionaliseResource p i initialType
+    DefDataset (DefDatasetInfo p i initialType) -> functionaliseResource p i initialType
+    DefParameter (DefParameterInfo p i _ initialType) -> functionaliseResource p i initialType
+    DefFunction info@(DefFunctionInfo p i _ _ initialType initialBody) -> do
       typeResourceUsage <- findResourceUses initialType
       bodyResourceUsage <- findResourceUses initialBody
       let resourceUsage = typeResourceUsage <> bodyResourceUsage
@@ -113,16 +111,28 @@ functionaliseDecl d =
 
       finalType <- replaceResourceUses (mkTypeBinder, typeBinders, binderNames) initialType
       finalBody <- replaceResourceUses (mkBodyBinder, bodyBinders, binderNames) initialBody
-      let finalAnns = incrLHSBinderCount (length bodyBinders) anns
+      let finalInfo = incrLHSBinderCount (length bodyBinders) info
 
-      let fun = DefFunction p i finalAnns finalType finalBody
+      let fun = DefFunction finalInfo {defFunctionType = finalType, defFunctionBody = finalBody}
       logDebug MaxDetail $ "Prepending resources" <+> pretty binderNames
       logDebug MaxDetail $ prettyFriendly fun
       return (addResourceUsage i binderNames, Just fun)
-    DefRecord _ i _ _ _ _ ->
+    DefRecord DefRecordInfo {defRecordIdentifier = i} ->
       return (addResourceUsage i mempty, Just d)
-    DefEnum _ i _ ->
+    DefEnum DefEnumInfo {defEnumIdentifier = i} ->
       return (addResourceUsage i mempty, Just d)
+  where
+    -- Resources are removed from the program, and their types recorded so
+    -- that they can be added as parameters to the declarations that use them.
+    functionaliseResource p i initialType = do
+      (binderNames, finalType) <- functionaliseAbstractType p initialType
+      return (addResourceUsage i binderNames . addResourceDeclaration i finalType, Nothing)
+
+    functionaliseAbstractType p initialType = do
+      typeResourceUsage <- findResourceUses initialType
+      (mkBinder, binders, binderNames) <- createBinders True p typeResourceUsage
+      finalType <- replaceResourceUses (mkBinder, binders, binderNames) initialType
+      return (binderNames, finalType)
 
 findResourceUses ::
   (MonadResource m builtin) =>

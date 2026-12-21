@@ -36,8 +36,11 @@ import Vehicle.Compile.Prelude qualified as S (Arg, Binder, Decl, Expr, GenericD
 import Vehicle.Compile.Prelude.Utils (getNamedBinderInfo)
 import Vehicle.Compile.Print
 import Vehicle.Data.AST.Decl
-  ( DefAbstractSort (..),
-    isAnnotatedAsProperty,
+  ( DefDatasetInfo (..),
+    DefFunctionInfo (..),
+    DefNetworkInfo (..),
+    DefParameterInfo (..),
+    isPropertySort,
   )
 import Vehicle.Data.AST.Expr.Scoped (Type, substArgs)
 import Vehicle.Data.AST.Name (Name)
@@ -273,19 +276,20 @@ convertDecls = \case
 
 convertDecl :: (MonadJSON m) => S.Decl Builtin -> m (Maybe JDecl)
 convertDecl decl = flip runReaderT (identifierOf decl, provenanceOf decl) $ case decl of
-  S.DefAbstract _ ident sort typ -> do
-    typ' <- convertTypeValue typ
-    return $ Just $ case sort of
-      NetworkDef {} -> DefAbstract (nameOf ident) Network typ'
-      DatasetDef -> DefAbstract (nameOf ident) Dataset typ'
-      ParameterDef _ -> DefAbstract (nameOf ident) Parameter typ'
-      BuiltinDef -> developerError "DefAbstractSort BuiltinDef is not yet implemented"
+  S.DefPostulate {} -> developerError "Postulates are not yet supported in JSON conversion"
+  S.DefNetwork (DefNetworkInfo _ ident _ typ) -> convertResource Network ident typ
+  S.DefDataset (DefDatasetInfo _ ident typ) -> convertResource Dataset ident typ
+  S.DefParameter (DefParameterInfo _ ident _ typ) -> convertResource Parameter ident typ
   S.DefRecord {} -> return Nothing
   S.DefEnum {} -> developerError "Enums should have been erased before JSON conversion"
-  S.DefFunction _ ident sort typ body -> do
+  S.DefFunction (DefFunctionInfo _ ident sort _ typ body) -> do
     typ' <- convertTypeValue typ
     expr' <- convertExpr body
-    return $ Just $ DefFunction (nameOf ident) (isAnnotatedAsProperty sort) typ' expr'
+    return $ Just $ DefFunction (nameOf ident) (isPropertySort sort) typ' expr'
+  where
+    convertResource resourceSort ident typ = do
+      typ' <- convertTypeValue typ
+      return $ Just $ DefAbstract (nameOf ident) resourceSort typ'
 
 --------------------------------------------------------------------------------
 -- General

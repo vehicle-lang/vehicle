@@ -474,7 +474,7 @@ instance Pretty RestrictedRecordField where
 
 instance Pretty RestrictedDecl where
   pretty = \case
-    RestrictedParameter s -> pretty (ParameterDef s)
+    RestrictedParameter {} -> "@parameter"
     RestrictedProperty {} -> "@property"
-    RestrictedNetwork {} -> pretty (NetworkDef Nothing)
-    RestrictedDataset {} -> pretty DatasetDef
+    RestrictedNetwork {} -> "@network"
+    RestrictedDataset {} -> "@dataset"

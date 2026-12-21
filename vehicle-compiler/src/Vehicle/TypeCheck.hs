@@ -185,7 +185,7 @@ printPropertyTypes = \case
     where
       toPropertySummary :: (PrintableBuiltin builtin) => Decl builtin -> Maybe (Doc a)
       toPropertySummary = \case
-        DefFunction _ ident sort typ _ | isAnnotatedAsProperty sort -> do
+        DefFunction (DefFunctionInfo _ ident sort _ typ _) | isPropertySort sort -> do
           let propertyName = pretty $ identifierName ident
           let propertyType = prettyFriendlyEmptyCtx typ
           Just $ propertyName <+> ":" <+> propertyType

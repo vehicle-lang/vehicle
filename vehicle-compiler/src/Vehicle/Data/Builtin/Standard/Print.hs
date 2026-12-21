@@ -8,6 +8,7 @@ where
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Text qualified as Text
+import Vehicle.Compile.Type.Core (RestrictedDecl (..))
 import Vehicle.Data.AST.Expr.Scoped (CheckingExpr, GenericExpr (..), normAppList, pattern App)
 import Vehicle.Data.Builtin.Interface.Print
 import Vehicle.Data.Builtin.Standard.Core
@@ -283,7 +284,7 @@ explainStandardTypeRestrictionFailure TypeRestrictionFailure {..} =
     prettyExpr = prettyRestrictionExpr
 
     networkDoc :: Doc a
-    networkDoc = "@network" <+> squotes (pretty (nameOf restrictedIdent :: Name))
+    networkDoc = pretty RestrictedNetwork <+> squotes (pretty (nameOf restrictedIdent :: Name))
 
     networkExplanation :: Doc a -> Maybe (Doc a) -> InstanceFailureExplanation a
     networkExplanation reason fix =

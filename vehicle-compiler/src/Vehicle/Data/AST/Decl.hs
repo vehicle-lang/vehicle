@@ -19,48 +19,138 @@ import Vehicle.Prelude.Error (developerError)
 
 -- | Type of top-level declarations.
 data GenericDecl expr
-  = -- | Abstract definitions that require no body
-    DefAbstract
-      Provenance -- Location in source file.
-      Identifier -- Name of definition.
-      DefAbstractSort -- The sort of abstract definition.
-      expr -- Type of the definition.
+  = -- | Postulates: abstract definitions that are assumed to exist, and
+    -- which have no body.
+    DefPostulate (DefPostulateInfo expr)
+  | -- | Neural networks, whose implementations are supplied from outside the
+    -- specification.
+    DefNetwork (DefNetworkInfo expr)
+  | -- | Datasets, whose contents are supplied from outside the specification.
+    DefDataset (DefDatasetInfo expr)
+  | -- | Parameters, whose values are supplied from outside the specification
+    -- or are inferred.
+    DefParameter (DefParameterInfo expr)
   | -- | Function definitions with a body
-    DefFunction
-      Provenance -- Location in source file.
-      Identifier -- Name of definition.
-      DefFunctionSort -- List of annotations.
-      expr -- Type of the definition.
-      expr -- Body of the definition.
+    DefFunction (DefFunctionInfo expr)
   | -- | A declaration of a new type of record
-    DefRecord
-      Provenance -- Location in source file.
-      Identifier -- Name of definition.
-      (Maybe DefRecordSort) -- List of annotations.
-      (GenericTelescope expr) -- Type parameters.
-      (GenericRecordFields expr) -- Fields.
-      [DerivableRecordOperation] -- Operations
+    DefRecord (DefRecordInfo expr)
   | -- | A declaration of a new enumerated type, e.g. `enum Colour = Red | Green`.
-    DefEnum
-      Provenance -- Location in source file.
-      Identifier -- Name of definition.
-      [(Provenance, Name)] -- The constructors, in order.
+    DefEnum DefEnumInfo
   deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+data DefPostulateInfo expr = DefPostulateInfo
+  { -- | Location in source file.
+    defPostulateProvenance :: Provenance,
+    -- | Name of definition.
+    defPostulateIdentifier :: Identifier,
+    -- | Type of the definition.
+    defPostulateType :: expr
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+data DefNetworkInfo expr = DefNetworkInfo
+  { -- | Location in source file.
+    defNetworkProvenance :: Provenance,
+    -- | Name of definition.
+    defNetworkIdentifier :: Identifier,
+    -- | The number of batch dimensions given in the `@network` annotation.
+    defNetworkBatchDimensions :: DeclaredBatchDimensions,
+    -- | Type of the definition.
+    defNetworkType :: expr
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+data DefDatasetInfo expr = DefDatasetInfo
+  { -- | Location in source file.
+    defDatasetProvenance :: Provenance,
+    -- | Name of definition.
+    defDatasetIdentifier :: Identifier,
+    -- | Type of the definition.
+    defDatasetType :: expr
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+data DefParameterInfo expr = DefParameterInfo
+  { -- | Location in source file.
+    defParameterProvenance :: Provenance,
+    -- | Name of definition.
+    defParameterIdentifier :: Identifier,
+    -- | Whether the value of the parameter is inferred.
+    defParameterSort :: ParameterSort,
+    -- | Type of the definition.
+    defParameterType :: expr
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+data DefFunctionInfo expr = DefFunctionInfo
+  { -- | Location in source file.
+    defFunctionProvenance :: Provenance,
+    -- | Name of definition.
+    defFunctionIdentifier :: Identifier,
+    -- | How the function was declared.
+    defFunctionSort :: DefFunctionSort,
+    -- | How many arguments the function is expecting on the LHS.
+    defFunctionLHSBinderCount :: LHSBinderCount,
+    -- | Type of the definition.
+    defFunctionType :: expr,
+    -- | Body of the definition.
+    defFunctionBody :: expr
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+data DefRecordInfo expr = DefRecordInfo
+  { -- | Location in source file.
+    defRecordProvenance :: Provenance,
+    -- | Name of definition.
+    defRecordIdentifier :: Identifier,
+    -- | The annotation on the record, if any.
+    defRecordSort :: Maybe DefRecordSort,
+    -- | Type parameters.
+    defRecordParameters :: GenericTelescope expr,
+    -- | Fields.
+    defRecordFields :: GenericRecordFields expr,
+    -- | The operations derived for the record.
+    defRecordOperations :: [DerivableRecordOperation]
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+data DefEnumInfo = DefEnumInfo
+  { -- | Location in source file.
+    defEnumProvenance :: Provenance,
+    -- | Name of definition.
+    defEnumIdentifier :: Identifier,
+    -- | The constructors, in order.
+    defEnumConstructors :: [(Provenance, Name)]
+  }
+  deriving stock (Show, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
 instance HasProvenance (GenericDecl expr) where
   provenanceOf = \case
-    DefAbstract p _ _ _ -> p
-    DefFunction p _ _ _ _ -> p
-    DefRecord p _ _ _ _ _ -> p
-    DefEnum p _ _ -> p
+    DefPostulate info -> defPostulateProvenance info
+    DefNetwork info -> defNetworkProvenance info
+    DefDataset info -> defDatasetProvenance info
+    DefParameter info -> defParameterProvenance info
+    DefFunction info -> defFunctionProvenance info
+    DefRecord info -> defRecordProvenance info
+    DefEnum info -> defEnumProvenance info
 
 instance HasIdentifier (GenericDecl expr) where
   identifierOf = \case
-    DefAbstract _ i _ _ -> i
-    DefFunction _ i _ _ _ -> i
-    DefRecord _ i _ _ _ _ -> i
-    DefEnum _ i _ -> i
+    DefPostulate info -> defPostulateIdentifier info
+    DefNetwork info -> defNetworkIdentifier info
+    DefDataset info -> defDatasetIdentifier info
+    DefParameter info -> defParameterIdentifier info
+    DefFunction info -> defFunctionIdentifier info
+    DefRecord info -> defRecordIdentifier info
+    DefEnum info -> defEnumIdentifier info
 
 instance HasName (GenericDecl expr) Name where
   nameOf = nameOf . identifierOf
@@ -70,83 +160,65 @@ mapIdentifier ::
   GenericDecl expr ->
   GenericDecl expr
 mapIdentifier f = \case
-  DefAbstract p n r t -> DefAbstract p (f n) r t
-  DefFunction p n b t e -> DefFunction p (f n) b t e
-  DefRecord p n b t e s -> DefRecord p (f n) b t e s
-  DefEnum p n cs -> DefEnum p (f n) cs
+  DefPostulate info -> DefPostulate info {defPostulateIdentifier = f (defPostulateIdentifier info)}
+  DefNetwork info -> DefNetwork info {defNetworkIdentifier = f (defNetworkIdentifier info)}
+  DefDataset info -> DefDataset info {defDatasetIdentifier = f (defDatasetIdentifier info)}
+  DefParameter info -> DefParameter info {defParameterIdentifier = f (defParameterIdentifier info)}
+  DefFunction info -> DefFunction info {defFunctionIdentifier = f (defFunctionIdentifier info)}
+  DefRecord info -> DefRecord info {defRecordIdentifier = f (defRecordIdentifier info)}
+  DefEnum info -> DefEnum info {defEnumIdentifier = f (defEnumIdentifier info)}
 
 isPropertyDecl :: GenericDecl expr -> Bool
-isPropertyDecl = \case
-  DefAbstract {} -> False
-  DefFunction _ _ anns _ _ -> isAnnotatedAsProperty anns
-  DefRecord {} -> False
-  DefEnum {} -> False
+isPropertyDecl = isFunctionDeclWithSort isPropertySort
+
+isInstanceDecl :: GenericDecl expr -> Bool
+isInstanceDecl = isFunctionDeclWithSort isInstanceSort
+
+isProjectionDecl :: GenericDecl expr -> Bool
+isProjectionDecl = isFunctionDeclWithSort isProjectionSort
+
+isEnumConstructorDecl :: GenericDecl expr -> Bool
+isEnumConstructorDecl = isFunctionDeclWithSort isEnumConstructorSort
 
 isTypeClassDecl :: GenericDecl expr -> Bool
 isTypeClassDecl = \case
-  DefAbstract {} -> False
+  DefPostulate {} -> False
+  DefNetwork {} -> False
+  DefDataset {} -> False
+  DefParameter {} -> False
   DefFunction {} -> False
-  DefRecord _ _ anns _ _ _ -> isAnnotatedAsTypeClass anns
+  DefRecord info -> isTypeClassSort (defRecordSort info)
   DefEnum {} -> False
 
-isInstanceDecl :: GenericDecl expr -> Bool
-isInstanceDecl = \case
-  DefFunction _ _ (FunctionDecl _ (Just (AnnInstance {}))) _ _ -> True
-  _ -> False
-
-isEnumConstructorDecl :: GenericDecl expr -> Bool
-isEnumConstructorDecl = \case
-  DefFunction _ _ EnumConstructorDecl _ _ -> True
-  _ -> False
-
-isProjectionDecl :: GenericDecl expr -> Bool
-isProjectionDecl = \case
-  DefFunction _ _ ProjectionDecl {} _ _ -> True
-  _ -> False
-
-isAbstractDecl :: GenericDecl expr -> Bool
-isAbstractDecl = \case
-  DefAbstract {} -> True
+isEnumDecl :: GenericDecl expr -> Bool
+isEnumDecl = \case
+  DefPostulate {} -> False
+  DefNetwork {} -> False
+  DefDataset {} -> False
+  DefParameter {} -> False
   DefFunction {} -> False
   DefRecord {} -> False
-  DefEnum {} -> False
+  DefEnum {} -> True
 
-isExternalResourceDecl :: GenericDecl expr -> Bool
-isExternalResourceDecl = \case
-  DefAbstract _ _ sort _ -> case sort of
-    NetworkDef {} -> True
-    DatasetDef -> True
-    ParameterDef parameterType -> parameterType == NonInferable
-    BuiltinDef {} -> False
-  DefFunction {} -> False
+isFunctionDeclWithSort :: (DefFunctionSort -> Bool) -> GenericDecl expr -> Bool
+isFunctionDeclWithSort isSort = \case
+  DefPostulate {} -> False
+  DefNetwork {} -> False
+  DefDataset {} -> False
+  DefParameter {} -> False
+  DefFunction info -> isSort (defFunctionSort info)
   DefRecord {} -> False
   DefEnum {} -> False
 
 getRecordFieldsFromDecl :: GenericDecl expr -> GenericRecordFields expr
 getRecordFieldsFromDecl = \case
-  DefRecord _p _ident _sort _telescope fields _supportedOps -> fields
+  DefRecord info -> defRecordFields info
   _ -> developerError "Record declaration is not of expected format."
 
 --------------------------------------------------------------------------------
--- DefAbstract
+-- Resources
 
 type DeclaredBatchDimensions = Maybe Int
-
-data DefAbstractSort
-  = NetworkDef DeclaredBatchDimensions
-  | DatasetDef
-  | ParameterDef ParameterSort
-  | BuiltinDef
-  deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
-
-instance Pretty DefAbstractSort where
-  pretty t =
-    "@" <> case t of
-      NetworkDef {} -> "network"
-      DatasetDef -> "dataset"
-      ParameterDef {} -> "parameter"
-      BuiltinDef {} -> "postulate"
 
 data ParameterSort
   = Inferable
@@ -164,12 +236,17 @@ isInferable = \case
   Inferable -> True
   NonInferable -> False
 
-isAnnotatedAsExternalResource :: DefAbstractSort -> Bool
-isAnnotatedAsExternalResource = \case
-  NetworkDef {} -> True
-  DatasetDef -> True
-  ParameterDef {} -> True
-  BuiltinDef {} -> False
+-- | Whether the declaration is of a resource supplied from outside the
+-- specification (including parameters whose values can be inferred).
+isExternalResourceDecl :: GenericDecl expr -> Bool
+isExternalResourceDecl = \case
+  DefPostulate {} -> False
+  DefNetwork {} -> True
+  DefDataset {} -> True
+  DefParameter {} -> True
+  DefFunction {} -> False
+  DefRecord {} -> False
+  DefEnum {} -> False
 
 --------------------------------------------------------------------------------
 -- DefFunction
@@ -185,33 +262,21 @@ isAnnotatedAsExternalResource = \case
 type LHSBinderCount = Int
 
 -- | Possible declaration modes for the `DefFunction` node.
--- TODO: promote LHSBinderCount into the function itself, possibly creating a record to store all the data.
 data DefFunctionSort
   = -- | The function was declared using `type ... = ...` syntax
-    TypeDecl LHSBinderCount
+    TypeDecl
   | -- | The function was declared as a standard function
-    FunctionDecl LHSBinderCount (Maybe FunctionDeclAnnotation)
+    FunctionDecl (Maybe FunctionDeclAnnotation)
   | -- | The function was generated as a projection from a record
-    ProjectionDecl LHSBinderCount
+    ProjectionDecl
   | -- | The function was generated as a constructor of an enum
     EnumConstructorDecl
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
-incrLHSBinderCount :: Int -> DefFunctionSort -> DefFunctionSort
-incrLHSBinderCount amount = \case
-  TypeDecl count -> TypeDecl (count + amount)
-  FunctionDecl count ann -> FunctionDecl (count + amount) ann
-  ProjectionDecl count -> ProjectionDecl (count + amount)
-  -- Constructors of enums never refer to resources, and so never gain binders.
-  EnumConstructorDecl -> EnumConstructorDecl
-
-lhsBinderCount :: DefFunctionSort -> LHSBinderCount
-lhsBinderCount = \case
-  TypeDecl count -> count
-  FunctionDecl count _ann -> count
-  ProjectionDecl count -> count
-  EnumConstructorDecl -> 0
+incrLHSBinderCount :: Int -> DefFunctionInfo expr -> DefFunctionInfo expr
+incrLHSBinderCount amount info =
+  info {defFunctionLHSBinderCount = defFunctionLHSBinderCount info + amount}
 
 -- | The priority of the candidate when trying to find a default.
 -- Instances with lower priority will be used as a default in
@@ -232,15 +297,46 @@ instance Pretty FunctionDeclAnnotation where
     AnnProperty -> "@property"
     AnnInstance {} -> "@instance"
 
-isTypeDeclSort :: DefFunctionSort -> Bool
-isTypeDeclSort = \case
-  TypeDecl {} -> True
-  _ -> False
+isTypeSynonymSort :: DefFunctionSort -> Bool
+isTypeSynonymSort = \case
+  TypeDecl -> True
+  FunctionDecl {} -> False
+  ProjectionDecl -> False
+  EnumConstructorDecl -> False
 
-isAnnotatedAsProperty :: DefFunctionSort -> Bool
-isAnnotatedAsProperty = \case
-  FunctionDecl _ (Just AnnProperty) -> True
-  _ -> False
+isPropertySort :: DefFunctionSort -> Bool
+isPropertySort = \case
+  TypeDecl -> False
+  FunctionDecl ann -> case ann of
+    Just AnnProperty -> True
+    Just AnnInstance {} -> False
+    Nothing -> False
+  ProjectionDecl -> False
+  EnumConstructorDecl -> False
+
+isInstanceSort :: DefFunctionSort -> Bool
+isInstanceSort = \case
+  TypeDecl -> False
+  FunctionDecl ann -> case ann of
+    Just AnnProperty -> False
+    Just AnnInstance {} -> True
+    Nothing -> False
+  ProjectionDecl -> False
+  EnumConstructorDecl -> False
+
+isProjectionSort :: DefFunctionSort -> Bool
+isProjectionSort = \case
+  TypeDecl -> False
+  FunctionDecl {} -> False
+  ProjectionDecl -> True
+  EnumConstructorDecl -> False
+
+isEnumConstructorSort :: DefFunctionSort -> Bool
+isEnumConstructorSort = \case
+  TypeDecl -> False
+  FunctionDecl {} -> False
+  ProjectionDecl -> False
+  EnumConstructorDecl -> True
 
 --------------------------------------------------------------------------------
 -- DefRecord
@@ -259,15 +355,17 @@ instance Pretty DefRecordSort where
     AnnTensor -> "@tensor"
     AnnTypeClass -> "@typeclass"
 
-isAnnotatedAsTensor :: Maybe DefRecordSort -> Bool
-isAnnotatedAsTensor = \case
+isTensorRecordSort :: Maybe DefRecordSort -> Bool
+isTensorRecordSort = \case
   Just AnnTensor -> True
-  _ -> False
+  Just AnnTypeClass -> False
+  Nothing -> False
 
-isAnnotatedAsTypeClass :: Maybe DefRecordSort -> Bool
-isAnnotatedAsTypeClass = \case
+isTypeClassSort :: Maybe DefRecordSort -> Bool
+isTypeClassSort = \case
+  Just AnnTensor -> False
   Just AnnTypeClass -> True
-  _ -> False
+  Nothing -> False
 
 --------------------------------------------------------------------------------
 -- Supports operation

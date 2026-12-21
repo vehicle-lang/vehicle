@@ -280,8 +280,11 @@ forceFreeVar ::
 forceFreeVar ident args = do
   decl <- getDeclEntry (Proxy @builtin) ident
   case decl of
-    DefFunction _ _ _ _ value -> unfold value
-    DefAbstract {} -> return $ VFreeVar ident args
+    DefFunction info -> unfold (defFunctionBody info)
+    DefPostulate {} -> return $ VFreeVar ident args
+    DefNetwork {} -> return $ VFreeVar ident args
+    DefDataset {} -> return $ VFreeVar ident args
+    DefParameter {} -> return $ VFreeVar ident args
     DefRecord {} -> return $ VFreeVar ident args
     DefEnum {} -> return $ VFreeVar ident args
   where

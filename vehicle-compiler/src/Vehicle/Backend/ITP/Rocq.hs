@@ -297,27 +297,26 @@ compileProg opts (Main ds) = do
 
 compileDecl :: (MonadRocqCompile m) => RocqOptions -> Decl DecidabilityBuiltin -> m (Maybe Code)
 compileDecl opts = \case
-  DefAbstract _ n _ t ->
-    Just <$> compilePostulate n t
-  DefFunction p n funSort t e -> case funSort of
-    TypeDecl binderCount -> Just <$> compileFunctionDecl n binderCount t e
-    FunctionDecl binderCount Nothing -> Just <$> compileFunctionDecl n binderCount t e
-    FunctionDecl _ (Just AnnProperty) -> Just <$> compileProperty opts n e
-    FunctionDecl _ (Just AnnInstance {}) -> throwError [UnimplementedFeature p "Compiling instances to Rocq"]
-    ProjectionDecl {} -> return Nothing
+  DefPostulate (DefPostulateInfo _ ident typ) -> Just <$> compilePostulate ident typ
+  DefNetwork (DefNetworkInfo _ ident _ typ) -> Just <$> compilePostulate ident typ
+  DefDataset (DefDatasetInfo _ ident typ) -> Just <$> compilePostulate ident typ
+  DefParameter (DefParameterInfo _ ident _ typ) -> Just <$> compilePostulate ident typ
+  DefFunction info@(DefFunctionInfo p ident sort _ _ body) -> case sort of
+    TypeDecl -> Just <$> compileFunctionDecl info
+    FunctionDecl Nothing -> Just <$> compileFunctionDecl info
+    FunctionDecl (Just AnnProperty) -> Just <$> compileProperty opts ident body
+    FunctionDecl (Just AnnInstance {}) -> throwError [UnimplementedFeature p "Compiling instances to Rocq"]
+    ProjectionDecl -> return Nothing
     EnumConstructorDecl -> throwError [UnimplementedFeature p "Compiling enums to Rocq"]
-  DefRecord p n _ telescope fields _supports ->
-    Just <$> compileRecordDecl p n telescope fields
-  DefEnum p _ _ -> throwError [UnimplementedFeature p "Compiling enums to Rocq"]
+  DefRecord (DefRecordInfo p ident _ params fields _) ->
+    Just <$> compileRecordDecl p ident params fields
+  DefEnum info -> throwError [UnimplementedFeature (defEnumProvenance info) "Compiling enums to Rocq"]
 
 compileFunctionDecl ::
   (MonadRocqCompile m) =>
-  Identifier ->
-  LHSBinderCount ->
-  Type DecidabilityBuiltin ->
-  Expr DecidabilityBuiltin ->
+  DefFunctionInfo (Expr DecidabilityBuiltin) ->
   m Code
-compileFunctionDecl ident binderCount t e = do
+compileFunctionDecl (DefFunctionInfo _ ident _ binderCount t e) = do
   let (binders, body) = extractDeclBinders binderCount t e
   binders' <- compileTopLevelBinders binders
   (_, cbody) <- compileBinders binders (compileExpr body)

@@ -269,9 +269,16 @@ prependBinderAndSolve decl (meta, binder) =
     let alterType t = return $ Pi p typeBinder t
     let alterBody e = return $ Lam p bodyBinder e
     finalDecl <- case substDecl of
-      DefFunction _ i s t e -> DefFunction p i (incrLHSBinderCount 1 s) <$> alterType t <*> alterBody e
-      DefAbstract _ i s t -> DefAbstract p i s <$> alterType t
-      DefRecord _ i s telescope fields ops -> return $ DefRecord p i s (typeBinder : telescope) fields ops
+      DefFunction info -> do
+        t' <- alterType (defFunctionType info)
+        e' <- alterBody (defFunctionBody info)
+        return $ DefFunction (incrLHSBinderCount 1 info) {defFunctionProvenance = p, defFunctionType = t', defFunctionBody = e'}
+      DefPostulate info -> DefPostulate <$> traverse alterType info {defPostulateProvenance = p}
+      DefNetwork info -> DefNetwork <$> traverse alterType info {defNetworkProvenance = p}
+      DefDataset info -> DefDataset <$> traverse alterType info {defDatasetProvenance = p}
+      DefParameter info -> DefParameter <$> traverse alterType info {defParameterProvenance = p}
+      DefRecord info ->
+        return $ DefRecord info {defRecordProvenance = p, defRecordParameters = typeBinder : defRecordParameters info}
       DefEnum {} -> developerError "Enum declarations should not contain meta-variables"
 
     -- Substitute the new meta solution through.

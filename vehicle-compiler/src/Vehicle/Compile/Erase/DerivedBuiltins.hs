@@ -43,8 +43,8 @@ eraseDerivedBuiltinsInExpr = traverseBuiltinsM $ \p b args -> case b of
       -- The definition may itself use other derived builtins, and the
       -- operations of standard library type-classes in the
       -- quantifiers over finite types), whose instances are now known.
-      DefFunction _ _ _ _ definition -> do
-        unfolded <- eraseStdlibInstanceOps (substArgs definition args)
+      DefFunction info -> do
+        unfolded <- eraseStdlibInstanceOps (substArgs (defFunctionBody info) args)
         eraseDerivedBuiltinsInExpr unfolded
       _ -> developerError $ "Unexpected declaration of derived builtin" <+> quotePretty f
   _ -> return $ normAppList (Builtin p b) args

@@ -41,7 +41,7 @@ eraseEnums prog@(Main decls)
         return result
   where
     enums :: [Enumeration]
-    enums = [Enumeration ident (fmap snd constructors) | DefEnum _ ident constructors <- decls]
+    enums = [Enumeration ident (fmap snd constructors) | DefEnum (DefEnumInfo _ ident constructors) <- decls]
 
     enumSizes :: Map Identifier Int
     enumSizes = Map.fromList [(enumIdentifier e, enumSize e) | e <- enums]
@@ -57,10 +57,6 @@ eraseEnums prog@(Main decls)
 
     isErasedDecl :: Decl Builtin -> Bool
     isErasedDecl d = isEnumDecl d || isEnumConstructorDecl d
-      where
-        isEnumDecl = \case
-          DefEnum {} -> True
-          _ -> False
 
     eraseEnumsInExpr :: Expr Builtin -> Expr Builtin
     eraseEnumsInExpr expr =

@@ -160,8 +160,11 @@ removeDiscardedQuantifiers initialLv initialValue =
         Nothing -> do
           decl <- getDeclEntry (Proxy @Builtin) ident
           result <- case decl of
-            DefFunction _ _ _ _ body -> exprContainsQuantifier body
-            DefAbstract {} -> return False
+            DefFunction info -> exprContainsQuantifier (defFunctionBody info)
+            DefPostulate {} -> return False
+            DefNetwork {} -> return False
+            DefDataset {} -> return False
+            DefParameter {} -> return False
             DefRecord {} -> return False
             DefEnum {} -> return False
           modify (Map.insert ident result)
@@ -253,7 +256,8 @@ exportWitnessPredicate (propertyIdent, p) prefix index WitnessPredicate {..} =
     let ident = Identifier (modulePath propertyIdent) name
     typ <- eraseTypeSynonymsInExpr witnessPredicateType
     body <- eraseExpr witnessPredicateBody
-    let decl = DefFunction p ident (FunctionDecl witnessPredicateArity Nothing) typ body
+    let decl =
+          DefFunction (DefFunctionInfo p ident (FunctionDecl Nothing) witnessPredicateArity typ body)
     logDebug MaxDetail $ "check-function" <+> pretty name <+> "=" <+> prettyFriendlyEmptyCtx body
     usedDecls <- collectDeclarations body
     let convert = do
@@ -315,15 +319,24 @@ collectDeclarations expr = do
 
 eraseDecl :: (MonadLogger m, MonadFreeContext Builtin m) => Decl Builtin -> m (Decl Builtin)
 eraseDecl = \case
-  DefFunction p ident sort typ body -> DefFunction p ident sort <$> eraseTypeSynonymsInExpr typ <*> eraseExpr body
-  DefAbstract p ident sort typ -> DefAbstract p ident sort <$> eraseTypeSynonymsInExpr typ
+  DefFunction info -> do
+    typ <- eraseTypeSynonymsInExpr (defFunctionType info)
+    body <- eraseExpr (defFunctionBody info)
+    return $ DefFunction info {defFunctionType = typ, defFunctionBody = body}
+  DefPostulate info -> DefPostulate <$> traverse eraseTypeSynonymsInExpr info
+  DefNetwork info -> DefNetwork <$> traverse eraseTypeSynonymsInExpr info
+  DefDataset info -> DefDataset <$> traverse eraseTypeSynonymsInExpr info
+  DefParameter info -> DefParameter <$> traverse eraseTypeSynonymsInExpr info
   decl@DefRecord {} -> return decl
   decl@DefEnum {} -> return decl
 
 -- | The expressions in a declaration that may refer to other declarations.
 declExprs :: Decl Builtin -> [Expr Builtin]
 declExprs = \case
-  DefFunction _ _ _ typ body -> [typ, body]
-  DefAbstract _ _ _ typ -> [typ]
+  DefFunction info -> [defFunctionType info, defFunctionBody info]
+  DefPostulate info -> [defPostulateType info]
+  DefNetwork info -> [defNetworkType info]
+  DefDataset info -> [defDatasetType info]
+  DefParameter info -> [defParameterType info]
   DefRecord {} -> []
   DefEnum {} -> []

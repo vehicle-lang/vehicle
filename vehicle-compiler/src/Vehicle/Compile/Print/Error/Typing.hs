@@ -926,7 +926,8 @@ prettyDisplayType freeCtx ctx typ = do
 -- abstract definitions, which normalisation does not unfold.
 abstractUserDefinitions :: FreeCtx builtin -> FreeCtx builtin
 abstractUserDefinitions = fmap $ \case
-  decl@(DefFunction p ident _ typ _) | isUserCode decl -> DefAbstract p ident BuiltinDef typ
+  decl@(DefFunction (DefFunctionInfo p ident _ _ typ _))
+    | isUserCode decl -> DefPostulate (DefPostulateInfo p ident typ)
   decl -> decl
 
 unsupportedAnnotationTypeDescription ::

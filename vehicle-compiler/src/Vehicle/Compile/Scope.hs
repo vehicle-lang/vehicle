@@ -39,24 +39,26 @@ scopeDecl :: (MonadScope builtin m) => S.Decl builtin -> m (ScopedDecl builtin)
 scopeDecl decl =
   logCompileDecl "scoping" decl $ do
     (scopedDecl, registerAuxiliaryNames) <- case decl of
-      DefAbstract p ident r t -> do
-        t' <- runMonadScopeExprT $ scopeExpr t
-        return (DefAbstract p ident r t', True)
-      DefFunction p ident anns t e -> do
+      DefPostulate info -> scopeAbstractDecl DefPostulate info
+      DefNetwork info -> scopeAbstractDecl DefNetwork info
+      DefDataset info -> scopeAbstractDecl DefDataset info
+      DefParameter info -> scopeAbstractDecl DefParameter info
+      DefFunction info@(DefFunctionInfo _ _ anns _ t e) -> do
         -- Properties are not generalised over unbound variables in their
         -- types, as their types cannot be polymorphic (see #676).
         let generalise
-              | isAnnotatedAsProperty anns = return
+              | isPropertySort anns = return
               | otherwise = generaliseType
         t' <- runMonadScopeExprT $ scopeExpr =<< generalise t
         e' <- runMonadScopeExprT $ scopeExpr e
-        return (DefFunction p ident anns t' e', True)
-      DefRecord p ident sort telescope fields supports -> do
-        ((telescope', fields'), errs) <- listen $ runMonadScopeExprT $ scopeRecordDefinition ident telescope fields
-        checkTensorRecordDefinition p ident sort telescope' fields'
-        return (DefRecord p ident sort telescope' fields' supports, null errs)
-      DefEnum p ident constructors ->
-        return (DefEnum p ident constructors, True)
+        return (DefFunction info {defFunctionType = t', defFunctionBody = e'}, True)
+      DefRecord info@(DefRecordInfo _ ident _ params fields _) -> do
+        ((telescope', fields'), errs) <- listen $ runMonadScopeExprT $ scopeRecordDefinition ident params fields
+        let info' = info {defRecordParameters = telescope', defRecordFields = fields'}
+        checkTensorRecordDefinition info'
+        return (DefRecord info', null errs)
+      DefEnum info ->
+        return (DefEnum info, True)
 
     -- If scoping a record raised errors (e.g. a field clashing with an
     -- existing field) then its projections are not registered, as doing so
@@ -67,6 +69,11 @@ scopeDecl decl =
         else [void scopedDecl]
     logCompilerPassOutput $ prettyExternal scopedDecl
     return scopedDecl
+  where
+    -- The only expression in an abstract declaration is its type.
+    scopeAbstractDecl mkDecl info = do
+      info' <- runMonadScopeExprT $ traverse scopeExpr info
+      return (mkDecl info', True)
 
 -- | The identifiers that a declaration brings into scope, along with the
 -- location at which each is declared. As well as the declaration itself, these
@@ -77,24 +84,23 @@ scopeDecl decl =
 namesDeclaredBy :: ScopedDecl builtin -> [GenericDecl ()]
 namesDeclaredBy decl =
   void decl : case decl of
-    DefRecord p ident _ telescope fields _ -> generateAuxiliaryRecordScopingDecls p ident telescope fields
-    DefEnum _ ident constructors -> generateAuxiliaryEnumScopingDecls ident constructors
-    DefAbstract {} -> []
+    DefRecord (DefRecordInfo p ident _ params fields _) -> generateAuxiliaryRecordScopingDecls p ident params fields
+    DefEnum (DefEnumInfo _ ident constructors) -> generateAuxiliaryEnumScopingDecls ident constructors
+    DefPostulate {} -> []
+    DefNetwork {} -> []
+    DefDataset {} -> []
+    DefParameter {} -> []
     DefFunction {} -> []
 
 -- | A record annotated with `@tensor` must have at least one field, and no
 -- parameters.
 checkTensorRecordDefinition ::
   (MonadWriter [ScopeError] m) =>
-  Provenance ->
-  Identifier ->
-  Maybe DefRecordSort ->
-  ScopedTelescope builtin ->
-  ScopedRecordFields builtin ->
+  DefRecordInfo (ScopedExpr builtin) ->
   m ()
-checkTensorRecordDefinition p ident sort telescope fields
-  | not (isAnnotatedAsTensor sort) = return ()
-  | not (null telescope) = tell [ParameterisedTensorLike (ident, p)]
+checkTensorRecordDefinition (DefRecordInfo p ident sort params fields _)
+  | not (isTensorRecordSort sort) = return ()
+  | not (null params) = tell [ParameterisedTensorLike (ident, p)]
   | null fields = tell [ZeroFieldTensorLike (ident, p)]
   | otherwise = return ()
 

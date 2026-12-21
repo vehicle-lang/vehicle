@@ -354,11 +354,11 @@ typedefDependencies ds = fixpoint (foldMap seedFor ds)
   where
     seedFor :: Decl DecidabilityBuiltin -> Set Identifier
     seedFor = \case
-      DefFunction _ _ (TypeDecl _) _ e -> freeVarsIn e
+      DefFunction (DefFunctionInfo _ _ sort _ _ e) | isTypeSynonymSort sort -> freeVarsIn e
       _ -> Set.empty
 
     functionBodies :: [(Identifier, Expr DecidabilityBuiltin)]
-    functionBodies = [(identifierOf d, e) | d@(DefFunction _ _ _ _ e) <- ds]
+    functionBodies = [(ident, body) | DefFunction (DefFunctionInfo _ ident _ _ _ body) <- ds]
 
     reachable :: Set Identifier -> (Identifier, Expr DecidabilityBuiltin) -> Set Identifier
     reachable seen (n, e)
@@ -388,18 +388,24 @@ compileProg opts typedefDeps localeAssms (Main ds) =
 
 gatherLocaleNetworks :: (MonadIsabelleCompile m) => IsabelleOptions -> Decl DecidabilityBuiltin -> m [LocaleDef]
 gatherLocaleNetworks _opts = \case
-  DefAbstract _ n _ t -> do
-    cExpr <- compileExpr False [] t
-    pure [(compilePostulate (compileIdentifier n) cExpr)]
-  _ -> pure []
+  DefPostulate (DefPostulateInfo _ ident typ) -> compileLocaleNetwork ident typ
+  DefNetwork (DefNetworkInfo _ ident _ typ) -> compileLocaleNetwork ident typ
+  DefDataset (DefDatasetInfo _ ident typ) -> compileLocaleNetwork ident typ
+  DefParameter (DefParameterInfo _ ident _ typ) -> compileLocaleNetwork ident typ
+  DefFunction {} -> pure []
+  DefRecord {} -> pure []
+  DefEnum {} -> pure []
+  where
+    compileLocaleNetwork ident typ = do
+      cExpr <- compileExpr False [] typ
+      pure [(compilePostulate (compileIdentifier ident) cExpr)]
 
 gatherLocaleStatements :: (MonadIsabelleCompile m) => IsabelleOptions -> [LocaleDef] -> Decl DecidabilityBuiltin -> m [LocaleDef]
 gatherLocaleStatements _opts localeNets = \case
-  DefFunction _ n funSort _ e -> case funSort of
-    FunctionDecl _ (Just AnnProperty) -> do
-      cExpr <- compileExpr False localeNets e
-      pure [(compileProperty (compileIdentifier n) cExpr)]
-    _ -> pure []
+  DefFunction (DefFunctionInfo _ ident sort _ _ body)
+    | isPropertySort sort -> do
+        cExpr <- compileExpr False localeNets body
+        pure [(compileProperty (compileIdentifier ident) cExpr)]
   _ -> pure []
 
 gatherLocaleDefines ::
@@ -410,14 +416,14 @@ gatherLocaleDefines ::
   Decl DecidabilityBuiltin ->
   m [LocaleDef]
 gatherLocaleDefines typedefDeps localeNets = \case
-  DefFunction _ n funSort t e
+  DefFunction (DefFunctionInfo _ n funSort binderCount t e)
     | n `Set.member` typedefDeps -> pure []
     | otherwise -> case funSort of
-        FunctionDecl binderCount Nothing -> emit binderCount
+        FunctionDecl Nothing -> emit
         _ -> pure []
     where
-      emit :: LHSBinderCount -> m [LocaleDef]
-      emit binderCount = do
+      emit :: m [LocaleDef]
+      emit = do
         let (binders, body) = extractDeclBinders binderCount t e
         bindersT <- compileTopLevelBinders compileTopLevelBinderT localeNets binders
         bindersV <- compileTopLevelBinders compileTopLevelBinderV localeNets binders
@@ -441,24 +447,29 @@ gatherLocaleDefines typedefDeps localeNets = \case
 
 compileDecl :: (MonadIsabelleCompile m) => IsabelleOptions -> [LocaleDef] -> Decl DecidabilityBuiltin -> m Code
 compileDecl _opts localeAssms = \case
-  DefAbstract _ _ _ _ -> do
-    developerError "DefAbstract should have been filtered out"
-  DefFunction p n funSort t e -> case funSort of
-    TypeDecl binderCount -> compileFunctionDecl localeAssms n binderCount t e
-    FunctionDecl binderCount Nothing -> compileTermDef localeAssms n binderCount t e
-    FunctionDecl _ (Just AnnProperty) -> developerError "Properties should have been filtered out"
-    FunctionDecl _ (Just AnnInstance {}) -> throwError [UnimplementedFeature p "Compiling instances to Isabelle"]
-    ProjectionDecl {} -> developerError "ProjectionDecl should have been filtered out"
+  DefPostulate {} -> developerError "Abstract declarations should have been filtered out"
+  DefNetwork {} -> developerError "Abstract declarations should have been filtered out"
+  DefDataset {} -> developerError "Abstract declarations should have been filtered out"
+  DefParameter {} -> developerError "Abstract declarations should have been filtered out"
+  DefFunction info@(DefFunctionInfo p _ sort _ _ _) -> case sort of
+    TypeDecl -> compileFunctionDecl localeAssms info
+    FunctionDecl Nothing -> compileTermDef localeAssms info
+    FunctionDecl (Just AnnProperty) -> developerError "Properties should have been filtered out"
+    FunctionDecl (Just AnnInstance {}) -> throwError [UnimplementedFeature p "Compiling instances to Isabelle"]
+    ProjectionDecl -> developerError "ProjectionDecl should have been filtered out"
     EnumConstructorDecl -> throwError [UnimplementedFeature p "Compiling enums to Isabelle"]
-  DefRecord p n _ telescope fields _supports -> compileRecordDecl localeAssms p n telescope fields
-  DefEnum p _ _ -> throwError [UnimplementedFeature p "Compiling enums to Isabelle"]
+  DefRecord (DefRecordInfo p ident _ params fields _) -> compileRecordDecl localeAssms p ident params fields
+  DefEnum info -> throwError [UnimplementedFeature (defEnumProvenance info) "Compiling enums to Isabelle"]
 
 filterRelevantDecls :: Set Identifier -> Decl DecidabilityBuiltin -> Bool
 filterRelevantDecls typedefDeps = \case
-  DefAbstract _ _ _ _ -> False
-  DefFunction _ n funSort _ _ -> case funSort of
-    TypeDecl {} -> True
-    FunctionDecl _ Nothing -> n `Set.member` typedefDeps
+  DefPostulate {} -> False
+  DefNetwork {} -> False
+  DefDataset {} -> False
+  DefParameter {} -> False
+  DefFunction info -> case defFunctionSort info of
+    TypeDecl -> True
+    FunctionDecl Nothing -> defFunctionIdentifier info `Set.member` typedefDeps
     _ -> False
   DefRecord {} -> True
   DefEnum {} -> True
@@ -466,12 +477,9 @@ filterRelevantDecls typedefDeps = \case
 compileFunctionDecl ::
   (MonadIsabelleCompile m) =>
   [LocaleDef] ->
-  Identifier ->
-  LHSBinderCount ->
-  Type DecidabilityBuiltin ->
-  Expr DecidabilityBuiltin ->
+  DefFunctionInfo (Expr DecidabilityBuiltin) ->
   m Code
-compileFunctionDecl localeAssms ident binderCount t e = do
+compileFunctionDecl localeAssms (DefFunctionInfo _ ident _ binderCount t e) = do
   let (binders, body) = extractDeclBinders binderCount t e
   compileTypeDef localeAssms ident t binders body
 
@@ -742,12 +750,9 @@ compileTypeDef _ _ t _ _ = throwError [UnimplementedFeature (provenanceOf t) "Co
 compileTermDef ::
   (MonadIsabelleCompile m) =>
   [LocaleDef] ->
-  Identifier ->
-  LHSBinderCount ->
-  Type DecidabilityBuiltin ->
-  Expr DecidabilityBuiltin ->
+  DefFunctionInfo (Expr DecidabilityBuiltin) ->
   m Code
-compileTermDef localeAssms n binderCount t e = do
+compileTermDef localeAssms (DefFunctionInfo _ n _ binderCount t e) = do
   let (binders, body) = extractDeclBinders binderCount t e
   bindersT <- compileTopLevelBinders compileTopLevelBinderT localeAssms binders
   bindersV <- compileTopLevelBinders compileTopLevelBinderV localeAssms binders

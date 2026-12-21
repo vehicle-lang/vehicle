@@ -41,24 +41,23 @@ instance Delaborate (V.Module V.Builtin) B.Module where
 -- | Elaborate declarations.
 instance Delaborate (V.Decl V.Builtin) B.Decl where
   delabM = \case
-    V.DefFunction _ n _ t e ->
-      B.DefFun (delabIdentifier n) <$> delabM t <*> delabM e
-    V.DefAbstract _ n s t -> do
-      constructor <- delabM s
-      constructor (delabIdentifier n) <$> delabM t
-    V.DefRecord _ n _ t f _ -> do
-      B.DefRecord (delabIdentifier n) <$> traverse delabM t <*> traverse delabM f
-    V.DefEnum _ n cs ->
-      return $ B.DefEnum (delabIdentifier n) (fmap (delabSymbol . snd) cs)
-
-instance Delaborate V.DefAbstractSort (B.NameToken -> B.Expr -> B.Decl) where
-  delabM sort = return $ case sort of
-    V.BuiltinDef {} -> B.DeclPost
-    V.NetworkDef {} -> B.DeclNetw
-    V.DatasetDef -> B.DeclData
-    V.ParameterDef paramSort -> case paramSort of
-      V.NonInferable -> B.DeclParam
-      V.Inferable -> B.DeclImplParam
+    V.DefFunction (V.DefFunctionInfo _ ident _ _ typ body) ->
+      B.DefFun (delabIdentifier ident) <$> delabM typ <*> delabM body
+    V.DefPostulate (V.DefPostulateInfo _ ident typ) ->
+      B.DeclPost (delabIdentifier ident) <$> delabM typ
+    V.DefNetwork (V.DefNetworkInfo _ ident _ typ) ->
+      B.DeclNetw (delabIdentifier ident) <$> delabM typ
+    V.DefDataset (V.DefDatasetInfo _ ident typ) ->
+      B.DeclData (delabIdentifier ident) <$> delabM typ
+    V.DefParameter (V.DefParameterInfo _ ident sort typ) -> do
+      let constructor = case sort of
+            V.NonInferable -> B.DeclParam
+            V.Inferable -> B.DeclImplParam
+      constructor (delabIdentifier ident) <$> delabM typ
+    V.DefRecord (V.DefRecordInfo _ ident _ params fields _) -> do
+      B.DefRecord (delabIdentifier ident) <$> traverse delabM params <*> traverse delabM fields
+    V.DefEnum (V.DefEnumInfo _ ident constructors) ->
+      return $ B.DefEnum (delabIdentifier ident) (fmap (delabSymbol . snd) constructors)
 
 instance Delaborate (V.Expr V.Builtin) B.Expr where
   delabM expr = case expr of

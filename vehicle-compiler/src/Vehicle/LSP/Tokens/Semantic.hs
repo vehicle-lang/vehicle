@@ -120,11 +120,14 @@ collectDeclTokens decl = do
   return $ headToks ++ bodyToks
   where
     getBodyToks = case decl of
-      DefAbstract _ _ _ t -> collectExprTokens t
-      DefFunction _ _ _ t e -> concat <$> traverse collectExprTokens ([t, e] :: [Expr Builtin])
-      DefRecord _ _ _ t e _ -> go t
+      DefPostulate info -> collectExprTokens (defPostulateType info)
+      DefNetwork info -> collectExprTokens (defNetworkType info)
+      DefDataset info -> collectExprTokens (defDatasetType info)
+      DefParameter info -> collectExprTokens (defParameterType info)
+      DefFunction info -> concat <$> traverse collectExprTokens ([defFunctionType info, defFunctionBody info] :: [Expr Builtin])
+      DefRecord info -> go (defRecordParameters info)
         where
-          go [] = collectFieldsTokens e
+          go [] = collectFieldsTokens (defRecordFields info)
           go (binder : binders) = do
             binderToks <- collectBinderTokens binder
             restToks <- addBinderToContext binder $ go binders
@@ -224,8 +227,11 @@ classifyTokenOfType depth = \case
   FreeVar _ ident -> do
     decl <- getDeclEntry (Proxy @Builtin) ident
     case decl of
-      DefAbstract {} -> return $ Just (SemanticTokenTypes_Variable, [])
-      DefFunction _ _ _ _ e -> classifyTokenOfType depth e
+      DefPostulate {} -> return $ Just (SemanticTokenTypes_Variable, [])
+      DefNetwork {} -> return $ Just (SemanticTokenTypes_Variable, [])
+      DefDataset {} -> return $ Just (SemanticTokenTypes_Variable, [])
+      DefParameter {} -> return $ Just (SemanticTokenTypes_Variable, [])
+      DefFunction info -> classifyTokenOfType depth (defFunctionBody info)
       DefRecord {} -> return $ Just (SemanticTokenTypes_Variable, [])
       DefEnum {} -> return $ Just (SemanticTokenTypes_Variable, [])
   App f _args -> classifyTokenOfType depth f
@@ -236,11 +242,14 @@ classifyTokenOfType depth = \case
 
 classifyDeclHead :: (MonadCollectTokens m) => GenericDecl (Expr Builtin) -> m (Maybe TokenClass)
 classifyDeclHead = \case
-  DefAbstract _ _ _ t -> classifyTokenOfType 0 t
-  DefFunction _ _ s t _ -> do
+  DefPostulate info -> classifyTokenOfType 0 (defPostulateType info)
+  DefNetwork info -> classifyTokenOfType 0 (defNetworkType info)
+  DefDataset info -> classifyTokenOfType 0 (defDatasetType info)
+  DefParameter info -> classifyTokenOfType 0 (defParameterType info)
+  DefFunction (DefFunctionInfo _ _ s _ t _) -> do
     -- Record accesses (e.g. `pair.left`) should render the `.left` part as a Method, not a Function
     let fixProjectionTokenType tok@(_typ, mods) = case s of
-          ProjectionDecl {} -> (Lsp.SemanticTokenTypes_Method, mods)
+          ProjectionDecl -> (Lsp.SemanticTokenTypes_Method, mods)
           EnumConstructorDecl -> (Lsp.SemanticTokenTypes_EnumMember, mods)
           _ -> tok
     classifyTokenOfType 0 t <&> fmap fixProjectionTokenType

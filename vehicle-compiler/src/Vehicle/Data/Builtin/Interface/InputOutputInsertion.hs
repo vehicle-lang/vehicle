@@ -34,11 +34,11 @@ addFunctionAuxiliaryInputOutputConstraints ::
   CheckingDecl builtin ->
   m (CheckingDecl builtin)
 addFunctionAuxiliaryInputOutputConstraints mkConstraint = \case
-  DefFunction p ident anns t e
-    | not (isTypeSynonym t) -> do
+  DefFunction info@(DefFunctionInfo p ident _ _ typ _)
+    | not (isTypeSynonym typ) -> do
         logCompilerSection2 MaxDetail "insertion of input/output constraints" $ do
-          t' <- evalStateT (decomposePiType mkConstraint (ident, p) 0 t) mempty
-          return $ DefFunction p ident anns t' e
+          t' <- evalStateT (decomposePiType mkConstraint (ident, p) 0 typ) mempty
+          return $ DefFunction info {defFunctionType = t'}
   d -> return d
 
 decomposePiType ::

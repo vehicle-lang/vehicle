@@ -201,7 +201,7 @@ summariseOpaque value = do
     isParameter ident = do
       decl <- getDeclEntry (Proxy @Builtin) ident
       return $ case decl of
-        DefAbstract _ _ ParameterDef {} _ -> True
+        DefParameter {} -> True
         _ -> False
 
 -- | Summarises the list of dimensions of a tensor, returning `Nothing` if

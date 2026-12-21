@@ -353,8 +353,8 @@ getRecordDefinition ::
 getRecordDefinition proxy ident = do
   decl <- getDecl proxy ident
   case decl of
-    DefRecord _ _ _ telescope fields _ ->
-      return (fmap (fmap weaken) telescope, mapRecordFields weaken fields)
+    DefRecord (DefRecordInfo _ _ _ params fields _) ->
+      return (fmap (fmap weaken) params, mapRecordFields weaken fields)
     _ ->
       developerError $
         pretty ident <+> "is unexpectedly not a record"
@@ -367,10 +367,13 @@ getDeclType ::
 getDeclType proxy ident = do
   decl <- getDecl proxy ident
   return $ weaken $ case decl of
-    DefAbstract _ _ _ t -> t
-    DefFunction _ _ _ t _ -> t
-    DefRecord p _ _ telescope _ _ -> foldr (Pi p) (Universe p 0) telescope
-    DefEnum p _ _ -> Universe p 0
+    DefPostulate info -> defPostulateType info
+    DefNetwork info -> defNetworkType info
+    DefDataset info -> defDatasetType info
+    DefParameter info -> defParameterType info
+    DefFunction info -> defFunctionType info
+    DefRecord (DefRecordInfo p _ _ params _ _) -> foldr (Pi p) (Universe p 0) params
+    DefEnum info -> Universe (defEnumProvenance info) 0
 
 addTypedDeclToContext ::
   (MonadTypeChecker builtin m) =>

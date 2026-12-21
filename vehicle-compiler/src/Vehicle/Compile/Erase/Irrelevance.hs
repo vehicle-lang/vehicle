@@ -38,9 +38,9 @@ instance EraseIrrelevantCode builtin m (Prog builtin) where
 
 instance EraseIrrelevantCode builtin m (Decl builtin) where
   remove = \case
-    DefRecord p ident sort telescope fields ops -> do
-      (telescope', fields') <- removeFromRecordDef p telescope fields
-      return $ DefRecord p ident sort telescope' fields' ops
+    DefRecord info@(DefRecordInfo p _ _ params fields _) -> do
+      (telescope', fields') <- removeFromRecordDef p params fields
+      return $ DefRecord info {defRecordParameters = telescope', defRecordFields = fields'}
     decl -> traverse remove decl
 
 -- | Removes the irrelevant parameters (and any other irrelevant code) from a

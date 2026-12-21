@@ -170,7 +170,7 @@ unfoldInstance inst = case toHead inst of
   (FreeVar _ instIdent, instArgs) -> do
     decl <- getDeclEntry (Proxy @builtin) instIdent
     case decl of
-      DefFunction _ _ _ _ definition ->
-        unfoldInstance (substArgs definition instArgs)
+      DefFunction info ->
+        unfoldInstance (substArgs (defFunctionBody info) instArgs)
       _ -> return inst
   _ -> return inst
