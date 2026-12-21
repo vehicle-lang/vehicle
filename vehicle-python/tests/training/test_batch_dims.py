@@ -5,10 +5,10 @@ from typing import Any, Callable
 from vehicle_lang.searching import search
 from vehicle_lang.training import load_loss_functions
 
-from ..config import PYTHON_TEST_SPECS_PATH
 from ..helpers.frameworks import Flatten, Framework, Linear
+from ..helpers.paths import DATA_PATH
 
-SPEC = PYTHON_TEST_SPECS_PATH / "test_batch_dims.vcl"
+SPEC = DATA_PATH / "test_batch_dims.vcl"
 
 
 def record_shapes(model: Any) -> tuple[Callable[[Any], Any], set[tuple[int, ...]]]:

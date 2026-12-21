@@ -1,162 +1,93 @@
+"""Tests the values of declarations compiled by `load_loss_functions`.
+
+Each case gives a declaration in a specification, the arguments that it is
+applied to, if it is a function, and its expected value under DL2.
+
+Declarations that do not depend on a network, dataset or quantified variable
+are compiled to their values rather than to functions. Properties among them
+are compiled to booleans rather than to losses.
+"""
+
+from typing import Any, Dict, Optional
+
 import pytest
-
-tf = pytest.importorskip(
-    "tensorflow",
-    reason="TensorFlow extra is required for loss execution tests",
-)
-
-from typing import Any, Callable
-
-import vehicle_lang.backend.tensorflow as loss_tf
-import vehicle_lang.common as vcl
-from vehicle_lang.backend.tensorflow.samplers import (
-    ConstantTensorFlowSampler,
-    TensorFlowSampler,
-)
+from vehicle_lang.common import DL2DifferentiableLogic
 from vehicle_lang.training import load_loss_functions
 
-from ..config import PYTHON_TEST_SPECS_PATH
-
-###########
-## Setup ##
-###########
+from ..helpers.frameworks import Framework
+from ..helpers.paths import DATA_PATH
 
 
-def network_validate_output(output: dict[str, Any]) -> None:
-    def network(xs: Any) -> Any:
-        return (sum(xs),)
-
-    assert "prop" in output
-    assert output["prop"](network) == 0.0
+def _identity(x: Any) -> Any:
+    return x
 
 
-def validate_loss_function_output(
-    output: dict[str, Any],
-) -> None:
-    """Validate the loss function by checking its value at specific points."""
-    test_points = [-5.0, 0.0, 0.5, 1.0, 5.0]
-
-    # The bounded function takes a network as a positional argument
-    func = output["bounded"]
-    for point in test_points:
-
-        def test_network(x: Any) -> Any:
-            return tf.constant([[point]])
-
-        loss_value = func(test_network)
-        assert isinstance(loss_value, tf.Tensor)
-        assert loss_value.shape == ()
+def _negate(x: Any) -> Any:
+    return -x
 
 
-###################
-## Execute tests ##
-###################
+# The cases, as (specification, declaration, arguments, expected value), where
+# the arguments are `None` if the declaration is compiled to a value.
+CASES = [
+    # Arithmetic
+    ("test_addition", "rat", None, 8.0),
+    ("test_addition", "prop", None, True),
+    ("test_constant", "nat", None, 5.0),
+    ("test_constant", "prop", None, True),
+    ("test_division", "rat", None, 3.0),
+    ("test_division", "prop", None, True),
+    ("test_multiplication", "multiplication", None, 12.0),
+    ("test_multiplication", "prop", None, True),
+    ("test_negation", "negation", None, -5.0),
+    ("test_negation", "prop", None, True),
+    ("test_subtraction", "rat", None, 4.0),
+    ("test_subtraction", "prop", None, True),
+    ("test_variable", "var", None, 2.0),
+    ("test_variable", "prop", None, True),
+    # Comparisons
+    ("test_indicator", "prop", None, False),
+    ("test_maximum", "prop", None, False),
+    ("test_minimum", "prop", None, True),
+    # Tensors
+    ("test_at", "tensor", None, [2.0, 3.0, 5.0]),
+    ("test_at", "prop", None, False),
+    ("test_tensor", "tensor", None, [5.0, 2.0, 16.0, 7.0]),
+    ("test_tensor", "prop", None, True),
+    # Networks: under DL2, `x >= 0` has loss `max(0, -x)`.
+    ("test_network", "prop", {"network": _identity}, 0.0),
+    ("test_network", "prop", {"network": _negate}, 1.0),
+    # A loss combined with a boolean that has no gradients. With `f` the
+    # identity, `f [1] ! 0 >= 3` has loss 2, and under DL2 false is infinity
+    # and the negation of a loss `x` is `1 / x`.
+    ("test_constant_booleans", "andF", {"f": _identity}, float("inf")),
+    ("test_constant_booleans", "andT", {"f": _identity}, 2.0),
+    ("test_constant_booleans", "orF", {"f": _identity}, 2.0),
+    ("test_constant_booleans", "orT", {"f": _identity}, 0.0),
+    ("test_constant_booleans", "impFL", {"f": _identity}, 0.0),
+    ("test_constant_booleans", "impTL", {"f": _identity}, 2.0),
+    ("test_constant_booleans", "impLF", {"f": _identity}, 0.5),
+    ("test_constant_booleans", "impLT", {"f": _identity}, 0.0),
+]
 
 
 @pytest.mark.parametrize(  # type: ignore[untyped-decorator]
-    "specification_filename,samplers,validate_output",
-    [
-        # TODO: re-enable when we have pure exports
-        # (
-        #     "test_addition.vcl",
-        #     None,
-        #     {"prop": 0.0},
-        # ),
-        # (
-        #     "test_at.vcl",
-        #     None,
-        #     {"prop": -1.0},
-        # ),
-        # (
-        #     "test_constant.vcl",
-        #     None,
-        #     {"prop": 0.0},
-        # ),
-        # (
-        #     "test_division.vcl",
-        #     None,
-        #     {"prop": 0.0},
-        # ),
-        # (
-        #     "test_indicator.vcl",
-        #     None,
-        #     {"prop": 0.0},
-        # ),
-        # (
-        #     "test_maximum.vcl",
-        #     None,
-        #     {"prop": 3.5},
-        # ),
-        # (
-        #     "test_minimum.vcl",
-        #     None,
-        #     {"prop": 0.0},
-        # ),
-        # (
-        #     "test_multiplication.vcl",
-        #     None,
-        #     {"prop": 0.0},
-        # ),
-        # (
-        #     "test_negation.vcl",
-        #     None,
-        #     {"prop": 0.0},
-        # ),
-        (
-            "test_network.vcl",
-            None,
-            network_validate_output,
-        ),
-        # (
-        #     "test_quantifier_all.vcl",
-        #     {"x": dummy_sampler.get_loss},
-        #     {"prop": 11.0},
-        # ),
-        # (
-        #     "test_quantifier_any.vcl",
-        #     {"x": dummy_sampler.get_loss},
-        #     {"prop": 0.0},
-        # ),
-        (
-            "test_bounded.vcl",
-            {"x": ConstantTensorFlowSampler(tf.constant([0.0]))},
-            validate_loss_function_output,
-        ),
-        # (
-        #     "test_subtraction.vcl",
-        #     None,
-        #     {"prop": 0.0},
-        # ),
-        # (
-        #     "test_tensor.vcl",
-        #     None,
-        #     {"prop": 0.0},
-        # ),
-        # (
-        #     "test_variable.vcl",
-        #     None,
-        #     {"prop": 0.0},
-        # ),
-    ],
+    "specification, declaration, arguments, expected",
+    CASES,
+    ids=[f"{spec}-{decl}-{i}" for i, (spec, decl, _, _) in enumerate(CASES)],
 )
-def test_loss_function_exec(
-    specification_filename: str,
-    samplers: dict[str, TensorFlowSampler],
-    validate_output: dict[str, Any] | Callable[[dict[str, Any]], None],
+def test_loss_value(
+    framework: Framework,
+    specification: str,
+    declaration: str,
+    arguments: Optional[Dict[str, Any]],
+    expected: Any,
 ) -> None:
-    print(f"Exec {specification_filename}")
-    specification_path = PYTHON_TEST_SPECS_PATH / specification_filename
-    actual_declarations = load_loss_functions(
-        specification_path,
-        backend=loss_tf.TensorFlowBackend(),
-        logic=vcl.DL2DifferentiableLogic(),
-        samplers=samplers,
+    declarations = load_loss_functions(
+        DATA_PATH / f"{specification}.vcl",
+        backend=framework.backend(),
+        logic=DL2DifferentiableLogic(),
     )
-    if isinstance(validate_output, dict):
-        for key in validate_output.keys():
-            if validate_output[key] is not ...:
-                assert validate_output[key] == actual_declarations.get(key, None)
-            else:
-                assert key in actual_declarations
-    elif callable(validate_output):
-        validate_output(actual_declarations)
+    value = declarations[declaration]
+    if arguments is not None:
+        value = value(**arguments)
+    assert framework.to_python(value) == pytest.approx(expected)

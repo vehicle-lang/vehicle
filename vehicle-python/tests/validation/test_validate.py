@@ -18,12 +18,12 @@ from vehicle_lang.validation import (
 )
 from vehicle_lang.validation._cli import main
 
-from ..config import HASKELL_GOLDEN_TESTS_PATH
 from ..helpers.compile import (
     MULTIPROPERTY_SPEC,
     CompiledSpecification,
     compile_specification,
 )
+from ..helpers.paths import HASKELL_GOLDEN_TESTS_PATH
 from ..helpers.process import run_vehicle
 from ..helpers.verification import P0, P1, record_result
 
@@ -222,6 +222,7 @@ def test_itp_outputs(
     assert out == expected
 
 
+@pytest.mark.slow  # type: ignore[untyped-decorator]
 def test_vehicle_validate(verified_cache: CompiledSpecification) -> None:
     cache = verified_cache.cache
     # As the Agda and Rocq libraries run it.

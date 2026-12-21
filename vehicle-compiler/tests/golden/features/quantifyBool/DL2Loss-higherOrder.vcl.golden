@@ -6,4 +6,4 @@ everyBool = \(h : Tensor Bool -> Tensor Real) -> DL2Loss.reduceConjunction [2] (
 
 @property;
 higherOrder : (Tensor Real -> Tensor Real) -> Tensor Real;
-higherOrder = \(f : Tensor Real -> Tensor Real) -> everyBool (\(c : Tensor Bool) -> where (DL2Loss.pointwiseNegation [] (search{x} [1] (const -1.0 [1]) (const 1.0 [1]) (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! 0) 0.0)))) c DL2Loss.falseElement)
+higherOrder = \(f : Tensor Real -> Tensor Real) -> everyBool (\(c : Tensor Bool) -> where (DL2Loss.pointwiseNegation [] (search{x} [1] (const -1.0 [1]) (const 1.0 [1]) (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! 0) 0.0)))) (not c) DL2Loss.trueElement)

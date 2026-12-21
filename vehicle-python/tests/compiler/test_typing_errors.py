@@ -4,7 +4,7 @@ import pytest
 from vehicle_lang import VehicleUserError
 from vehicle_lang.common.compiler.list import list_entities
 
-from ..config import HASKELL_GOLDEN_TESTS_PATH
+from ..helpers.paths import HASKELL_GOLDEN_TESTS_PATH
 
 GOLDEN_SPECS = (HASKELL_GOLDEN_TESTS_PATH / "errors" / "typing").glob("*/*.vcl")
 

@@ -94,9 +94,43 @@ class Framework(ABC):
     @abstractmethod
     def default_sampler(self, **kwargs: Any) -> Any: ...
 
+    def fixed_points_sampler(self, points: Sequence[Any]) -> Any:
+        """
+        A sampler that evaluates the body of a quantifier at the given points
+        rather than searching, so that a test can predict its value.
+        """
+        framework = self
+
+        class FixedPointsSampler(self.Sampler):  # type: ignore[name-defined,misc]
+            def _get_loss_and_input(
+                self,
+                dims: Sequence[int],
+                lower_bound: Any,
+                upper_bound: Any,
+                search_lambda: Callable[[Any], Any],
+            ) -> Tuple[Any, Any]:
+                losses = [framework.reshape(search_lambda(p), ()) for p in points]
+                return framework.stack(losses), framework.stack(points)
+
+        return FixedPointsSampler()
+
     @abstractmethod
     def tensor(self, values: Any, dtype: str = "float32") -> Any:
         """A tensor of the values, with the type of the given name, e.g. `int64`."""
+
+    @abstractmethod
+    def to_python(self, tensor: Any) -> Any:
+        """
+        The value of the tensor as a Python number or boolean, or as nested
+        lists of them, detached from any computation of gradients.
+        """
+
+    @abstractmethod
+    def stack(self, tensors: Sequence[Any]) -> Any:
+        """The tensors, which have the same shape, stacked along a new first dimension."""
+
+    @abstractmethod
+    def reshape(self, tensor: Any, shape: Sequence[int]) -> Any: ...
 
     @abstractmethod
     def all(self, tensor: Any) -> bool:
@@ -148,6 +182,15 @@ class PyTorch(Framework):
 
     def tensor(self, values: Any, dtype: str = "float32") -> Any:
         return self.torch.tensor(values, dtype=getattr(self.torch, dtype))
+
+    def to_python(self, tensor: Any) -> Any:
+        return self.torch.as_tensor(tensor).detach().tolist()
+
+    def stack(self, tensors: Sequence[Any]) -> Any:
+        return self.torch.stack(list(tensors))
+
+    def reshape(self, tensor: Any, shape: Sequence[int]) -> Any:
+        return self.torch.as_tensor(tensor).reshape(tuple(shape))
 
     def all(self, tensor: Any) -> bool:
         return bool(self.torch.all(tensor))
@@ -231,6 +274,15 @@ class TensorFlow(Framework):
     def tensor(self, values: Any, dtype: str = "float32") -> Any:
         return self.tf.constant(values, dtype=getattr(self.tf, dtype))
 
+    def to_python(self, tensor: Any) -> Any:
+        return self.tf.convert_to_tensor(tensor).numpy().tolist()
+
+    def stack(self, tensors: Sequence[Any]) -> Any:
+        return self.tf.stack(list(tensors))
+
+    def reshape(self, tensor: Any, shape: Sequence[int]) -> Any:
+        return self.tf.reshape(tensor, tuple(shape))
+
     def all(self, tensor: Any) -> bool:
         return bool(self.tf.reduce_all(tensor))
 
@@ -286,16 +338,8 @@ class _TensorFlowAdam(Optimiser):
         return value
 
 
-# The frameworks, with the modules that they need, by name.
+# The frameworks, with the marks of the tests that use them, by name.
 FRAMEWORKS = {
-    "pytorch": (PyTorch, "torch"),
-    "tensorflow": (TensorFlow, "tensorflow"),
+    "pytorch": (PyTorch, pytest.mark.requires_torch),
+    "tensorflow": (TensorFlow, pytest.mark.requires_tensorflow),
 }
-
-
-def load_framework(name: str) -> Framework:
-    """The framework of the given name, skipping the test if it is not installed."""
-    framework, module = FRAMEWORKS[name]
-    pytest.importorskip(module)
-    pytest.importorskip(f"vehicle_lang.backend.{name}")
-    return framework()

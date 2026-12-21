@@ -13,10 +13,10 @@ import vehicle_lang.common as vcl
 from vehicle_lang.searching import search
 from vehicle_lang.training import load_loss_functions
 
-from ..config import PYTHON_TEST_SPECS_PATH
 from ..helpers.frameworks import Flatten, Framework, Linear
+from ..helpers.paths import DATA_PATH
 
-SPEC_PATH = PYTHON_TEST_SPECS_PATH / "test_tensor_records.vcl"
+SPEC_PATH = DATA_PATH / "test_tensor_records.vcl"
 
 # The properties in the specification.
 PROPERTIES = [
@@ -95,13 +95,15 @@ def test_tensor_records_dataset_value(framework: Framework) -> None:
     # `dataset` states `(f p).a >= p.b` for every point `p`, which holds for the
     # network that swaps its inputs...
     swap = framework.network(SWAP)
-    assert float(declarations["dataset"](n=len(points), f=swap, points=points)) == 0
+    loss = declarations["dataset"](n=len(points), f=swap, points=points)
+    assert framework.to_python(loss) == 0
 
     # ... but not for the network that returns zero.
     def zero(x: Any) -> Any:
         return framework.tensor([[0.0, 0.0]])
 
-    assert float(declarations["dataset"](n=len(points), f=zero, points=points)) > 0
+    loss = declarations["dataset"](n=len(points), f=zero, points=points)
+    assert framework.to_python(loss) > 0
 
 
 def test_tensor_records_search(framework: Framework) -> None:

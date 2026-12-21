@@ -5,10 +5,11 @@ from vehicle_lang import VehicleUserError
 from vehicle_lang.backend.abstract import load_ast
 from vehicle_lang.common.compiler.bindings import session
 
-from ..config import HASKELL_GOLDEN_TESTS_PATH
+from ..helpers.compile import FAKE_NETWORK
+from ..helpers.paths import DATA_PATH
 
-TRIVIAL_PATH = HASKELL_GOLDEN_TESTS_PATH / "warnings" / "trivial"
-BOUNDS_ONLY_PATH = HASKELL_GOLDEN_TESTS_PATH / "warnings" / "boundsOnlyQuantifier"
+TRIVIAL_SPEC = DATA_PATH / "test_trivial.vcl"
+BOUNDS_ONLY_SPEC = DATA_PATH / "test_bounds_only_quantifier.vcl"
 
 
 def compile_trivial_queries(output: Path, *extra_args: str) -> None:
@@ -17,10 +18,10 @@ def compile_trivial_queries(output: Path, *extra_args: str) -> None:
             *extra_args,
             "compile",
             "queries",
-            f"--specification={TRIVIAL_PATH / 'spec.vcl'}",
+            f"--specification={TRIVIAL_SPEC}",
             "--format=MarabouQueries",
             f"--output={output}",
-            f"--network=f:{TRIVIAL_PATH / 'fake.onnx'}",
+            f"--network=f:{FAKE_NETWORK}",
         ]
     )
 
@@ -42,7 +43,7 @@ def test_warnings_are_printed_on_error(capsys: pytest.CaptureFixture[str]) -> No
     Vehicle subsequently fails with an error.
     """
     with pytest.raises(VehicleUserError):
-        load_ast(BOUNDS_ONLY_PATH / "spec.vcl")
+        load_ast(BOUNDS_ONLY_SPEC)
     captured = capsys.readouterr()
     assert "Warning:" in captured.err
     assert "'prop1'" in captured.err

@@ -526,7 +526,7 @@ evalFromBoolTensorToBoolTensor (TensorOp1Args _ value) = return $ Evaluated valu
 evalFromBoolTensorToRatTensor ::
   (MonadNormBuiltin m) =>
   EvalSimple Expr Expr FromBoolTensorToRatTensorArgs (LossBuiltin mode) m
-evalFromBoolTensorToRatTensor (FromBoolTensorToRatTensorArgs dims tensor trueElement falseElement) = do
+evalFromBoolTensorToRatTensor (FromBoolTensorToRatTensorArgs dims trueElement falseElement tensor) = do
   let constTrueTensor = mkExpr accessConstTensor $ ConstTensorArgs IRatType trueElement dims
   let args = mkExpr accessSpine $ WhereTensorArgs dims constTrueTensor tensor falseElement
   Evaluated <$> evalOrRebuildSpine mempty (StandardBuiltinFunction WhereTensor) evalWhereTensor args

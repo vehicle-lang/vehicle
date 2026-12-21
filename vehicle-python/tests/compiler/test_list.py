@@ -37,8 +37,8 @@ from vehicle_lang.common.compiler.list import (
 )
 from vehicle_lang.verification import PropertyAddress
 
-from ..config import HASKELL_GOLDEN_TESTS_PATH
-from ..helpers.compile import compile_queries
+from ..helpers.compile import FAKE_NETWORK, compile_queries
+from ..helpers.paths import DATA_PATH, HASKELL_GOLDEN_TESTS_PATH
 
 GOLDEN_SPEC_FILES = (HASKELL_GOLDEN_TESTS_PATH / "specifications").glob("*/*.vcl")
 
@@ -56,14 +56,12 @@ def test_property_addresses_match_verification(tmp_path: Path) -> None:
     Tests that the addresses of the properties listed are those used in
     verification, for a property with more than one dimension.
     """
-    spec = HASKELL_GOLDEN_TESTS_PATH / "warnings/trivial/spec.vcl"
+    spec = DATA_PATH / "test_trivial.vcl"
     [summary] = [p for p in list_entities(spec).properties if p.name == "multiProperty"]
     assert summary.dimensions == [3, 1]
 
     cache = tmp_path / "cache"
-    compile_queries(
-        spec, cache, {"f": spec.parent / "fake.onnx"}, declarations=["multiProperty"]
-    )
+    compile_queries(spec, cache, {"f": FAKE_NETWORK}, declarations=["multiProperty"])
     [(_, tree)] = read_cache_index(cache).properties
     assert summary.addresses() == multi_property_addresses(tree)
     # The element `[1][0]` has its indices stored innermost first.
@@ -75,7 +73,7 @@ def test_resource_types() -> None:
     Tests that the structured types of the resources are decoded, including
     sizes that depend on parameters whose values are not provided.
     """
-    spec = HASKELL_GOLDEN_TESTS_PATH / "features/list-resourceTypes/spec.vcl"
+    spec = DATA_PATH / "test_resource_types.vcl"
     summary = list_entities(spec)
     networks = {n.name: n.networkType for n in summary.networks}
     datasets = {d.name: d.datasetType for d in summary.datasets}
@@ -145,7 +143,7 @@ def test_resource_types() -> None:
 
 def test_resource_types_known_sizes() -> None:
     """Tests that the sizes are known once the parameters are provided."""
-    spec = HASKELL_GOLDEN_TESTS_PATH / "features/list-resourceTypes/spec.vcl"
+    spec = DATA_PATH / "test_resource_types.vcl"
     out = session.execute_command(
         [
             "list",
@@ -179,11 +177,11 @@ def test_list_resource_statuses() -> None:
     Tests that invalid or unknown resources are reported in the summary rather
     than raising an error.
     """
-    folder = HASKELL_GOLDEN_TESTS_PATH / "features/list-resourceStatus"
+    dataset = DATA_PATH / "dataset-nat-4.idx"
     summary = list_entities(
-        folder / "spec.vcl",
-        networks={"f": folder / "fake.onnx"},
-        datasets={"d": folder / "dataset-nat-4.idx", "e": folder / "dataset-nat-4.idx"},
+        DATA_PATH / "test_resource_status.vcl",
+        networks={"f": FAKE_NETWORK},
+        datasets={"d": dataset, "e": dataset},
         parameters={
             "epsilon": "1.5abc",
             "k": 3,
@@ -220,8 +218,7 @@ def test_list_logics() -> None:
     Tests that both the builtin differentiable logics and those declared in
     the specification are listed.
     """
-    folder = HASKELL_GOLDEN_TESTS_PATH / "features/loss-customLogicDeclaration"
-    summary = list_entities(folder / "spec.vcl")
+    summary = list_entities(DATA_PATH / "test_custom_logic.vcl")
     assert [(logic.name, logic.builtin) for logic in summary.logics] == [
         ("VehicleLoss", True),
         ("DL2Loss", True),
@@ -238,8 +235,7 @@ def test_list_dependencies() -> None:
     logics depend on, directly or indirectly, are listed in the order in which
     they are declared.
     """
-    folder = HASKELL_GOLDEN_TESTS_PATH / "specifications/mnist-robustness"
-    summary = list_entities(folder / "spec.vcl")
+    summary = list_entities(DATA_PATH / "test_mnist_robustness.vcl")
     [robust] = summary.properties
     assert robust.dependencies == [
         "classifier",
@@ -250,8 +246,7 @@ def test_list_dependencies() -> None:
         "trainingLabels",
     ]
 
-    folder = HASKELL_GOLDEN_TESTS_PATH / "features/logic-parameterised"
-    summary = list_entities(folder / "spec.vcl")
+    summary = list_entities(DATA_PATH / "test_logic_parameterised.vcl")
     logic_parameters = {
         logic.name: [
             (parameter.name, parameter.builtin) for parameter in logic.parameters

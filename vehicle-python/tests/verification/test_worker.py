@@ -59,6 +59,7 @@ def test_worker_restarted(test_solver: TestSolver, query: Path) -> None:
         assert _worker_pid(process) != pid
 
 
+@pytest.mark.slow  # type: ignore[untyped-decorator]
 @pytest.mark.skipif(sys.platform == "win32", reason="Uses signals to kill the worker")  # type: ignore[untyped-decorator]
 def test_worker_crash(test_solver: TestSolver, query: Path) -> None:
     test_solver.configure(
@@ -79,6 +80,7 @@ def test_worker_crash(test_solver: TestSolver, query: Path) -> None:
         assert time.monotonic() - start < 10
 
 
+@pytest.mark.slow  # type: ignore[untyped-decorator]
 def test_kill(test_solver: TestSolver, query: Path) -> None:
     test_solver.configure(
         [{"match": query.name, "result": "unsat", "delay_seconds": 60}]

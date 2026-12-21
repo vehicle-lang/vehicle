@@ -14,8 +14,8 @@ import pytest
 from vehicle_lang.validation import validate
 from vehicle_lang.verification._cli import main
 
-from ..config import HASKELL_GOLDEN_TESTS_PATH
 from ..helpers.compile import FAKE_NETWORK, MULTIPROPERTY_SPEC
+from ..helpers.paths import DATA_PATH
 from ..helpers.process import start_vehicle
 from ..helpers.solvers import SLOW_RULES, TestSolver, running_solvers
 from ..helpers.verification import RULES
@@ -153,11 +153,10 @@ def test_counterexample(
         ]
     )
     # The input of the network is normalised in the specification.
-    example = HASKELL_GOLDEN_TESTS_PATH / "specifications" / "windController"
-    network = f"controller:{example / 'controller.onnx'}"
+    network = f"controller:{FAKE_NETWORK}"
     args = [
         "-s",
-        str(example / "spec.vcl"),
+        str(DATA_PATH / "test_wind_controller.vcl"),
         "-v",
         test_solver.executable,
         "-n",
@@ -284,6 +283,7 @@ def test_invalid_arguments(capsys: pytest.CaptureFixture[str]) -> None:
 # Running Vehicle
 
 
+@pytest.mark.slow  # type: ignore[untyped-decorator]
 def test_vehicle_verify(test_solver: TestSolver) -> None:
     test_solver.configure(RULES)
     # Global options may be given before or after the command.
@@ -296,6 +296,7 @@ def test_vehicle_verify(test_solver: TestSolver) -> None:
     assert "proved no counterexample exists" in out
 
 
+@pytest.mark.slow  # type: ignore[untyped-decorator]
 @pytest.mark.skipif(
     sys.platform != "linux", reason="Finds the solver's process in /proc"
 )  # type: ignore[untyped-decorator]

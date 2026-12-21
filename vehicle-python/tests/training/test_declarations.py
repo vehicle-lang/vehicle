@@ -6,11 +6,11 @@ from vehicle_lang import VehicleUserError
 from vehicle_lang.searching import search
 from vehicle_lang.training import load_loss_functions
 
-from ..config import PYTHON_TEST_SPECS_PATH
 from ..helpers.frameworks import Framework
+from ..helpers.paths import DATA_PATH
 
-BOUNDED = PYTHON_TEST_SPECS_PATH / "test_bounded.vcl"
-KEYWORDS = PYTHON_TEST_SPECS_PATH / "test_python_keyword.vcl"
+BOUNDED = DATA_PATH / "test_bounded.vcl"
+KEYWORDS = DATA_PATH / "test_python_keyword.vcl"
 
 
 @pytest.mark.parametrize(  # type: ignore[untyped-decorator]

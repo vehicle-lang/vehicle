@@ -51,6 +51,7 @@ except BaseException as error:
 """
 
 
+@pytest.mark.slow  # type: ignore[untyped-decorator]
 def test_session_error_survives_temporary_files() -> None:
     result = subprocess.run(
         [sys.executable, "-c", _CLOSED_SESSION],

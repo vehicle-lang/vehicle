@@ -7,10 +7,10 @@ import vehicle_lang.common as vcl
 from vehicle_lang.searching import search
 from vehicle_lang.training import load_loss_functions
 
-from ..config import PYTHON_TEST_SPECS_PATH
 from ..helpers.frameworks import Framework, Linear
+from ..helpers.paths import DATA_PATH
 
-SPEC_PATH = PYTHON_TEST_SPECS_PATH / "test_records.vcl"
+SPEC_PATH = DATA_PATH / "test_records.vcl"
 
 # The properties in the specification.
 PROPERTIES = [

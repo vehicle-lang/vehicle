@@ -8,16 +8,16 @@ from typing import Iterable, Mapping, Optional
 from vehicle_lang.common.compiler.compile import compile
 from vehicle_lang.common.compiler.typing import QueryFormat
 
-from ..config import PYTHON_TEST_SPECS_PATH
+from .paths import DATA_PATH
 
 # A file that Vehicle accepts as a network, as it does not read networks when
 # compiling queries.
-FAKE_NETWORK = PYTHON_TEST_SPECS_PATH / "fake.onnx"
+FAKE_NETWORK = DATA_PATH / "fake.onnx"
 
 # A specification with a network `f` and two properties, `p!0`, which holds if
 # the first of its two queries is satisfiable, and `p!1`, which holds if its
 # only query is not.
-MULTIPROPERTY_SPEC = PYTHON_TEST_SPECS_PATH / "test_multiproperty.vcl"
+MULTIPROPERTY_SPEC = DATA_PATH / "test_multiproperty.vcl"
 
 
 def compile_queries(

@@ -21,11 +21,12 @@ def test_main() -> None:
 def test_compiler_modules() -> None:
     from vehicle_lang.common.compiler.typecheck import typecheck
 
-    from ..config import PYTHON_TEST_SPECS_PATH
+    from ..helpers.paths import DATA_PATH
 
-    assert typecheck(PYTHON_TEST_SPECS_PATH / "test_bounded.vcl") is None
+    assert typecheck(DATA_PATH / "test_bounded.vcl") is None
 
 
+@pytest.mark.slow  # type: ignore[untyped-decorator]
 def test_compiler_modules_import_first() -> None:
     import subprocess
     import sys
@@ -97,6 +98,7 @@ def test_exports_do_not_hide_modules(name: str) -> None:
     assert modules.isdisjoint(package.__all__)
 
 
+@pytest.mark.slow  # type: ignore[untyped-decorator]
 @pytest.mark.parametrize("name", FUNCTIONALITY_MODULES)  # type: ignore[untyped-decorator]
 def test_functionality_modules_import_first(name: str) -> None:
     """Each functionality can be imported before anything else in `vehicle_lang`."""
@@ -106,6 +108,7 @@ def test_functionality_modules_import_first(name: str) -> None:
     subprocess.run([sys.executable, "-c", f"import vehicle_lang.{name}"], check=True)
 
 
+@pytest.mark.slow  # type: ignore[untyped-decorator]
 @pytest.mark.parametrize("name", ("common", *FUNCTIONALITY_MODULES))  # type: ignore[untyped-decorator]
 def test_does_not_import_optional_frameworks(name: str) -> None:
     import subprocess

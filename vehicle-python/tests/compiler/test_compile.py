@@ -10,10 +10,10 @@ from vehicle_lang import VehicleUserError
 from vehicle_lang.common.compiler.compile import compile
 from vehicle_lang.common.compiler.typing import ITP, QueryFormat
 
-from ..config import PYTHON_TEST_SPECS_PATH
 from ..helpers.compile import FAKE_NETWORK
+from ..helpers.paths import DATA_PATH
 
-SPEC = PYTHON_TEST_SPECS_PATH / "test_bounded.vcl"
+SPEC = DATA_PATH / "test_bounded.vcl"
 NETWORKS = {"network": FAKE_NETWORK}
 
 
