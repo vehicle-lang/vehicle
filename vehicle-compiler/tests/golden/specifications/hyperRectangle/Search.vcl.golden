@@ -1,5 +1,5 @@
 DL2Loss : DifferentiableTensorLogic;
-DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \dims -> \x -> const 1.0 dims / x, pointwiseConjunction = \dims -> \x -> \y -> x + y, pointwiseDisjunction = \dims -> \x -> \y -> x * y, pointwiseLessThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseLessEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseGreaterThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseGreaterEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseEqual = \dims -> \x -> \y -> max (x - y) (y - x), pointwiseNotEqual = \dims -> \x -> \y -> const 1.0 dims / max (x - y) (y - x), reduceConjunction = \dims -> \xs -> reduceAdd xs, reduceDisjunction = \dims -> \xs -> reduceMul xs} 
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
 
 pos : Index;
 pos = 0
@@ -7,25 +7,25 @@ pos = 0
 @network;
 classifier : Tensor Real -> Tensor Real
 
-@parameter (infer = True);
+@parameter;
 n : Nat
 
 @dataset;
 inputs : Tensor Real
 
 minList : Tensor Real -> Tensor Real;
-minList v = reduceMin v
+minList = \(v : Tensor Real) -> reduceMin v
 
 maxList : Tensor Real -> Tensor Real;
-maxList v = reduceMax v
+maxList = \(v : Tensor Real) -> reduceMax v
 
 inputTranspose : Tensor Real;
-inputTranspose = foreach i. foreach j. inputs ! j ! i
+inputTranspose = foreach {30} (\(i : Index) -> foreach {n} (\(j : Index) -> inputs ! j ! i))
 
 @property;
 property_0 : Tensor Real;
-property_0 = search [30] (foreach i. minList (inputTranspose ! i)) (foreach i. maxList (inputTranspose ! i)) (\x -> DL2Loss.reduceDisjunction [2] (foreach i. DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseGreaterThan [] (classifier x ! pos) (classifier x ! i)) (not i != pos) DL2Loss.trueElement)))
+property_0 = search{x} [30] (foreach {30} (\(i : Index) -> minList (inputTranspose ! i))) (foreach {30} (\(i : Index) -> maxList (inputTranspose ! i))) (\(x : Tensor Real) -> DL2Loss.reduceDisjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseGreaterThan [] (classifier x ! pos) (classifier x ! i)) (not (i != pos)) DL2Loss.trueElement))))
 
 @property;
 property_0_bool : Tensor Bool;
-property_0_bool = \x -> reduceAnd (foreach i. vectorMin ! i <= x ! i and x ! i <= vectorMax ! i) and reduceOr (foreach i. not (i != pos => classifier x ! pos > classifier x ! i))
+property_0_bool = \(x : Tensor Real) -> reduceAnd (foreach {30} (\(i : Index) -> <= {[]}{[]} (vectorMin ! i) (x ! i) and <= {[]}{[]} (x ! i) (vectorMax ! i))) and reduceOr (foreach {2} (\(i : Index) -> not (i != pos => > {[]}{[]} (classifier x ! pos) (classifier x ! i))))

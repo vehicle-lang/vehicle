@@ -3,11 +3,11 @@
 -- | The declarations and expressions that are exported to JSON, so that they
 -- can be translated to Python. They are exported both by the loss function
 -- backends and in the verification plans, which use them to check the
--- witnesses and counterexamples returned by the solver.
+-- witnesses and counterexamples returned by the solver. They can also be
+-- printed, so that what is exported can be read.
 module Vehicle.Data.Code.JSON
   ( convertToJSONProg,
     convertToJSONDecls,
-    convertFromJSONProg,
     JProg (..),
     JDecl (..),
     JBinder (..),
@@ -20,14 +20,14 @@ where
 import Control.Monad.Except (MonadError (..))
 import Control.Monad.Reader (MonadReader, ReaderT (..))
 import Data.Aeson (ToJSON (..), genericToJSON)
-import Data.List (elemIndex)
+import Data.List.NonEmpty (NonEmpty (..), (<|))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Maybe (catMaybes)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import GHC.Generics (Generic)
-import Prettyprinter (Pretty (..), (<+>))
+import Prettyprinter (Pretty (..), braces, concatWith, hsep, parens, vsep, (<+>))
 import Vehicle.Compile.Arity
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude (DeclProvenance, HasProvenance (..), Ix (..), getBinderName)
@@ -36,27 +36,22 @@ import Vehicle.Compile.Prelude.Utils (getNamedBinderInfo)
 import Vehicle.Compile.Print
 import Vehicle.Data.AST.Decl
   ( DefAbstractSort (..),
-    DefFunctionSort (..),
-    FunctionDeclAnnotation (..),
-    LHSBinderCount,
-    ParameterSort (..),
     isAnnotatedAsProperty,
-    lhsBinderCount,
   )
-import Vehicle.Data.AST.Expr.Scoped (Type, normAppList, substArgs)
+import Vehicle.Data.AST.Expr.Scoped (Type, substArgs)
 import Vehicle.Data.AST.Name (Name)
 import Vehicle.Data.AST.Provenance (Provenance)
 import Vehicle.Data.AST.Record (FieldName (..))
 import Vehicle.Data.Builtin.Core.BasicOperations (ComparisonOp)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
-import Vehicle.Data.Builtin.Standard.Core (Builtin (..), BuiltinConstructor, BuiltinFunction, BuiltinType)
+import Vehicle.Data.Builtin.Standard.Core (Builtin (..))
 import Vehicle.Data.Builtin.Standard.Core qualified as B
 import Vehicle.Data.Builtin.Standard.Normalise ()
 import Vehicle.Data.Code.Interface.Args
 import Vehicle.Data.Code.Interface.Patterns
-import Vehicle.Data.Tensor (ExtendedRatTensor, Tensor, pattern ZeroDimTensor)
+import Vehicle.Data.Tensor (ExtendedRatTensor, Tensor (ConstantTensor), pattern ZeroDimTensor)
 import Vehicle.Data.Variable.Bound.Context.Name
-import Vehicle.Prelude (Doc, GenericArg (..), HasIdentifier (..), HasName (..), HasType (..), Identifier (..), explicit, indent, jsonOptions, line, mkExplicitBinder, resolutionError, stdlibIdentifier, userModulePath)
+import Vehicle.Prelude (Doc, GenericArg (..), HasIdentifier (..), HasName (..), HasType (..), Identifier (..), indent, jsonOptions, line, resolutionError, stdlibIdentifier)
 import Vehicle.Prelude.Error (developerError)
 import Vehicle.Prelude.Logging.Class
 
@@ -78,9 +73,6 @@ convertToJSONDecls decls =
     runFreshNameBoundContextT $
       convertDecls decls
 
-convertFromJSONProg :: JProg -> S.Prog Builtin
-convertFromJSONProg = fromJProg
-
 --------------------------------------------------------------------------------
 -- The AST exported to JSON
 --------------------------------------------------------------------------------
@@ -93,7 +85,7 @@ instance ToJSON JProg where
   toJSON = genericToJSON jsonOptions
 
 data JDecl
-  = DefFunction Name LHSBinderCount Bool JType JExpr
+  = DefFunction Name Bool JType JExpr
   | DefAbstract Name JSort JType
   deriving stock (Generic)
 
@@ -101,8 +93,12 @@ data JBinder
   = Binder Provenance Name JType
   deriving stock (Show, Generic)
 
+-- | Functions are uncurried: a function type has all of its inputs and a
+-- lambda all of its binders, so the output of a `Pi` is never a `Pi` and the
+-- body of a `Lam` is never a `Lam`. Build them with `mkPi` and `mkLam`, which
+-- maintain this. Currently assumes that there are no partial function applications.
 data JType
-  = Pi JType JType
+  = Pi (NonEmpty JType) JType
   | BoolType
   | RatType
   | TensorType JType
@@ -122,7 +118,7 @@ data JSort
 
 data JExpr
   = -- Types
-    Lam JBinder JExpr
+    Lam (NonEmpty JBinder) JExpr
   | Var Name [JExpr]
   | Let JExpr JBinder JExpr
   | Record [(Name, JExpr)]
@@ -187,6 +183,18 @@ data JTensorElementType
   | RatElementType
   | IndexElementType
   deriving stock (Show, Generic)
+
+-- | A function type, merged with its output if that is also a function type.
+mkPi :: JType -> JType -> JType
+mkPi input = \case
+  Pi inputs output -> Pi (input <| inputs) output
+  output -> Pi (input :| []) output
+
+-- | A lambda, merged with its body if that is also a lambda.
+mkLam :: JBinder -> JExpr -> JExpr
+mkLam binder = \case
+  Lam binders body -> Lam (binder <| binders) body
+  body -> Lam (binder :| []) body
 
 instance ToJSON JDecl where
   toJSON = genericToJSON jsonOptions
@@ -255,7 +263,7 @@ convertDecl decl = flip runReaderT (identifierOf decl, provenanceOf decl) $ case
   S.DefFunction _ ident sort typ body -> do
     typ' <- convertTypeValue typ
     expr' <- convertExpr body
-    return $ Just $ DefFunction (nameOf ident) (lhsBinderCount sort) (isAnnotatedAsProperty sort) typ' expr'
+    return $ Just $ DefFunction (nameOf ident) (isAnnotatedAsProperty sort) typ' expr'
 
 --------------------------------------------------------------------------------
 -- General
@@ -335,7 +343,7 @@ convertTypeValue expr = do
       binder' <- ensureUniqueBinderName binder
       typ' <- convertTypeValue (typeOf binder')
       closure' <- addNameToContext binder $ convertTypeValue body
-      return $ Pi typ' closure'
+      return $ mkPi typ' closure'
     S.App fun args -> do
       let args' = NonEmpty.toList args
       case fun of
@@ -415,7 +423,7 @@ convertExpr expr = do
       binder' <- ensureUniqueBinderName binder
       binder'' <- convertBinder binder'
       closure' <- addNameToContext binder' $ convertExpr body
-      return $ Lam binder'' closure'
+      return $ mkLam binder'' closure'
     S.App fun args -> do
       let args' = NonEmpty.toList args
       case fun of
@@ -676,7 +684,7 @@ convertSearch = convertNonNullaryOp B.SearchRatTensor 4 $
     SearchRatTensor name <$> convertExpr dims <*> convertExpr lowerBound <*> convertExpr upperBound <*> convertExpr fn
 
 convertWhere :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JExpr
-convertWhere = convertNonNullaryOp B.SearchRatTensor 3 $
+convertWhere = convertNonNullaryOp B.WhereTensor 3 $
   \(WhereTensorArgs _dims input cond value) -> do
     WhereTensor <$> convertExpr input <*> convertExpr cond <*> convertExpr value
 
@@ -711,141 +719,180 @@ showExit _e = do
   decrCallDepth
 
 --------------------------------------------------------------------------------
--- Conversion back (for printing purposes)
+-- Printing
 --------------------------------------------------------------------------------
 
-fromJProg :: JProg -> S.Prog Builtin
-fromJProg = \case
-  Main decls -> S.Main (fmap fromJDecl decls)
+-- The programs exported to JSON are printed in a syntax resembling Vehicle's,
+-- so that what is exported can be read (e.g. in the golden tests). Every field
+-- of the AST is printed. Those that would not be explicit arguments in Vehicle
+-- (the element types of tensors, the sizes iterated over, the dimensions of
+-- comparisons and the names of searches) are printed in braces directly after
+-- the name of the operation, e.g. `const{Real} 0.0 dims`.
 
-fromJDecl :: JDecl -> S.Decl Builtin
-fromJDecl = \case
-  DefFunction name binderCount isProperty typ body ->
-    runFreshNameBoundContext $ do
-      typ' <- fromJType typ
-      body' <- fromJExpr body
-      let ident = Identifier userModulePath name
-      let sort = FunctionDecl binderCount (if isProperty then Just AnnProperty else Nothing)
-      return $ S.DefFunction mempty ident sort typ' body'
-  DefAbstract name sort typ ->
-    runFreshNameBoundContext $ do
-      typ' <- fromJType typ
-      let ident = Identifier userModulePath name
-      case sort of
-        Network -> return $ S.DefAbstract mempty ident (NetworkDef Nothing) typ'
-        Dataset -> return $ S.DefAbstract mempty ident DatasetDef typ'
-        Parameter -> return $ S.DefAbstract mempty ident (ParameterDef Inferable) typ'
-        Builtin -> developerError "DefAbstractSort BuiltinDef is not yet implemented"
+instance Pretty JProg where
+  pretty (Main decls) = concatWith (\x y -> x <> line <> line <> y) (fmap pretty decls)
 
-fromJType :: (MonadNameContext m) => JType -> m (S.Expr Builtin)
-fromJType = \case
-  Pi input output -> do
-    input' <- fromJType input
-    let binder' = mkExplicitBinder input' Nothing
-    S.Pi mempty binder' <$> fromJType output
-  BoolType -> toType B.BoolType []
-  RatType -> toType B.RatType []
-  TensorType t -> toType B.TensorType [t]
-  VectorType t -> toType B.VectorType [t]
-  DimensionType -> toType B.NatType []
-  ListType t -> toType B.ListType [t]
-  DimensionIndexType -> toType B.IndexType []
-  TypeVar name spine -> do
-    nameCtx <- getNameContext
-    let var = maybe (S.FreeVar mempty (Identifier userModulePath name)) (S.BoundVar mempty . Ix) (elemIndex (Just name) nameCtx)
-    spine' <- traverse fromJExpr spine
-    return $ normAppList var (fmap explicit spine')
+instance Pretty JDecl where
+  pretty = \case
+    DefFunction name isProperty typ body ->
+      vsep $
+        ["@property;" | isProperty]
+          <> [ pretty name <+> ":" <+> pretty typ <> ";",
+               pretty name <+> "=" <+> prettyExpr lowestLevel body
+             ]
+    DefAbstract name sort typ ->
+      vsep
+        [ pretty sort <> ";",
+          pretty name <+> ":" <+> pretty typ
+        ]
 
-toType :: (MonadNameContext m) => BuiltinType -> [JType] -> m (S.Expr Builtin)
-toType op = toExpr fromJType (BuiltinType op)
+instance Pretty JSort where
+  pretty = \case
+    Network -> "@network"
+    Dataset -> "@dataset"
+    Parameter -> "@parameter"
+    Builtin -> "@builtin"
 
-fromJExpr :: (MonadNameContext m) => JExpr -> m (S.Expr Builtin)
-fromJExpr = \case
-  Lam binder body -> do
-    binder' <- fromJBinder binder
-    body' <- addNameToContext binder' (fromJExpr body)
-    return $ S.Lam mempty binder' body'
-  Var name spine -> do
-    nameCtx <- getNameContext
-    let var = case elemIndex (Just name) nameCtx of
-          Nothing -> S.FreeVar mempty (Identifier userModulePath name)
-          Just ix -> S.BoundVar mempty $ Ix ix
-    spine' <- traverse fromJExpr spine
-    return $ normAppList var (fmap explicit spine')
-  Record fields -> do
-    let fakeRecordType = S.FreeVar mempty $ Identifier userModulePath "?"
-    fieldExprs <- traverse (\(n, v) -> (FieldName mempty n,) <$> fromJExpr v) fields
-    return $ S.Record mempty fakeRecordType fieldExprs
-  RecordAcc record fieldName spine -> do
-    let fakeRecordType = S.FreeVar mempty $ Identifier userModulePath "?"
-    record' <- fromJExpr record
-    let fieldIdent = FieldName mempty fieldName
-    spine' <- traverse fromJExpr spine
-    return $ normAppList (S.RecordProj mempty fakeRecordType record' fieldIdent) $ fmap explicit spine'
-  Let bound binder body -> do
-    bound' <- fromJExpr bound
-    binder' <- fromJBinder binder
-    body' <- addNameToContext binder' (fromJExpr body)
-    return $ S.Let mempty bound' binder' body'
-  BoolTensor t -> toConstructor (B.BoolTensorLiteral t) []
-  BoolNot e -> toFunction B.Not [e]
-  BoolAnd e1 e2 -> toFunction B.And [e1, e2]
-  BoolOr e1 e2 -> toFunction B.Or [e1, e2]
-  BoolImplies e1 e2 -> toFunction B.Implies [e1, e2]
-  BoolCompareIndex op e1 e2 -> toFunction (B.CompareIndex op) [e1, e2]
-  BoolCompareNat op e1 e2 -> toFunction (B.CompareNat op) [e1, e2]
-  BoolCompareRatTensor op pDims rDims e1 e2 -> toFunction (B.CompareRatTensor op) [pDims, rDims, e1, e2]
-  BoolReduceAnd xs -> toFunction B.ReduceAndTensor [xs]
-  BoolReduceOr xs -> toFunction B.ReduceOrTensor [xs]
-  BoolIf c e1 e2 -> toFunction B.If [c, e1, e2]
-  RatTensor t -> toConstructor (B.RatTensorLiteral t) []
-  NegRatTensor e -> toFunction (B.Neg B.NegRatTensor) [e]
-  LogRatTensor e -> toFunction (B.Log B.LogRatTensor) [e]
-  ExpRatTensor e -> toFunction (B.Exp B.ExpRatTensor) [e]
-  AddRatTensor e1 e2 -> toFunction (B.Add B.AddRatTensor) [e1, e2]
-  SubRatTensor e1 e2 -> toFunction (B.Sub B.SubRatTensor) [e1, e2]
-  MulRatTensor e1 e2 -> toFunction (B.Mul B.MulRatTensor) [e1, e2]
-  DivRatTensor e1 e2 -> toFunction (B.Div B.DivRatTensor) [e1, e2]
-  MinRatTensor e1 e2 -> toFunction (B.Min B.MinRatTensor) [e1, e2]
-  MaxRatTensor e1 e2 -> toFunction (B.Max B.MaxRatTensor) [e1, e2]
-  PowRatTensor e1 e2 -> toFunction (B.Pow B.PowRatTensor) [e1, e2]
-  ReduceAddRatTensor xs -> toFunction B.ReduceAddRatTensor [xs]
-  ReduceMulRatTensor xs -> toFunction B.ReduceMulRatTensor [xs]
-  ReduceMinRatTensor xs -> toFunction B.ReduceMinRatTensor [xs]
-  ReduceMaxRatTensor xs -> toFunction B.ReduceMaxRatTensor [xs]
-  SearchRatTensor _name dims lower upper lambda -> toFunction B.SearchRatTensor [dims, lower, upper, lambda]
-  WhereTensor input cond value -> toFunction B.WhereTensor [input, cond, value]
-  Dimension d -> toConstructor (B.NatLiteral d) []
-  ListNil -> toConstructor B.Nil []
-  ListCons e1 e2 -> toConstructor B.Cons [e1, e2]
-  FoldList f e xs -> toFunction B.FoldList [f, e, xs]
-  MapList f xs -> toFunction B.MapList [f, xs]
-  ReverseList xs -> toFunction B.ReverseList [xs]
-  AppendList xs ys -> toFunction B.AppendList [xs, ys]
-  DimensionIndex i -> toConstructor (B.IndexTensorLiteral (ZeroDimTensor i)) []
-  IndexTensor t -> toConstructor (B.IndexTensorLiteral t) []
-  AtTensor xs i -> toFunction B.AtTensor [xs, i]
-  ForeachTensor _n fn -> toFunction B.ForeachTensor [fn]
-  MapTensor f xs -> toFunction B.MapTensor [f, xs]
-  ConstTensor _t c ds -> toFunction B.ConstTensor [c, ds]
-  StackTensor _t xs -> toFunction B.StackTensor xs
-  Transpose xs -> toFunction B.Transpose [xs]
-  VectorLiteral xs -> toConstructor B.VectorLiteral xs
-  ForeachVector _n fn -> toFunction B.ForeachVector [fn]
-  AtVector xs i -> toFunction B.AtVector [xs, i]
+instance Pretty JBinder where
+  pretty (Binder _ name typ) = parens (pretty name <+> ":" <+> pretty typ)
 
-fromJBinder :: (MonadNameContext m) => JBinder -> m (S.Binder Builtin)
-fromJBinder (Binder p name typ) = do
-  typ' <- fromJType typ
-  return $ mkExplicitBinder typ' (Just (p, name))
+instance Pretty JType where
+  pretty = prettyType lowestLevel
 
-toExpr :: (MonadNameContext m) => (a -> m (S.Expr Builtin)) -> Builtin -> [a] -> m (S.Expr Builtin)
-toExpr f op args = do
-  args' <- traverse f args
-  return $ normAppList (S.Builtin mempty op) (fmap explicit args')
+instance Pretty JExpr where
+  pretty = prettyExpr lowestLevel
 
-toConstructor :: (MonadNameContext m) => BuiltinConstructor -> [JExpr] -> m (S.Expr Builtin)
-toConstructor op = toExpr fromJExpr (BuiltinConstructor op)
+instance Pretty JTensorElementType where
+  pretty = \case
+    BoolElementType -> "Bool"
+    RatElementType -> "Real"
+    IndexElementType -> "Index"
 
-toFunction :: (MonadNameContext m) => BuiltinFunction -> [JExpr] -> m (S.Expr Builtin)
-toFunction op = toExpr fromJExpr (BuiltinFunction op)
+-- | The precedence of the context that is being printed in: an expression is
+-- wrapped in parentheses when its own precedence is lower.
+type Precedence = Int
+
+lowestLevel, impliesLevel, orLevel, andLevel, compareLevel, consLevel, addLevel, mulLevel, negLevel, powLevel, atLevel, appLevel, atomLevel :: Precedence
+lowestLevel = 0
+impliesLevel = 1
+orLevel = 2
+andLevel = 3
+compareLevel = 4
+consLevel = 5
+addLevel = 6
+mulLevel = 7
+negLevel = 8
+powLevel = 9
+atLevel = 10
+appLevel = 11
+atomLevel = 12
+
+prettyType :: Precedence -> JType -> Doc a
+prettyType p = \case
+  Pi inputs output ->
+    parensIf (p > lowestLevel) $
+      hsep [prettyType (lowestLevel + 1) input <+> "->" | input <- NonEmpty.toList inputs] <+> prettyType lowestLevel output
+  BoolType -> "Bool"
+  RatType -> "Real"
+  TensorType t -> prettyApp p "Tensor" [prettyType atomLevel t]
+  VectorType t -> prettyApp p "Vector" [prettyType atomLevel t]
+  ListType t -> prettyApp p "List" [prettyType atomLevel t]
+  DimensionType -> "Nat"
+  DimensionIndexType -> "Index"
+  TypeVar name spine -> prettyApp p (pretty name) (fmap (prettyExpr atomLevel) spine)
+
+prettyExpr :: Precedence -> JExpr -> Doc a
+prettyExpr p = \case
+  Lam binders body ->
+    parensIf (p > lowestLevel) $
+      "\\" <> hsep (fmap pretty (NonEmpty.toList binders)) <+> "->" <+> prettyExpr lowestLevel body
+  Let bound binder body ->
+    parensIf (p > lowestLevel) $
+      "let" <+> pretty binder <+> "=" <+> prettyExpr lowestLevel bound <+> "in" <+> prettyExpr lowestLevel body
+  Var name spine -> app (pretty name) spine
+  Record fields -> "{" <> commaSep [pretty name <+> "=" <+> prettyExpr lowestLevel value | (name, value) <- fields] <> "}"
+  RecordAcc record field spine -> app (prettyExpr atomLevel record <> "." <> pretty field) spine
+  BoolTensor t -> prettyTensorLiteral p t
+  BoolNot e -> app "not" [e]
+  BoolAnd e1 e2 -> infixR andLevel "and" e1 e2
+  BoolOr e1 e2 -> infixR orLevel "or" e1 e2
+  BoolImplies e1 e2 -> infixR impliesLevel "=>" e1 e2
+  BoolCompareIndex op e1 e2 -> infixN compareLevel (pretty op) e1 e2
+  BoolCompareNat op e1 e2 -> infixN compareLevel (pretty op) e1 e2
+  BoolCompareRatTensor op pointwiseDims reduceDims e1 e2 ->
+    app (pretty op <+> implicits [pointwiseDims] <> implicits [reduceDims]) [e1, e2]
+  BoolReduceAnd xs -> app "reduceAnd" [xs]
+  BoolReduceOr xs -> app "reduceOr" [xs]
+  BoolIf c e1 e2 ->
+    parensIf (p > lowestLevel) $
+      "if" <+> prettyExpr lowestLevel c <+> "then" <+> prettyExpr lowestLevel e1 <+> "else" <+> prettyExpr lowestLevel e2
+  RatTensor t -> prettyTensorLiteral p t
+  NegRatTensor e -> parensIf (p > negLevel) $ "-" <+> prettyExpr powLevel e
+  LogRatTensor e -> app "log" [e]
+  ExpRatTensor e -> app "exp" [e]
+  AddRatTensor e1 e2 -> infixL addLevel "+" e1 e2
+  SubRatTensor e1 e2 -> infixL addLevel "-" e1 e2
+  MulRatTensor e1 e2 -> infixL mulLevel "*" e1 e2
+  DivRatTensor e1 e2 -> infixL mulLevel "/" e1 e2
+  MinRatTensor e1 e2 -> app "min" [e1, e2]
+  MaxRatTensor e1 e2 -> app "max" [e1, e2]
+  PowRatTensor e1 e2 -> infixR powLevel "^" e1 e2
+  ReduceAddRatTensor xs -> app "reduceAdd" [xs]
+  ReduceMulRatTensor xs -> app "reduceMul" [xs]
+  ReduceMinRatTensor xs -> app "reduceMin" [xs]
+  ReduceMaxRatTensor xs -> app "reduceMax" [xs]
+  ConstTensor t c ds -> app ("const" <> braces (pretty t)) [c, ds]
+  StackTensor t xs -> prettyApp p ("stack" <> braces (pretty t)) [prettyListLiteral xs]
+  ForeachTensor d fn -> app ("foreach" <+> implicits [d]) [fn]
+  MapTensor f xs -> app "mapTensor" [f, xs]
+  AtTensor xs i -> infixL atLevel "!" xs i
+  SearchRatTensor name dims lower upper fn -> app ("search" <> braces (pretty name)) [dims, lower, upper, fn]
+  WhereTensor input cond value -> app "where" [input, cond, value]
+  VectorLiteral xs -> prettyApp p "vector" [prettyListLiteral xs]
+  AtVector xs i -> app "atVector" [xs, i]
+  ForeachVector d fn -> app ("foreachVector" <+> implicits [d]) [fn]
+  ListNil -> prettyListLiteral []
+  expr@(ListCons x xs) -> case listElements expr of
+    Just elements -> prettyListLiteral elements
+    Nothing -> infixR consLevel "::" x xs
+  FoldList f e xs -> app "fold" [f, e, xs]
+  MapList f xs -> app "map" [f, xs]
+  ReverseList xs -> app "reverse" [xs]
+  AppendList xs ys -> infixR consLevel "++" xs ys
+  Dimension d -> pretty d
+  DimensionIndex i -> pretty i
+  IndexTensor t -> prettyTensorLiteral p t
+  Transpose xs -> app "transpose" [xs]
+  where
+    app fun args = prettyApp p fun (fmap (prettyExpr atomLevel) args)
+    implicits args = braces $ commaSep (fmap (prettyExpr lowestLevel) args)
+    infixL level op e1 e2 = parensIf (p > level) $ prettyExpr level e1 <+> op <+> prettyExpr (level + 1) e2
+    infixR level op e1 e2 = parensIf (p > level) $ prettyExpr (level + 1) e1 <+> op <+> prettyExpr level e2
+    infixN level op e1 e2 = parensIf (p > level) $ prettyExpr (level + 1) e1 <+> op <+> prettyExpr (level + 1) e2
+
+-- | The elements of a list, if it is built from `ListCons` and `ListNil` alone.
+listElements :: JExpr -> Maybe [JExpr]
+listElements = \case
+  ListNil -> Just []
+  ListCons x xs -> (x :) <$> listElements xs
+  _ -> Nothing
+
+prettyListLiteral :: [JExpr] -> Doc a
+prettyListLiteral xs = "[" <> commaSep (fmap (prettyExpr lowestLevel) xs) <> "]"
+
+prettyTensorLiteral :: (Pretty e) => Precedence -> Tensor e -> Doc a
+prettyTensorLiteral p t = case t of
+  -- Printed as an application of `const`.
+  ConstantTensor (_ : _) _ -> parensIf (p > appLevel) (pretty t)
+  _ -> pretty t
+
+prettyApp :: Precedence -> Doc a -> [Doc a] -> Doc a
+prettyApp p fun = \case
+  [] -> fun
+  args -> parensIf (p > appLevel) $ hsep (fun : args)
+
+commaSep :: [Doc a] -> Doc a
+commaSep = concatWith (\x y -> x <> "," <+> y)
+
+parensIf :: Bool -> Doc a -> Doc a
+parensIf b doc = if b then parens doc else doc

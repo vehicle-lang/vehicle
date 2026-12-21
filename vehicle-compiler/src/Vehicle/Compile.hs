@@ -23,7 +23,7 @@ import Vehicle.Backend.ITP.Imandra
 import Vehicle.Backend.ITP.Isabelle
 import Vehicle.Backend.ITP.Rocq
 import Vehicle.Backend.Loss.BatchDimensions (makeBatchDimensionsExplicit)
-import Vehicle.Backend.Loss.JSON (convertFromJSONSearchProg, convertToJSONSearchProg)
+import Vehicle.Backend.Loss.JSON (convertToJSONSearchProg)
 import Vehicle.Backend.Loss.LogicCompilation (findLogicDeclaration)
 import Vehicle.Backend.LossSearch (convertToSearchTree)
 import Vehicle.Backend.LossTraining (convertToLossTensors)
@@ -40,7 +40,7 @@ import Vehicle.Compile.Type.Subsystem
 import Vehicle.Data.Builtin.Decidability.Type ()
 import Vehicle.Data.Builtin.Interface.Print (PrintableBuiltin)
 import Vehicle.Data.Builtin.Standard
-import Vehicle.Data.Code.JSON (convertFromJSONProg, convertToJSONProg)
+import Vehicle.Data.Code.JSON (convertToJSONProg)
 import Vehicle.Prelude.Logging
 import Vehicle.TypeCheck (TypeCheckOptions (..), runCompileMonad, typeCheckUserProg)
 import Vehicle.Verify.QueryFormat
@@ -258,7 +258,7 @@ compileToTrainingLoss roots differentiableLogicID outputFile typedProg outputAsJ
   jsonProg <- convertToJSONProg functionalisedProg
   let outputText
         | outputAsJSON = prettyAsJSON jsonProg
-        | otherwise = prettyFriendly (convertFromJSONProg jsonProg)
+        | otherwise = pretty jsonProg
   writeResultToFile Nothing outputFile outputText
 
 compileToSearchLoss ::
@@ -278,7 +278,7 @@ compileToSearchLoss roots differentiableLogicID outputFile typedProg outputAsJSO
   jsonSearchProg <- convertToJSONSearchProg (booleanTrees, searchProg)
   let outputText
         | outputAsJSON = prettyAsJSON jsonSearchProg
-        | otherwise = prettyFriendly (snd (convertFromJSONSearchProg jsonSearchProg))
+        | otherwise = pretty jsonSearchProg
   writeResultToFile Nothing outputFile outputText
 
 hoistInferableParameters ::

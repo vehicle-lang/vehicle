@@ -1,12 +1,12 @@
 DL2Loss : DifferentiableTensorLogic;
-DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \dims -> \x -> const 1.0 dims / x, pointwiseConjunction = \dims -> \x -> \y -> x + y, pointwiseDisjunction = \dims -> \x -> \y -> x * y, pointwiseLessThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseLessEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (x - y), pointwiseGreaterThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseGreaterEqualThan = \dims -> \x -> \y -> max (const 0.0 dims) (y - x), pointwiseEqual = \dims -> \x -> \y -> max (x - y) (y - x), pointwiseNotEqual = \dims -> \x -> \y -> const 1.0 dims / max (x - y) (y - x), reduceConjunction = \dims -> \xs -> reduceAdd xs, reduceDisjunction = \dims -> \xs -> reduceMul xs} 
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
 
 app : (Tensor Real -> Tensor Real) -> Tensor Real -> Tensor Real;
-app f x = f x
+app = \(f : Tensor Real -> Tensor Real) (x : Tensor Real) -> f x
 
 g : (Tensor Bool -> Tensor Real) -> Tensor Real;
-g f = DL2Loss.reduceConjunction [2] (foreach i. f (i == 0))
+g = \(f : Tensor Bool -> Tensor Real) -> DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> f (i == 0)))
 
 @property;
 p : (Tensor Real -> Tensor Real) -> Tensor Real;
-p net = DL2Loss.pointwiseNegation [] (search [] -infinity infinity (\x -> DL2Loss.pointwiseNegation [] (g (\c -> app (\y -> where (DL2Loss.pointwiseGreaterEqualThan [] (net [y] ! 0) x) c DL2Loss.falseElement) x))))
+p = \(net : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [] -infinity infinity (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (g (\(c : Tensor Bool) -> app (\(y : Tensor Real) -> where (DL2Loss.pointwiseGreaterEqualThan [] (net (stack{Real} [y]) ! 0) x) c DL2Loss.falseElement) x))))

@@ -164,19 +164,20 @@ class ABCBuiltins(
 
     # Vehicle's immutable lists are represented as Python tuples, whatever the training framework,
     # so their operations are shared by every backend. Functions passed to them
-    # are curried, as Vehicle lambdas are translated to one-argument lambdas.
+    # are uncurried, as Vehicle lambdas are translated to Python lambdas that
+    # take all of their arguments at once.
     # Lists are built with tuple displays, which the translation emits directly.
 
     @final
     def FoldList(
         self,
-        function: Callable[[Any], Callable[[Any], Any]],
+        function: Callable[[Any, Any], Any],
         initial: Any,
         xs: tuple[Any, ...],
     ) -> Any:
         result = initial
         for x in reversed(xs):
-            result = function(x)(result)
+            result = function(x, result)
         return result
 
     @final

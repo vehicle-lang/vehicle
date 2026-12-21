@@ -231,7 +231,6 @@ def restructure_search_loss(
             reformed_body = reform_lambdas(binders, body)
             new_decl = DefFunction(
                 name=decl.name,
-                lhsBinderCount=len(binders),
                 isProperty=True,
                 type=decl.type,
                 body=reformed_body,
@@ -249,13 +248,13 @@ def separate_quantifiers_binders(
     """
     all_nodes_traversed = []
     quantifiers = []
-    binders = []
+    binders: Binders = []
 
     def traverse_loss(node: Expression) -> None:
         all_nodes_traversed.append(node)
         if isinstance(node, SearchRatTensor):
             quantifiers.append(node)
-            binders.append(node.search_lambda.binder)
+            binders.extend(node.search_lambda.binders)
             traverse_loss(node.search_lambda.body)
         else:
             return
@@ -272,12 +271,6 @@ def reform_lambdas(binders: Binders, body: Expression) -> Expression:
     """
     Reforms lambdas around the body of a loss AST.
     """
-    # Reverse the order of binders as the lambdas are reformed from inside out
-    binders_copy = binders.copy()
-    binders_copy.reverse()
-    new_body = body
-
-    for binder in binders_copy:
-        new_body = Lam(binder, body=new_body)
-
-    return new_body
+    if not binders:
+        return body
+    return Lam(binders=list(binders), body=body)
