@@ -8,15 +8,15 @@ from vehicle_lang.common.compiler.compile import compile
 from vehicle_lang.common.compiler.typing import ITP, QueryFormat
 from vehicle_lang.exporting import export
 
-from ..config import PYTHON_TEST_SPECS_PATH
 from ..helpers.compile import FAKE_NETWORK
+from ..helpers.paths import DATA_PATH
 
 
 @pytest.fixture  # type: ignore[untyped-decorator]
 def cache(tmp_path: Path) -> Path:
     cache = tmp_path / "cache"
     compile(
-        PYTHON_TEST_SPECS_PATH / "test_bounded.vcl",
+        DATA_PATH / "test_bounded.vcl",
         target=QueryFormat.VNNLib,
         output_file=cache,
         networks={"network": FAKE_NETWORK},

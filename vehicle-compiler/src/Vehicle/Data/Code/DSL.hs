@@ -207,6 +207,9 @@ foreachTensor t d ds fn = builtinFunction ForeachTensor @@@ [t, d, ds] @@ [fn]
 quantifyFiniteTensor :: (BuiltinHasStandardData builtin) => Quantifier -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin
 quantifyFiniteTensor q t n ds fromIndex fn = builtinFunction (QuantifyFiniteTensor q) @@@ [t] .@@@ [n] @@@ [ds] @@ [fromIndex, fn]
 
+notTensor :: (BuiltinHasStandardData builtin) => DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin
+notTensor ds xs = builtinFunction Not .@@@ [ds] @@ [xs]
+
 reduceAndTensor :: (BuiltinHasStandardData builtin) => DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin
 reduceAndTensor ds xs = builtinFunction ReduceAndTensor .@@@ [ds] @@ [xs]
 

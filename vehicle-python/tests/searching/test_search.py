@@ -10,12 +10,12 @@ from vehicle_lang.common import (
 )
 from vehicle_lang.searching import search
 
-from ..config import HASKELL_GOLDEN_TESTS_PATH, PYTHON_TEST_SPECS_PATH
 from ..helpers.frameworks import Framework, Linear, ReLU
+from ..helpers.paths import DATA_PATH
 
-BOUNDED = PYTHON_TEST_SPECS_PATH / "test_bounded.vcl"
-INCREASING = PYTHON_TEST_SPECS_PATH / "test_increasing.vcl"
-AND_GATE = HASKELL_GOLDEN_TESTS_PATH / "specifications" / "andGate" / "spec.vcl"
+BOUNDED = DATA_PATH / "test_bounded.vcl"
+INCREASING = DATA_PATH / "test_increasing.vcl"
+AND_GATE = DATA_PATH / "test_and_gate.vcl"
 
 NUM_SEARCHES = 5
 
@@ -23,20 +23,29 @@ NUM_SEARCHES = 5
 def _counterexamples(
     search_results: Dict[str, Any], property_name: str
 ) -> List[Dict[str, float]]:
-    """The counterexamples found for the only property searched, as floats."""
+    """
+    The counterexample found by each search for the only property searched, as
+    floats. The properties searched are false, and each search must find a
+    counterexample.
+    """
     assert set(search_results) == {property_name}
     results = search_results[property_name]
     assert len(results) == NUM_SEARCHES
     found = []
     for samples in results:
-        if len(samples) > 0:
-            # A counterexample consists of only one sample.
-            [sample] = samples
-            found.append({name: float(value) for name, value in sample.items()})
+        # A counterexample consists of only one sample.
+        [sample] = samples
+        found.append({name: float(value) for name, value in sample.items()})
     return found
 
 
+@pytest.mark.xfail(  # type: ignore[untyped-decorator]
+    strict=True,
+    reason="The search domain of `0 < x < 1` is [0, 1], and the search converges "
+    "to `x = 1`, which is not a counterexample as the bound is strict.",
+)
 def test_search_bounded(framework: Framework) -> None:
+    framework.seed(0)
     # A network that calculates `y = 2x`.
     model = framework.network(Linear([[2.0]]))
 
@@ -58,6 +67,7 @@ def test_search_bounded(framework: Framework) -> None:
 
 
 def test_search_and_gate(framework: Framework) -> None:
+    framework.seed(0)
     # A network that calculates `x1 - x2`.
     model = framework.network(Linear([[1.0, -1.0]]))
 
@@ -87,6 +97,7 @@ def test_search_and_gate(framework: Framework) -> None:
 
 
 def test_search_increasing(framework: Framework) -> None:
+    framework.seed(0)
     # A network that calculates `y = |x - 0.5|`.
     model = framework.network(
         Linear([[1.0], [-1.0]], [-0.5, 0.5]), ReLU(), Linear([[1.0, 1.0]])

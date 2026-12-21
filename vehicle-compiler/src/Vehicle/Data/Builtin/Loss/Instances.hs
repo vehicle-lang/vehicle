@@ -41,9 +41,9 @@ allInstances mode dl =
       ------------------------
       -- Boolean operations --
       ------------------------
-      <> booleanUnaryOpCandidates dl hasNot Not PointwiseNegation
-      <> booleanBinaryOpCandidates dl hasAnd And PointwiseConjunction TruthityElement
-      <> booleanBinaryOpCandidates dl hasOr Or PointwiseDisjunction FalsityElement
+      <> notCandidates dl
+      <> andCandidates dl
+      <> orCandidates dl
       <> impliesCandidates dl
       <> booleanReductionOpCandidates dl hasReduceAnd ReduceAndTensor ReduceConjunction
       <> booleanReductionOpCandidates dl hasReduceOr ReduceOrTensor ReduceDisjunction
@@ -85,90 +85,117 @@ booleanLiteralCandidates dl =
     ( hasBoolLiterals tRatWithoutGradients,
       lamDims $ \ds ->
         explLam "bs" (tBoolTensor ds) $ \bs ->
-          builtinFunction WhereTensor
-            .@@@ [withoutGradients, ds]
-            @@ [constTensor (tRat .@@ [withoutGradients]) ds (logicField dl FalsityElement), bs, logicField dl TruthityElement],
+          whereTensor withoutGradients ds (constTensor (tRat .@@ [withoutGradients]) ds (logicField dl TruthityElement)) bs (logicField dl FalsityElement),
       Nothing
     )
   ]
 
-booleanUnaryOpCandidates ::
-  Identifier ->
-  ( DSLExpr (LossBuiltin mode) ->
-    DSLExpr (LossBuiltin mode)
-  ) ->
-  BuiltinFunction ->
-  TensorDifferentiableLogicField ->
-  [TempCandidate mode]
-booleanUnaryOpCandidates dl hasOp boolOp logicOp =
-  [ ( hasOp tBool,
-      builtinFunction boolOp,
+notCandidates :: Identifier -> [TempCandidate mode]
+notCandidates dl =
+  [ ( hasNot tBool,
+      builtinFunction Not,
       Nothing
     ),
-    ( hasOp tRatWithGradients,
-      logicField dl logicOp,
+    ( hasNot tRatWithGradients,
+      logicField dl PointwiseNegation,
       Nothing
     )
   ]
 
-booleanBinaryOpCandidates ::
-  Identifier ->
-  ( DSLExpr (LossBuiltin mode) ->
-    DSLExpr (LossBuiltin mode) ->
-    DSLExpr (LossBuiltin mode) ->
-    DSLExpr (LossBuiltin mode)
-  ) ->
-  BuiltinFunction ->
-  TensorDifferentiableLogicField ->
-  TensorDifferentiableLogicField ->
-  [TempCandidate mode]
-booleanBinaryOpCandidates dl hasOp boolOp logicOp logicDefaultValue =
-  [ ( hasOp tBool tBool tBool,
-      builtinFunction boolOp,
-      Nothing
-    ),
-    ( hasOp tBool tRatWithGradients tRatWithGradients,
-      lamDims $ \dims ->
-        explLam "x" (tBoolTensor dims) $ \x ->
-          explLam "y" (tRatTensorWithGradients dims) $ \y ->
-            builtinFunction WhereTensor .@@@ [withGradients, dims] @@ [y, x, logicField dl logicDefaultValue],
-      Nothing
-    ),
-    ( hasOp tRatWithGradients tBool tRatWithGradients,
-      lamDims $ \dims ->
-        explLam "x" (tRatTensorWithGradients dims) $ \x ->
-          explLam "y" (tBoolTensor dims) $ \y ->
-            builtinFunction WhereTensor .@@@ [withGradients, dims] @@ [x, y, logicField dl logicDefaultValue],
-      Nothing
-    ),
-    ( hasOp tRatWithGradients tRatWithGradients tRatWithGradients,
-      logicField dl logicOp,
-      Nothing
-    )
+-- | `b and l` is `l` where `b` holds and false elsewhere.
+andCandidates :: Identifier -> [TempCandidate mode]
+andCandidates dl =
+  [ boolBoolCandidate hasAnd And,
+    boolLossCandidate hasAnd $ \dims b l -> whereTensor withGradients dims l b (logicField dl FalsityElement),
+    lossBoolCandidate hasAnd $ \dims l b -> whereTensor withGradients dims l b (logicField dl FalsityElement),
+    lossLossCandidate dl hasAnd PointwiseConjunction
   ]
 
-impliesCandidates ::
-  Identifier ->
-  [TempCandidate mode]
+-- | `b or l` is true where `b` holds and `l` elsewhere.
+orCandidates :: Identifier -> [TempCandidate mode]
+orCandidates dl =
+  [ boolBoolCandidate hasOr Or,
+    boolLossCandidate hasOr $ \dims b l -> whereTensor withGradients dims l (notTensor dims b) (logicField dl TruthityElement),
+    lossBoolCandidate hasOr $ \dims l b -> whereTensor withGradients dims l (notTensor dims b) (logicField dl TruthityElement),
+    lossLossCandidate dl hasOr PointwiseDisjunction
+  ]
+
+-- | A type class of binary boolean operations, e.g. `hasAnd`, applied to the
+-- types of its arguments and result.
+type BinaryOpTypeClass mode =
+  DSLExpr (LossBuiltin mode) ->
+  DSLExpr (LossBuiltin mode) ->
+  DSLExpr (LossBuiltin mode) ->
+  DSLExpr (LossBuiltin mode)
+
+-- | The candidate for a binary boolean operation on two booleans, which is the
+-- operation itself.
+boolBoolCandidate :: BinaryOpTypeClass mode -> BuiltinFunction -> TempCandidate mode
+boolBoolCandidate hasOp boolOp =
+  ( hasOp tBool tBool tBool,
+    builtinFunction boolOp,
+    Nothing
+  )
+
+-- | The candidate for a binary boolean operation on a boolean, which has no
+-- gradients, and a loss, given its body in terms of the dimensions and the
+-- two arguments.
+boolLossCandidate ::
+  BinaryOpTypeClass mode ->
+  (DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)) ->
+  TempCandidate mode
+boolLossCandidate hasOp body =
+  ( hasOp tBool tRatWithGradients tRatWithGradients,
+    lamDims $ \dims ->
+      explLam "x" (tBoolTensor dims) $ \x ->
+        explLam "y" (tRatTensorWithGradients dims) $ \y ->
+          body dims x y,
+    Nothing
+  )
+
+-- | The candidate for a binary boolean operation on a loss and a boolean, which
+-- has no gradients, given its body in terms of the dimensions and the two
+-- arguments.
+lossBoolCandidate ::
+  BinaryOpTypeClass mode ->
+  (DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)) ->
+  TempCandidate mode
+lossBoolCandidate hasOp body =
+  ( hasOp tRatWithGradients tBool tRatWithGradients,
+    lamDims $ \dims ->
+      explLam "x" (tRatTensorWithGradients dims) $ \x ->
+        explLam "y" (tBoolTensor dims) $ \y ->
+          body dims x y,
+    Nothing
+  )
+
+-- | The candidate for a binary boolean operation on two losses, which is the
+-- corresponding operation of the differentiable logic.
+lossLossCandidate :: Identifier -> BinaryOpTypeClass mode -> TensorDifferentiableLogicField -> TempCandidate mode
+lossLossCandidate dl hasOp logicOp =
+  ( hasOp tRatWithGradients tRatWithGradients tRatWithGradients,
+    logicField dl logicOp,
+    Nothing
+  )
+
+-- | `whereTensor gradients dims xs bs y` is `xs` where `bs` holds, and `y`
+-- elsewhere, where `gradients` states whether `xs` has gradients.
+whereTensor ::
+  DSLExpr (LossBuiltin mode) ->
+  DSLExpr (LossBuiltin mode) ->
+  DSLExpr (LossBuiltin mode) ->
+  DSLExpr (LossBuiltin mode) ->
+  DSLExpr (LossBuiltin mode) ->
+  DSLExpr (LossBuiltin mode)
+whereTensor gradients dims xs bs y = builtinFunction WhereTensor .@@@ [gradients, dims] @@ [xs, bs, y]
+
+-- | `b => l` is `l` where `b` holds and true elsewhere, and `l => b` is the
+-- negation of `l` where `b` does not hold and true elsewhere.
+impliesCandidates :: Identifier -> [TempCandidate mode]
 impliesCandidates dl =
-  [ ( hasImplies tBool tBool tBool,
-      builtinFunction Implies,
-      Nothing
-    ),
-    ( hasImplies tBool tRatWithGradients tRatWithGradients,
-      lamDims $ \dims ->
-        explLam "x" (tBoolTensor dims) $ \x ->
-          explLam "y" (tRatTensorWithGradients dims) $ \y ->
-            builtinFunction WhereTensor .@@@ [withGradients, dims] @@ [y, builtinFunction Not .@@@ [dims] @@ [x], logicField dl TruthityElement],
-      Nothing
-    ),
-    ( hasImplies tRatWithGradients tBool tRatWithGradients,
-      lamDims $ \dims ->
-        explLam "x" (tRatTensorWithGradients dims) $ \x ->
-          explLam "y" (tBoolTensor dims) $ \y ->
-            builtinFunction WhereTensor .@@@ [withGradients, dims] @@ [x, builtinFunction Not .@@@ [dims] @@ [y], logicField dl TruthityElement],
-      Nothing
-    ),
+  [ boolBoolCandidate hasImplies Implies,
+    boolLossCandidate hasImplies $ \dims b l -> whereTensor withGradients dims l b (logicField dl TruthityElement),
+    lossBoolCandidate hasImplies $ \dims l b -> whereTensor withGradients dims (logicField dl PointwiseNegation .@@@ [dims] @@ [l]) (notTensor dims b) (logicField dl TruthityElement),
     ( hasImplies tRatWithGradients tRatWithGradients tRatWithGradients,
       lamDims $ \dims ->
         explLam "x" (tRatTensorWithGradients dims) $ \x ->

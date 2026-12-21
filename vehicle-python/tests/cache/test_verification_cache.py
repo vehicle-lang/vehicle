@@ -58,12 +58,12 @@ from vehicle_lang.common.compiler._haskell.verification import (
     query_plans,
 )
 
-from ..config import HASKELL_GOLDEN_TESTS_PATH
 from ..helpers.compile import (
     MULTIPROPERTY_SPEC,
     CompiledSpecification,
     compile_specification,
 )
+from ..helpers.paths import HASKELL_GOLDEN_TESTS_PATH
 from ..helpers.verification import P0, P1
 
 #############

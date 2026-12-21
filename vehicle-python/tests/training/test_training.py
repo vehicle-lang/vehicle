@@ -2,13 +2,17 @@
 
 from typing import Any, List
 
+import pytest
 import vehicle_lang.common as vcl
 from vehicle_lang.training import load_loss_functions
 
-from ..config import PYTHON_TEST_SPECS_PATH
 from ..helpers.frameworks import Framework, Linear, ReLU, uniform
+from ..helpers.paths import DATA_PATH
 
-SPEC = PYTHON_TEST_SPECS_PATH / "test_trainable.vcl"
+# Every test here trains a network.
+pytestmark = pytest.mark.slow
+
+SPEC = DATA_PATH / "test_trainable.vcl"
 
 # The inputs at which the network's outputs are checked, and the data for the
 # task loss, which is to learn `y = 2x`.
@@ -24,7 +28,9 @@ def _constraint(framework: Framework) -> Any:
 
 
 def _outputs(framework: Framework, model: Any) -> List[float]:
-    return [float(model(framework.tensor([[x]]))[0, 0]) for x in TEST_INPUTS]
+    return [
+        framework.to_python(model(framework.tensor([[x]]))[0, 0]) for x in TEST_INPUTS
+    ]
 
 
 def test_constraint_only_training(framework: Framework) -> None:
@@ -37,7 +43,7 @@ def test_constraint_only_training(framework: Framework) -> None:
         ReLU(),
         Linear(uniform(1, 8, 1.0, 2.0, seed=1), [10.0]),
     )
-    initial_loss = float(constraint(model))
+    initial_loss = framework.to_python(constraint(model))
     initial_outputs = _outputs(framework, model)
     assert all(output > 5.0 for output in initial_outputs)
 
@@ -45,7 +51,7 @@ def test_constraint_only_training(framework: Framework) -> None:
     for _ in range(50):
         optimiser.step(lambda: constraint(model))
 
-    assert float(constraint(model)) < initial_loss
+    assert framework.to_python(constraint(model)) < initial_loss
     assert max(_outputs(framework, model)) < max(initial_outputs)
 
 
@@ -73,12 +79,12 @@ def test_combined_training(framework: Framework) -> None:
     loss, gradients = framework.loss_and_gradients(model, combined_loss)
     assert framework.is_finite(loss)
     assert all(g is not None and framework.is_finite(g) for g in gradients)
-    initial_loss = float(loss)
-    initial_task_loss = float(task_loss())
+    initial_loss = framework.to_python(loss)
+    initial_task_loss = framework.to_python(task_loss())
 
     optimiser = framework.adam(model, learning_rate=0.01)
     for _ in range(20):
         optimiser.step(combined_loss)
 
-    assert float(combined_loss()) < initial_loss
-    assert float(task_loss()) < initial_task_loss
+    assert framework.to_python(combined_loss()) < initial_loss
+    assert framework.to_python(task_loss()) < initial_task_loss

@@ -121,6 +121,12 @@ disable_error_code = ['name-defined']
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = ["--strict-markers"]
+markers = [
+  "requires_torch: needs PyTorch, and is skipped if it is not installed",
+  "requires_tensorflow: needs TensorFlow, and is skipped if it is not installed",
+  "slow: trains networks, waits for cancellation or starts processes; deselect with '-m \"not slow\"'",
+]
 
 [tool.setuptools.dynamic]
 version = { attr = "vehicle_lang.__version__" }

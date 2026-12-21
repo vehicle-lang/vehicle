@@ -6,10 +6,10 @@ import pytest
 import vehicle_lang.common as vcl
 from vehicle_lang.training import load_loss_functions
 
-from ..config import PYTHON_TEST_SPECS_PATH
 from ..helpers.frameworks import Framework
+from ..helpers.paths import DATA_PATH
 
-SPEC_PATH = PYTHON_TEST_SPECS_PATH / "test_empty_sampling_domain.vcl"
+SPEC_PATH = DATA_PATH / "test_empty_sampling_domain.vcl"
 
 
 def test_empty_sampling_domain_rejection(framework: Framework) -> None:

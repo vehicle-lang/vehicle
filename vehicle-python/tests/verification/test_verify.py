@@ -29,8 +29,8 @@ from vehicle_lang.verification import (
     verify_async,
 )
 
-from ..config import HASKELL_GOLDEN_TESTS_PATH
 from ..helpers.compile import FAKE_NETWORK, MULTIPROPERTY_SPEC, compile_queries
+from ..helpers.paths import DATA_PATH
 from ..helpers.solvers import SLOW_RULES, TestSolver, running_solvers
 from ..helpers.verification import P0, P1, RULES, multiproperty_events
 
@@ -74,13 +74,13 @@ def test_verify_compiled_queries(test_solver: TestSolver, tmp_path: Path) -> Non
 
 def test_properties(test_solver: TestSolver) -> None:
     test_solver.configure([{"match": "*", "result": "unsat"}])
-    spec = HASKELL_GOLDEN_TESTS_PATH / "features/fourierMotzkin/spec.vcl"
+    spec = DATA_PATH / "test_fourier_motzkin.vcl"
     events = list(
         verify(
             spec,
             test_solver.executable,
             properties=["unusedVar"],
-            networks={"f": spec.parent / "fake.onnx"},
+            networks={"f": FAKE_NETWORK},
         )
     )
     names = [e.property_name for e in events if isinstance(e, MultiPropertyStart)]
@@ -162,7 +162,7 @@ def test_invalid_specification(test_solver: TestSolver, tmp_path: Path) -> None:
 
 
 def test_compile_error(test_solver: TestSolver) -> None:
-    spec = HASKELL_GOLDEN_TESTS_PATH / "errors/linearity/quadraticInput/spec.vcl"
+    spec = DATA_PATH / "test_quadratic_input.vcl"
     with pytest.raises(VehicleUserError, match="non-linear"):
         list(verify(spec, test_solver.executable, networks={"f": FAKE_NETWORK}))
 
@@ -178,6 +178,7 @@ def _assert_no_solvers_running() -> None:
         assert running_solvers() == []
 
 
+@pytest.mark.slow  # type: ignore[untyped-decorator]
 def test_close_iterator_cancels(test_solver: TestSolver) -> None:
     test_solver.configure(SLOW_RULES)
     stream = verify(MULTIPROPERTY_SPEC, test_solver.executable, networks=NETWORKS)
@@ -190,6 +191,7 @@ def test_close_iterator_cancels(test_solver: TestSolver) -> None:
     _assert_no_solvers_running()
 
 
+@pytest.mark.slow  # type: ignore[untyped-decorator]
 def test_cancel_task(test_solver: TestSolver) -> None:
     test_solver.configure(SLOW_RULES)
     events: List[ProgressEvent] = []

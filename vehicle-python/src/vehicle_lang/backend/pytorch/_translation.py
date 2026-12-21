@@ -142,7 +142,7 @@ class PyTorchBuiltins(
 
     @override
     def NegRatTensor(self, x: torch.Tensor) -> torch.Tensor:
-        return torch.neg(x)
+        return torch.neg(torch.as_tensor(x))
 
     @override
     def AddRatTensor(self, x: torch.Tensor, y: torch.Tensor) -> torch.Tensor:

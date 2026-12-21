@@ -624,7 +624,7 @@ Ensure that you have completed the [setup](#setup). The tests for the Python bin
 
 The tests are organised by feature, with the tests of a feature's public interface and of its internal modules in the same folder:
 
-- `tests/package/`: the structure and imports of the package, the error classes, the `vehicle` executable's choice of implementation for each command, and [the Pygments syntax highlighter] integration (`test_pygments.py`).
+- `tests/package/`: the structure and imports of the package, the error classes, and the `vehicle` executable's choice of implementation for each command.
 - `tests/compiler/`: the bindings to the Haskell compiler, _i.e._, `compile`, `export`, `list`, and the errors and warnings that it reports.
 - `tests/cache/`: reading verification caches and checking the integrity of their resources.
 - `tests/training/`: loading specifications as loss functions and training with them.
@@ -868,7 +868,6 @@ The procedure to create a new release is:
 [the Tasty documentation]: https://hackage.haskell.org/package/tasty#patterns
 [pytest]: https://docs.pytest.org/en/latest/
 [the pytest documentation]: https://docs.pytest.org/en/stable/how-to/usage.html#specifying-which-tests-to-run
-[the Pygments syntax highlighter]: https://pygments.org
 [PyPI]: https://pypi.org
 [VSCode]: https://code.visualstudio.com/
 [pre-commit]: https://pre-commit.com/

@@ -15,7 +15,7 @@ from contextlib import ExitStack
 
 from vehicle_lang.backend.abstract import load_ast
 
-from ..config import PYTHON_TEST_SPECS_PATH
+from ..helpers.paths import DATA_PATH
 
 
 class NotebookLikeStream(io.StringIO):
@@ -45,7 +45,7 @@ def test_load_ast_with_notebook_streams() -> None:
         stack.callback(setattr, sys, "stderr", saved_stderr)
         sys.stdout, sys.stderr = stdout, stderr
 
-        program = load_ast(PYTHON_TEST_SPECS_PATH / "test_addition.vcl")
+        program = load_ast(DATA_PATH / "test_addition.vcl")
 
     assert program is not None
     # The compiled program must be captured, not leaked to the notebook.

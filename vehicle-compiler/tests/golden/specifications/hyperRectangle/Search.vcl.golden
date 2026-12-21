@@ -24,7 +24,7 @@ inputTranspose = foreach {30} (\(i : Index) -> foreach {n} (\(j : Index) -> inpu
 
 @property;
 property_0 : Tensor Real;
-property_0 = search{x} [30] (foreach {30} (\(i : Index) -> minList (inputTranspose ! i))) (foreach {30} (\(i : Index) -> maxList (inputTranspose ! i))) (\(x : Tensor Real) -> DL2Loss.reduceDisjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseGreaterThan [] (classifier x ! pos) (classifier x ! i)) (not (i != pos)) DL2Loss.trueElement))))
+property_0 = search{x} [30] (foreach {30} (\(i : Index) -> minList (inputTranspose ! i))) (foreach {30} (\(i : Index) -> maxList (inputTranspose ! i))) (\(x : Tensor Real) -> DL2Loss.reduceDisjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseGreaterThan [] (classifier x ! pos) (classifier x ! i)) (i != pos) DL2Loss.trueElement))))
 
 @property;
 property_0_bool : Tensor Bool;

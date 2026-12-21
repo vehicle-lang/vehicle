@@ -5,10 +5,10 @@ from typing import Any, Callable, Dict
 import pytest
 from vehicle_lang.training import load_loss_functions
 
-from ..config import PYTHON_TEST_SPECS_PATH
 from ..helpers.frameworks import Framework
+from ..helpers.paths import DATA_PATH
 
-SPEC = PYTHON_TEST_SPECS_PATH / "test_index_tensors.vcl"
+SPEC = DATA_PATH / "test_index_tensors.vcl"
 
 
 def _negate(x: Any) -> Any:

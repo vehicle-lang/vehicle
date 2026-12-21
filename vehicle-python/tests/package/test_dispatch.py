@@ -28,6 +28,7 @@ def test_find_command(args: List[str], index: Optional[int]) -> None:
     assert find_command(args) == index
 
 
+@pytest.mark.slow  # type: ignore[untyped-decorator]
 def test_other_commands_run_by_haskell() -> None:
     process = run_vehicle("--version")
     assert process.returncode == 0

@@ -2,13 +2,12 @@
 
 import pytest
 
-torch = pytest.importorskip(
-    "torch", reason="PyTorch extra is required for backend tests"
-)
+pytestmark = pytest.mark.requires_torch
 
 
 def test_pytorch_builtins_basic_operations() -> None:
     """Test that PyTorchBuiltins implements basic tensor operations correctly."""
+    import torch
     from vehicle_lang.backend.pytorch._translation import PyTorchBuiltins
 
     builtins = PyTorchBuiltins()
@@ -27,6 +26,7 @@ def test_pytorch_builtins_basic_operations() -> None:
 
 def test_pytorch_builtins_advanced_operations() -> None:
     """Test advanced PyTorch builtin operations."""
+    import torch
     from vehicle_lang.backend.pytorch._translation import PyTorchBuiltins
 
     builtins = PyTorchBuiltins()
@@ -48,10 +48,13 @@ def test_pytorch_builtins_advanced_operations() -> None:
     assert torch.all(const_tensor == 5.0), "All elements should equal 5.0"
 
 
-@pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA not available")  # type: ignore[untyped-decorator]
 def test_pytorch_cuda_compatibility() -> None:
     """Test that PyTorch backend works with CUDA if available."""
+    import torch
     from vehicle_lang.backend.pytorch._translation import PyTorchBuiltins
+
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA not available")
 
     builtins = PyTorchBuiltins()
 

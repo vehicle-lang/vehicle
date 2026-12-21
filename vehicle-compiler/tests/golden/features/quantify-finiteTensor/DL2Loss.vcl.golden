@@ -3,7 +3,7 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 
 @property;
 boolTensor : (Tensor Real -> Tensor Real) -> Tensor Real;
-boolTensor = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [] 0.0 1.0 (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.reduceConjunction [2] (foreach {2} (\(i2 : Index) -> where (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x]) ! 0) 0.0) (not (stack{Bool} [i == 1, i2 == 1] ! 0 and not (stack{Bool} [i == 1, i2 == 1] ! 1))) DL2Loss.trueElement)))))))
+boolTensor = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search{x} [] 0.0 1.0 (\(x : Tensor Real) -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.reduceConjunction [2] (foreach {2} (\(i2 : Index) -> where (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x]) ! 0) 0.0) (stack{Bool} [i == 1, i2 == 1] ! 0 and not (stack{Bool} [i == 1, i2 == 1] ! 1)) DL2Loss.trueElement)))))))
 
 @property;
 indexTensor : (Tensor Real -> Tensor Real) -> Tensor Real;
