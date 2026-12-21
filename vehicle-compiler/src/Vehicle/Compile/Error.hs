@@ -292,6 +292,7 @@ data BackendError
     UnreducableDifferentiableLogic DeclProvenance
   | UnsupportedLossOperation DeclProvenance (Maybe Provenance) (Doc Void)
   | UnsupportedIfLossOperation Provenance
+  | UnsupportedLossMultiOutputNetwork DeclProvenance
   | UnorderableDifferentiableLogic DeclProvenance (Thunk Builtin) (Either BlockingReason (ForcedValue Builtin))
   | BackwardsDifferentiableLogic DeclProvenance (Thunk Builtin)
   | UnableToLiftQuantifiersInProperty DeclProvenance

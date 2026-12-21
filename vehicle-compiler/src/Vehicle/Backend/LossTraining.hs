@@ -3,6 +3,7 @@ module Vehicle.Backend.LossTraining
   )
 where
 
+import Control.Monad (void, when)
 import Control.Monad.Except (MonadError (..))
 import Vehicle.Backend.Loss.Domain (findAndAttachQuantifierBounds)
 import Vehicle.Backend.Loss.LogicCompilation (findAndLiftLogic)
@@ -11,6 +12,8 @@ import Vehicle.Compile.Dependency (ProgramRoots, isBackendDecl, pruneUnusedDecla
 import Vehicle.Compile.Erase.TypeSynonyms (eraseTypeSynonyms)
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
+import Vehicle.Compile.Resource (NetworkType (..), isMultiModal)
+import Vehicle.Compile.Resource.Extract (getNetworkType)
 import Vehicle.Compile.Type.Subsystem (gradientTypeCheck)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Loss
@@ -18,6 +21,8 @@ import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Builtin.Standard.Normalise ()
 import Vehicle.Data.Code.Interface (IsArgs (..), SearchRatTensorArgs (..), accessLambda)
 import Vehicle.Data.Code.Interface.Patterns
+import Vehicle.Data.Variable.Bound.Context.Name (runFreshNameBoundContextT)
+import Vehicle.Data.Variable.Free.Context (traverseProgDecls)
 
 convertToLossTensors ::
   (MonadBackend m) =>
@@ -29,6 +34,9 @@ convertToLossTensors roots logicID prog = do
   -- We first prune the program to remove any unnecessary code in the standard library.
   let keepDecl d = isPropertyDecl d || isBackendDecl roots d
   prunedProg <- pruneUnusedDeclarations keepDecl prog
+
+  -- The loss backends do not yet support networks with multiple outputs.
+  checkNoMultiOutputNetworks prunedProg
 
   -- Next find and compile the logic
   logicResult <- findAndLiftLogic logicID prunedProg
@@ -53,6 +61,23 @@ convertToLossTensors roots logicID prog = do
 
   -- Finally we substitute through any type synonyms.
   eraseTypeSynonyms convertedProg
+
+checkNoMultiOutputNetworks :: (MonadBackend m) => Prog Builtin -> m ()
+checkNoMultiOutputNetworks prog =
+  void $ traverseProgDecls prog $ \decl -> do
+    case decl of
+      DefNetwork (DefNetworkInfo p ident _ typ) -> do
+        NetworkType _ outputType <-
+          runFreshNameBoundContextT $ getNetworkType (\_ _ -> return ()) typ
+        when (isMultiModal outputType) $
+          throwError [UnsupportedLossMultiOutputNetwork (ident, p)]
+      DefPostulate {} -> return ()
+      DefDataset {} -> return ()
+      DefParameter {} -> return ()
+      DefFunction {} -> return ()
+      DefRecord {} -> return ()
+      DefEnum {} -> return ()
+    return (Nothing :: Maybe (Decl Builtin))
 
 convertBackFromLossBuiltins ::
   (MonadBackend m) =>

@@ -1,0 +1,13 @@
+DL2Loss : DifferentiableTensorLogic;
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
+
+@network;
+f : Tensor Real -> Tensor Real -> Tensor Real
+
+@property;
+q_0 : Tensor Real;
+q_0 = search (x.image : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]], (x.meta : Tensor Real) {[2]} in [const -infinity [2], const infinity [2]] -> DL2Loss.pointwiseLessThan [] ((let (x : Input) = {image = x.image, meta = x.meta} in f (stack{Real} [x.image]) (stack{Real} [x.meta]) ! 0) ! 2) 0.0
+
+@property;
+q_0_bool : Tensor Bool;
+q_0_bool = \(x.image : Tensor Real) (x.meta : Tensor Real) -> ((<= {[]}{[]} 0.0 (x.image ! 0) and <= {[]}{[]} (x.image ! 0) 1.0) and <= {[]}{[]} 0.0 (x.image ! 1) and <= {[]}{[]} (x.image ! 1) 1.0) and < {[]}{[]} ((let (x : Input) = {image = x.image, meta = x.meta} in f (stack{Real} [x.image]) (stack{Real} [x.meta]) ! 0) ! 2) 0.0

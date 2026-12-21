@@ -16,6 +16,7 @@ from ..helpers.paths import DATA_PATH
 BOUNDED = DATA_PATH / "test_bounded.vcl"
 INCREASING = DATA_PATH / "test_increasing.vcl"
 AND_GATE = DATA_PATH / "test_and_gate.vcl"
+MULTIPLE_INPUTS_NETWORK = DATA_PATH / "test_multiple_inputs_network.vcl"
 
 NUM_SEARCHES = 5
 
@@ -118,6 +119,36 @@ def test_search_increasing(framework: Framework) -> None:
         # The counterexample violates the property.
         assert 0 < x < 1
         assert not (x <= output)
+
+
+def test_search_multiple_inputs_network(framework: Framework) -> None:
+    """
+    Tests searching with a network with several inputs, which is called with the
+    fields of the input record as separate arguments, in the order in which they
+    are declared. The network is declared to have a batch dimension.
+    """
+    framework.seed(0)
+
+    def network(a: Any, b: Any) -> Any:
+        return b[:, 1:] - a
+
+    search_results = search(
+        MULTIPLE_INPUTS_NETWORK,
+        backend=framework.backend(),
+        logic=VehicleDifferentiableLogic(),
+        declarations=["g", "bounded"],
+        networks={"g": network},
+        num_searches=NUM_SEARCHES,
+    )
+
+    assert set(search_results) == {"bounded"}
+    assert len(search_results["bounded"]) == NUM_SEARCHES
+    for [sample] in search_results["bounded"]:
+        a = framework.to_python(sample["x.a"])
+        b = framework.to_python(sample["x.b"])
+        # The counterexample violates the property.
+        assert 0 <= a[0] <= 1 and 0 <= b[0] <= 1 and 0 <= b[1] <= 1
+        assert b[1] - a[0] > 0.5
 
 
 def test_search_logic_parameter(framework: Framework) -> None:

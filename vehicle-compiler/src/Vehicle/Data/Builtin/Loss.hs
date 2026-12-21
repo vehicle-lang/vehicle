@@ -132,7 +132,7 @@ data LossBuiltinTypeClass
   | HasReducedRatTensorCompare ComparisonOp
   | HasExists
   | MaxGradients
-  | ValidNetworkType
+  | ValidNetworkGradients
   | ValidNetworkIOType
   | ValidDatasetType
   | ValidParamType
@@ -154,7 +154,7 @@ instance Pretty LossBuiltinTypeClass where
     HasIfNonRatTensor -> "HasIfNonRatTensor"
     HasExists -> "HasExists"
     MaxGradients -> "MaxGradients"
-    ValidNetworkType -> "ValidNetworkType"
+    ValidNetworkGradients -> "ValidNetworkGradients"
     ValidNetworkIOType -> "ValidNetworkIOType"
     ValidDatasetType -> "ValidDatasetType"
     ValidParamType -> "ValidParamType"
@@ -657,8 +657,9 @@ validParameterType t = lossTypeClass ValidParamType @@ [t]
 validDatasetType :: DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)
 validDatasetType t = lossTypeClass ValidDatasetType @@ [t]
 
-validNetworkType :: DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)
-validNetworkType t = lossTypeClass ValidNetworkType @@ [t]
+-- | The gradients of the outputs of a network, given those of its inputs.
+validNetworkGradients :: DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)
+validNetworkGradients gIn gOut = lossTypeClass ValidNetworkGradients @@ [gIn, gOut]
 
 validNetworkIOType :: DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)
 validNetworkIOType g t = lossTypeClass ValidNetworkIOType @@ [g, t]

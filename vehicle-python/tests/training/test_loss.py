@@ -26,6 +26,11 @@ def _negate(x: Any) -> Any:
     return -x
 
 
+def _multiple_inputs(a: Any, b: Any) -> Any:
+    """A network with inputs `a` and `b` and output `[b[1] - a[0]]`."""
+    return b[1:] - a
+
+
 # The cases, as (specification, declaration, arguments, expected value), where
 # the arguments are `None` if the declaration is compiled to a value.
 CASES = [
@@ -56,6 +61,10 @@ CASES = [
     # Networks: under DL2, `x >= 0` has loss `max(0, -x)`.
     ("test_network", "prop", {"network": _identity}, 0.0),
     ("test_network", "prop", {"network": _negate}, 1.0),
+    # Networks with several inputs are called with the fields of the input record
+    # as separate arguments, in the order in which they are declared. The output
+    # is `[3 - 1] = [2]`, which is 2 less than required.
+    ("test_multiple_inputs_network", "prop", {"f": _multiple_inputs}, 2.0),
     # A loss combined with a boolean that has no gradients. With `f` the
     # identity, `f [1] ! 0 >= 3` has loss 2, and under DL2 false is infinity
     # and the negation of a loss `x` is `1 / x`.
