@@ -604,18 +604,17 @@ Ensure that you have the source code, GHC, Cabal and `uv`.
 2. Create (or refresh) the project environment:
 
    ```sh
-   uv sync --extra test --extra pytorch
+   uv sync --extra pytorch
    ```
 
    `uv sync` reads `vehicle-python/pyproject.toml` and `uv.lock`, creates the environment in `.venv`, and installs the bindings into it. This includes building the Vehicle compiler, so the first sync takes a while.
 
-   The base dependencies are deliberately few. Install the extras you need with the `--extra` flag (see [Managing dependencies](https://docs.astral.sh/uv/concepts/projects/dependencies/)):
+   By default, `uv sync` also installs the `dev` dependency group, which contains the test dependencies and pre-commit. The other dependencies are deliberately few. Install the extras you need with the `--extra` flag (see [Managing dependencies](https://docs.astral.sh/uv/concepts/projects/dependencies/)):
 
-   - `test`: the test dependencies.
    - `pytorch`: the PyTorch backend, which we recommend.
    - `tensorflow`: the TensorFlow backend.
 
-   For example, `uv sync --extra test --extra pytorch --extra tensorflow` installs both backends, and `uv sync --all-extras` installs everything.
+   For example, `uv sync --extra pytorch --extra tensorflow` installs both backends, and `uv sync --all-extras` installs everything.
 
 <a id="testing-1"></a>
 
@@ -634,7 +633,7 @@ The tests are organised as follows:
 To run every test with the pinned interpreter, run the following command from `vehicle-python`:
 
 ```sh
-uv run --extra test python -m pytest
+uv run python -m pytest
 ```
 
 Add `--extra pytorch` or `--extra tensorflow` to also run the tests for those backends.
@@ -644,13 +643,13 @@ Add `--extra pytorch` or `--extra tensorflow` to also run the tests for those ba
 Pass a file or directory to pytest to run only the tests in it, _e.g._:
 
 ```sh
-uv run --extra test python -m pytest tests/interface/test_main.py
+uv run python -m pytest tests/interface/test_main.py
 ```
 
 Use pytest selectors such as `-k` to run only the tests whose names match, _e.g._:
 
 ```sh
-uv run --extra test python -m pytest -k 'test_main'
+uv run python -m pytest -k 'test_main'
 ```
 
 For more information, see [the pytest documentation].
@@ -669,7 +668,7 @@ Then run the tests with each of them:
 for version in 3.11 3.12 3.13 3.14; do
   echo "==> pytest under Python ${version}"
   UV_PYTHON_PREFERENCE=managed \
-    uv run --python "${version}" --extra test python -m pytest
+    uv run --python "${version}" python -m pytest
 done
 ```
 
@@ -680,7 +679,7 @@ $versions = @("3.11", "3.12", "3.13", "3.14")
 foreach ($version in $versions) {
   Write-Host "==> pytest under Python $version"
   $env:UV_PYTHON_PREFERENCE = "managed"
-  uv run --python $version --extra test python -m pytest
+  uv run --python $version python -m pytest
 }
 ```
 
@@ -717,7 +716,7 @@ Ensure that you have completed the [setup](#setup).
    To build and repair the wheels the way CI does (with `auditwheel` on Linux and `delocate` on macOS), use the helper script instead:
 
    ```sh
-   uv run --extra wheel scripts/build-wheel.sh
+   uv run --group wheel scripts/build-wheel.sh
    ```
 
    **Warning**: Wheels built with these instructions are less portable than the wheels built by CI:
@@ -766,7 +765,7 @@ When you are working on the Python bindings, you don't need a separate editable 
 The Vehicle compiler inside the bindings is _not_ rebuilt automatically. When the Haskell code changes, rebuild it with:
 
 ```sh
-uv sync --extra test --extra pytorch --reinstall-package vehicle_lang
+uv sync --extra pytorch --reinstall-package vehicle_lang
 ```
 
 and then run pytest as usual:
