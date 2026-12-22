@@ -20,12 +20,20 @@ if TYPE_CHECKING:
 class Backend(ABC, Generic[Tensor]):
     """
     A tensor library that the properties of a specification can be compiled to,
-    e.g. `vehicle_lang.backend.pytorch.PyTorchBackend()`.
+    e.g. `vehicle_lang.backend.onnx.ONNXReferenceBackend()`.
     """
 
     @abstractmethod
     def _translation(self) -> PythonTranslation:
         """The translation of specifications to Python code that uses the library."""
+
+
+class OptimisationBackend(Backend[Tensor]):
+    """
+    A tensor library that can also be used to optimise the properties of a
+    specification, i.e. to train with them or to search them, e.g.
+    `vehicle_lang.backend.pytorch.PyTorchBackend()`.
+    """
 
     @abstractmethod
     def _default_training_sampler(self) -> ABCSampler[Any, Tensor]:

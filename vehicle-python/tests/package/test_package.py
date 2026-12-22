@@ -67,7 +67,7 @@ def test_package_namespaces() -> None:
         for module in pkgutil.iter_modules(vehicle_lang.__path__)
         if not module.name.startswith("_")
     } == public_modules
-    for name in (*public_modules, "backend.onnx"):
+    for name in (*public_modules, "backend.onnx", "backend.onnx.reference"):
         importlib.import_module(f"vehicle_lang.{name}")
 
     import vehicle_lang.backend

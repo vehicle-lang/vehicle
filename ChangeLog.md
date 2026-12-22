@@ -114,6 +114,8 @@ Only the properties of the specification itself are compiled, not those of the m
 * **Breaking:** `load_specification` has been renamed to `load_loss_functions`, and it and `search` are now defined once, in `vehicle_lang.training` and `vehicle_lang.searching` respectively, rather than separately for PyTorch and TensorFlow, and the library that they use is passed to them via a new `backend` argument, e.g.
   `load_loss_functions("spec.vcl", backend=PyTorchBackend())`, where `PyTorchBackend` is imported from `vehicle_lang.backend.pytorch`, or `TensorFlowBackend` from `vehicle_lang.backend.tensorflow`.
 
+* Added an ONNX backend, `ONNXReferenceBackend` in `vehicle_lang.backend.onnx`, which evaluates specifications with the semantics of the ONNX operators, as given by the reference implementation of the ONNX specification. Unlike the PyTorch and TensorFlow backends, it is always installed, as `onnx` and `numpy` are now dependencies of `vehicle_lang`. It cannot be used to train with or search specifications.
+
 * Gradient-based counter-example and witness search via `search` is now available for TensorFlow in `vehicle_lang.loss.tensorflow`, as well as the existing PyTorch implementation in `vehicle_lang.loss.pytorch`.
 
 * Fixed the implementation of plain records in the loss backend so that they now successfully compile.

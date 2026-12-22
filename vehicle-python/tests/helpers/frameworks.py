@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, List, Optional, Sequence, Tuple, Union
 
 import pytest
-from vehicle_lang.backend import Backend
+from vehicle_lang.backend import OptimisationBackend
 
 ################################################################################
 # Networks
@@ -85,7 +85,7 @@ class Framework(ABC):
     empty_domain_error: type[Exception]
 
     @abstractmethod
-    def backend(self) -> Backend[Any]: ...
+    def backend(self) -> OptimisationBackend[Any]: ...
 
     @abstractmethod
     def seed(self, seed: int) -> None:
@@ -171,7 +171,7 @@ class PyTorch(Framework):
         self.Sampler = PyTorchSampler
         self.empty_domain_error = ValueError
 
-    def backend(self) -> Backend[Any]:
+    def backend(self) -> OptimisationBackend[Any]:
         return self._backend()
 
     def seed(self, seed: int) -> None:
@@ -262,7 +262,7 @@ class TensorFlow(Framework):
         self.Sampler = TensorFlowSampler
         self.empty_domain_error = tf.errors.InvalidArgumentError
 
-    def backend(self) -> Backend[Any]:
+    def backend(self) -> OptimisationBackend[Any]:
         return self._backend()
 
     def seed(self, seed: int) -> None:

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from ...common._utils import require_optional_dependency
 from ...searching._tree import BoundVarData
-from .. import Backend
+from .. import OptimisationBackend
 from ._translation import PyTorchTranslation
 from .samplers import DefaultPyTorchSampler, PyTorchSampler
 
@@ -26,7 +26,7 @@ __all__ = [
 ]
 
 
-class PyTorchBackend(Backend[torch.Tensor]):
+class PyTorchBackend(OptimisationBackend[torch.Tensor]):
     """Compiles the properties of a specification to PyTorch."""
 
     def _translation(self) -> PyTorchTranslation:

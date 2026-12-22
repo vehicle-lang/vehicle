@@ -21,11 +21,12 @@ dependencies = [
     "jaxtyping>=0.2, <0.4",
     "black>=24.0.0",
     "vnnlib>=1.2,<2",
+    "numpy>=1.21,<3",
+    "onnx>=1.17,<2",
 ]
 
 [project.optional-dependencies]
 pygments = ["pygments>=2.14,<3"]
-numpy = ["numpy>=1.21,<3"]
 jax = ["jax>=0.4.26"]
 # These deliberately have no platform or version markers, so that installing an extra
 # fails if the framework is unavailable, rather than silently installing nothing.

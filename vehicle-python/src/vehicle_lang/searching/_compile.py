@@ -9,7 +9,7 @@ from typing import (
     cast,
 )
 
-from ..backend import Backend
+from ..backend import OptimisationBackend
 from ..backend.abstract import PythonTranslation, load_ast
 from ..backend.abstract._builtins import Tensor
 from ..backend.abstract._samplers import ABCSampler
@@ -47,7 +47,7 @@ Binders = List[Binder]
 def search(
     specification: str | Path,
     *,
-    backend: Backend[Tensor],
+    backend: OptimisationBackend[Tensor],
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
     samplers: Mapping[str, ABCSampler[Any, Tensor]] | None = None,
     declarations: Iterable[DeclarationName] = (),

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from ...common._utils import require_optional_dependency
 from ...searching._tree import BoundVarData
-from .. import Backend
+from .. import OptimisationBackend
 from ._translation import TensorFlowTranslation
 from .samplers import DefaultTensorFlowSampler, TensorFlowSampler
 
@@ -26,7 +26,7 @@ __all__ = [
 ]
 
 
-class TensorFlowBackend(Backend[tf.Tensor]):
+class TensorFlowBackend(OptimisationBackend[tf.Tensor]):
     """Compiles the properties of a specification to TensorFlow."""
 
     def _translation(self) -> TensorFlowTranslation:
