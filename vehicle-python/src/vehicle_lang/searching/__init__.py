@@ -156,6 +156,5 @@ def compile_and_execute_search(
     return execute_search(
         compiled_search,
         samplers=search_samplers,
-        initial_point=backend._initial_point,
         num_restarts=num_restarts,
     )

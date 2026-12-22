@@ -35,6 +35,12 @@ jax = ["jax>=0.4.26"]
 tensorflow = ["tensorflow>=2,<3"]
 pytorch = ["torch>=2,<3"]
 
+[project.scripts]
+vehicle = "vehicle_lang.__main__:main"
+
+[project.entry-points.'pygments.lexers']
+vehicle = "vehicle_lang.common.pygments:VehicleLexer"
+
 # Dependencies for developing the package, which, unlike extras, are not published.
 # uv installs the `dev` group by default.
 [dependency-groups]
@@ -54,12 +60,6 @@ dev = [
   "pre-commit>=4.3.0",
   { include-group = "test" },
 ]
-
-[project.scripts]
-vehicle = "vehicle_lang.__main__:main"
-
-[project.entry-points.'pygments.lexers']
-vehicle = "vehicle_lang.common.pygments:VehicleLexer"
 
 [tool.uv]
 # The TensorFlow 2.22 wheels require different versions of h5py on different versions of

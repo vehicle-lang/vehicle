@@ -6,15 +6,11 @@ and the interface that each of them implements.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, Generic
+from typing import Any, Generic
 
 from .abstract import PythonTranslation
 from .abstract._builtins import Tensor
 from .abstract._samplers import ABCSampler
-
-if TYPE_CHECKING:
-    # Imported only for type checking, as `vehicle_lang.searching` imports this module.
-    from ..searching._execute import CompiledSearchVariable
 
 
 class Backend(ABC, Generic[Tensor]):
@@ -42,7 +38,3 @@ class OptimisationBackend(Backend[Tensor]):
     @abstractmethod
     def _default_search_sampler(self) -> ABCSampler[Any, Tensor]:
         """The sampler used when searching for each variable without one."""
-
-    @abstractmethod
-    def _initial_point(self, bound_var: CompiledSearchVariable[Tensor]) -> Tensor:
-        """A uniformly random starting point within the bound variable's bounds."""

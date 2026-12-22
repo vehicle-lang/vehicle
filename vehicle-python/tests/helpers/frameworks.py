@@ -102,6 +102,11 @@ class Framework(ABC):
         framework = self
 
         class FixedPointsSampler(self.Sampler):  # type: ignore[name-defined,misc]
+            def initial_point(
+                self, dims: Sequence[int], lower_bound: Any, upper_bound: Any
+            ) -> Any:
+                return points[0]
+
             def _get_loss_and_input(
                 self,
                 dims: Sequence[int],
