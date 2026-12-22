@@ -3,6 +3,21 @@
   "types": [
     {
       "typeText": "Tensor Real [2]",
+      "tensorRepresentation": {
+        "tag": "PlainTensor",
+        "contents": [
+          [],
+          {
+            "tag": "KnownDims",
+            "contents": [
+              {
+                "tag": "KnownSize",
+                "contents": 2
+              }
+            ]
+          }
+        ]
+      },
       "tag": "TypeSummary",
       "provenance": {
         "tag": "Provenance",
@@ -17,6 +32,21 @@
     },
     {
       "typeText": "Tensor Real [1]",
+      "tensorRepresentation": {
+        "tag": "PlainTensor",
+        "contents": [
+          [],
+          {
+            "tag": "KnownDims",
+            "contents": [
+              {
+                "tag": "KnownSize",
+                "contents": 1
+              }
+            ]
+          }
+        ]
+      },
       "tag": "TypeSummary",
       "provenance": {
         "tag": "Provenance",

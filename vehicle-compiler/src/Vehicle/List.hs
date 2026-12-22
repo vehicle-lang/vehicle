@@ -30,8 +30,8 @@ import Vehicle.Compile.Normalise.TypedValue (TypeValue (..), toTypeValue)
 import Vehicle.Compile.Prelude hiding (Dataset, Network, Parameter, datasets, name, networks, parameters)
 import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error (FormattableError (..), prettyCompileErrors)
-import Vehicle.Compile.Resource (DatasetType, DimsSummary, NetworkType, ParameterType, SizeSummary, traverseDatasetType)
-import Vehicle.Compile.Resource.Extract (getDatasetType, getNetworkType, getParameterType, summariseDims, summariseSize)
+import Vehicle.Compile.Resource (DatasetType, DimsSummary, NetworkType, ParameterType, SizeSummary, TensorRepresentation, traverseDatasetType)
+import Vehicle.Compile.Resource.Extract (getDatasetType, getNetworkType, getParameterType, getTensorRepresentation, summariseDims, summariseSize)
 import Vehicle.Data.Builtin.Standard (Builtin (..))
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Tensor (TensorShape)
@@ -184,7 +184,10 @@ data LogicParameterSummary = LogicParameterSummary
 data TypeSummary = TypeSummary
   { provenance :: Provenance,
     name :: Text,
-    typeText :: Text
+    typeText :: Text,
+    -- | The representation of the type as a tensor, if it is tensor-like
+    -- (i.e. a tensor, a `@tensor` record or a tensor of them).
+    tensorRepresentation :: Maybe (TensorRepresentation () DimsSummary)
   }
   deriving stock (Generic)
 
@@ -228,21 +231,22 @@ data ResourceStatus
     NotProvided
   | -- | The value provided for the resource is valid.
     Provided
-  | -- | The value of the inferable parameter was inferred from the values of
+  | -- | The value of the inferable parameter, inferred from the values of
     -- other resources.
-    Inferred
+    Inferred Int
   | -- | The value provided for the resource is invalid.
     Invalid [VehicleError]
   deriving stock (Generic)
 
--- | The statuses of the resources whose values were not provided, or were found
--- to be invalid. Any other resource was either provided with a valid value or,
--- if it is an inferable parameter, had its value inferred.
+-- | The statuses of the resources whose values were not provided, were found
+-- to be invalid, or were inferred. Any other resource was provided with a
+-- valid value.
 type ResourceStatuses = Map Identifier ResourceStatus
 
 resourceStatuses :: ExpandedResourcesResult -> ResourceStatuses
 resourceStatuses ExpandedResourcesResult {..} = do
   let missingStatuses = [(ident, NotProvided) | (_, (ident, _)) <- missingResources]
+  let inferredStatuses = [(ident, Inferred value) | (ident, value) <- Map.toList inferredParameters]
   let uninferableStatuses = [(ident, NotProvided) | (ident, _) <- uninferableParameters]
   let invalidStatuses =
         [ (ident, Invalid (formatError <$> NonEmpty.toList errs))
@@ -250,11 +254,11 @@ resourceStatuses ExpandedResourcesResult {..} = do
         ]
   -- The unchecked resources are reported as provided, as the missing values of
   -- the inferable parameters may come from another resource.
-  Map.fromList $ missingStatuses <> uninferableStatuses <> invalidStatuses
+  Map.fromList $ missingStatuses <> inferredStatuses <> uninferableStatuses <> invalidStatuses
 
-lookupResourceStatus :: ResourceStatuses -> Identifier -> ResourceStatus -> ResourceStatus
-lookupResourceStatus statuses ident defaultStatus =
-  Map.findWithDefault defaultStatus ident statuses
+lookupResourceStatus :: ResourceStatuses -> Identifier -> ResourceStatus
+lookupResourceStatus statuses ident =
+  Map.findWithDefault Provided ident statuses
 
 unknownResourceSummaries :: Resources -> [UnknownResourceSummary]
 unknownResourceSummaries (Resources _ unknownNetworks unknownDatasets unknownParameters) = do
@@ -374,7 +378,7 @@ searchDecl decl = do
     DefParameter (DefParameterInfo p ident sort typ) -> addParameter p ident (Unforced emptyBoundEnv typ) sort
     DefFunction (DefFunctionInfo p ident sort _ typ body)
       | isPropertySort sort -> addProperty p ident (Unforced emptyBoundEnv typ)
-      | isTypeSynonymSort sort -> addType p ident (Unforced emptyBoundEnv body)
+      | isTypeSynonymSort sort -> addType p ident typ (Unforced emptyBoundEnv body)
       | otherwise -> return ()
     DefRecord {} -> return ()
     DefEnum (DefEnumInfo p ident constructors) -> addEnum p ident (fmap snd constructors)
@@ -385,24 +389,31 @@ addEnum p ident constructors = do
         TypeSummary
           { provenance = p,
             name = nameOf ident,
-            typeText = Text.intercalate " | " constructors
+            typeText = Text.intercalate " | " constructors,
+            tensorRepresentation = Nothing
           }
   modifySummary $ \s -> s {types = summary : types s}
 
-addType :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
-addType p ident body = do
+addType :: (MonadList m) => Provenance -> Identifier -> Type Builtin -> UnforcedType Builtin -> m ()
+addType p ident typ body = do
+  -- Only a type synonym without parameters defines a type, rather than a
+  -- function from its parameters to a type.
+  representation <- case typ of
+    Universe {} -> runFreshNameBoundContextT $ getTensorRepresentation summariseDims body
+    _ -> return Nothing
   let summary =
         TypeSummary
           { provenance = p,
             name = nameOf ident,
-            typeText = entityTypeText body
+            typeText = entityTypeText body,
+            tensorRepresentation = representation
           }
   modifySummary $ \s -> s {types = summary : types s}
 
 addNetwork :: (MonadList m) => Provenance -> Identifier -> Type Builtin -> m ()
 addNetwork p ident typ = do
   structuredType <- summariseNetworkType typ
-  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident Provided
+  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident
   let summary =
         NetworkSummary
           { provenance = p,
@@ -416,7 +427,7 @@ addNetwork p ident typ = do
 addDataset :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
 addDataset p ident typ = do
   structuredType <- traverseDatasetType summariseSize summariseDims =<< getDatasetType typ
-  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident Provided
+  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident
   let summary =
         DatasetSummary
           { provenance = p,
@@ -430,8 +441,7 @@ addDataset p ident typ = do
 addParameter :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> ParameterSort -> m ()
 addParameter p ident typ sort = do
   structuredType <- traverse summariseSize =<< getParameterType typ
-  let defaultStatus = if isInferable sort then Inferred else Provided
-  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident defaultStatus
+  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident
   let builtin = isStdlibIdent ident
   let logicParameterSummary =
         LogicParameterSummary
