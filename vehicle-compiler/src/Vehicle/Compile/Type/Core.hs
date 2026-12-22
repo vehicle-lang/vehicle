@@ -431,6 +431,8 @@ data TypingError builtin
   | NonTypeClassInstanceHead (Proxy builtin) DeclProvenance Identifier
   | QuantifiedIfCondition (ConstraintContext builtin)
   | InvalidCaseExpression Provenance CaseExpressionError
+  | -- | Checking the encoders of the input of a network is not yet supported.
+    NetworkEncodingNotYetSupported DeclProvenance
   deriving stock (Show)
 
 -- | The reasons why the alternatives of a case expression may be invalid. The

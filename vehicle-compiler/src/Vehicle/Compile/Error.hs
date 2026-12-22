@@ -95,6 +95,8 @@ data ParseError
   | InvalidAnnotationOptionValue Provenance Name Text
   | MissingAnnotationOption Provenance Text Name
   | DuplicateAnnotationOption Provenance Text Name
+  | EmptyFieldEncodings Provenance
+  | DuplicateFieldEncoding Provenance Name
   | -- Other
     UnknownBuiltin Provenance Text
   | MissingVariables Provenance Name

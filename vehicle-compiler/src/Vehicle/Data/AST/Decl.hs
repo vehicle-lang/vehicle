@@ -4,6 +4,7 @@ module Vehicle.Data.AST.Decl where
 
 import Control.DeepSeq (NFData)
 import Data.Hashable (Hashable)
+import Data.List.NonEmpty (NonEmpty)
 import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..))
@@ -13,6 +14,7 @@ import Vehicle.Data.AST.Provenance
 import Vehicle.Data.AST.Provenance.Traversable
 import Vehicle.Data.AST.Record (GenericRecordFields)
 import Vehicle.Prelude.Error (developerError)
+import Vehicle.Prelude.Misc ()
 
 --------------------------------------------------------------------------------
 -- Declarations
@@ -57,6 +59,9 @@ data DefNetworkInfo expr = DefNetworkInfo
     defNetworkIdentifier :: Identifier,
     -- | The number of batch dimensions given in the `@network` annotation.
     defNetworkBatchDimensions :: DeclaredBatchDimensions,
+    -- | How the input of the network is encoded, as given in the `@network`
+    -- annotation.
+    defNetworkEncoding :: Maybe (InputEncoding expr),
     -- | Type of the definition.
     defNetworkType :: expr
   }
@@ -219,6 +224,20 @@ getRecordFieldsFromDecl = \case
 -- Resources
 
 type DeclaredBatchDimensions = Maybe Int
+
+-- | How the input of a network is encoded as tensors of reals, as given by
+-- the `encode` option of the `@network` annotation. An encoder of a type `t`
+-- also encodes tensors of `t` element-wise. Each encoder is an expression,
+-- which is checked as part of the declaration of the network.
+data InputEncoding expr
+  = -- | The encoder of the whole input, e.g. `@network(encode = oneHot)`.
+    EncodeInput expr
+  | -- | The encoders of some of the fields of a multi-modal input, e.g.
+    -- `@network(encode = {colour = oneHot})`. The other fields are not
+    -- encoded.
+    EncodeFields (NonEmpty (Name, expr))
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
 data ParameterSort
   = Inferable

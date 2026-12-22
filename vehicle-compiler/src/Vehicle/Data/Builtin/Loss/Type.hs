@@ -5,15 +5,18 @@ module Vehicle.Data.Builtin.Loss.Type
   )
 where
 
-import Control.Monad (foldM, void)
+import Control.Monad.Reader (ReaderT, ask, local, runReaderT)
+import Control.Monad.State (StateT, evalStateT, get, put, runStateT)
+import Control.Monad.Trans (lift)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.List.NonEmpty qualified as NonEmpty
 import Data.Proxy (Proxy (..))
+import Data.Text (pack)
 import Vehicle.Backend.ITP.Core (ComparisonType (..), decideIfPointwiseOrReductionComparison)
 import Vehicle.Compile.Prelude
+import Vehicle.Compile.Type.Bidirectional (checkDeclType)
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad
-import Vehicle.Compile.Type.Monad.Class (getDecl, prependMissingFreeVarImplicitArgs)
+import Vehicle.Compile.Type.Monad.Class (getDeclType, prependMissingFreeVarImplicitArgs)
 import Vehicle.Compile.Type.System
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Interface.Type
@@ -29,7 +32,7 @@ import Vehicle.Data.Code.Interface.Args (IfArgs (..), IsArgs (..), StackTensorAr
 import Vehicle.Data.Code.Interface.Patterns
 import Vehicle.Data.DSL
 import Vehicle.Data.DifferentiableLogic (TensorDifferentiableLogicField (..))
-import Vehicle.Data.Variable.Bound.Context.Generic (BoundCtx)
+import Vehicle.Data.Variable.Bound.Level (dbLevelToIndex)
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..))
 import Vehicle.Libraries.Stdlib (differentiableTensorLogicIdent)
 import Prelude hiding (iterate, pi)
@@ -137,8 +140,6 @@ typeLossTypeClass = \case
   HasIfRatTensor -> type0 ~> type0
   HasIfNonRatTensor -> type0 ~> type0
   MaxGradients {} -> tGradient ~> tGradient ~> tGradient ~> tGradient
-  ValidNetworkGradients -> tGradient ~> tGradient ~> type0
-  ValidNetworkIOType -> tGradient ~> type0 ~> type0
   ValidDatasetType -> type0 ~> type0
   ValidParamType -> type0 ~> type0
 
@@ -385,9 +386,13 @@ typeOfQuantifierOrSearch outputType = do
 -- TypeSystem
 --------------------------------------------------------------------------------
 
-instance (TypableBuiltin (LossBuiltin mode)) => HasTypeSystem (LossBuiltin mode) where
-  convertFromStandardBuiltins x = prependMissingFreeVarImplicitArgs =<< convertToLossBuiltins x
-  restrictDeclType = restrictDecidabilityDeclType
+instance (TypableBuiltin (LossBuiltin mode), KnownLossMode mode) => HasTypeSystem (LossBuiltin mode) where
+  convertExpr = convertLossExpr
+  convertRecord = convertLossRecord
+  restrictPropertyType _ t = return t
+  checkParameter info = traverse (checkLossResourceType ValidParamType (RestrictedParameter (defParameterSort info)) (defParameterIdentifier info, defParameterProvenance info)) info
+  checkDataset info = traverse (checkLossResourceType ValidDatasetType RestrictedDataset (defDatasetIdentifier info, defDatasetProvenance info)) info
+  checkNetwork info = checkNetworkWithoutEncoding (checkLossNetworkType (defNetworkIdentifier info, defNetworkProvenance info)) info
   restrictRecordAnnotatedAsTensor = restrictDecidabilityRecordAnnotatedAsTensor
   subtyping = Nothing
   additionalChecksAfterTyping = return
@@ -399,58 +404,62 @@ instance (TypableBuiltin (LossBuiltin mode)) => HasTypeSystem (LossBuiltin mode)
   -- their fields.
   generaliseRecordDefinitions _ = True
 
-convertToLossBuiltins ::
-  forall m mode.
+-- | Converts the builtins of an expression. Every `Real` is given a hole for
+-- its gradient, and every `Bool` (a proposition, which is translated either to
+-- a `Bool` or to a loss value depending on whether it has gradients) is
+-- replaced by a hole, both to be inferred.
+convertLossExpr ::
   (MonadTypeChecker (LossBuiltin mode) m) =>
-  ScopedDecl Builtin ->
-  m (UncheckedDecl (LossBuiltin mode))
-convertToLossBuiltins uncheckedDecl = do
-  let decl = fmap weakenMetas uncheckedDecl
+  ScopedExpr Builtin ->
+  m (UncheckedExpr (LossBuiltin mode))
+convertLossExpr expr = do
+  convertedExpr <- convertLossBuiltins id (return . lossHole) lossHole (weakenMetas expr)
+  prependMissingFreeVarImplicitArgs convertedExpr
 
-  -- General all occurrences of the type `Real` get replaced with `Real ?` with a hole
-  -- for the gradient information to be inferred.
-  let mkRealTypeArg = (`Hole` "_")
-
-  -- A `Bool` is a proposition, which is translated either to a `Bool` or to a loss value
-  -- depending on whether it has gradients, so the type is left to be inferred.
-  let mkPropositionType = (`Hole` "_")
-
-  case decl of
-    -- The exception is the record declaration of a DifferentiableLogic whose operations we know
-    -- will only be applied to places with gradient information and therefore `Real` is
-    -- replaced with `Real WithGradients` and `Real WithoutGradients` otherwise.
-    DefRecord info@(DefRecordInfo _ _ _ telescope fields _) | identifierOf decl == differentiableTensorLogicIdent -> do
-      let mkRealTypeArgWithGradients p' = Builtin p' (LossBuiltinConstructor WithGradients)
-      let mkRealTypeArgWithoutGradients p' = Builtin p' (LossBuiltinConstructor WithoutGradients)
-      telescope' <- traverse (traverse (updateBuiltins mkRealTypeArg mkPropositionType)) telescope
-
-      let updateField (fieldName, fieldType) = do
-            let isElement = nameOf fieldName `elem` ([nameOf TruthityElement, nameOf FalsityElement] :: [Name])
-            let mkArgFn = if isElement then mkRealTypeArgWithoutGradients else mkRealTypeArgWithGradients
-            fieldType' <- updateBuiltins mkArgFn mkPropositionType fieldType
-            return (fieldName, fieldType')
-
-      fields' <- traverse updateField fields
-      return $ DefRecord info {defRecordParameters = telescope', defRecordFields = fields'}
-    -- In a resource a `Bool` is data supplied from outside rather than a proposition, so it stays
-    -- a `Bool`.
-    _ | isExternalResourceDecl decl -> do
-      let mkBoolType p' = Builtin p' (StandardBuiltinType BoolType)
-      traverse (updateBuiltins mkRealTypeArg mkBoolType) decl
-    _ -> traverse (updateBuiltins mkRealTypeArg mkPropositionType) decl
+-- | Converts the builtins of a record declaration, as `convertLossExpr`. The
+-- exception is the record declaration of a DifferentiableLogic, whose
+-- operations we know will only be applied to places with gradient information,
+-- and therefore the `Real`s in its fields are given `WithGradients`, apart
+-- from those of its truthity and falsity elements, which are given
+-- `WithoutGradients`.
+convertLossRecord ::
+  (MonadTypeChecker (LossBuiltin mode) m) =>
+  DefRecordInfo (ScopedExpr Builtin) ->
+  m (DefRecordInfo (UncheckedExpr (LossBuiltin mode)))
+convertLossRecord info
+  | defRecordIdentifier info == differentiableTensorLogicIdent = do
+      telescope <- traverse (traverse convertLossExpr) (defRecordParameters info)
+      fields <- traverse convertField (defRecordFields info)
+      return info {defRecordParameters = telescope, defRecordFields = fields}
+  | otherwise = traverse convertLossExpr info
   where
-    updateBuiltins ::
-      (Provenance -> UncheckedExpr (LossBuiltin mode)) ->
-      (Provenance -> UncheckedExpr (LossBuiltin mode)) ->
-      UncheckedExpr Builtin ->
-      m (UncheckedExpr (LossBuiltin mode))
-    updateBuiltins mkRealTypeArg mkBoolTypeExpr = traverseBuiltinsM (updateBuiltin mkRealTypeArg mkBoolTypeExpr)
+    convertField (fieldName, fieldType) = do
+      let isElement = nameOf fieldName `elem` ([nameOf TruthityElement, nameOf FalsityElement] :: [Name])
+      let gradient = LossBuiltinConstructor (if isElement then WithoutGradients else WithGradients)
+      convertedType <- convertLossBuiltins id (\p -> return $ Builtin p gradient) lossHole (weakenMetas fieldType)
+      fieldType' <- prependMissingFreeVarImplicitArgs convertedType
+      return (fieldName, fieldType')
 
-    updateBuiltin ::
-      (Provenance -> UncheckedExpr (LossBuiltin mode)) ->
-      (Provenance -> UncheckedExpr (LossBuiltin mode)) ->
-      BuiltinUpdate m Name MetaID Builtin (LossBuiltin mode)
-    updateBuiltin mkRatTypeArg mkBoolTypeExpr p b args =
+lossHole :: Provenance -> UncheckedExpr (LossBuiltin mode)
+lossHole p = Hole p "_"
+
+-- | Converts the builtins of an expression to those of the loss type system,
+-- taking the gradient argument of each `Real` and the type of each `Bool`
+-- from the provided functions. The traversal of the scope of each binder is
+-- wrapped in the provided function.
+convertLossBuiltins ::
+  forall n mode.
+  (Monad n) =>
+  (forall a. n a -> n a) ->
+  (Provenance -> n (UncheckedExpr (LossBuiltin mode))) ->
+  (Provenance -> UncheckedExpr (LossBuiltin mode)) ->
+  UncheckedExpr Builtin ->
+  n (UncheckedExpr (LossBuiltin mode))
+convertLossBuiltins underBinder mkRatTypeArg mkBoolTypeExpr =
+  traverseBuiltinsUnderBindersM (const underBinder) convertLossBuiltin
+  where
+    convertLossBuiltin :: BuiltinUpdate n Name MetaID Builtin (LossBuiltin mode)
+    convertLossBuiltin p b args =
       case b of
         BuiltinFunction f -> do
           case f of
@@ -528,7 +537,9 @@ convertToLossBuiltins uncheckedDecl = do
           BoolTensorLiteral {} -> castWith FromBoolTensorTC (sameConstructor c)
           _ -> sameConstructor c
         BuiltinType t -> case t of
-          RatType -> return $ normAppList (Builtin p $ StandardBuiltinType t) [explicitIrrelevant (mkRatTypeArg p)]
+          RatType -> do
+            gradient <- mkRatTypeArg p
+            return $ normAppList (Builtin p $ StandardBuiltinType t) [explicitIrrelevant gradient]
           BoolType -> return $ mkBoolTypeExpr p
           _ -> return $ normAppList (Builtin p $ StandardBuiltinType t) args
         DerivedFunction {} -> developerError $ "Derived builtin" <+> quotePretty b <+> "should have been unfolded"
@@ -551,96 +562,151 @@ convertToLossBuiltins uncheckedDecl = do
         castWith f original = normAppList (Builtin p $ LossBuiltinTypeClassOp f) [explicit original]
         convertTo n f = return $ normAppList (Builtin p f) (prependHoles n args)
 
-restrictDecidabilityDeclType ::
+-- | Checks the type of a dataset or parameter, and that it is valid for the
+-- resource, which fixes the gradients of its `Real`s.
+checkLossResourceType ::
   forall m mode.
-  (MonadTypeChecker (LossBuiltin mode) m, TypableBuiltin (LossBuiltin mode)) =>
+  (MonadTypeChecker (LossBuiltin mode) m, HasTypeSystem (LossBuiltin mode)) =>
+  LossBuiltinTypeClass ->
   RestrictedDecl ->
   DeclProvenance ->
-  CheckingType (LossBuiltin mode) ->
+  ScopedExpr Builtin ->
   m (CheckingType (LossBuiltin mode))
-restrictDecidabilityDeclType declSort (ident, p) declType = do
+checkLossResourceType validType declSort (ident, p) uncheckedType = do
+  -- The gradients of the `Real`s are left to be inferred, and a `Bool` is
+  -- data supplied from outside rather than a proposition, so it stays a
+  -- `Bool`.
+  convertedType <- convertLossBuiltins id (return . lossHole) lossBoolType (weakenMetas uncheckedType)
+  checkedType <- checkDeclType ident =<< prependMissingFreeVarImplicitArgs convertedType
+
   freeEnv <- getFreeCtx (Proxy @(LossBuiltin mode))
-  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf declType) (Left declSort) declType
-  let addConstraint ctx tc args = do
-        let expr = App (Builtin p (LossBuiltinTypeClass tc)) (fmap explicit args)
-        void $ createFreshInstanceConstraint False ctx p origin Irrelevant expr
+  let expr = App (Builtin p (LossBuiltinTypeClass validType)) [explicit checkedType]
+  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf checkedType) (Left declSort) checkedType
+  _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
+  return checkedType
 
-  case declSort of
-    RestrictedNetwork -> restrictLossNetworkType p addConstraint declType
-    RestrictedDataset -> addConstraint mempty ValidDatasetType (declType :| [])
-    RestrictedParameter {} -> addConstraint mempty ValidParamType (declType :| [])
-    RestrictedProperty -> return ()
-
-  return declType
-
--- | Restricts the type of a network. The input of a network is either a tensor
--- or, for a network with several inputs, a record whose fields are tensors
--- (`@tensor` records have already been erased). Its output is a tensor, as
--- networks with several outputs are rejected before type-checking. The fields
--- of the input may have different gradients, in which case the gradient of the
--- input as a whole is the maximum of them, and the gradient of the output is
--- determined from it by `ValidNetworkGradients`, which depends on the loss mode.
-restrictLossNetworkType ::
+-- | Checks the type of a network, which is polymorphic in the gradients of
+-- its input. In train mode, where we differentiate with respect to the
+-- weights of the network, its output always has gradients. In search mode,
+-- where we differentiate with respect to the quantified variables, its output
+-- has the maximum of the gradients of its input.
+--
+-- The type is the standard type of the network prefixed by an implicit binder
+-- `{gi : Gradient}` for each gradient in its input, so that e.g. the fields of
+-- a record of inputs may have different gradients. The gradients are both
+-- those of the `Real`s that occur in the type, and those that the declarations
+-- it refers to (e.g. type synonyms and records) have been generalised over.
+-- Each gradient in its output is `WithGradients` in train mode. In search mode
+-- it is the maximum of those of the input, which is computed by a chain of
+-- `MaxGradients` instance arguments:
+--
+-- > {g1 g2 g3 : Gradient} -> {m1 : Gradient} -> {{MaxGradients g1 g2 m1}} ->
+-- >   {m2 : Gradient} -> {{MaxGradients m1 g3 m2}} -> Input g1 g2 g3 -> Output m2
+checkLossNetworkType ::
   forall m mode.
-  (MonadTypeChecker (LossBuiltin mode) m, TypableBuiltin (LossBuiltin mode)) =>
-  Provenance ->
-  (BoundCtx (CheckingType (LossBuiltin mode)) -> LossBuiltinTypeClass -> NonEmpty (CheckingExpr (LossBuiltin mode)) -> m ()) ->
-  CheckingType (LossBuiltin mode) ->
-  m ()
-restrictLossNetworkType p addConstraint declType = case declType of
-  Pi _ binder outputType -> do
-    inputComponents <- components (typeOf binder)
-    inputGradients <- traverse componentGradient inputComponents
-    inputGradient <- foldM maxGradient (NonEmpty.head inputGradients) (NonEmpty.tail inputGradients)
-    outputGradient <- freshGradient
-    addConstraint mempty ValidNetworkGradients (inputGradient :| [outputGradient])
-    -- The output type is in the scope of the input (although it cannot depend on it).
-    addConstraint [binder] ValidNetworkIOType (outputGradient :| [outputType])
-  _ -> developerError "Network type should have been checked to be a function by the standard type system"
+  (MonadTypeChecker (LossBuiltin mode) m, HasTypeSystem (LossBuiltin mode), KnownLossMode mode) =>
+  DeclProvenance ->
+  ScopedExpr Builtin ->
+  m (CheckingType (LossBuiltin mode))
+checkLossNetworkType (ident, p) uncheckedType = case weakenMetas uncheckedType of
+  Pi piProv inputBinder outputType -> do
+    -- The i-th gradient of the input is first the free variable with index i,
+    -- which is reindexed once the number of gradients, and hence of binders
+    -- preceding the input, is known.
+    (inputBinder', numGradients) <- flip runStateT 0 $ traverse (convertWith inputGradient) inputBinder
+    let (prefixBinders, outputGradient) = gradientBinders numGradients
+    let numPrefixBinders = length prefixBinders
+    let inputGradientIndex i = Ix (numPrefixBinders - 1 - unIx i)
+    let inputBinder'' = fmap (substituteDB 0 (Left . inputGradientIndex)) inputBinder'
+    -- The output lies beneath the prefix binders and the binder of the input.
+    let outputDepth = Lv (numPrefixBinders + 1)
+    outputType' <- flip evalStateT 0 $ convertWith (\d p' -> return $ outputGradient (outputDepth + d) p') outputType
+    let networkType = foldr (Pi p) (Pi piProv inputBinder'' outputType') prefixBinders
+    checkDeclType ident networkType
+  _ -> developerError $ "The type of the network" <+> quotePretty ident <+> "is not syntactically a function type"
   where
-    freshGradient :: m (CheckingExpr (LossBuiltin mode))
-    freshGradient = freshMetaExpr p (Builtin p (LossBuiltinType GradientType)) Irrelevant mempty
+    -- A fresh gradient of the input, at the provided depth beneath the input.
+    inputGradient :: Lv -> Provenance -> StateT Int m (UncheckedExpr (LossBuiltin mode))
+    inputGradient depth p' = do
+      i <- get
+      put (i + 1)
+      return $ BoundVar p' (Ix (unLv depth + i))
 
-    componentGradient :: CheckingType (LossBuiltin mode) -> m (CheckingExpr (LossBuiltin mode))
-    componentGradient component = do
-      g <- freshGradient
-      addConstraint mempty ValidNetworkIOType (g :| [component])
-      return g
+    -- The binders that precede the input of a network with the provided
+    -- number of input gradients, and the gradient of its output at the provided
+    -- depth (counted from the outermost binder).
+    gradientBinders :: Int -> ([UncheckedBinder (LossBuiltin mode)], Lv -> Provenance -> UncheckedExpr (LossBuiltin mode))
+    gradientBinders n = (inputGradientBinders <> maxBinders, outputGradient)
+      where
+        inputGradientBinders = [gradientBinder ("g" <> pack (show i)) | i <- [1 .. n]]
 
-    maxGradient :: CheckingExpr (LossBuiltin mode) -> CheckingExpr (LossBuiltin mode) -> m (CheckingExpr (LossBuiltin mode))
-    maxGradient g1 g2 = do
-      g3 <- freshGradient
-      addConstraint mempty MaxGradients (g1 :| [g2, g3])
-      return g3
+        -- In search mode, for 1 <= j < n, the binder of `mj` is at level
+        -- n + 2(j-1), followed by that of the instance `MaxGradients m(j-1) g(j+1) mj`,
+        -- where `m0` is `g1`.
+        maxBinders = case lossModeVal (Proxy @mode) of
+          Train -> []
+          Search -> concat [maxBinder j | j <- [1 .. n - 1]]
 
-    -- The tensors that make up the input of the network.
-    components :: CheckingType (LossBuiltin mode) -> m (NonEmpty (CheckingType (LossBuiltin mode)))
-    components typ = case toHead typ of
-      (FreeVar _ recordIdent, typeArgs) -> do
-        decl <- getDecl (Proxy @(LossBuiltin mode)) recordIdent
-        case decl of
-          DefRecord (DefRecordInfo _ _ _ telescope fields _)
-            | length telescope == length typeArgs,
-              Just nonEmptyFields <- NonEmpty.nonEmpty fields -> do
-                -- The types of the fields may refer to the record's type parameters,
-                -- which are substituted simultaneously as the arguments may refer to
-                -- variables bound outside the record type.
-                let args = reverse (fmap argExpr typeArgs)
-                let substParam i = maybe (Left (i - Ix (length args))) Right (args !!? unIx i)
-                let instantiate fieldType = substituteDB 0 substParam (weakenMetas fieldType)
-                return $ fmap (instantiate . snd) nonEmptyFields
-            | otherwise -> developerError $ "Malformed record type" <+> quotePretty recordIdent
-          -- A type synonym, which is unfolded.
-          DefFunction DefFunctionInfo {defFunctionBody = body} -> components (substArgs (weakenMetas body) typeArgs)
-          DefPostulate {} -> unexpectedType recordIdent
-          DefNetwork {} -> unexpectedType recordIdent
-          DefDataset {} -> unexpectedType recordIdent
-          DefParameter {} -> unexpectedType recordIdent
-          DefEnum {} -> unexpectedType recordIdent
-      _ -> return (typ :| [])
+        maxBinder j =
+          let mjLevel = Lv (n + 2 * (j - 1))
+              -- The instance lies beneath the binder of `mj`.
+              var lvl = BoundVar p (dbLevelToIndex (mjLevel + 1) lvl)
+              constraint = App (Builtin p (LossBuiltinTypeClass MaxGradients)) (explicit <$> var (maxLevel (j - 1)) :| [var (Lv j), var mjLevel])
+           in [gradientBinder ("m" <> pack (show j)), Binder (BinderDisplayForm OnlyType True) (Instance True) Irrelevant constraint]
 
-    unexpectedType :: Identifier -> m a
-    unexpectedType ident = developerError $ "Unexpected type of network input" <+> quotePretty ident
+        -- The level of `mj`, where `m0` is `g1`.
+        maxLevel j
+          | j == 0 = Lv 0
+          | otherwise = Lv (n + 2 * (j - 1))
+
+        outputGradient depth p' = case lossModeVal (Proxy @mode) of
+          Train -> Builtin p' (LossBuiltinConstructor WithGradients)
+          Search
+            | n == 0 -> Builtin p' (LossBuiltinConstructor WithoutGradients)
+            | otherwise -> BoundVar p' (dbLevelToIndex depth (maxLevel (n - 1)))
+
+    gradientBinder :: Name -> UncheckedBinder (LossBuiltin mode)
+    gradientBinder name = Binder (BinderDisplayForm (NameAndType name p) True) (Implicit True) Irrelevant (Builtin p (LossBuiltinType GradientType))
+
+    -- Converts the builtins of part of the type of the network, where the
+    -- provided function gives each gradient at the depth beneath that part.
+    convertWith ::
+      (Lv -> Provenance -> StateT Int m (UncheckedExpr (LossBuiltin mode))) ->
+      UncheckedExpr Builtin ->
+      StateT Int m (UncheckedExpr (LossBuiltin mode))
+    convertWith mkGradient expr = flip runReaderT 0 $ do
+      let gradient p' = ask >>= \depth -> lift (mkGradient depth p')
+      convertedExpr <- convertLossBuiltins (local (+ 1)) gradient lossBoolType expr
+      traverseFreeVarsM (const (local (+ 1))) (supplyGradientArgs gradient) convertedExpr
+
+    -- Supplies the gradients that the declaration has been generalised over,
+    -- which are its leading implicit binders that were inserted by the
+    -- compiler and that are of type `Gradient`.
+    supplyGradientArgs ::
+      (Provenance -> ReaderT Lv (StateT Int m) (UncheckedExpr (LossBuiltin mode))) ->
+      FreeVarUpdate (ReaderT Lv (StateT Int m)) Name MetaID (LossBuiltin mode)
+    supplyGradientArgs gradient recurse p' freeIdent args = do
+      declType <- lift $ lift $ getDeclType (Proxy @(LossBuiltin mode)) freeIdent
+      args' <- traverse (traverse recurse) args
+      gradientArgs <- traverse (\binder -> Arg (visibilityOf binder) (relevanceOf binder) <$> gradient p') (generalisedGradientBinders declType)
+      return $ normAppList (FreeVar p' freeIdent) (gradientArgs <> args')
+
+    generalisedGradientBinders :: CheckingType (LossBuiltin mode) -> [CheckingBinder (LossBuiltin mode)]
+    generalisedGradientBinders = \case
+      Pi _ binder result
+        | wasInsertedByCompiler binder && isImplicit binder && isGradientType (typeOf binder) ->
+            binder : generalisedGradientBinders result
+      _ -> []
+
+    isGradientType :: CheckingType (LossBuiltin mode) -> Bool
+    isGradientType = \case
+      Builtin _ (LossBuiltinType GradientType) -> True
+      _ -> False
+
+-- | The type of a `Bool` in a resource, which is data supplied from outside
+-- rather than a proposition, and so stays a `Bool`.
+lossBoolType :: Provenance -> UncheckedExpr (LossBuiltin mode)
+lossBoolType p = Builtin p (StandardBuiltinType BoolType)
 
 restrictDecidabilityRecordAnnotatedAsTensor ::
   forall m mode.

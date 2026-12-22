@@ -86,7 +86,7 @@ inputTensorTypes = \case
 
 findAdaptedNetwork :: Map Identifier (RecordFields Builtin) -> Decl Builtin -> Maybe (Identifier, AdaptedNetwork)
 findAdaptedNetwork records = \case
-  DefNetwork (DefNetworkInfo _ ident declaredBatchDims typ) -> case typ of
+  DefNetwork (DefNetworkInfo _ ident declaredBatchDims _ typ) -> case typ of
     Pi _ binder result -> do
       let numBatchDims = fromMaybe 0 declaredBatchDims
       let inputType = networkInputType (typeOf binder)
@@ -122,10 +122,10 @@ findAdaptedNetwork records = \case
 
 adaptNetworksInDecl :: Map Identifier AdaptedNetwork -> Decl Builtin -> Decl Builtin
 adaptNetworksInDecl networks decl = case decl of
-  DefNetwork (DefNetworkInfo p ident _ _)
+  DefNetwork (DefNetworkInfo p ident _ encoding _)
     | Just network <- Map.lookup ident networks ->
         -- The batch dimensions are now part of the type, so there are no additional ones.
-        DefNetwork (DefNetworkInfo p ident (Just 0) (adaptedNetworkType p network))
+        DefNetwork (DefNetworkInfo p ident (Just 0) encoding (adaptedNetworkType p network))
   _ -> fmap (runIdentity . traverseFreeVarsM (const id) updateFreeVar) decl
   where
     updateFreeVar :: FreeVarUpdate Identity Void Void Builtin

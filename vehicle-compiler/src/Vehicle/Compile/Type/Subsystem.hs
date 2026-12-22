@@ -35,7 +35,7 @@ import Vehicle.Data.Builtin.Decidability.Type ()
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin)
 import Vehicle.Data.Builtin.Linearity (LinearityBuiltin)
 import Vehicle.Data.Builtin.Linearity.Type ()
-import Vehicle.Data.Builtin.Loss (LossBuiltin (..), LossBuiltinConstructor (WithGradients, WithoutGradients), LossBuiltinType (GradientType), LossBuiltinTypeClass (..), LossMode)
+import Vehicle.Data.Builtin.Loss (KnownLossMode, LossBuiltin (..), LossBuiltinConstructor (WithGradients, WithoutGradients), LossBuiltinType (GradientType), LossBuiltinTypeClass (..))
 import Vehicle.Data.Builtin.Loss qualified as Loss
 import Vehicle.Data.Builtin.Loss.Instances (lossBuiltinInstances)
 import Vehicle.Data.Builtin.Loss.Type ()
@@ -90,13 +90,12 @@ decidabilityTypeCheck roots prog = do
   eraseInstancesAndCasts decProg
 
 gradientTypeCheck ::
-  (MonadLogger m, TypableBuiltin (LossBuiltin mode)) =>
+  (MonadLogger m, TypableBuiltin (LossBuiltin mode), KnownLossMode mode) =>
   ProgramRoots ->
-  LossMode ->
   Identifier ->
   Prog Builtin ->
   m (Prog (LossBuiltin mode))
-gradientTypeCheck roots lossMode differentiableLogic prog = do
+gradientTypeCheck roots differentiableLogic prog = do
   enumFreeProg <- eraseEnums prog
   unfoldedProg <- eraseDerivedBuiltins enumFreeProg
   -- The loss type system cannot type quantifiers over finite types, so they
@@ -109,7 +108,7 @@ gradientTypeCheck roots lossMode differentiableLogic prog = do
   gradProg <-
     typeCheckAndSpecialiseWithSubsystem
       GradientCarryingTypes
-      (lossBuiltinInstances lossMode differentiableLogic)
+      (lossBuiltinInstances differentiableLogic)
       "determining the parts of the program with gradients for export to a loss function"
       keepDecl
       expandedProg

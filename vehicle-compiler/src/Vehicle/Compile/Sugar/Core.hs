@@ -24,6 +24,9 @@ pattern DefaultOption = "default"
 pattern BatchDimsOption :: Text
 pattern BatchDimsOption = "batchDims"
 
+pattern EncodeOption :: Text
+pattern EncodeOption = "encode"
+
 tokType :: Int -> B.Expr
 tokType l = B.Type (mkToken B.TokType ("Type" <> pack (show l)))
 

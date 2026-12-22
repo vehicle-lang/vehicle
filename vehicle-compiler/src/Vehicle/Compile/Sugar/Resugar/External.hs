@@ -60,8 +60,10 @@ instance Delaborate (V.Decl V.Builtin) [B.Decl] where
   delabM = \case
     V.DefPostulate (V.DefPostulateInfo _ ident typ) ->
       delabAbstractDecl (delabAnn builtinAnn []) ident typ
-    V.DefNetwork (V.DefNetworkInfo _ ident batchDims typ) ->
-      delabAbstractDecl (delabAnn networkAnn (mkBatchDimsAnnOption <$> maybeToList batchDims)) ident typ
+    V.DefNetwork (V.DefNetworkInfo _ ident batchDims encoding typ) -> do
+      let batchDimsOpts = mkBatchDimsAnnOption <$> maybeToList batchDims
+      encodingOpts <- maybeToList <$> traverse (fmap mkEncodeAnnOption . traverse delabM) encoding
+      delabAbstractDecl (delabAnn networkAnn (batchDimsOpts <> encodingOpts)) ident typ
     V.DefDataset (V.DefDatasetInfo _ ident typ) ->
       delabAbstractDecl (delabAnn datasetAnn []) ident typ
     V.DefParameter (V.DefParameterInfo _ ident sort typ) -> do
@@ -583,6 +585,14 @@ mkBoolAnnOption name value =
 mkMaybeIntAnnOption :: Text -> Int -> B.DeclAnnOption
 mkMaybeIntAnnOption name value =
   B.DefaultAnnOption (mkToken B.TokAnnDefaultOpt name) (delabNatLit value)
+
+-- | The encoders are referred to by the identifiers of the declarations that
+-- they were turned into.
+mkEncodeAnnOption :: V.InputEncoding B.Expr -> B.DeclAnnOption
+mkEncodeAnnOption encoding = B.TypeAnnOption (delabSymbol EncodeOption) $ case encoding of
+  V.EncodeInput encoder -> encoder
+  V.EncodeFields fields ->
+    B.Record [B.FieldAssign (delabSymbol field) encoder | (field, encoder) <- NonEmpty.toList fields]
 
 mkBatchDimsAnnOption :: Int -> B.DeclAnnOption
 mkBatchDimsAnnOption value =

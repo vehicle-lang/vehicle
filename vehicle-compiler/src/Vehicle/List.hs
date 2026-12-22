@@ -369,7 +369,7 @@ searchDecl :: (MonadList m) => Decl Builtin -> m ()
 searchDecl decl = do
   case decl of
     DefPostulate {} -> return ()
-    DefNetwork (DefNetworkInfo p ident _ typ) -> addNetwork p ident typ
+    DefNetwork (DefNetworkInfo p ident _ _ typ) -> addNetwork p ident typ
     DefDataset (DefDatasetInfo p ident typ) -> addDataset p ident (Unforced emptyBoundEnv typ)
     DefParameter (DefParameterInfo p ident sort typ) -> addParameter p ident (Unforced emptyBoundEnv typ) sort
     DefFunction (DefFunctionInfo p ident sort _ typ body)

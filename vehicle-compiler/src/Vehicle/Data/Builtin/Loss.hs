@@ -5,6 +5,7 @@ module Vehicle.Data.Builtin.Loss
 where
 
 import Data.Hashable (Hashable (..))
+import Data.Proxy (Proxy)
 import GHC.Generics (Generic)
 import Prettyprinter (brackets)
 import Vehicle.Compile.Normalise.Core
@@ -24,6 +25,16 @@ import Vehicle.Prelude (Pretty (..))
 -- Builtins
 
 data LossMode = Search | Train
+
+-- | Reflects a loss mode used as a type-level index, e.g. of `LossBuiltin`.
+class KnownLossMode (mode :: LossMode) where
+  lossModeVal :: Proxy mode -> LossMode
+
+instance KnownLossMode 'Search where
+  lossModeVal _ = Search
+
+instance KnownLossMode 'Train where
+  lossModeVal _ = Train
 
 -- | The builtin types after translation to loss functions (missing all builtins
 -- that involve the Bool type).
@@ -132,8 +143,6 @@ data LossBuiltinTypeClass
   | HasReducedRatTensorCompare ComparisonOp
   | HasExists
   | MaxGradients
-  | ValidNetworkGradients
-  | ValidNetworkIOType
   | ValidDatasetType
   | ValidParamType
   deriving stock (Eq, Ord, Show, Generic)
@@ -154,8 +163,6 @@ instance Pretty LossBuiltinTypeClass where
     HasIfNonRatTensor -> "HasIfNonRatTensor"
     HasExists -> "HasExists"
     MaxGradients -> "MaxGradients"
-    ValidNetworkGradients -> "ValidNetworkGradients"
-    ValidNetworkIOType -> "ValidNetworkIOType"
     ValidDatasetType -> "ValidDatasetType"
     ValidParamType -> "ValidParamType"
 
@@ -656,13 +663,6 @@ validParameterType t = lossTypeClass ValidParamType @@ [t]
 
 validDatasetType :: DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)
 validDatasetType t = lossTypeClass ValidDatasetType @@ [t]
-
--- | The gradients of the outputs of a network, given those of its inputs.
-validNetworkGradients :: DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)
-validNetworkGradients gIn gOut = lossTypeClass ValidNetworkGradients @@ [gIn, gOut]
-
-validNetworkIOType :: DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)
-validNetworkIOType g t = lossTypeClass ValidNetworkIOType @@ [g, t]
 
 maxGradients :: DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)
 maxGradients g1 g2 g3 = lossTypeClass MaxGradients @@ [g1, g2, g3]

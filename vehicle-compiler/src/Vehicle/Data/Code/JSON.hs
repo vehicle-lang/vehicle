@@ -277,7 +277,7 @@ convertDecls = \case
 convertDecl :: (MonadJSON m) => S.Decl Builtin -> m (Maybe JDecl)
 convertDecl decl = flip runReaderT (identifierOf decl, provenanceOf decl) $ case decl of
   S.DefPostulate {} -> developerError "Postulates are not yet supported in JSON conversion"
-  S.DefNetwork (DefNetworkInfo _ ident _ typ) -> convertResource Network ident typ
+  S.DefNetwork (DefNetworkInfo _ ident _ _ typ) -> convertResource Network ident typ
   S.DefDataset (DefDatasetInfo _ ident typ) -> convertResource Dataset ident typ
   S.DefParameter (DefParameterInfo _ ident _ typ) -> convertResource Parameter ident typ
   S.DefRecord {} -> return Nothing

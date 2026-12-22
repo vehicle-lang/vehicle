@@ -6,6 +6,7 @@ where
 import Control.Monad (forM)
 import Control.Monad.IO.Unlift (MonadUnliftIO)
 import Control.Monad.Reader (MonadReader, ask, runReaderT)
+import Data.Foldable (toList)
 import Data.Functor ((<&>))
 import Data.List
 import Data.List.NonEmpty qualified as NonEmpty
@@ -121,7 +122,7 @@ collectDeclTokens decl = do
   where
     getBodyToks = case decl of
       DefPostulate info -> collectExprTokens (defPostulateType info)
-      DefNetwork info -> collectExprTokens (defNetworkType info)
+      DefNetwork info -> concat <$> traverse collectExprTokens (toList info)
       DefDataset info -> collectExprTokens (defDatasetType info)
       DefParameter info -> collectExprTokens (defParameterType info)
       DefFunction info -> concat <$> traverse collectExprTokens ([defFunctionType info, defFunctionBody info] :: [Expr Builtin])

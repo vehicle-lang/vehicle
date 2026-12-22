@@ -6,10 +6,7 @@ module Vehicle.Data.Builtin.Polarity.Type
   )
 where
 
-import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Type.Constraint.UnificationSolver (createFreshUnificationConstraint)
-import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.System
 import Vehicle.Data.Builtin.Core
@@ -20,7 +17,6 @@ import Vehicle.Data.Builtin.Polarity.Solver (solvePolarityConstraint)
 import Vehicle.Data.Builtin.Standard (Builtin (..))
 import Vehicle.Data.Code.DSL (iterate)
 import Vehicle.Data.DSL
-import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..))
 import Prelude hiding (iterate, pi)
 
 --------------------------------------------------------------------------------
@@ -215,8 +211,14 @@ typeOfStack = typeOfVectorLiteral
 --------------------------------------------------------------------------------
 
 instance HasTypeSystem PolarityBuiltin where
-  convertFromStandardBuiltins = traverse $ traverseBuiltinsM convertToPolarityTypes . weakenMetas
-  restrictDeclType = restrictDeclPolarityType
+  convertExpr = traverseBuiltinsM convertToPolarityTypes . weakenMetas
+  convertRecord = traverse convertExpr
+  restrictPropertyType _ = return
+
+  -- The values of resources are fixed, and so are unquantified whatever their types.
+  checkParameter info = return info {defParameterType = PolarityExpr (defParameterProvenance info) Unquantified}
+  checkDataset info = return info {defDatasetType = PolarityExpr (defDatasetProvenance info) Unquantified}
+  checkNetwork info = checkNetworkWithoutEncoding (const $ return $ polarityNetworkType (defNetworkProvenance info)) info
   restrictRecordAnnotatedAsTensor = restrictPolarityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
@@ -267,48 +269,10 @@ convertToPolarityTypes p b args = case b of
   TypeClassOp {} -> monomorphisationError b args
   NatInDomainConstraint -> monomorphisationError b args
 
-restrictDeclPolarityType ::
-  forall m.
-  (MonadTypeChecker PolarityBuiltin m) =>
-  RestrictedDecl ->
-  DeclProvenance ->
-  CheckingType PolarityBuiltin ->
-  m (CheckingType PolarityBuiltin)
-restrictDeclPolarityType rDecl declProv declType = do
-  freeEnv <- getFreeCtx (Proxy @PolarityBuiltin)
-  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv (Left rDecl) declType
-
-  case rDecl of
-    RestrictedNetwork -> restrictPolarityNetworkType origin declProv declType
-    RestrictedDataset -> assertUnquantifiedPolarity origin declProv declType
-    RestrictedParameter {} -> assertUnquantifiedPolarity origin declProv declType
-    RestrictedProperty -> return declType
-
-restrictPolarityNetworkType ::
-  forall m.
-  (MonadTypeChecker PolarityBuiltin m) =>
-  InstanceConstraintOrigin PolarityBuiltin ->
-  DeclProvenance ->
-  CheckingType PolarityBuiltin ->
-  m (CheckingType PolarityBuiltin)
-restrictPolarityNetworkType origin (_, p) networkType = do
-  let inputPol = PolarityExpr p Unquantified
-  let outputPol = PolarityExpr p Unquantified
-
-  let inputPolBinder = Binder (BinderDisplayForm OnlyType False) Explicit Relevant inputPol
-  let functionNetworkType = Pi p inputPolBinder outputPol
-  createFreshUnificationConstraint p mempty (CheckingInstanceType origin) networkType functionNetworkType
-  return networkType
-
-assertUnquantifiedPolarity ::
-  (MonadTypeChecker PolarityBuiltin m) =>
-  InstanceConstraintOrigin PolarityBuiltin ->
-  DeclProvenance ->
-  CheckingType PolarityBuiltin ->
-  m (CheckingType PolarityBuiltin)
-assertUnquantifiedPolarity origin (_, p) t = do
-  createFreshUnificationConstraint p mempty (CheckingInstanceType origin) (PolarityExpr p Unquantified) t
-  return t
+-- | The polarity type of a network, which does not depend on its type in the
+-- standard type system: both its input and its output are unquantified.
+polarityNetworkType :: Provenance -> CheckingType PolarityBuiltin
+polarityNetworkType p = fromDSL p (unquantified ~> unquantified)
 
 restrictPolarityRecordAnnotatedAsTensor ::
   forall m.

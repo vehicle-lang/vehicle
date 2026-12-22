@@ -34,7 +34,7 @@ import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error.Property (propertyTraversalErrorDetails)
 import Vehicle.Compile.Print.Error.Typing
 import Vehicle.Compile.Resource (IOModality (..), NetworkBaseType, NetworkName, TensorRepresentation (..), TensorSlicePath (..))
-import Vehicle.Compile.Sugar.Core (pattern BatchDimsOption)
+import Vehicle.Compile.Sugar.Core (pattern BatchDimsOption, pattern EncodeOption)
 import Vehicle.Compile.Type.Core (RestrictedDecl (..))
 import Vehicle.Data.Builtin.Linearity
 import Vehicle.Data.Builtin.Polarity
@@ -1165,6 +1165,30 @@ parseErrorDetails = \case
             <+> quotePretty name
             <> ".",
         fix = Just $ "remove all but one of the instances of" <+> quotePretty name <> "."
+      }
+  EmptyFieldEncodings p ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "the option"
+            <+> quotePretty EncodeOption
+            <+> "of the"
+            <+> quotePretty RestrictedNetwork
+            <+> "annotation gives no encodings of the fields of the input.",
+        fix = Just $ "remove the option" <+> quotePretty EncodeOption <+> "or give the encoding of at least one field."
+      }
+  DuplicateFieldEncoding p field ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "the option"
+            <+> quotePretty EncodeOption
+            <+> "of the"
+            <+> quotePretty RestrictedNetwork
+            <+> "annotation gives multiple encodings of the field"
+            <+> quotePretty field
+            <> ".",
+        fix = Just $ "remove all but one of the encodings of" <+> quotePretty field <> "."
       }
   MissingAnnotationOption p annotation name ->
     VehicleUserError

@@ -1,0 +1,6 @@
+Error in file 'spec.vcl' at Line 8, Columns 18-21: Unable to infer type of bound variable
+Fix: add more type annotations
+Error in file 'spec.vcl' at Line 11, Columns 18-21: Unable to infer type of bound variable
+Fix: add more type annotations
+Error in file 'spec.vcl' at Line 14, Columns 11-14: Unable to infer type of bound variable
+Fix: add more type annotations

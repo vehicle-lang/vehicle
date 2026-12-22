@@ -21,6 +21,7 @@ import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Normalise.Quote (unnormalise)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
+import Vehicle.Compile.Sugar.Core (pattern EncodeOption)
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Meta.Substitution qualified as MetaSubstitution
@@ -141,6 +142,17 @@ typingErrorDetails = \case
             <+> pretty AnnTypeClass
             <+> ".",
         fix = Just "add more type annotations"
+      }
+  NetworkEncodingNotYetSupported (ident, p) ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "the option"
+            <+> quotePretty EncodeOption
+            <+> "of the network"
+            <+> prettyIdentName ident
+            <+> "is not yet supported.",
+        fix = Just $ "remove the option" <+> quotePretty EncodeOption <> "."
       }
   QuantifiedIfCondition ctx ->
     VehicleUserError

@@ -1,5 +1,7 @@
 module Vehicle.Compile.Type.Bidirectional
   ( checkExprType,
+    checkDeclType,
+    bidirectionalPassDoc,
     checkTelescope,
     checkRecordDefinition,
     inferExprType,
@@ -21,7 +23,7 @@ import Vehicle.Compile.Type.Constraint.UnificationSolver (createFreshUnification
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Monad
-import Vehicle.Compile.Type.Monad.Class (getDeclType, getRecordDefinition, metasIn, recordTypingError)
+import Vehicle.Compile.Type.Monad.Class (getDeclType, getRecordDefinition, haltIfTypingErrorsRecorded, metasIn, recordTypingError)
 import Vehicle.Compile.Type.System (HasTypeSystem (..), TCM)
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin (..))
 import Vehicle.Data.Universe (UniverseLevel (..))
@@ -57,6 +59,19 @@ runMonadBidirectional ctx relevance x =
 
 --------------------------------------------------------------------------------
 -- Checking
+
+checkDeclType :: forall builtin m name. (TCM builtin m, HasName name Name) => name -> UncheckedType builtin -> m (CheckingType builtin)
+checkDeclType ident declType = do
+  let pass = bidirectionalPassDoc <+> "type of" <+> quotePretty (nameOf ident)
+  logDebug MaxDetail ""
+  checkedType <-
+    logCompilerSection2 MaxDetail pass $
+      checkExprType mempty Relevant (TypeUniverse mempty 0) declType
+  -- There is no point checking anything else about the declaration (e.g. its
+  -- body or whether its type is valid for its annotation) against an
+  -- ill-typed type, as doing so only produces spurious follow-on errors.
+  haltIfTypingErrorsRecorded @builtin
+  return checkedType
 
 -- | Checks that the given expression is of the provided type while
 -- generating the necessary constraints along the way, returning a well-typed
@@ -435,6 +450,9 @@ getCurrentRelevance _ = ask
 
 --------------------------------------------------------------------------------
 -- Debug functions
+
+bidirectionalPassDoc :: Doc a
+bidirectionalPassDoc = "bidirectional pass over"
 
 showCheckEntry :: forall builtin m. (MonadBidirectional builtin m) => CheckingType builtin -> UncheckedExpr builtin -> m ()
 showCheckEntry t e = do

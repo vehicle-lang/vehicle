@@ -54,7 +54,7 @@ convertToLossTensors roots logicID prog = do
 
   -- Next we use the gradient type-system to decide which parts of the program should
   -- be translated to loss functions.
-  lossProg <- gradientTypeCheck @_ @'Train roots Train (identifierOf logicDecl) reprunedProg
+  lossProg <- gradientTypeCheck @_ @'Train roots (identifierOf logicDecl) reprunedProg
 
   -- We then convert back to the original builtins for further processing.
   convertedProg <- convertBackFromLossBuiltins lossProg
@@ -66,7 +66,7 @@ checkNoMultiOutputNetworks :: (MonadBackend m) => Prog Builtin -> m ()
 checkNoMultiOutputNetworks prog =
   void $ traverseProgDecls prog $ \decl -> do
     case decl of
-      DefNetwork (DefNetworkInfo p ident _ typ) -> do
+      DefNetwork (DefNetworkInfo p ident _ _ typ) -> do
         NetworkType _ outputType <-
           runFreshNameBoundContextT $ getNetworkType (\_ _ -> return ()) typ
         when (isMultiModal outputType) $

@@ -1,0 +1,26 @@
+DL2Loss : DifferentiableTensorLogic;
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
+
+ordinal__Bool__2 : Tensor Bool -> Tensor Real;
+ordinal__Bool__2 = \(x : Tensor Bool) -> reduceAdd (foreach {2} (\(i : Index) -> if i < (if x then 1 else 0) then 1.0 else 0.0))
+
+ordinal__Index_4__4 : Index -> Tensor Real;
+ordinal__Index_4__4 = \(x : Index) -> reduceAdd (foreach {4} (\(i : Index) -> if i < x then 1.0 else 0.0))
+
+oneHot : Index -> Tensor Real;
+oneHot = \(x : Index) -> foreach {3} (\(i : Index) -> if i == x then 1.0 else 0.0)
+
+ordinal__Colour__3 : Index -> Tensor Real;
+ordinal__Colour__3 = \(x : Index) -> reduceAdd (foreach {3} (\(i : Index) -> if i < x then 1.0 else 0.0))
+
+@property;
+encodings : Tensor Bool;
+encodings = == {[]}{[3]} (oneHot 1) [ 0.0, 1.0, 0.0 ] and == {[]}{[]} (ordinal__Colour__3 2) 2.0 and == {[]}{[]} (ordinal__Bool__2 True) 1.0 and == {[]}{[]} (ordinal__Index_4__4 2) 2.0
+
+@property;
+perturbedGreen : (Tensor Real -> Tensor Real) -> Tensor Real;
+perturbedGreen = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f (oneHot 1 + stack{Real} [x, 0.0, 0.0]) ! 0) (ordinal__Colour__3 2)))
+
+@property;
+allColours : (Tensor Real -> Tensor Real) -> Tensor Real;
+allColours = \(f : Tensor Real -> Tensor Real) -> DL2Loss.reduceConjunction [3] (foreach {3} (\(i : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f (oneHot i) ! 0) (ordinal__Colour__3 i)))
