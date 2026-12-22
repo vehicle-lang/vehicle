@@ -228,21 +228,22 @@ data ResourceStatus
     NotProvided
   | -- | The value provided for the resource is valid.
     Provided
-  | -- | The value of the inferable parameter was inferred from the values of
+  | -- | The value of the inferable parameter, inferred from the values of
     -- other resources.
-    Inferred
+    Inferred Int
   | -- | The value provided for the resource is invalid.
     Invalid [VehicleError]
   deriving stock (Generic)
 
--- | The statuses of the resources whose values were not provided, or were found
--- to be invalid. Any other resource was either provided with a valid value or,
--- if it is an inferable parameter, had its value inferred.
+-- | The statuses of the resources whose values were not provided, were found
+-- to be invalid, or were inferred. Any other resource was provided with a
+-- valid value.
 type ResourceStatuses = Map Identifier ResourceStatus
 
 resourceStatuses :: ExpandedResourcesResult -> ResourceStatuses
 resourceStatuses ExpandedResourcesResult {..} = do
   let missingStatuses = [(ident, NotProvided) | (_, (ident, _)) <- missingResources]
+  let inferredStatuses = [(ident, Inferred value) | (ident, value) <- Map.toList inferredParameters]
   let uninferableStatuses = [(ident, NotProvided) | (ident, _) <- uninferableParameters]
   let invalidStatuses =
         [ (ident, Invalid (formatError <$> NonEmpty.toList errs))
@@ -250,11 +251,11 @@ resourceStatuses ExpandedResourcesResult {..} = do
         ]
   -- The unchecked resources are reported as provided, as the missing values of
   -- the inferable parameters may come from another resource.
-  Map.fromList $ missingStatuses <> uninferableStatuses <> invalidStatuses
+  Map.fromList $ missingStatuses <> inferredStatuses <> uninferableStatuses <> invalidStatuses
 
-lookupResourceStatus :: ResourceStatuses -> Identifier -> ResourceStatus -> ResourceStatus
-lookupResourceStatus statuses ident defaultStatus =
-  Map.findWithDefault defaultStatus ident statuses
+lookupResourceStatus :: ResourceStatuses -> Identifier -> ResourceStatus
+lookupResourceStatus statuses ident =
+  Map.findWithDefault Provided ident statuses
 
 unknownResourceSummaries :: Resources -> [UnknownResourceSummary]
 unknownResourceSummaries (Resources _ unknownNetworks unknownDatasets unknownParameters) = do
@@ -402,7 +403,7 @@ addType p ident body = do
 addNetwork :: (MonadList m) => Provenance -> Identifier -> Type Builtin -> m ()
 addNetwork p ident typ = do
   structuredType <- summariseNetworkType typ
-  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident Provided
+  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident
   let summary =
         NetworkSummary
           { provenance = p,
@@ -416,7 +417,7 @@ addNetwork p ident typ = do
 addDataset :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
 addDataset p ident typ = do
   structuredType <- traverseDatasetType summariseSize summariseDims =<< getDatasetType typ
-  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident Provided
+  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident
   let summary =
         DatasetSummary
           { provenance = p,
@@ -430,8 +431,7 @@ addDataset p ident typ = do
 addParameter :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> ParameterSort -> m ()
 addParameter p ident typ sort = do
   structuredType <- traverse summariseSize =<< getParameterType typ
-  let defaultStatus = if isInferable sort then Inferred else Provided
-  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident defaultStatus
+  status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident
   let builtin = isStdlibIdent ident
   let logicParameterSummary =
         LogicParameterSummary

@@ -60,6 +60,8 @@ class Inferred(ResourceStatus):
     resources.
     """
 
+    value: int
+
 
 @haskell
 @dataclass(frozen=True)

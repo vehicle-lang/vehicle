@@ -83,7 +83,8 @@
       "typeText": "Nat",
       "tag": "ParameterSummary",
       "status": {
-        "tag": "Inferred"
+        "tag": "Inferred",
+        "contents": 2
       },
       "provenance": {
         "tag": "Provenance",

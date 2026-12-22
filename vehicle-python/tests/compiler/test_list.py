@@ -198,7 +198,7 @@ def test_list_resource_statuses() -> None:
         **{r.name: r.status for r in summary.datasets},
         **{r.name: r.status for r in summary.parameters},
     }
-    assert isinstance(statuses["n"], Inferred)
+    assert statuses["n"] == Inferred(4)
     assert isinstance(statuses["m"], NotProvided)
     assert isinstance(statuses["f"], Provided)
     assert isinstance(statuses["d"], Provided)

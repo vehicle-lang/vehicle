@@ -39,6 +39,8 @@ data ExpandedResourcesResult = ExpandedResourcesResult
     integrityInfo :: ResourcesIntegrityInfo,
     -- | The resources whose values were not provided.
     missingResources :: [MissingResource],
+    -- | The values of the inferable parameters that were inferred.
+    inferredParameters :: Map Identifier Int,
     -- | The inferable parameters whose values could not be inferred.
     uninferableParameters :: [UninferableParameter],
     -- | The resources whose provided values were found to be invalid, in order
@@ -96,6 +98,7 @@ expandResources resources (Main decls) =
           networkContext = networkCtx,
           integrityInfo = integrityInfo,
           missingResources = missingResources,
+          inferredParameters = Map.mapMaybe inferredValue inferableParamCtx,
           uninferableParameters = uninferredParameters finalDecls,
           invalidResources = inDeclarationOrder decls invalidResources,
           uncheckedResources = inDeclarationOrder decls uncheckedResources,
@@ -298,6 +301,10 @@ warnIfUnusedResourceType resourceType notFound = do
   when (Set.size unusedNames > 0) $
     logWarning $
       UnusedResources resourceType unusedNames
+
+-- | The value of an inferable parameter, if it was inferred.
+inferredValue :: (Provenance, Type Builtin, Maybe InferableParameterEntry) -> Maybe Int
+inferredValue (_, _, entry) = (\(_, _, value) -> value) <$> entry
 
 -- | The inferable parameters that have not been replaced by a definition.
 uninferredParameters :: [Decl Builtin] -> [UninferableParameter]
