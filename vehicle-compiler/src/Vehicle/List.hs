@@ -30,8 +30,8 @@ import Vehicle.Compile.Normalise.TypedValue (TypeValue (..), toTypeValue)
 import Vehicle.Compile.Prelude hiding (Dataset, Network, Parameter, datasets, name, networks, parameters)
 import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error (FormattableError (..), prettyCompileErrors)
-import Vehicle.Compile.Resource (DatasetType, DimsSummary, NetworkType, ParameterType, SizeSummary, traverseDatasetType)
-import Vehicle.Compile.Resource.Extract (getDatasetType, getNetworkType, getParameterType, summariseDims, summariseSize)
+import Vehicle.Compile.Resource (DatasetType, DimsSummary, NetworkType, ParameterType, SizeSummary, TensorRepresentation, traverseDatasetType)
+import Vehicle.Compile.Resource.Extract (getDatasetType, getNetworkType, getParameterType, getTensorRepresentation, summariseDims, summariseSize)
 import Vehicle.Data.Builtin.Standard (Builtin (..))
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Tensor (TensorShape)
@@ -184,7 +184,10 @@ data LogicParameterSummary = LogicParameterSummary
 data TypeSummary = TypeSummary
   { provenance :: Provenance,
     name :: Text,
-    typeText :: Text
+    typeText :: Text,
+    -- | The representation of the type as a tensor, if it is tensor-like
+    -- (i.e. a tensor, a `@tensor` record or a tensor of them).
+    tensorRepresentation :: Maybe (TensorRepresentation () DimsSummary)
   }
   deriving stock (Generic)
 
@@ -375,7 +378,7 @@ searchDecl decl = do
     DefParameter (DefParameterInfo p ident sort typ) -> addParameter p ident (Unforced emptyBoundEnv typ) sort
     DefFunction (DefFunctionInfo p ident sort _ typ body)
       | isPropertySort sort -> addProperty p ident (Unforced emptyBoundEnv typ)
-      | isTypeSynonymSort sort -> addType p ident (Unforced emptyBoundEnv body)
+      | isTypeSynonymSort sort -> addType p ident typ (Unforced emptyBoundEnv body)
       | otherwise -> return ()
     DefRecord {} -> return ()
     DefEnum (DefEnumInfo p ident constructors) -> addEnum p ident (fmap snd constructors)
@@ -386,17 +389,24 @@ addEnum p ident constructors = do
         TypeSummary
           { provenance = p,
             name = nameOf ident,
-            typeText = Text.intercalate " | " constructors
+            typeText = Text.intercalate " | " constructors,
+            tensorRepresentation = Nothing
           }
   modifySummary $ \s -> s {types = summary : types s}
 
-addType :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
-addType p ident body = do
+addType :: (MonadList m) => Provenance -> Identifier -> Type Builtin -> UnforcedType Builtin -> m ()
+addType p ident typ body = do
+  -- Only a type synonym without parameters defines a type, rather than a
+  -- function from its parameters to a type.
+  representation <- case typ of
+    Universe {} -> runFreshNameBoundContextT $ getTensorRepresentation summariseDims body
+    _ -> return Nothing
   let summary =
         TypeSummary
           { provenance = p,
             name = nameOf ident,
-            typeText = entityTypeText body
+            typeText = entityTypeText body,
+            tensorRepresentation = representation
           }
   modifySummary $ \s -> s {types = summary : types s}
 

@@ -13,6 +13,7 @@ from vehicle_lang.common.compiler.list import (
     DatasetRecordType,
     DatasetTensorType,
     DatasetVectorType,
+    Identifier,
     Inferred,
     Invalid,
     KnownDims,
@@ -31,6 +32,7 @@ from vehicle_lang.common.compiler.list import (
     ResourceStatus,
     SizeSummary,
     SpecificationSummary,
+    TensorOfRecords,
     UniModal,
     UnknownResourceSummary,
     list_entities,
@@ -172,6 +174,31 @@ def test_resource_types_known_sizes() -> None:
     assert size.value == 3
     with pytest.raises(ValueError):
         OpaqueSize("n", ("n",)).value
+
+
+def test_list_type_representations() -> None:
+    """
+    Tests that the tensor representations of tensor-like type synonyms are
+    listed.
+    """
+    summary = list_entities(
+        DATA_PATH / "test_type_representations.vcl",
+        datasets={"d": DATA_PATH / "dataset-nat-4.idx"},
+    )
+    reps = {t.name: t.tensorRepresentation for t in summary.types}
+    scalar = PlainTensor((), KnownDims(()))
+    record = RecordTensor(
+        Identifier("User", "Measurements"),
+        (("temperature", scalar), ("pressure", scalar)),
+    )
+    assert reps["Plain"] == PlainTensor((), KnownDims((KnownSize(2), KnownSize(3))))
+    assert reps["Single"] == record
+    assert reps["Many"] == TensorOfRecords(KnownDims((KnownSize(5),)), record)
+    assert reps["Sized"] == PlainTensor((), KnownDims((KnownSize(4),)))
+    assert reps["NotTensor"] is None
+    assert reps["Function"] is None
+    assert reps["Image"] is None
+    assert reps["Colour"] is None
 
 
 def test_list_resource_statuses() -> None:
