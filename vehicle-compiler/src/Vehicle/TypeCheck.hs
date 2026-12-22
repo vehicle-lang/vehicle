@@ -38,7 +38,6 @@ import Vehicle.Compile.Print.Error
 import Vehicle.Compile.Scope (scopeModuleDecls)
 import Vehicle.Compile.Serialise (CachedModule (..), decodeCachedModuleInterface, readObjectFile, writeObjectFile)
 import Vehicle.Compile.Type
-import Vehicle.Compile.Type.Core (emptyInstanceDatabase)
 import Vehicle.Compile.Type.Subsystem
 import Vehicle.Data.Builtin.Decidability.Type ()
 import Vehicle.Data.Builtin.Interface.Print
@@ -152,7 +151,7 @@ checkDeclarationNamesPresent (Main decls) requestedDeclNames = do
 specialiseProgram :: (MonadFrontend m) => ImportedModuleContext Builtin -> ProgramRoots -> Prog Builtin -> m (Prog Builtin)
 specialiseProgram programCtx roots prog =
   logCompilerSection2 MinDetail "specialisation of the program" $ do
-    (monoProg, unspecialisable) <- monomorphiseKeepingOpaque prog builtinDependencies (defaultArguments programCtx) (isCompilerReferenced . identifierOf) (isRoot roots)
+    (monoProg, unspecialisable) <- monomorphiseKeepingOpaque prog builtinDependencies (defaultArguments standardBuiltinInstances programCtx) (isCompilerReferenced . identifierOf) (isRoot roots)
     handleUnspecialisableRoots roots unspecialisable
     resolvedProg <- eraseInstancesAndCasts monoProg
     pruneUnusedDeclarations (isRoot roots) resolvedProg
@@ -298,9 +297,11 @@ getCurrentModulePath = asks stackCurrentModule
 lookupModule :: (Monad m) => ModulePath -> ModuleLoaderT m (Maybe ModuleInfo)
 lookupModule modulePath = gets (Map.lookup modulePath . loadedModules)
 
--- | The modules that each of the user's modules implicitly imports.
+-- | The modules that each of the user's modules implicitly imports. As a
+-- module can only refer to the declarations of the modules that it imports
+-- directly, this must be every module of the stdlib.
 userModuleImplicitImports :: [ImportStatement]
-userModuleImplicitImports = [ImportStatement mempty stdlibDefinitionsModulePath]
+userModuleImplicitImports = fmap (ImportStatement mempty . stdlibModulePath) stdlibModules
 
 -- | Finds the file containing the imported module, along with the modules that
 -- it implicitly imports. Modules in the libraries take precedence, and
@@ -485,17 +486,12 @@ parseAndTypeCheckModule moduleFile implicitImports moduleText = do
   let finalImports = implicitImports <> imports
   (_status, importedCtx) <- loadImports finalImports
 
-  let instances =
-        if modulePath == stdlibDefinitionsModulePath
-          then standardBuiltinInstances
-          else emptyInstanceDatabase
-
   ((scopedDecls, scopingInterface), scopingErrors) <- lift $ scopeModuleDecls modulePath importedCtx decls
   case scopingErrors of
     [] -> return ()
     e : es -> throwError $ fmap ScopeError (e :| es)
 
-  (typedDecls, typingInterface, moduleEnv) <- lift $ typeCheckModuleDecls instances importedCtx scopedDecls
+  (typedDecls, typingInterface, moduleEnv) <- lift $ typeCheckModuleDecls standardBuiltinInstances importedCtx scopedDecls
   let typedModule = Module finalImports typedDecls
 
   let moduleInterface =

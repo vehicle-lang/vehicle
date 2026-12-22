@@ -300,14 +300,16 @@ recoverDecl action = do
 defaultArguments ::
   forall builtin m.
   (MonadLogger m, HasTypeSystem builtin) =>
+  -- | The instances of the builtin type-classes.
+  InstanceDatabase builtin ->
   -- | The context of the declaration, including the declaration itself.
   ImportedModuleContext builtin ->
   Decl builtin ->
   m (Maybe [Arg builtin])
-defaultArguments ctx decl = do
+defaultArguments builtinInstances ctx decl = do
   let ident = identifierOf decl
   logCompilerSection2 MaxDetail ("finding the default arguments of" <+> quotePretty ident) $ do
-    result <- runExceptT $ runTypeCheckerTInitially emptyInstanceDatabase ctx $ do
+    result <- runExceptT $ runTypeCheckerTInitially builtinInstances ctx $ do
       (application, _) <- inferImplicitApplication (FreeVar (provenanceOf decl) ident)
       solveConstraints (Proxy @builtin)
       checkAllUnknownsSolved (Proxy @builtin)

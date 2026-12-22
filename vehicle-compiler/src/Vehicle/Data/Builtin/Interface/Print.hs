@@ -116,4 +116,4 @@ isCoercionExpr = \case
 -- | Use to convert builtins for printing that have no representation in the
 -- standard `Builtin` type.
 cheatConvertBuiltin :: Provenance -> Doc a -> GenericExpr hole meta builtin
-cheatConvertBuiltin p b = FreeVar p $ stdlibIdentifier $ layoutAsText b
+cheatConvertBuiltin p b = FreeVar p $ internalIdentifier $ layoutAsText b

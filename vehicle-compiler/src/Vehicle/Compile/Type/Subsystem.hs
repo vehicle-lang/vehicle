@@ -144,7 +144,7 @@ typeCheckAndSpecialiseWithSubsystem typingSystem instanceCandidates task isRootD
   (typedProg, programCtx) <- case errorOrResult of
     Left errs -> developerError $ errorInSubsystemMessage task errs
     Right result -> return result
-  (monoProg, unspecialisableRoots) <- monomorphiseKeepingOpaque typedProg (const []) (defaultArguments programCtx) (const False) isRootDecl
+  (monoProg, unspecialisableRoots) <- monomorphiseKeepingOpaque typedProg (const []) (defaultArguments instanceCandidates programCtx) (const False) isRootDecl
   case unspecialisableRoots of
     [] -> return monoProg
     decls ->
