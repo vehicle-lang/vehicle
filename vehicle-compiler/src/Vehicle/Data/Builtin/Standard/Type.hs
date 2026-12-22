@@ -12,6 +12,7 @@ import Vehicle.Compile.Scope.Core
 import Vehicle.Compile.Sugar.Core
 import Vehicle.Compile.Type.Auxiliary.Enums (generateAuxiliaryEnumDeclarations)
 import Vehicle.Compile.Type.Auxiliary.Records (generateAuxiliaryRecordDeclarations)
+import Vehicle.Compile.Type.Bidirectional (checkDeclType)
 import Vehicle.Compile.Type.Case (checkCaseExpressions)
 import Vehicle.Compile.Type.Constraint.InstanceDefaultSolver
 import Vehicle.Compile.Type.Constraint.UnificationSolver (createFreshUnificationConstraint)
@@ -158,8 +159,12 @@ typeOfVectorLiteral =
 --------------------------------------------------------------------------------
 
 instance HasTypeSystem Builtin where
-  convertFromStandardBuiltins = return . fmap weakenMetas
-  restrictDeclType = restrictStandardDeclType
+  convertExpr = return . weakenMetas
+  convertRecord = return . fmap weakenMetas
+  restrictPropertyType = restrictStandardDeclType RestrictedProperty
+  checkParameter info = traverse (checkStandardResourceType (RestrictedParameter (defParameterSort info)) (defParameterIdentifier info, defParameterProvenance info)) info
+  checkDataset info = traverse (checkStandardResourceType RestrictedDataset (defDatasetIdentifier info, defDatasetProvenance info)) info
+  checkNetwork info = checkNetworkWithoutEncoding (checkStandardResourceType RestrictedNetwork (defNetworkIdentifier info, defNetworkProvenance info)) info
   restrictRecordAnnotatedAsTensor = restrictStandardRecordAnnotatedAsTensorType
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
@@ -191,6 +196,20 @@ standardAuxiliaryConstraints =
       generateDefaultAuxiliaryConstraint = addNewStandardAuxiliaryConstraintUsingDefaults Proxy,
       addAuxiliaryInputOutputConstraints = return
     }
+
+-- | Checks the type of a resource, and that it is valid for the resource.
+checkStandardResourceType ::
+  forall m.
+  (MonadTypeChecker Builtin m) =>
+  RestrictedDecl ->
+  DeclProvenance ->
+  ScopedExpr Builtin ->
+  m (CheckingType Builtin)
+checkStandardResourceType declSort declProv@(ident, _) uncheckedType = do
+  checkedType <- checkDeclType ident (weakenMetas uncheckedType)
+  let resourceDoc = pretty declSort <+> quotePretty ident
+  logCompilerSection2 MaxDetail ("checking suitability of the type of" <+> resourceDoc) $
+    restrictStandardDeclType declSort declProv checkedType
 
 restrictStandardDeclType ::
   forall m.

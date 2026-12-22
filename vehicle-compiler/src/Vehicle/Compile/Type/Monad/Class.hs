@@ -667,9 +667,9 @@ getCurrentDecl = do
 prependMissingFreeVarImplicitArgs ::
   forall m builtin.
   (MonadTypeChecker builtin m) =>
-  UncheckedDecl builtin ->
-  m (UncheckedDecl builtin)
-prependMissingFreeVarImplicitArgs = traverse (traverseFreeVarsM (const id) processFreeVar)
+  UncheckedExpr builtin ->
+  m (UncheckedExpr builtin)
+prependMissingFreeVarImplicitArgs = traverseFreeVarsM (const id) processFreeVar
   where
     processFreeVar :: FreeVarUpdate m Name MetaID builtin
     processFreeVar f p ident args = do

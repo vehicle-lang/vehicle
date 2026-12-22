@@ -492,3 +492,4 @@ instance RawMetaSubstitutable m builtin (TypingError builtin) where
     NonTypeClassInstanceHead {} -> return err
     QuantifiedIfCondition {} -> return err
     InvalidCaseExpression {} -> return err
+    NetworkEncodingNotYetSupported {} -> return err

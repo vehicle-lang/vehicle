@@ -45,7 +45,7 @@ instance Delaborate (V.Decl V.Builtin) B.Decl where
       B.DefFun (delabIdentifier ident) <$> delabM typ <*> delabM body
     V.DefPostulate (V.DefPostulateInfo _ ident typ) ->
       B.DeclPost (delabIdentifier ident) <$> delabM typ
-    V.DefNetwork (V.DefNetworkInfo _ ident _ typ) ->
+    V.DefNetwork (V.DefNetworkInfo _ ident _ _ typ) ->
       B.DeclNetw (delabIdentifier ident) <$> delabM typ
     V.DefDataset (V.DefDatasetInfo _ ident typ) ->
       B.DeclData (delabIdentifier ident) <$> delabM typ

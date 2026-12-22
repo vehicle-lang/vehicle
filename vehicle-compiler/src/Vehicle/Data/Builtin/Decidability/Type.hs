@@ -9,6 +9,7 @@ import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
+import Vehicle.Compile.Type.Bidirectional (checkDeclType)
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Meta.Set (MetaSet)
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
@@ -189,8 +190,14 @@ typeOp2 t = t ~> t ~> t
 --------------------------------------------------------------------------------
 
 instance HasTypeSystem DecidabilityBuiltin where
-  convertFromStandardBuiltins decl = prependMissingFreeVarImplicitArgs =<< traverse (traverseBuiltinsM convertToDecidabilityBuiltins . weakenMetas) decl
-  restrictDeclType = restrictDecidabilityDeclType
+  convertExpr = convertDecidabilityExpr
+  convertRecord = traverse convertDecidabilityExpr
+  restrictPropertyType = restrictDecidabilityPropertyType
+
+  -- Resources have no restrictions in the decidability type system.
+  checkParameter info = traverse (checkDecidabilityResourceType (defParameterIdentifier info)) info
+  checkDataset info = traverse (checkDecidabilityResourceType (defDatasetIdentifier info)) info
+  checkNetwork info = checkNetworkWithoutEncoding (checkDecidabilityResourceType (defNetworkIdentifier info)) info
   restrictRecordAnnotatedAsTensor = restrictDecidabilityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Just decidabilitySubtyping
@@ -343,27 +350,32 @@ convertToDecidabilityBuiltins p b args = return $
       let newArgs = implicit (Hole p "_") : args
       normAppList (Builtin p $ DecidabilityBuiltinTypeClassOp f) newArgs
 
-restrictDecidabilityDeclType ::
+convertDecidabilityExpr ::
+  (MonadTypeChecker DecidabilityBuiltin m) =>
+  ScopedExpr Builtin ->
+  m (UncheckedExpr DecidabilityBuiltin)
+convertDecidabilityExpr expr =
+  prependMissingFreeVarImplicitArgs =<< traverseBuiltinsM convertToDecidabilityBuiltins (weakenMetas expr)
+
+checkDecidabilityResourceType ::
+  (MonadTypeChecker DecidabilityBuiltin m) =>
+  Identifier ->
+  ScopedExpr Builtin ->
+  m (CheckingType DecidabilityBuiltin)
+checkDecidabilityResourceType ident uncheckedType =
+  checkDeclType ident =<< convertExpr uncheckedType
+
+restrictDecidabilityPropertyType ::
   forall m.
   (MonadTypeChecker DecidabilityBuiltin m) =>
-  RestrictedDecl ->
   DeclProvenance ->
   CheckingType DecidabilityBuiltin ->
   m (CheckingType DecidabilityBuiltin)
-restrictDecidabilityDeclType declSort (ident, p) declType = do
-  let maybeTypeClass = case declSort of
-        RestrictedProperty -> Just ValidPropertyType
-        _ -> Nothing
-
-  case maybeTypeClass of
-    Nothing -> return ()
-    Just tc -> do
-      freeEnv <- getFreeCtx (Proxy @DecidabilityBuiltin)
-      let expr = App (Builtin p (DecidabilityBuiltinTypeClass tc)) [explicit declType]
-      let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf declType) (Left declSort) declType
-      _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
-      return ()
-
+restrictDecidabilityPropertyType (ident, p) declType = do
+  freeEnv <- getFreeCtx (Proxy @DecidabilityBuiltin)
+  let expr = App (Builtin p (DecidabilityBuiltinTypeClass ValidPropertyType)) [explicit declType]
+  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf declType) (Left RestrictedProperty) declType
+  _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
   return declType
 
 restrictDecidabilityRecordAnnotatedAsTensor ::

@@ -6,10 +6,7 @@ module Vehicle.Data.Builtin.Linearity.Type
   )
 where
 
-import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Type.Constraint.UnificationSolver (createFreshUnificationConstraint)
-import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.System
 import Vehicle.Data.Builtin.Core
@@ -20,7 +17,6 @@ import Vehicle.Data.Builtin.Linearity.Solver
 import Vehicle.Data.Builtin.Standard (Builtin (..))
 import Vehicle.Data.Code.DSL (iterate)
 import Vehicle.Data.DSL
-import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..))
 import Prelude hiding (iterate)
 
 --------------------------------------------------------------------------------
@@ -198,8 +194,14 @@ typeOfStack = typeOfVectorLiteral
 --------------------------------------------------------------------------------
 
 instance HasTypeSystem LinearityBuiltin where
-  convertFromStandardBuiltins = traverse $ traverseBuiltinsM convertToLinearityTypes . weakenMetas
-  restrictDeclType = restrictLinearityDeclType
+  convertExpr = traverseBuiltinsM convertToLinearityTypes . weakenMetas
+  convertRecord = traverse convertExpr
+  restrictPropertyType _ = return
+
+  -- The values of datasets and parameters are constants, whatever their types.
+  checkParameter info = return info {defParameterType = LinearityExpr (defParameterProvenance info) Constant}
+  checkDataset info = return info {defDatasetType = LinearityExpr (defDatasetProvenance info) Constant}
+  checkNetwork info = checkNetworkWithoutEncoding (const $ return $ linearityNetworkType info) info
   restrictRecordAnnotatedAsTensor = restrictLinearityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
@@ -251,57 +253,20 @@ convertToLinearityTypes p b args = case b of
   NatInDomainConstraint -> monomorphisationError b args
   BuiltinCast {} -> monomorphisationError b args
 
-restrictLinearityDeclType ::
-  forall m.
-  (MonadTypeChecker LinearityBuiltin m) =>
-  RestrictedDecl ->
-  DeclProvenance ->
-  CheckingType LinearityBuiltin ->
-  m (CheckingType LinearityBuiltin)
-restrictLinearityDeclType rDecl declProv declType = do
-  freeEnv <- getFreeCtx (Proxy @LinearityBuiltin)
-  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv declProv (Left rDecl) declType
-  case rDecl of
-    RestrictedNetwork -> restrictLinearityNetworkType origin declProv declType
-    RestrictedDataset -> assertConstantLinearity origin declProv declType
-    RestrictedParameter {} -> assertConstantLinearity origin declProv declType
-    RestrictedProperty {} -> return declType
-
-restrictLinearityNetworkType ::
-  forall m.
-  (MonadTypeChecker LinearityBuiltin m) =>
-  InstanceConstraintOrigin LinearityBuiltin ->
-  DeclProvenance ->
-  CheckingType LinearityBuiltin ->
-  m (CheckingType LinearityBuiltin)
-restrictLinearityNetworkType origin (ident, p) networkType = do
-  inputLin <- freshLinearityMeta p
-  outputLin <- freshLinearityMeta p
-
-  let inputLinBinder = Binder (BinderDisplayForm OnlyType False) Explicit Relevant inputLin
-  let functionNetworkType = Pi p inputLinBinder outputLin
-  createFreshUnificationConstraint p mempty (CheckingInstanceType origin) networkType functionNetworkType
-
-  -- The linearity of the output of a network is the max of 1) Linear (as outputs
-  -- are also variables) and 2) the linearity of its input. So prepend this
-  -- constraint to the front of the type.
-  logDebug MaxDetail "Appending `MaxLinearity` constraint to network type"
-  let outputLinProvenance = Linear $ NetworkOutputProvenance p (nameOf ident)
-  let linConstraintArgs = [LinearityExpr p outputLinProvenance, inputLin, outputLin]
-  let linConstraint = App (Builtin p (LinearityRelation MaxLinearity)) (Arg Explicit Relevant <$> linConstraintArgs)
-  let linConstraintBinder = Binder (BinderDisplayForm OnlyType False) (Instance True) Irrelevant linConstraint
-
-  return $ Pi p linConstraintBinder functionNetworkType
-
-assertConstantLinearity ::
-  (MonadTypeChecker LinearityBuiltin m) =>
-  InstanceConstraintOrigin LinearityBuiltin ->
-  DeclProvenance ->
-  CheckingType LinearityBuiltin ->
-  m (CheckingType LinearityBuiltin)
-assertConstantLinearity origin (_, p) t = do
-  createFreshUnificationConstraint p mempty (CheckingInstanceType origin) (LinearityExpr p Constant) t
-  return t
+-- | The linearity type of a network, which does not depend on its type in the
+-- standard type system. The network is polymorphic in the linearity of its
+-- input, and the linearity of its output is the max of 1) Linear (as outputs
+-- are also variables) and 2) the linearity of its input.
+linearityNetworkType :: DefNetworkInfo expr -> CheckingType LinearityBuiltin
+linearityNetworkType info =
+  fromDSL p $
+    forAllLinearityPairs $ \inputLin outputLin ->
+      maxLinearity (toDSL networkOutputLin) inputLin outputLin
+        .~~~> inputLin
+        ~> outputLin
+  where
+    p = defNetworkProvenance info
+    networkOutputLin = LinearityExpr p (Linear $ NetworkOutputProvenance p (nameOf (defNetworkIdentifier info)))
 
 restrictLinearityRecordAnnotatedAsTensor ::
   forall m.

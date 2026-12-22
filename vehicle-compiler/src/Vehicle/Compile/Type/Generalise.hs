@@ -274,9 +274,9 @@ prependBinderAndSolve decl (meta, binder) =
         e' <- alterBody (defFunctionBody info)
         return $ DefFunction (incrLHSBinderCount 1 info) {defFunctionProvenance = p, defFunctionType = t', defFunctionBody = e'}
       DefPostulate info -> DefPostulate <$> traverse alterType info {defPostulateProvenance = p}
-      DefNetwork info -> DefNetwork <$> traverse alterType info {defNetworkProvenance = p}
-      DefDataset info -> DefDataset <$> traverse alterType info {defDatasetProvenance = p}
-      DefParameter info -> DefParameter <$> traverse alterType info {defParameterProvenance = p}
+      DefNetwork {} -> resourceError
+      DefDataset {} -> resourceError
+      DefParameter {} -> resourceError
       DefRecord info ->
         return $ DefRecord info {defRecordProvenance = p, defRecordParameters = typeBinder : defRecordParameters info}
       DefEnum {} -> developerError "Enum declarations should not contain meta-variables"
@@ -286,6 +286,8 @@ prependBinderAndSolve decl (meta, binder) =
 
     logDebug MaxDetail $ "Result:" <+> lineIndent (prettyExternal finalDecl)
     return finalDecl
+  where
+    resourceError = developerError "Resource declarations should never be generalised"
 
 solveInTermsOfNewMetaWithDependencies ::
   (MonadGeneralise builtin m) =>

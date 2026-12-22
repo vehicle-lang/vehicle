@@ -17,10 +17,9 @@ import Vehicle.Data.DifferentiableLogic
 import Vehicle.Libraries.Stdlib (differentiableTensorLogicIdent)
 
 lossBuiltinInstances ::
-  LossMode ->
   Identifier ->
   InstanceDatabase (LossBuiltin mode)
-lossBuiltinInstances mode logic = makeInstanceDatabase (allInstances mode logic)
+lossBuiltinInstances logic = makeInstanceDatabase (allInstances logic)
 
 type TempCandidate mode =
   ( DSLExpr (LossBuiltin mode),
@@ -30,8 +29,8 @@ type TempCandidate mode =
 
 -- | Manually declared here as we currently have no way of declaring them in the language
 -- itself.
-allInstances :: LossMode -> Identifier -> [InstanceCandidate Void (LossBuiltin mode)]
-allInstances mode dl =
+allInstances :: Identifier -> [InstanceCandidate Void (LossBuiltin mode)]
+allInstances dl =
   mkCandidate
     <$>
     ----------------------
@@ -68,7 +67,6 @@ allInstances mode dl =
       ---------------
       -- Resources --
       ---------------
-      <> networkInstances mode
       <> datasetInstances
       <> parameterInstances
       -----------
@@ -401,35 +399,6 @@ datasetInstances =
             instLam "r" (validDatasetType t) $
               const
                 unitLit,
-      Nothing
-    )
-  ]
-
-networkInstances :: LossMode -> [TempCandidate mode]
-networkInstances mode =
-  [ case mode of
-      -- In train mode, where we differentiate with respect to the network weights,
-      -- the outputs of a network always have gradients...
-      Train ->
-        ( forAllGradients $ \g -> validNetworkGradients g withGradients,
-          implLam "g" tGradient $ const unitLit,
-          Nothing
-        )
-      -- In search mode, where we differentiate with respect to the quantified variables,
-      -- a network application simply preserves gradients...
-      Search ->
-        ( forAllGradients $ \g -> validNetworkGradients g g,
-          implLam "g" tGradient $ const unitLit,
-          Nothing
-        ),
-    ( forAllGradients $ \g ->
-        forAllDims $ \dims ->
-          validNetworkIOType g (tTensor (tRat .@@ [g]) dims),
-      implLam "g" tGradient $
-        const $
-          lamDims $
-            const
-              unitLit,
       Nothing
     )
   ]

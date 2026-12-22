@@ -389,7 +389,7 @@ compileProg opts typedefDeps localeAssms (Main ds) =
 gatherLocaleNetworks :: (MonadIsabelleCompile m) => IsabelleOptions -> Decl DecidabilityBuiltin -> m [LocaleDef]
 gatherLocaleNetworks _opts = \case
   DefPostulate (DefPostulateInfo _ ident typ) -> compileLocaleNetwork ident typ
-  DefNetwork (DefNetworkInfo _ ident _ typ) -> compileLocaleNetwork ident typ
+  DefNetwork (DefNetworkInfo _ ident _ _ typ) -> compileLocaleNetwork ident typ
   DefDataset (DefDatasetInfo _ ident typ) -> compileLocaleNetwork ident typ
   DefParameter (DefParameterInfo _ ident _ typ) -> compileLocaleNetwork ident typ
   DefFunction {} -> pure []

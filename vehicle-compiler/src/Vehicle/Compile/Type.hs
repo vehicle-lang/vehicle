@@ -40,13 +40,6 @@ import Vehicle.Data.Code.ModuleInterface
 -- Interface
 
 -- | Type-checks the declarations of a module.
---
--- The meta-variables left unsolved in the type of a declaration are
--- generalised over, so that the declaration can be used at different types,
--- which are only fixed when the program is monomorphised (see
--- `Vehicle.Compile.Monomorphisation`). The exception is properties, which are
--- what is verified and so must have a single type: their meta-variables are
--- given default solutions instead.
 typeCheckModuleDecls ::
   (MonadFrontend m, HasTypeSystem builtin) =>
   InstanceDatabase builtin ->
@@ -113,18 +106,15 @@ typeCheckDecl uncheckedDecl =
   logCompileDecl "typing" uncheckedDecl $ do
     logDebug MidDetail $ prettyExternal uncheckedDecl <> line
 
-    convertedDecl <- logCompilerSection2 MidDetail "conversion of builtins" $ do
-      result <- convertFromStandardBuiltins uncheckedDecl
-      logDebug MidDetail $ "Result:" <> lineIndent (prettyExternal result)
-      return result
-
-    decl <- case convertedDecl of
-      DefPostulate info -> typeCheckAbstractDef DefPostulate Nothing (declProvenanceOf convertedDecl) info
-      DefNetwork info -> typeCheckAbstractDef DefNetwork (Just RestrictedNetwork) (declProvenanceOf convertedDecl) info
-      DefDataset info -> typeCheckAbstractDef DefDataset (Just RestrictedDataset) (declProvenanceOf convertedDecl) info
-      DefParameter info -> typeCheckAbstractDef DefParameter (Just (RestrictedParameter (defParameterSort info))) (declProvenanceOf convertedDecl) info
-      DefFunction info -> typeCheckFunctionDef info
-      DefRecord info -> typeCheckRecordDef info
+    decl <- case uncheckedDecl of
+      -- The builtins of resources are converted by the type system itself, as
+      -- part of checking them.
+      DefNetwork info -> typeCheckResourceDef DefNetwork (checkNetwork info)
+      DefDataset info -> typeCheckResourceDef DefDataset (checkDataset info)
+      DefParameter info -> typeCheckResourceDef DefParameter (checkParameter info)
+      DefPostulate info -> typeCheckPostulateDef =<< convertBuiltins DefPostulate (traverse convertExpr info)
+      DefFunction info -> typeCheckFunctionDef =<< convertBuiltins DefFunction (traverse convertExpr info)
+      DefRecord info -> typeCheckRecordDef =<< convertBuiltins DefRecord (convertRecord info)
       DefEnum info -> return $ DefEnum info
     checkAllUnknownsSolved (Proxy @builtin)
     substDecl <- substMetaVariables decl
@@ -138,34 +128,54 @@ typeCheckDecl uncheckedDecl =
 
     return finalDecl
 
--- | Type-checks an abstract declaration, i.e. one whose only expression is its
--- type, restricting the type according to the kind of declaration.
-typeCheckAbstractDef ::
+-- | Converts the builtins of a declaration to those of the type system, using
+-- the provided conversion of its contents.
+convertBuiltins ::
+  (TCM builtin m) =>
+  (info (UncheckedExpr builtin) -> UncheckedDecl builtin) ->
+  m (info (UncheckedExpr builtin)) ->
+  m (info (UncheckedExpr builtin))
+convertBuiltins mkDecl convert =
+  logCompilerSection2 MidDetail "conversion of builtins" $ do
+    result <- convert
+    logDebug MidDetail $ "Result:" <> lineIndent (prettyExternal (mkDecl result))
+    return result
+
+-- | Type-checks a resource using the provided hook of the type system.
+--
+-- Resources are never generalised, as their types must match the resources
+-- supplied from outside the specification, and so any meta-variables left
+-- unsolved are reported as errors.
+typeCheckResourceDef ::
   forall builtin m info.
-  (TCM builtin m, Traversable info) =>
+  (TCM builtin m) =>
   (info (CheckingType builtin) -> CheckingDecl builtin) ->
-  Maybe RestrictedDecl ->
-  DeclProvenance ->
-  info (UncheckedType builtin) ->
+  m (info (CheckingType builtin)) ->
   m (CheckingDecl builtin)
-typeCheckAbstractDef mkDecl restriction declProv@(ident, _) info = do
-  checkedInfo <- flip traverse info $ \uncheckedType -> do
-    checkedType <- checkDeclType ident uncheckedType
-    case restriction of
-      Nothing -> return checkedType
-      Just restrictedDecl -> do
-        let resourceName = pretty restrictedDecl <+> quotePretty ident
-        logCompilerSection2 MaxDetail ("checking suitability of the type of" <+> resourceName) $
-          restrictDeclType restrictedDecl declProv checkedType
-  let checkedDecl = mkDecl checkedInfo
-  setCurrentDecl $ Just checkedDecl
-
-  solveConstraints (Proxy @builtin)
-  let substDecl = checkedDecl
-
+typeCheckResourceDef mkDecl checkInfo = do
+  checkedDecl <- mkDecl <$> checkInfo
+  solveDeclConstraints checkedDecl
   logUnsolvedUnknowns (Proxy @builtin)
+  return checkedDecl
 
-  generaliseOverUnsolvedMetasAndConstraints substDecl
+-- | Type-checks a postulate, whose only expression is its type.
+typeCheckPostulateDef ::
+  forall builtin m.
+  (TCM builtin m) =>
+  DefPostulateInfo (UncheckedType builtin) ->
+  m (CheckingDecl builtin)
+typeCheckPostulateDef info = do
+  checkedDecl <- DefPostulate <$> traverse (checkDeclType (defPostulateIdentifier info)) info
+  solveDeclConstraints checkedDecl
+  logUnsolvedUnknowns (Proxy @builtin)
+  generaliseOverUnsolvedMetasAndConstraints checkedDecl
+
+-- | Records the declaration as the one being checked, and solves the
+-- constraints generated while checking it.
+solveDeclConstraints :: forall builtin m. (TCM builtin m) => CheckingDecl builtin -> m ()
+solveDeclConstraints checkedDecl = do
+  setCurrentDecl $ Just checkedDecl
+  solveConstraints (Proxy @builtin)
 
 typeCheckFunctionDef ::
   forall builtin m.
@@ -177,7 +187,7 @@ typeCheckFunctionDef info@(DefFunctionInfo p ident anns _ typ body) = do
   finalCheckedType <-
     if isPropertySort anns
       then logCompilerSection2 MaxDetail "checking suitability of type as @property" $ do
-        restrictDeclType RestrictedProperty (ident, p) checkedType
+        restrictPropertyType (ident, p) checkedType
       else return checkedType
 
   -- Type check the body.
@@ -190,8 +200,7 @@ typeCheckFunctionDef info@(DefFunctionInfo p ident anns _ typ body) = do
   let checkedDecl = DefFunction info {defFunctionType = finalCheckedType, defFunctionBody = checkedBody}
 
   -- Solve constraints and substitute through.
-  setCurrentDecl $ Just checkedDecl
-  solveConstraints (Proxy @builtin)
+  solveDeclConstraints checkedDecl
   substDecl <- substMetaVariables checkedDecl
 
   if isPropertySort anns || isInstanceSort anns
@@ -227,8 +236,7 @@ typeCheckRecordDef info@(DefRecordInfo p ident anns uncheckedTelescope unchecked
   let checkedDecl = DefRecord info {defRecordParameters = checkedTelescope, defRecordFields = checkedFields}
 
   -- Solve constraints and substitute through.
-  setCurrentDecl $ Just checkedDecl
-  solveConstraints (Proxy @builtin)
+  solveDeclConstraints checkedDecl
   substDecl <- substMetaVariables checkedDecl
 
   -- Some type subsystems insert holes into the field types that can only be
@@ -238,19 +246,6 @@ typeCheckRecordDef info@(DefRecordInfo p ident anns uncheckedTelescope unchecked
       logUnsolvedUnknowns (Proxy @builtin)
       generaliseOverUnsolvedMetasAndConstraints substDecl
     else return substDecl
-
-checkDeclType :: forall builtin m name. (TCM builtin m, HasName name Name) => name -> UncheckedType builtin -> m (CheckingType builtin)
-checkDeclType ident declType = do
-  let pass = bidirectionalPassDoc <+> "type of" <+> quotePretty (nameOf ident)
-  logDebug MaxDetail ""
-  checkedType <-
-    logCompilerSection2 MaxDetail pass $
-      checkExprType mempty Relevant (TypeUniverse mempty 0) declType
-  -- There is no point checking anything else about the declaration (e.g. its
-  -- body or whether its type is valid for its annotation) against an
-  -- ill-typed type, as doing so only produces spurious follow-on errors.
-  haltIfTypingErrorsRecorded @builtin
-  return checkedType
 
 -- | Runs the type-checking of a single declaration, collecting any typing
 -- errors, both those recorded during checking and any error thrown. If there
@@ -434,6 +429,3 @@ checkAllMetasSolved proxy = do
           )
       logUnsolvedUnknowns proxy
       throwError $ UnsolvedMetas proxy metasAndOrigins
-
-bidirectionalPassDoc :: Doc a
-bidirectionalPassDoc = "bidirectional pass over"

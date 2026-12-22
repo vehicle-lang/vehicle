@@ -17,7 +17,7 @@ import Data.Map qualified as Map (insert, lookup)
 import Data.Maybe (listToMaybe, mapMaybe)
 import Data.Semigroup (sconcat)
 import Data.Set (Set)
-import Data.Set qualified as Set (fromList, notMember, toList)
+import Data.Set qualified as Set (fromList, insert, member, notMember, toList)
 import Data.Text (Text, unpack)
 import Data.Text qualified as Text
 import Data.These (These (..))
@@ -159,7 +159,7 @@ data AnnotationResult
 -- kind of declaration that is created.
 data AbstractDeclAnnotation
   = PostulateAnn
-  | NetworkAnn V.DeclaredBatchDimensions
+  | NetworkAnn V.DeclaredBatchDimensions (Maybe (V.InputEncoding (V.Expr Builtin)))
   | DatasetAnn
   | ParameterAnn V.ParameterSort
 
@@ -182,9 +182,9 @@ parseAnnotation (tkName, opts) = case tkSymbol tkName of
     validateEmptyOpts tkName opts
     return $ AbstractDeclAnn PostulateAnn
   "@network" -> do
-    let allowedOptions = Set.fromList [BatchDimsOption]
+    let allowedOptions = Set.fromList [BatchDimsOption, EncodeOption]
     optsList <- validateOpts tkName allowedOptions opts
-    return $ AbstractDeclAnn $ elabNetworkOptions optsList
+    AbstractDeclAnn <$> elabNetworkOptions optsList
   "@dataset" -> do
     validateEmptyOpts tkName opts
     return $ AbstractDeclAnn DatasetAnn
@@ -230,7 +230,7 @@ elabDefAbstract annotations n t = do
   typ <- elabDeclType t
   return $ case annotation of
     PostulateAnn -> V.DefPostulate (V.DefPostulateInfo p ident typ)
-    NetworkAnn batchDims -> V.DefNetwork (V.DefNetworkInfo p ident batchDims typ)
+    NetworkAnn batchDims encoding -> V.DefNetwork (V.DefNetworkInfo p ident batchDims encoding typ)
     DatasetAnn -> V.DefDataset (V.DefDatasetInfo p ident typ)
     ParameterAnn sort -> V.DefParameter (V.DefParameterInfo p ident sort typ)
 
@@ -402,9 +402,39 @@ validateOpts token allowedNames (B.DeclAnnWithOpts opts) = do
 validateEmptyOpts :: (MonadElab m, IsToken token) => token -> B.DeclAnnOpts -> m ()
 validateEmptyOpts name opts = do _ <- validateOpts name mempty opts; return ()
 
-elabNetworkOptions :: [B.DeclAnnOption] -> AbstractDeclAnnotation
-elabNetworkOptions opts =
-  NetworkAnn $ listToMaybe [readNatLiteral value | B.BatchDimsAnnOption _ value <- opts]
+elabNetworkOptions ::
+  (MonadElab m, DesugarableBuiltin Builtin) =>
+  [B.DeclAnnOption] ->
+  m AbstractDeclAnnotation
+elabNetworkOptions opts = do
+  let batchDims = listToMaybe [readNatLiteral value | B.BatchDimsAnnOption _ value <- opts]
+  maybeEncoding <- traverse (uncurry elabInputEncoding) $ listToMaybe [(tk, value) | B.TypeAnnOption tk value <- opts, tkSymbol tk == EncodeOption]
+  return $ NetworkAnn batchDims maybeEncoding
+
+-- | A record literal gives the encoders of the fields of the input, as an
+-- encoder of the whole input can't be a record.
+elabInputEncoding ::
+  (MonadElab m, DesugarableBuiltin Builtin) =>
+  B.Name ->
+  B.Expr ->
+  m (V.InputEncoding (V.Expr Builtin))
+elabInputEncoding optionTk = \case
+  B.Record fieldAssigns -> case fieldAssigns of
+    [] -> do
+      p <- mkProvenance optionTk
+      throwError $ EmptyFieldEncodings p
+    firstField : otherFields -> do
+      foldM_ checkUnique mempty (firstField : otherFields)
+      V.EncodeFields <$> traverse elabFieldEncoder (firstField :| otherFields)
+  encoder -> V.EncodeInput <$> elabExpr encoder
+  where
+    elabFieldEncoder (B.FieldAssign field encoder) = (tkSymbol field,) <$> elabExpr encoder
+
+    checkUnique seen (B.FieldAssign field _)
+      | tkSymbol field `Set.member` seen = do
+          p <- mkProvenance field
+          throwError $ DuplicateFieldEncoding p (tkSymbol field)
+      | otherwise = return $ Set.insert (tkSymbol field) seen
 
 elabParameterOptions :: (MonadElab m) => [B.DeclAnnOption] -> m AbstractDeclAnnotation
 elabParameterOptions opts =

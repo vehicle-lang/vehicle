@@ -154,7 +154,7 @@ loadResourceInDecl decl = case decl of
     idxData <- readDatasetFile (ident, p) file
     inferDatasetSizes (ident, p) typ idxData
     return $ LoadedDataset file idxData
-  DefNetwork (DefNetworkInfo p ident batchDims typ) -> load Network (ident, p) typ $ \file -> do
+  DefNetwork (DefNetworkInfo p ident batchDims _ typ) -> load Network (ident, p) typ $ \file -> do
     contents <- readResourceFile (ident, p) Network file
     LoadedNetworkFile <$> loadNetwork (ident, p) batchDims typ file contents
   DefFunction {} -> return (decl, Nothing)

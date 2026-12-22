@@ -1,5 +1,6 @@
 module Vehicle.Compile.Type.System where
 
+import Control.Monad.Except (MonadError (..))
 import Data.List.NonEmpty (NonEmpty)
 import Data.Proxy (Proxy)
 import Vehicle.Compile.Prelude
@@ -21,17 +22,49 @@ type TCM builtin m =
 
 -- | A class that provides an abstract interface for a set of builtins.
 class (TypableBuiltin builtin) => HasTypeSystem builtin where
-  convertFromStandardBuiltins ::
+  -- | Converts the builtins of an expression to those of the type system.
+  convertExpr ::
     (MonadTypeChecker builtin m) =>
-    ScopedDecl Builtin ->
-    m (UncheckedDecl builtin)
+    ScopedExpr Builtin ->
+    m (UncheckedExpr builtin)
 
-  restrictDeclType ::
+  -- | Converts the builtins of a record declaration to those of the type
+  -- system. This is separate from `convertExpr` as the conversion of a field
+  -- may depend on the record and the field.
+  convertRecord ::
     (MonadTypeChecker builtin m) =>
-    RestrictedDecl ->
+    DefRecordInfo (ScopedExpr Builtin) ->
+    m (DefRecordInfo (UncheckedExpr builtin))
+
+  -- | Checks that the (already type-checked) type of a property is valid for
+  -- a property in the type system, returning the type to use for it.
+  restrictPropertyType ::
+    (MonadTypeChecker builtin m) =>
     DeclProvenance ->
     CheckingType builtin ->
     m (CheckingType builtin)
+
+  -- | Type-checks a parameter declaration. The declaration is given before
+  -- its builtins have been converted, as the type of a parameter in the
+  -- type system need not be computed from its type in the standard type
+  -- system. The resulting type must contain no unsolved meta-variables once
+  -- constraints have been solved, as resources are never generalised.
+  checkParameter ::
+    (MonadTypeChecker builtin m) =>
+    DefParameterInfo (ScopedExpr Builtin) ->
+    m (DefParameterInfo (CheckingExpr builtin))
+
+  -- | Type-checks a dataset declaration, as `checkParameter`.
+  checkDataset ::
+    (MonadTypeChecker builtin m) =>
+    DefDatasetInfo (ScopedExpr Builtin) ->
+    m (DefDatasetInfo (CheckingExpr builtin))
+
+  -- | Type-checks a network declaration, as `checkParameter`.
+  checkNetwork ::
+    (MonadTypeChecker builtin m) =>
+    DefNetworkInfo (ScopedExpr Builtin) ->
+    m (DefNetworkInfo (CheckingExpr builtin))
 
   restrictRecordAnnotatedAsTensor ::
     (MonadTypeChecker builtin m) =>
@@ -137,6 +170,22 @@ data AuxiliaryConstraints builtin = AuxiliaryConstraints
       CheckingDecl builtin ->
       m (CheckingDecl builtin)
   }
+
+-- | Type-checks a network declaration by checking its type with the provided
+-- function.
+--
+-- TODO: check the encoders against the input of the network. Until then, a
+-- network with encoders is rejected.
+checkNetworkWithoutEncoding ::
+  (MonadTypeChecker builtin m) =>
+  (expr1 -> m expr2) ->
+  DefNetworkInfo expr1 ->
+  m (DefNetworkInfo expr2)
+checkNetworkWithoutEncoding checkType info = case defNetworkEncoding info of
+  Just {} -> throwError $ NetworkEncodingNotYetSupported (defNetworkIdentifier info, defNetworkProvenance info)
+  Nothing -> do
+    checkedType <- checkType (defNetworkType info)
+    return info {defNetworkEncoding = Nothing, defNetworkType = checkedType}
 
 extractElementType :: (PrintableBuiltin builtin1, PrintableBuiltin builtin2) => builtin1 -> [UncheckedArg builtin2] -> UncheckedExpr builtin2
 extractElementType b args = case args of
