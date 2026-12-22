@@ -8,8 +8,8 @@
       "features.idx"
     ],
     "produces": [
-      "VNNLib.queries/isSane-query1.txt",
-      "VNNLib.queries/isSane.vcl-plan"
+      "VNNLib.queries/isSane/query1.txt",
+      "VNNLib.queries/isSane/plan.vcl-plan"
     ]
   }
 ]

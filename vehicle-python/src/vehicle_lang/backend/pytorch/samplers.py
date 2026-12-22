@@ -99,6 +99,19 @@ class DefaultPyTorchSampler(PyTorchSampler):
         self.seed = seed
         self.unbounded_search_distance = unbounded_search_distance
 
+    def initial_point(
+        self,
+        dims: Sequence[int],
+        lower_bound: torch.Tensor,
+        upper_bound: torch.Tensor,
+    ) -> torch.Tensor:
+        """A uniformly random point in the starting region of the bounds."""
+        start_low, start_high = self.starting_region(
+            lower_bound, upper_bound, self.unbounded_search_distance
+        )
+        range_size = start_high - start_low
+        return start_low + torch.rand(dims, dtype=lower_bound.dtype) * range_size
+
     def _get_loss_and_input(
         self,
         dims: Sequence[int],
@@ -139,9 +152,7 @@ class DefaultPyTorchSampler(PyTorchSampler):
         # Use multiple random starting points to ensure diversity
         for _ in range(self.num_samples):
             # Start from a random initial point in the valid range
-            current_point = (
-                start_low + torch.rand(dims, dtype=lower_bound.dtype) * range_size
-            )
+            current_point = self.initial_point(dims, lower_bound, upper_bound)
 
             # Perform PGD iterations from this starting point
             # IMPORTANT: During PGD, we only want gradients w.r.t. the INPUT to find

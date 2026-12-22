@@ -8,7 +8,7 @@
     "name": "VNNLib",
     "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries -o VNNLib.queries/ --network g:fake.onnx",
     "needs": ["spec.vcl", "fake.onnx"],
-    "produces": ["VNNLib.queries/*.txt", "VNNLib.queries/*.vcl-plan"],
+    "produces": ["VNNLib.queries/*/*.txt", "VNNLib.queries/*/plan.vcl-plan"],
     "ignore": {
       "lines": ".*\"fileHash\".*"
     },

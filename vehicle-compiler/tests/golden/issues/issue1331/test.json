@@ -6,7 +6,7 @@
       "spec.vcl"
     ],
     "produces": [
-      "Marabou.queries/p.vcl-plan"
+      "Marabou.queries/p/plan.vcl-plan"
     ]
   }
 ]

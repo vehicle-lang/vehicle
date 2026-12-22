@@ -6,8 +6,8 @@
     "baseline.onnx"
   ],
   "produces": [
-    "Marabou.queries/oppositeFaces.vcl-plan",
-    "Marabou.queries/oppositeFaces-query1.txt"
+    "Marabou.queries/oppositeFaces/plan.vcl-plan",
+    "Marabou.queries/oppositeFaces/query1.txt"
   ],
   "sizeOnly": ".vcl-plan"
 }

@@ -67,26 +67,27 @@ def witness_predicates_path(cache: Path) -> Path:
     return cache / WITNESS_PREDICATES_FILE_NAME
 
 
-def _property_file_prefix(address: PropertyAddress) -> str:
-    return "-".join(
+def property_folder(cache: Path, address: PropertyAddress) -> Path:
+    """The folder that holds the files of a property."""
+    name = "-".join(
         [address.propertyName, *(str(i) for i in reversed(address.propertyIndices))]
     )
+    return cache / name
 
 
 def property_plan_path(cache: Path, address: PropertyAddress) -> Path:
     """The location of the verification plan for a property."""
-    return cache / (_property_file_prefix(address) + PROPERTY_PLAN_FILE_EXTENSION)
+    return property_folder(cache, address) / ("plan" + PROPERTY_PLAN_FILE_EXTENSION)
 
 
 def property_result_path(cache: Path, address: PropertyAddress) -> Path:
     """The location of the verification result for a property."""
-    return cache / (_property_file_prefix(address) + PROPERTY_RESULT_FILE_EXTENSION)
+    return property_folder(cache, address) / ("result" + PROPERTY_RESULT_FILE_EXTENSION)
 
 
 def query_path(cache: Path, address: QueryAddress) -> Path:
     """The location of the file containing a query."""
-    prefix = _property_file_prefix(address.property)
-    return cache / f"{prefix}-query{address.queryID}.txt"
+    return property_folder(cache, address.property) / f"query{address.queryID}.txt"
 
 
 ################################################################################

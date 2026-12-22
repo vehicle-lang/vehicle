@@ -17,6 +17,27 @@ class ABCSampler(
     ABC,
 ):
     @abstractmethod
+    def initial_point(
+        self,
+        dims: Dims,
+        lower_bound: Tensor,
+        upper_bound: Tensor,
+    ) -> Tensor:
+        """
+        A finite starting value for the variable within its bounds, used when
+        searching for the values of the other variables before its own.
+
+        Args:
+            dims: The dimensions of the variable
+            lower_bound: The lower bound tensor, which may contain -infinity
+            upper_bound: The upper bound tensor, which may contain infinity
+
+        Returns:
+            A value of the variable with the given dimensions
+        """
+        ...
+
+    @abstractmethod
     def get_loss_and_input(
         self,
         dims: Dims,

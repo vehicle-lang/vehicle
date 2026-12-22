@@ -34,3 +34,9 @@ def test_sampler_handles_unbounded_variables(
     for point in seen:
         assert framework.is_finite(point), "sampled points must be finite"
         assert framework.all(point >= lower) and framework.all(point <= upper)
+
+    initial = sampler.initial_point(
+        [1], framework.tensor([lower]), framework.tensor([upper])
+    )
+    assert framework.is_finite(initial), "initial points must be finite"
+    assert framework.all(initial >= lower) and framework.all(initial <= upper)

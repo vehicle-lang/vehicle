@@ -44,6 +44,6 @@ push = true
 "vehicle-compiler/tests/golden/**/*.iml.golden" = [
     "- Vehicle version: {pep440_version}+dev"
 ]
-"vehicle-compiler/tests/golden/**/*-query*.txt.golden" = [
+"vehicle-compiler/tests/golden/**/query*.txt.golden" = [
     "- Vehicle version: {pep440_version}+dev"
 ]

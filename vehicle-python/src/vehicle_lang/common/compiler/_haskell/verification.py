@@ -1,7 +1,7 @@
 """
 The contents of the verification cache that `vehicle compile queries` writes: the
 cache index (`.vcl-cache-index`), which lists the properties and the resources
-used to compile them, and one verification plan (`<property>.vcl-plan`) for
+used to compile them, and one verification plan (`<property>/plan.vcl-plan`) for
 each property, which describes how to verify it using the queries.
 
 The files are JSON produced by the generic Aeson instances of the

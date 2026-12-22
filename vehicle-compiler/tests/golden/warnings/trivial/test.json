@@ -6,8 +6,8 @@
     "fake.onnx"
   ],
   "produces": [
-    "Marabou.queries/multiProperty-1-0-query1.txt",
-    "Marabou.queries/*.vcl-plan"
+    "Marabou.queries/multiProperty-1-0/query1.txt",
+    "Marabou.queries/*/plan.vcl-plan"
   ],
   "ignore": {
     "lines": ".*\"fileHash\".*"

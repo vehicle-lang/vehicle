@@ -14,9 +14,9 @@
       "fake.onnx"
     ],
     "produces": [
-      "VNNLib.queries/allTransposedBounded-query1.txt",
-      "VNNLib.queries/firstAxisSlice-query1.txt",
-      "VNNLib.queries/*.vcl-plan"
+      "VNNLib.queries/allTransposedBounded/query1.txt",
+      "VNNLib.queries/firstAxisSlice/query1.txt",
+      "VNNLib.queries/*/plan.vcl-plan"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"

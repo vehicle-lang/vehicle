@@ -9,9 +9,9 @@
     "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -o Marabou.queries/ --network f:fake.onnx",
     "needs": ["spec.vcl", "fake.onnx"],
     "produces": [
-      "Marabou.queries/*.txt",
-      "Marabou.queries/p.vcl-plan",
-      "Marabou.queries/r.vcl-plan"
+      "Marabou.queries/*/*.txt",
+      "Marabou.queries/p/plan.vcl-plan",
+      "Marabou.queries/r/plan.vcl-plan"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"

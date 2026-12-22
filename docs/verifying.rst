@@ -219,20 +219,23 @@ Firstly, every verification cache contains:
   * the file path and hash of any external resources that were used to create the cache. In particular the original specification, the networks and the datasets passed to the compiler.
 
 Next, for each property named ``<property>`` in the original specification
-the cache initially contains the following files:
+the cache initially contains a folder ``<property>`` with the following files:
 
-- ``<property>-query1.txt``, ``<property>-query2.txt``, etc. - these files are the
+- ``query1.txt``, ``query2.txt``, etc. - these files are the
   list of queries that need to passed to the solver to ascertain whether the
   property holds or not.
 
-- ``<property>.vcl-plan`` - this file contains all the information necessary
+- ``plan.vcl-plan`` - this file contains all the information necessary
   to reconstruct the status of the property as written in the original
   specification file, from the results of the individual queries.
 
-After verification, the cache will also contain the following file:
+After verification, the folder will also contain the following file:
 
-- ``<property>.vcl-result`` - this file is generated after verification and stores
+- ``result.vcl-result`` - this file is generated after verification and stores
   whether the property was found to be true or false.
+
+The folder of an individual property in a tensor of properties is named after
+the property and its indices, e.g. ``robust-0`` for ``robust ! 0``.
 
 Generate a verification cache
 +++++++++++++++++++++++++++++

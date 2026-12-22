@@ -8,6 +8,8 @@
 
 * **Breaking:** Dropped distribution for `musllinux` wheels as there are no TensorFlow or PyTorch `musllinux` wheels available. Vehicle can therefore no longer be installed from PyPI on Linux distributions based on musl, such as Alpine.
 
+* **Breaking:** `vehicle_lang[tensorflow]` can no longer be installed on Intel Macs, as `vehicle_lang` now depends on `onnx>=1.23`, which cannot be installed alongside TensorFlow 2.16.2, the last release of TensorFlow for Intel Macs.
+
 * Added support for Python 3.14. The free-threaded build is not currently supported.
 
 ### Language
@@ -114,6 +116,8 @@ Only the properties of the specification itself are compiled, not those of the m
 * **Breaking:** `load_specification` has been renamed to `load_loss_functions`, and it and `search` are now defined once, in `vehicle_lang.training` and `vehicle_lang.searching` respectively, rather than separately for PyTorch and TensorFlow, and the library that they use is passed to them via a new `backend` argument, e.g.
   `load_loss_functions("spec.vcl", backend=PyTorchBackend())`, where `PyTorchBackend` is imported from `vehicle_lang.backend.pytorch`, or `TensorFlowBackend` from `vehicle_lang.backend.tensorflow`.
 
+* Added an ONNX backend, `ONNXReferenceBackend` in `vehicle_lang.backend.onnx`, which evaluates specifications with the semantics of the ONNX operators, as given by the reference implementation of the ONNX specification. Unlike the PyTorch and TensorFlow backends, it is always installed, as `onnx` and `numpy` are now dependencies of `vehicle_lang`. It cannot be used to train with or search specifications.
+
 * Gradient-based counter-example and witness search via `search` is now available for TensorFlow in `vehicle_lang.loss.tensorflow`, as well as the existing PyTorch implementation in `vehicle_lang.loss.pytorch`.
 
 * Fixed the implementation of plain records in the loss backend so that they now successfully compile.
@@ -150,6 +154,10 @@ Only the properties of the specification itself are compiled, not those of the m
   and `forall j . j != i => f x ! i > f x ! j`, as in the definition of `advises` in the MNIST robustness example, only constrained the score of `i` against itself rather than against every other label.
 
 * Fixed a bug where `search` failed with an internal error on properties declared over a vector or tensor, e.g. `p : Vector Bool 2; p = foreach i . ...`.
+
+* Fixed a bug where `search` started a quantified variable that the specification leaves unbounded, e.g. the `y` in `exists x y . 0 <= x <= 1 and ...`, at an infinite or undefined value, so that the variables searched before it could not be optimised.
+
+* **Breaking:** Samplers now give the starting value of their variable when the other variables are searched, so custom samplers must implement the new `initial_point(dims, lower_bound, upper_bound)` method. Those of `DefaultPyTorchSampler` and `DefaultTensorFlowSampler` are uniformly random within the bounds, or within `unbounded_search_distance` along a dimension that is unbounded.
 
 ### Solver backend
 
@@ -193,6 +201,8 @@ f : Tensor Real [n] -> Tensor Real [1]
 * Fixed internal errors when indexing into a boolean tensor computed from the output of a network, e.g. `nonNegative (f x) ! 0 ! 0` or `forall i j . nonNegative (f x) ! i ! j` where `nonNegative y = foreach i j . y ! i ! j >= 0`.
 
 * Fixed a bug where the parts of a conjunction bracketed to the left, e.g. `(a and b) and c`, were not verified in the order in which they are written.
+
+* **Breaking:** Each property's files in the verification cache are now in their own folder, named after the property, e.g. `robust-0-query1.txt` is now `robust-0/query1.txt`, `robust-0.vcl-plan` is now `robust-0/plan.vcl-plan` and `robust-0.vcl-result` is now `robust-0/result.vcl-result`. Verification caches written by earlier versions must be compiled again.
 
 * Fixed a soundness bug where compiling a specification into an existing verification cache left the results of the previous verification in it, so `vehicle validate` could report the new properties as verified before they had been. The existing cache is now deleted before the new one is written. To avoid deleting other files, compiling into a non-empty folder that is not a verification cache is now an error.
 

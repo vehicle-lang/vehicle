@@ -32,7 +32,7 @@ from vehicle_lang.verification._solver import (
 from vehicle_lang.verification._verify import make_solver
 
 from ..helpers.compile import FAKE_NETWORK, MULTIPROPERTY_SPEC
-from ..helpers.solvers import meta_network
+from ..helpers.solvers import meta_network, query_name
 from ..helpers.verification import multiproperty_events
 
 pytestmark = pytest.mark.skipif(
@@ -53,7 +53,8 @@ Output:
 """
 
 # Records its arguments in `calls.jsonl`, and answers as told by the entry in
-# `answers.json` for the name of the query file, or else by the entry `*`.
+# `answers.json` for the name of the query, its file's path relative to the
+# cache as given by `query_name`, or else by the entry `*`.
 FAKE_MARABOU = """\
 import json, os, signal, sys
 from pathlib import Path
@@ -62,7 +63,8 @@ folder = Path(__file__).parent
 with open(folder / "calls.jsonl", "a") as calls:
     calls.write(json.dumps(sys.argv[1:]) + "\\n")
 answers = json.loads((folder / "answers.json").read_text())
-answer = answers.get(Path(sys.argv[2]).name, answers.get("*"))
+query = Path(sys.argv[2])
+answer = answers.get(f"{query.parent.name}/{query.name}", answers.get("*"))
 if answer.get("signal"):
     os.kill(os.getpid(), signal.SIGKILL)
 sys.stdout.write(answer.get("stdout", ""))
@@ -77,7 +79,7 @@ class FakeMarabou:
     folder: Path
 
     def answer(self, answers: Dict[str, Dict[str, Any]]) -> None:
-        """Sets the answers, keyed by the name of the query file or `*`."""
+        """Sets the answers, keyed by the name of the query or `*`."""
         (self.folder / "answers.json").write_text(json.dumps(answers))
 
     def calls(self) -> List[List[str]]:
@@ -223,11 +225,11 @@ def test_multiple_network_applications(marabou: FakeMarabou, query: Path) -> Non
 
 
 def test_verify_specification(marabou: FakeMarabou, tmp_path: Path) -> None:
-    # As in `test_verify`, `p!0` holds if its first query is satisfiable,
+    # As in `test_verify`, `p!0` holds if its second query is satisfiable,
     # and `p!1` holds if its only query is not.
     marabou.answer(
         {
-            "p-0-query1.txt": {
+            "p-0/query2.txt": {
                 "stdout": "sat\nInput assignment:\nx0 = 0.5\nOutput:\ny0 = 0.25\n"
             },
             "*": {"stdout": "unsat\n"},
@@ -247,5 +249,9 @@ def test_verify_specification(marabou: FakeMarabou, tmp_path: Path) -> None:
     assert events == multiproperty_events(assignment)
     # The queries are compiled to Marabou's query format.
     queries = [Path(call[1]) for call in marabou.calls()]
-    assert [q.name for q in queries] == ["p-0-query1.txt", "p-1-query1.txt"]
+    assert [query_name(q) for q in queries] == [
+        "p-0/query1.txt",
+        "p-0/query2.txt",
+        "p-1/query1.txt",
+    ]
     assert "x0 <= 1.0" in queries[0].read_text()

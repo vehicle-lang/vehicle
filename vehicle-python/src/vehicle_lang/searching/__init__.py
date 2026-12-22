@@ -5,7 +5,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, AsyncGenerator, Generator, Iterable, Iterator, Mapping
 
-from ..backend import Backend
+from ..backend import OptimisationBackend
 from ..backend.abstract._builtins import Tensor
 from ..backend.abstract._samplers import ABCSampler
 from ..common.compiler.typing import (
@@ -27,7 +27,7 @@ __all__ = ["search", "search_async"]
 def search(
     specification: str | Path,
     *,
-    backend: Backend[Tensor],
+    backend: OptimisationBackend[Tensor],
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
     samplers: Mapping[str, ABCSampler[Any, Tensor]] | None = None,
     declarations: Iterable[DeclarationName] = (),
@@ -85,7 +85,7 @@ def search(
 async def search_async(
     specification: str | Path,
     *,
-    backend: Backend[Tensor],
+    backend: OptimisationBackend[Tensor],
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
     samplers: Mapping[str, ABCSampler[Any, Tensor]] | None = None,
     declarations: Iterable[DeclarationName] = (),
@@ -123,7 +123,7 @@ async def search_async(
 
 def compile_and_execute_search(
     specification: str | Path,
-    backend: Backend[Tensor],
+    backend: OptimisationBackend[Tensor],
     logic: DifferentiableLogic,
     samplers: Mapping[str, ABCSampler[Any, Tensor]] | None,
     declarations: Iterable[DeclarationName],
@@ -156,6 +156,5 @@ def compile_and_execute_search(
     return execute_search(
         compiled_search,
         samplers=search_samplers,
-        initial_point=backend._initial_point,
         num_restarts=num_restarts,
     )

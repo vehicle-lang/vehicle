@@ -28,8 +28,8 @@
       "fake.onnx"
     ],
     "produces": [
-      "Marabou.queries/*.txt",
-      "Marabou.queries/*.vcl-plan"
+      "Marabou.queries/*/*.txt",
+      "Marabou.queries/*/plan.vcl-plan"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"
@@ -78,8 +78,8 @@
       "fake.onnx"
     ],
     "produces": [
-      "Marabou-recordField.queries/*.txt",
-      "Marabou-recordField.queries/*.vcl-plan"
+      "Marabou-recordField.queries/*/*.txt",
+      "Marabou-recordField.queries/*/plan.vcl-plan"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"

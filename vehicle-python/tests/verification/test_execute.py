@@ -92,30 +92,22 @@ C = PropertyAddress("c", ())
 
 def test_events(tmp_path: Path) -> None:
     cache = compile_specification(tmp_path, MULTIPROPERTY_SOURCE).cache
-    solver = FakeSolver({"p-0-query1.txt": SAT, "p-1-query1.txt": UNSAT})
+    solver = FakeSolver(
+        {"p-0/query1.txt": UNSAT, "p-0/query2.txt": SAT, "p-1/query1.txt": UNSAT}
+    )
     assert _run(cache, solver) == multiproperty_events(SAT.assignment)
-    # The second query of `p!0` is not needed.
-    assert solver.queries == ["p-0-query1.txt", "p-1-query1.txt"]
+    # An unsatisfiable query does not stop the rest of its query set.
+    assert solver.queries == ["p-0/query1.txt", "p-0/query2.txt", "p-1/query1.txt"]
     # Written as `True` or `False`, as `vehicle validate` reads it.
     assert _result(cache, P0) == "True"
     assert _result(cache, P1) == "True"
     assert validate(cache)
 
 
-def test_unsatisfiable_query_does_not_stop_query_set(tmp_path: Path) -> None:
-    cache = compile_specification(tmp_path, MULTIPROPERTY_SOURCE).cache
-    solver = FakeSolver(
-        {"p-0-query1.txt": UNSAT, "p-0-query2.txt": SAT, "p-1-query1.txt": UNSAT}
-    )
-    events = _run(cache, solver)
-    assert solver.queries == ["p-0-query1.txt", "p-0-query2.txt", "p-1-query1.txt"]
-    assert PropertyFinish(P0, Verified((witness(2, P0),))) in events
-
-
 def test_unsatisfiable_query_set(tmp_path: Path) -> None:
     cache = compile_specification(tmp_path, MULTIPROPERTY_SOURCE).cache
     solver = FakeSolver(
-        {"p-0-query1.txt": UNSAT, "p-0-query2.txt": UNSAT, "p-1-query1.txt": UNSAT}
+        {"p-0/query1.txt": UNSAT, "p-0/query2.txt": UNSAT, "p-1/query1.txt": UNSAT}
     )
     events = _run(cache, solver)
     # Both queries were needed to show that there is no witness.
@@ -126,7 +118,7 @@ def test_unsatisfiable_query_set(tmp_path: Path) -> None:
 def test_undecided_query_does_not_stop_query_set(tmp_path: Path) -> None:
     cache = compile_specification(tmp_path, MULTIPROPERTY_SOURCE).cache
     solver = FakeSolver(
-        {"p-0-query1.txt": UNKNOWN, "p-0-query2.txt": SAT, "p-1-query1.txt": UNSAT}
+        {"p-0/query1.txt": UNKNOWN, "p-0/query2.txt": SAT, "p-1/query1.txt": UNSAT}
     )
     events = _run(cache, solver)
     assert QueryFinish(QueryAddress(1, P0), QueryUndecided()) in events
@@ -136,7 +128,7 @@ def test_undecided_query_does_not_stop_query_set(tmp_path: Path) -> None:
 def test_undecided_query_set(tmp_path: Path) -> None:
     cache = compile_specification(tmp_path, MULTIPROPERTY_SOURCE).cache
     solver = FakeSolver(
-        {"p-0-query1.txt": UNKNOWN, "p-0-query2.txt": UNSAT, "p-1-query1.txt": UNKNOWN}
+        {"p-0/query1.txt": UNKNOWN, "p-0/query2.txt": UNSAT, "p-1/query1.txt": UNKNOWN}
     )
     events = _run(cache, solver)
     # Not every query of `p!0` was shown to be unsatisfiable, so it is not
@@ -152,7 +144,7 @@ def test_undecided_query_set(tmp_path: Path) -> None:
 
 def test_counterexample(tmp_path: Path) -> None:
     cache = compile_specification(tmp_path, MULTIPROPERTY_SOURCE).cache
-    solver = FakeSolver({"p-0-query1.txt": SAT, "p-1-query1.txt": SAT})
+    solver = FakeSolver({"p-0/query1.txt": SAT, "p-1/query1.txt": SAT})
     events = _run(cache, solver)
     # The query of `p!1` is negated, so a satisfying assignment falsifies it.
     assert PropertyFinish(P1, Falsified((counterexample(1, P1),))) in events
@@ -161,7 +153,7 @@ def test_counterexample(tmp_path: Path) -> None:
 
 def test_trivial_property(tmp_path: Path) -> None:
     cache = compile_specification(tmp_path, STRUCTURE_SPEC).cache
-    solver = FakeSolver({"c-query1.txt": UNSAT, "c-query2.txt": SAT})
+    solver = FakeSolver({"c/query1.txt": UNSAT, "c/query2.txt": SAT})
     events = _run(cache, solver)
     t = PropertyAddress("t", ())
     start = events.index(PropertyStart(t, 0))
@@ -173,29 +165,29 @@ def test_trivial_property(tmp_path: Path) -> None:
     "answers, queries, result",
     [
         # The first conjunct is false, so the second is not needed.
-        ((SAT, SAT), ["c-query1.txt"], Falsified((counterexample(1, C),))),
+        ((SAT, SAT), ["c/query1.txt"], Falsified((counterexample(1, C),))),
         # The second is false, which is enough without the first.
         (
             (UNSAT, UNSAT),
-            ["c-query1.txt", "c-query2.txt"],
+            ["c/query1.txt", "c/query2.txt"],
             Falsified((no_witness([2], C),)),
         ),
         # Both are needed.
         (
             (UNSAT, SAT),
-            ["c-query1.txt", "c-query2.txt"],
+            ["c/query1.txt", "c/query2.txt"],
             Verified((no_counterexample([1], C), witness(2, C))),
         ),
         # The first is undecided, but the second may still be false.
         (
             (UNKNOWN, UNSAT),
-            ["c-query1.txt", "c-query2.txt"],
+            ["c/query1.txt", "c/query2.txt"],
             Falsified((no_witness([2], C),)),
         ),
         # The second is true, which leaves the conjunction undecided.
         (
             (UNKNOWN, SAT),
-            ["c-query1.txt", "c-query2.txt"],
+            ["c/query1.txt", "c/query2.txt"],
             Inconclusive((no_counterexample_found([1], C),)),
         ),
     ],
@@ -207,7 +199,7 @@ def test_conjunction(
     result: PropertyResult[DenseTensor],
 ) -> None:
     cache = compile_specification(tmp_path, STRUCTURE_SPEC).cache
-    solver = FakeSolver({"c-query1.txt": answers[0], "c-query2.txt": answers[1]})
+    solver = FakeSolver({"c/query1.txt": answers[0], "c/query2.txt": answers[1]})
     events = _run(cache, solver)
     assert solver.queries == queries
     skipped = [e.query_address for e in events if isinstance(e, QuerySkipped)]
@@ -254,13 +246,13 @@ def test_disjunction(
     tmp_path: Path, answers: List[QueryResult], result: PropertyResult[DenseTensor]
 ) -> None:
     cache = compile_specification(tmp_path, DISJUNCTION_SPEC).cache
-    solver = FakeSolver({f"d-query{i + 1}.txt": a for i, a in enumerate(answers)})
+    solver = FakeSolver({f"d/query{i + 1}.txt": a for i, a in enumerate(answers)})
     assert PropertyFinish(D, result) in _run(cache, solver)
 
 
 def test_single_quantifier_helpers(tmp_path: Path) -> None:
     cache = compile_specification(tmp_path, MULTIPROPERTY_SOURCE).cache
-    solver = FakeSolver({"p-0-query1.txt": SAT, "p-1-query1.txt": SAT})
+    solver = FakeSolver({"p-0/query1.txt": SAT, "p-1/query1.txt": SAT})
     finishes = [e for e in _run(cache, solver) if isinstance(e, PropertyFinish)]
     # `p!0` is an `exists`, and `p!1` is a `forall`.
     verified, falsified = (finish.result for finish in finishes)
@@ -313,9 +305,9 @@ n = ((exists x . 0 < x < 1 and f x >= 1) and (exists y . 0 < y < 1 and f y >= 2)
   and (exists z . 0 < z < 1 and f z >= 3)
 """
     cache = compile_specification(tmp_path, spec).cache
-    solver = FakeSolver({f"n-query{i}.txt": SAT for i in (1, 2, 3)})
+    solver = FakeSolver({f"n/query{i}.txt": SAT for i in (1, 2, 3)})
     events = _run(cache, solver)
-    assert solver.queries == ["n-query1.txt", "n-query2.txt", "n-query3.txt"]
+    assert solver.queries == ["n/query1.txt", "n/query2.txt", "n/query3.txt"]
     n = PropertyAddress("n", ())
     evidence = (witness(1, n, "x"), witness(2, n, "y"), witness(3, n, "z"))
     assert PropertyFinish(n, Verified(evidence)) in events
@@ -323,8 +315,8 @@ n = ((exists x . 0 < x < 1 and f x >= 1) and (exists y . 0 < y < 1 and f y >= 2)
 
 def test_query_failure(tmp_path: Path) -> None:
     cache = compile_specification(tmp_path, MULTIPROPERTY_SOURCE).cache
-    failure = SolverTimedOut(("solver", "verify", "p-0-query1.txt"))
-    solver = FakeSolver({"p-0-query1.txt": failure, "p-1-query1.txt": UNSAT})
+    failure = SolverTimedOut(("solver", "verify", "p-0/query1.txt"))
+    solver = FakeSolver({"p-0/query1.txt": failure, "p-1/query1.txt": UNSAT})
     events = _run(cache, solver)
     error = QueryError(QueryAddress(1, P0), failure)
     assert error.error_message == (
@@ -343,7 +335,7 @@ def test_query_failure(tmp_path: Path) -> None:
         isinstance(e, PropertyFinish) and e.property_address == P0 for e in events
     )
     assert PropertyFinish(P1, Verified((no_counterexample([1], P1),))) in events
-    assert solver.queries == ["p-0-query1.txt", "p-1-query1.txt"]
+    assert solver.queries == ["p-0/query1.txt", "p-1/query1.txt"]
     assert _result(cache, P0) == "False"
 
 

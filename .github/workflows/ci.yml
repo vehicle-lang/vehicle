@@ -79,7 +79,9 @@ jobs:
   #
   # This is the only check that branch protection should require. It passes
   # when every job above has either passed or been deliberately skipped, so it
-  # works for both pull requests and the merge queue.
+  # works for both pull requests and the merge queue. In the merge queue, a job
+  # also counts as passed if it was cancelled only because no macOS runner was
+  # available; see below.
   ################################################################################
 
   all-green:
@@ -95,6 +97,9 @@ jobs:
       - test-integration-citation-cff
       - test-integration-ormolu
     runs-on: ubuntu-latest
+    permissions:
+      actions: read # to list the jobs of this run
+      checks: read # to read the annotations of cancelled jobs
     env:
       # These jobs only run in the merge queue and on release tags, so they are
       # expected to be skipped on pull requests (and nowhere else). The lines
@@ -104,10 +109,59 @@ jobs:
         test-integration-rocq,
         test-integration-agda
     steps:
+      # GitHub-hosted macOS runners are often unavailable, in which case GitHub
+      # cancels the job after about 15 minutes with the annotation below. In
+      # the merge queue only, a needed job counts as passed if its only
+      # unsuccessful jobs are macOS jobs cancelled in this way. A macOS job
+      # that runs and fails still fails the check, as does any job on a
+      # release tag.
+      #
+      # A reusable workflow with a cancelled job has the undocumented result
+      # `abandoned`, which alls-green does not accept, so it is renamed to
+      # `cancelled`.
+      - name: 🍎 Find jobs cancelled for lack of a macOS runner
+        id: no-runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          ALLOW_NO_RUNNER: ${{ github.event_name == 'merge_group' }}
+        run: |
+          set -eu
+          echo "jobs=$(echo "$NEEDS" | jq -c 'map_values(.result |= if . == "abandoned" then "cancelled" else . end)')" >> "$GITHUB_OUTPUT"
+          if [ "$ALLOW_NO_RUNNER" != true ]; then
+            exit 0
+          fi
+          gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | [.id, .conclusion // "", .name] | @tsv' > jobs.tsv
+          allowed=""
+          for need in $(echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result == "cancelled" or .value.result == "abandoned") | .key'); do
+            no_runner=0
+            other=0
+            while IFS="$(printf '\t')" read -r id conclusion name; do
+              case "$name" in "$need / "*) ;; *) continue ;; esac
+              case "$conclusion" in success|skipped) continue ;; esac
+              if [ "$conclusion" = cancelled ] \
+                && case "$name" in *macOS*) true ;; *) false ;; esac \
+                && gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" \
+                     --jq '.[].message' | grep -q 'not acquired by Runner'; then
+                echo "::warning::$name was cancelled as no macOS runner was available."
+                no_runner=$((no_runner + 1))
+              else
+                other=$((other + 1))
+              fi
+            done < jobs.tsv
+            if [ "$no_runner" -gt 0 ] && [ "$other" -eq 0 ]; then
+              allowed="$allowed${allowed:+,}$need"
+            fi
+          done
+          echo "allowed=$allowed" >> "$GITHUB_OUTPUT"
+
       - name: ✅ Check that every job passed
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          jobs: ${{ toJSON(needs) }}
+          allowed-failures: ${{ steps.no-runner.outputs.allowed }}
+          jobs: ${{ steps.no-runner.outputs.jobs }}
           allowed-skips: >-
             ${{
               github.event_name == 'pull_request'
