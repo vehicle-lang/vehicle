@@ -35,7 +35,9 @@ from vehicle_lang.common.compiler.list import (
     UnknownResourceSummary,
     list_entities,
 )
-from vehicle_lang.verification import PropertyAddress
+from vehicle_lang.common.progress import (
+    PropertyAddress,
+)
 
 from ..helpers.compile import FAKE_NETWORK, compile_queries
 from ..helpers.paths import DATA_PATH, HASKELL_GOLDEN_TESTS_PATH

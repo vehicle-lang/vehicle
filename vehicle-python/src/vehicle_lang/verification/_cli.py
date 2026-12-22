@@ -21,23 +21,26 @@ from ..common.compiler._haskell.data import DenseTensor
 from ..common.compiler._haskell.verification import PropertyAddress
 from ..common.compiler.bindings import session
 from ..common.compiler.error import VehicleError
-from ._events import (
+from ..common.progress import (
+    CounterexampleFound,
+    Falsified,
+    Inconclusive,
     MultiPropertyFinish,
     MultiPropertyStart,
+    NoCounterexampleExists,
+    NoCounterexampleFound,
+    NoWitnessExists,
+    NoWitnessFound,
     ProgressEvent,
     PropertyFinish,
     PropertyStart,
     QueryError,
     QueryFinish,
-    VerificationStart,
-)
-from ._evidence import (
-    CounterexampleFound,
-    NoCounterexampleExists,
-    NoWitnessExists,
+    RunStart,
+    Verified,
     WitnessFound,
+    WitnessValue,
 )
-from ._reconstruct import WitnessValue
 from ._solver import SolverTimedOut
 from ._verify import (
     SPECIFICATION_FILE_EXTENSION,
@@ -323,7 +326,12 @@ class _PropertyProgress:
 
 
 _Evidence: TypeAlias = Union[
-    WitnessFound, NoCounterexampleExists, CounterexampleFound, NoWitnessExists
+    WitnessFound[DenseTensor],
+    NoCounterexampleExists,
+    CounterexampleFound[DenseTensor],
+    NoWitnessExists,
+    NoCounterexampleFound,
+    NoWitnessFound,
 ]
 
 _GREEN = "92"
@@ -356,7 +364,7 @@ class TextReporter:
         self._counts: Dict[str, int] = {}
 
     def report(self, event: ProgressEvent) -> None:
-        if isinstance(event, VerificationStart):
+        if isinstance(event, RunStart):
             self._write("Verifying properties:\n")
         elif isinstance(event, MultiPropertyStart):
             self._counts = dict.fromkeys(["verified", "falsified", "unknown"], 0)
@@ -400,9 +408,16 @@ class TextReporter:
                 f"{progress.queries_run}/{progress.queries} queries"
             )
 
-    def _report_finish(self, event: PropertyFinish) -> None:
-        status = "verified" if event.verified else "falsified"
-        evidence = event.result.evidence
+    def _report_finish(self, event: PropertyFinish[DenseTensor]) -> None:
+        result = event.result
+        if isinstance(result, Verified):
+            status = "verified"
+        elif isinstance(result, Falsified):
+            status = "falsified"
+        else:
+            assert isinstance(result, Inconclusive)
+            status = "unknown"
+        evidence: Sequence[_Evidence] = result.evidence
         if not evidence:
             self._result(status, "trivial")
             return
@@ -412,9 +427,14 @@ class TextReporter:
             self._values(only)
             return
         # Each witness or counterexample is shown separately, but the proofs that
-        # none exist are only counted, as there may be very many, e.g. if the
-        # property has a `forall` over the indices of a tensor.
-        self._result(status, f"decided by {len(evidence)} sub-properties")
+        # none exist, and the failures to decide whether one exists, are only
+        # counted, as there may be very many, e.g. if the property has a
+        # `forall` over the indices of a tensor.
+        if isinstance(result, Inconclusive):
+            summary = f"{len(evidence)} sub-properties are undecided"
+        else:
+            summary = f"decided by {len(evidence)} sub-properties"
+        self._result(status, summary)
         proofs: Dict[str, int] = {}
         for item in evidence:
             description = self._description(item)
@@ -432,6 +452,12 @@ class TextReporter:
             return f"{self.solver_name} proved no counterexample exists"
         if isinstance(evidence, NoWitnessExists):
             return f"{self.solver_name} proved no witness exists"
+        if isinstance(evidence, NoCounterexampleFound):
+            return (
+                f"{self.solver_name} could not decide whether a counterexample exists"
+            )
+        if isinstance(evidence, NoWitnessFound):
+            return f"{self.solver_name} could not decide whether a witness exists"
         kind = "witness" if isinstance(evidence, WitnessFound) else "counterexample"
         return f"{self.solver_name} found a {kind}"
 
@@ -464,7 +490,7 @@ class TextReporter:
 # Printing witnesses and counterexamples
 
 
-def _value_text(value: WitnessValue) -> str:
+def _value_text(value: WitnessValue[DenseTensor]) -> str:
     """The value of a variable, e.g. `[-2.4, -1.6]` or `{ a = 0.2, b = 0.5 }`."""
     if isinstance(value, DenseTensor):
         return _tensor_text(value)

@@ -1,5 +1,7 @@
 module Vehicle.Backend.LossSearch
   ( BooleanTree (..),
+    SearchQuery (..),
+    SearchUserVariable (..),
     convertToSearchTree,
   )
 where
@@ -9,6 +11,7 @@ import Data.Aeson (ToJSON (..), genericToJSON)
 import Data.List.NonEmpty (fromList, toList)
 import Data.Maybe (fromMaybe, maybeToList)
 import Data.Proxy (Proxy (..))
+import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Vehicle.Backend.Loss.Domain (compileQuantifier)
@@ -22,6 +25,7 @@ import Vehicle.Compile.Normalise.Quote (unnormalise)
 import Vehicle.Compile.Normalise.TypedValue
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendlyEmptyCtx)
+import Vehicle.Compile.Variable (getQuantifiedVariableTypeName)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Builtin.Standard.Normalise ()
@@ -33,6 +37,7 @@ import Vehicle.Data.Variable.Bound.Context.Name (runFreshNameBoundContextT)
 import Vehicle.Data.Variable.Bound.Context.Name.Class
 import Vehicle.Data.Variable.Bound.Context.Tensor.Instance (runFreshTensorBoundContextT)
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..), runFreshFreeContextT)
+import Vehicle.Verify.Core (PropertyAddress (..), QueryAddress (..))
 import Vehicle.Verify.Specification (Property, QuerySet (..))
 
 -- | A property that has been converted into a tree structure with fixed
@@ -42,11 +47,42 @@ import Vehicle.Verify.Specification (Property, QuerySet (..))
 data BooleanTree = BooleanTree
   { provenance :: Provenance,
     name :: Name,
-    booleanExpression :: Property (DisjunctAll Name)
+    booleanExpression :: Property (DisjunctAll SearchQuery)
   }
   deriving stock (Show, Generic)
 
 instance ToJSON BooleanTree where
+  toJSON = genericToJSON jsonOptions
+
+-- | One of the searches that may find a witness for a query set: its address,
+-- the name of the declaration to search, and the variables that it searches
+-- for.
+data SearchQuery = SearchQuery
+  { -- | The queries of a property are numbered from 1 in the order in which
+    -- they occur in it, as for verification.
+    searchQueryAddress :: QueryAddress,
+    searchQueryName :: Name,
+    -- | The variables, in the order in which they are bound, which is the
+    -- order of the variables of the search at the root of the declaration.
+    searchQueryVariables :: [SearchUserVariable]
+  }
+  deriving stock (Show, Generic)
+
+instance ToJSON SearchQuery where
+  toJSON = genericToJSON jsonOptions
+
+-- | The information about a quantified variable needed to describe its value.
+data SearchUserVariable = SearchUserVariable
+  { searchVariableName :: Name,
+    -- | The name of the variable's type as it would be written in the
+    -- specification, e.g. `Image` for a variable declared as `x : Image`.
+    searchVariableType :: Text,
+    -- | Whether the variable was originally a `@tensor` record.
+    searchVariableDomain :: QuantifierDomain
+  }
+  deriving stock (Show, Generic)
+
+instance ToJSON SearchUserVariable where
   toJSON = genericToJSON jsonOptions
 
 type MonadSearch m =
@@ -101,7 +137,7 @@ convertDecl decl = case decl of
                 compileHardBooleanTree normExpr
           (booleanTreeNames@(BooleanTree _ _ tree), boolDecls, domainExtractedDecls) <-
             reconstructProperty property booleanTreeLifted
-          logDebug MaxDetail $ prettyFriendlyEmptyCtx tree
+          logDebug MaxDetail $ prettyFriendlyEmptyCtx (fmap (fmap (fmap (fmap searchQueryName))) tree)
           return (Just booleanTreeNames, Just boolDecls, Just domainExtractedDecls)
     | otherwise -> return (Nothing, Nothing, Just [decl])
   DefRecord {} -> return (Nothing, Nothing, Just [decl])
@@ -130,7 +166,7 @@ reconstructQuerySet ::
   ) =>
   DefFunctionInfo (Expr Builtin) ->
   QuerySet (DisjunctAll LiftedData) ->
-  m (QuerySet (DisjunctAll Name), [Decl Builtin], [Decl Builtin])
+  m (QuerySet (DisjunctAll SearchQuery), [Decl Builtin], [Decl Builtin])
 reconstructQuerySet property (QuerySet negated (DisjunctAll liftedData)) = do
   reconstructedDisjuncts <- traverse (reconstructQueryDisjunct property) liftedData
   let (domainExtractedNames, boolDecls, domainExtractedDecls) = unzip3 $ toList reconstructedDisjuncts
@@ -142,9 +178,9 @@ reconstructQueryDisjunct ::
   ) =>
   DefFunctionInfo (Expr Builtin) ->
   LiftedData ->
-  m ([Name], [Decl Builtin], [Decl Builtin])
+  m ([SearchQuery], [Decl Builtin], [Decl Builtin])
 reconstructQueryDisjunct property@(DefFunctionInfo p ident _ _ _ _) liftedData = do
-  (quantifiedBoolExpr, unquantifiedBoolExpr) <- runFreshNameBoundContextT $ reconstructExpr liftedData
+  (quantifiedBoolExpr, unquantifiedBoolExpr, variables) <- runFreshNameBoundContextT $ reconstructExpr liftedData
   logDebug MaxDetail $ prettyFriendlyEmptyCtx quantifiedBoolExpr
   domainExtractedExprs <- runFreshTensorBoundContextT $ do
     forcedValue <- forceThunk quantifiedBoolExpr
@@ -156,35 +192,42 @@ reconstructQueryDisjunct property@(DefFunctionInfo p ident _ _ _ _) liftedData =
         return $ toList $ unDisjunctAll domainExtracted
       _ -> return [unnormalise 0 quantifiedBoolExpr]
   (domainExtractedNames, boolDecls, domainExtractedDecls) <- reconstructDecls property (unnormalise 0 unquantifiedBoolExpr) domainExtractedExprs
-  return (domainExtractedNames, boolDecls, domainExtractedDecls)
+  let propertyAddress = PropertyAddress (nameOf ident) []
+  let queries = [SearchQuery (QueryAddress propertyAddress (number + 1)) name variables | (number, name) <- domainExtractedNames]
+  return (queries, boolDecls, domainExtractedDecls)
 
--- Returns a Thunk representing a quantified expression, and
--- a Thunk representing a unquantified expression with VLam(s) around it
+-- Returns a Thunk representing a quantified expression, a Thunk representing
+-- a unquantified expression with VLam(s) around it, and the quantified
+-- variables in the order in which they are bound.
 reconstructExpr ::
   ( MonadLogger m,
     MonadFreeContext Builtin m,
     MonadNameContext m
   ) =>
   LiftedData ->
-  m (Thunk Builtin, Thunk Builtin)
+  m (Thunk Builtin, Thunk Builtin, [SearchUserVariable])
 reconstructExpr (quantifiers, value) = case quantifiers of
-  [] -> return (value, value)
+  [] -> return (value, value, [])
   (quantifier, args) : qs -> do
     let binder = quantifyBinder args
-    (newQuantifiedBody, newLamBody) <- addNameToContext binder $ do
-      (reconstructedQuantified, reconstructedLam) <- reconstructExpr (qs, value)
+    typeName <- getQuantifiedVariableTypeName binder (quantifyDomain args)
+    let variable = SearchUserVariable (getBinderName binder) typeName (quantifyDomain args)
+    (newQuantifiedBody, newLamBody, variables) <- addNameToContext binder $ do
+      (reconstructedQuantified, reconstructedLam, variables) <- reconstructExpr (qs, value)
       lv <- getBinderDepth
       let quantifiedBody = unnormalise lv reconstructedQuantified
       let lamBody = unnormalise lv reconstructedLam
-      return (quantifiedBody, lamBody)
+      return (quantifiedBody, lamBody, variables)
     newEnv <- namedBoundContextToEnv <$> getNameContext
     let newLamExpr = Forced $ VLam binder (Closure newEnv newLamBody)
     let newQuantifiedArgs = args {quantifyBody = Closure newEnv newQuantifiedBody}
     let newQuantifiedExpr = Forced $ mkExpr accessQuantifyRatTensor (quantifier, newQuantifiedArgs)
-    return (newQuantifiedExpr, newLamExpr)
+    return (newQuantifiedExpr, newLamExpr, variable : variables)
 
 -- This takes a single unquantified expression, and
--- a list of the domain extracted expressions associated with it
+-- a list of the domain extracted expressions associated with it. Returns the
+-- number and name of each declaration to search, numbered from 0 in the order
+-- in which they occur in the property.
 reconstructDecls ::
   ( MonadSearch m,
     MonadSupply Int m
@@ -192,7 +235,7 @@ reconstructDecls ::
   DefFunctionInfo (Expr Builtin) ->
   Expr Builtin ->
   [Expr Builtin] ->
-  m ([Name], [Decl Builtin], [Decl Builtin])
+  m ([(Int, Name)], [Decl Builtin], [Decl Builtin])
 reconstructDecls property@DefFunctionInfo {defFunctionIdentifier = ident} boolExpr domainExtractedExprs = case domainExtractedExprs of
   [] -> return ([], [], [])
   e : es -> do
@@ -209,4 +252,4 @@ reconstructDecls property@DefFunctionInfo {defFunctionIdentifier = ident} boolEx
     finalBoolExpr <- expandFiniteQuantifiersInExpr <$> (eraseStdlibInstanceOps =<< eraseDerivedBuiltinsInExpr boolExpr)
     let boolDecl = DefFunction property {defFunctionIdentifier = newIdentBool, defFunctionBody = finalBoolExpr}
     (newDomainExtractedNames, boolDecls, domainExtractedDecls) <- reconstructDecls property boolExpr es
-    return (newNameDomainExtracted : newDomainExtractedNames, boolDecl : boolDecls, domainExtractedDecl : domainExtractedDecls)
+    return ((exprCount, newNameDomainExtracted) : newDomainExtractedNames, boolDecl : boolDecls, domainExtractedDecl : domainExtractedDecls)

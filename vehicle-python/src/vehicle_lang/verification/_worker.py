@@ -24,13 +24,12 @@ from typing import IO, Any, Collection, Dict, Optional, Tuple, Type
 
 from ..common.compiler._haskell.verification import MetaNetwork
 from ..common.compiler.error import VehicleError
+from ..common.progress import QueryFailure
 from ._solver import (
-    QueryFailure,
     QueryResult,
     Solver,
     SolverAssignmentInvalid,
     SolverFailed,
-    SolverReturnedUnknown,
     SolverTimedOut,
 )
 
@@ -40,7 +39,6 @@ _FAILURES: Dict[str, Type[QueryFailure]] = {
     for cls in (
         SolverFailed,
         SolverTimedOut,
-        SolverReturnedUnknown,
         SolverAssignmentInvalid,
     )
 }

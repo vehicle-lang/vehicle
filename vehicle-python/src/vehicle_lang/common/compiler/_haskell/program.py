@@ -7,14 +7,16 @@ import json
 from abc import ABCMeta
 from dataclasses import dataclass, field
 from fractions import Fraction
-from typing import Generic, Literal, Sequence
+from typing import Generic, Literal, Sequence, Tuple
 
 from typing_extensions import Self, TypeAlias
 from typing_extensions import TypeVar as TypingTypeVar
 
-from .data import BooleanExpr, DisjunctAll, MaybeTrivial, QuerySet
+from .data import BooleanExpr, DisjunctAll, MaybeTrivial, QuerySet, TensorShape
 from .decode import JsonValue, decode, haskell
 from .provenance import Provenance
+from .resource import TensorRepresentation
+from .verification import QueryAddress
 
 Name: TypeAlias = str
 ComparisonOp: TypeAlias = Literal["Eq", "Ne", "Le", "Lt", "Ge", "Gt"]
@@ -627,17 +629,73 @@ class DefAbstract(Declaration):
 
 
 @haskell
+@dataclass(frozen=True, init=False)
+class QuantifierDomain(metaclass=ABCMeta):
+    """
+    What a quantified variable originally ranged over in the specification, as
+    the Haskell type `Vehicle.Data.Builtin.Core.BasicOperations.QuantifierDomain`.
+    """
+
+    def __init__(self) -> None:
+        raise TypeError("Cannot instantiate abstract class QuantifierDomain")
+
+
+@haskell
+@dataclass(frozen=True)
+class TensorDomain(QuantifierDomain):
+    """The variable was a tensor."""
+
+
+@haskell
+@dataclass(frozen=True)
+class RecordDomain(QuantifierDomain):
+    """
+    The variable was a `@tensor` record with the given representation, whose
+    first dimension indexes its fields.
+    """
+
+    representation: TensorRepresentation[TensorShape]
+
+
+@haskell
+@dataclass(frozen=True)
+class SearchUserVariable:
+    """A quantified variable of a search, as needed to describe its value."""
+
+    searchVariableName: Name
+    # The name of the variable's type as it would be written in the
+    # specification, e.g. `Image` for a variable declared as `x : Image`.
+    searchVariableType: str
+    searchVariableDomain: QuantifierDomain
+
+
+@haskell
+@dataclass(frozen=True)
+class SearchQuery:
+    """
+    One of the searches that may find a witness for a query set: its address,
+    the name of the declaration to search, and the variables that it searches
+    for, in the order in which they are bound, which is also the order of the
+    variables of the search at the root of the declaration.
+    """
+
+    searchQueryAddress: QueryAddress
+    searchQueryName: Name
+    searchQueryVariables: Tuple[SearchUserVariable, ...]
+
+
+@haskell
 @dataclass(frozen=True)
 class BooleanTree(AST):
     """
     The boolean structure of a property, as the Haskell type
     `Vehicle.Backend.LossSearch.BooleanTree`. Each query set is a disjunction
-    of the names of the declarations to search.
+    of the searches that may find a witness for it.
     """
 
     provenance: Provenance = field(repr=False)
     name: Name
-    booleanExpression: MaybeTrivial[BooleanExpr[QuerySet[DisjunctAll[Name]]]]
+    booleanExpression: MaybeTrivial[BooleanExpr[QuerySet[DisjunctAll[SearchQuery]]]]
 
 
 ################################################################################

@@ -213,10 +213,11 @@ f : Tensor Real [n] -> Tensor Real [1]
 ### Other API changes
 
 * **Breaking:** The Python interface is now split into a module for each functionality:
-  - `verify`, `verify_async`, their progress events and their errors from `vehicle_lang.verification`;
+  - `verify`, `verify_async` and their errors from `vehicle_lang.verification`;
+  - the progress events of `verify` and `search`, and the results and evidence that they carry, from `vehicle_lang.common.progress`;
   - `validate` from `vehicle_lang.validation`;
   - `load_loss_functions` from `vehicle_lang.training`;
-  - `search` from `vehicle_lang.searching`;
+  - `search` and `search_async` from `vehicle_lang.searching`;
   - `export` and `ITP` from `vehicle_lang.exporting`;
   - `Backend` from `vehicle_lang.backend`;
   - `__version__` (previously `VERSION`), `VehicleError`, `VehicleUserError` and `VehicleInternalError` from `vehicle_lang`.
@@ -229,7 +230,15 @@ f : Tensor Real [n] -> Tensor Real [1]
 
 * `vehicle validate` now reports a property whose queries have not been run as unverified, rather than failing.
 
-* **Breaking:** `PropertyFinish` events now carry a `result`, which is either `Verified` or `Falsified`, in place of the `verified` field, which is now a read-only property. The `evidence` of the result lists every quantified sub-property that was needed to decide the property, so e.g. `(exists x . ...) and (exists y . ...)` has a witness for both `x` and `y`. Each is either a `WitnessFound` or `CounterexampleFound`, with the quantified variables and their values, or a `NoWitnessExists` or `NoCounterexampleExists`. For the common case of a single quantifier, `Verified.witness()` and `Falsified.counterexample()` give the `WitnessFound` or `CounterexampleFound` directly. `QueryFinish` events carry the solver's raw satisfying assignment to the variables of the query, if any, in an `assignment` field.
+* **Breaking:** `PropertyFinish` events now carry a `result`, which is `Verified`, `Falsified` or `Inconclusive`, in place of the `verified` field, which is now a read-only property that is true only for `Verified`. The `evidence` of the result lists every quantified sub-property that was needed to decide the property, so e.g. `(exists x . ...) and (exists y . ...)` has a witness for both `x` and `y`. Each is either a `WitnessFound` or `CounterexampleFound`, with the quantified variables and their values, or a `NoWitnessExists` or `NoCounterexampleExists`. The evidence of an `Inconclusive` result lists the quantified sub-properties that were left undecided, each a `NoWitnessFound` or `NoCounterexampleFound`. For the common case of a single quantifier, `Verified.witness()` and `Falsified.counterexample()` give the `WitnessFound` or `CounterexampleFound` directly.
+
+* **Breaking:** `QueryFinish` events now carry a `result`, which is `QuerySatisfied` (with the solver's raw satisfying assignment to the variables of the query, if any), `QueryUnsatisfiable` or `QueryUndecided`, in place of the `satisfied` field.
+
+* **Breaking:** A query that the solver reports it cannot decide (`unknown`) is now reported as a `QueryFinish` event with a `QueryUndecided` result, rather than as a `QueryError`, and the remaining queries are still run, as they may decide the property. A property that is left undecided is reported as `Inconclusive`, and `vehicle verify` reports it as `unknown`. `SolverReturnedUnknown` has been removed.
+
+* **Breaking:** The `VerificationStart` and `VerificationFinish` events have been renamed to `RunStart` and `RunFinish`, as they are also produced by `search`.
+
+* **Breaking:** `search` now returns an iterator that yields the same progress events as `verify`, as the search proceeds, rather than returning a dictionary of samples at the end, so that the same code can consume either. Witnesses and counterexamples are given in `PropertyFinish` events, with the values of the quantified variables as tensors of the backend's library, and the value of a `@tensor` record variable as a dictionary of its fields. As a search that does not find a counterexample does not show that none exists, such a property is `Inconclusive` rather than `Verified`, and a conjunction is still searched after one of its parts is undecided. The `num_searches` argument has been replaced by `num_restarts`, the number of times that each query is searched for a witness, from a new random starting point, before it is reported as undecided. Added `search_async`, which does the same without blocking the event loop.
 
 * **Breaking:** `verify` now returns an iterator that yields the progress events of a verification as they happen, rather than returning a list of them all at the end, and added `verify_async`, which does the same without blocking the event loop. Closing the iterator early cancels the verification and stops the solver. To get the list of events as before, use `list(verify(...))`.
 

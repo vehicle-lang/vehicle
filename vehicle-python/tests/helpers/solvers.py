@@ -30,7 +30,8 @@ from vehicle_lang.common.compiler._haskell.verification import (
     MetaNetwork,
     NetworkContextInfo,
 )
-from vehicle_lang.verification._solver import QueryFailure, QueryResult, Satisfiable
+from vehicle_lang.common.progress import QueryFailure
+from vehicle_lang.verification._solver import QueryResult, Satisfiable
 from vehicle_lang.verification._vnnlib import VNNLibSolver
 
 from .compile import FAKE_NETWORK

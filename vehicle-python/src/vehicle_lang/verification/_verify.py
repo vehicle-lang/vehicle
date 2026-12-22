@@ -29,7 +29,7 @@ from ..common._cache import CACHE_INDEX_FILE_NAME, is_verification_cache
 from ..common.compiler.bindings import session
 from ..common.compiler.error import VehicleError
 from ..common.compiler.typing import DeclarationName
-from ._events import ProgressEvent
+from ..common.progress import ProgressEvent
 from ._execute import execute_verification
 from ._marabou import MarabouSolver, is_marabou
 from ._solver import Solver

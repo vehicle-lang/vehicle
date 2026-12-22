@@ -13,7 +13,16 @@ from vehicle_lang.common.compiler._haskell.data import (
     QuerySet,
     Trivial,
 )
-from vehicle_lang.common.compiler._haskell.program import SearchMain
+from vehicle_lang.common.compiler._haskell.program import (
+    SearchMain,
+    SearchQuery,
+    SearchUserVariable,
+    TensorDomain,
+)
+from vehicle_lang.common.compiler._haskell.verification import (
+    PropertyAddress,
+    QueryAddress,
+)
 from vehicle_lang.common.compiler.typing import LossMode
 
 SPECIFICATION = """
@@ -42,14 +51,21 @@ def test_search_trees(tmp_path: Path) -> None:
     assert isinstance(program, SearchMain)
     trees = {tree.name: tree.booleanExpression for tree in program.trees}
 
+    def query(number: int, variable: str) -> SearchQuery:
+        address = QueryAddress(number, PropertyAddress("p", ()))
+        variables = (SearchUserVariable(variable, "Real", TensorDomain()),)
+        return SearchQuery(address, f"p_{number - 1}", variables)
+
     # The `forall` is compiled to a negated query set that looks for a
-    # counterexample, and the `exists` to one that looks for a witness.
+    # counterexample, and the `exists` to one that looks for a witness. Each
+    # query has its address, numbered from 1, and the variables that it
+    # searches for.
     assert trees["p"] == NonTrivial(
         Conjunct(
             ConjunctAll(
                 (
-                    Query(QuerySet(True, DisjunctAll(("p_0",)))),
-                    Query(QuerySet(False, DisjunctAll(("p_1",)))),
+                    Query(QuerySet(True, DisjunctAll((query(1, "x"),)))),
+                    Query(QuerySet(False, DisjunctAll((query(2, "y"),)))),
                 )
             )
         )

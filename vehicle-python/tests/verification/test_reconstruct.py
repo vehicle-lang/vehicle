@@ -18,21 +18,20 @@ from vehicle_lang.common.compiler._haskell.verification import (
     NestedSliceVariable,
     QueryAddress,
 )
-from vehicle_lang.verification._events import (
-    ProgressEvent,
-    PropertyFinish,
-    QueryFinish,
-)
-from vehicle_lang.verification._evidence import (
+from vehicle_lang.common.progress import (
     CounterexampleFound,
     Falsified,
+    ProgressEvent,
+    PropertyFinish,
+    QuantifiedVariableAssignment,
+    QueryFinish,
+    QuerySatisfied,
     Verified,
     WitnessFound,
 )
+from vehicle_lang.common.progress._values import ReconstructionError
 from vehicle_lang.verification._execute import execute_verification
 from vehicle_lang.verification._reconstruct import (
-    QuantifiedVariableAssignment,
-    ReconstructionError,
     _child_variables,
     _number_of_slice_variables,
 )
@@ -49,7 +48,7 @@ def _solver(assignment: Dict[str, Union[int, Fraction]]) -> FakeSolver:
 
 def _property_values(
     events: List[ProgressEvent], name: str
-) -> Dict[str, QuantifiedVariableAssignment]:
+) -> Dict[str, QuantifiedVariableAssignment[DenseTensor]]:
     [finish] = [
         e
         for e in events
@@ -68,7 +67,7 @@ def test_counterexample(tmp_path: Path) -> None:
     assert PropertyFinish(P1, Falsified((counterexample(1, P1),))) in events
     # The query's event has the solver's assignment to the query variables.
     assignment = {"f_X": Fraction(1, 2), "f_Y": Fraction(2)}
-    assert QueryFinish(QueryAddress(1, P1), True, assignment) in events
+    assert QueryFinish(QueryAddress(1, P1), QuerySatisfied(assignment)) in events
     # The query of `p!0` is not, so the values show that `p!0` holds.
     assert PropertyFinish(P0, Verified((witness(1, P0),))) in events
 
@@ -204,7 +203,9 @@ p = forall x . { a = 0, b = 0 } <= x <= { a = 10, b = 10 } => (f x).a > x.a
     solver = _solver({"f_X[0]": 1, "f_X[1]": 2, "f_Y[0]": 0, "f_Y[1]": Fraction(1, 3)})
     witness = _property_values(list(execute_verification(cache, solver)), "p")
     assert witness == {
-        "x": QuantifiedVariableAssignment("Pair", {"a": scalar(1), "b": scalar(2)})
+        "x": QuantifiedVariableAssignment[DenseTensor](
+            "Pair", {"a": scalar(1), "b": scalar(2)}
+        )
     }
 
 
