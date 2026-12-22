@@ -12,15 +12,17 @@ from typing import List
 
 import pytest
 from vehicle_lang import VehicleUserError
-from vehicle_lang.validation import validate
-from vehicle_lang.verification import (
-    InvalidSpecificationError,
+from vehicle_lang.common.progress import (
     MultiPropertyStart,
     ProgressEvent,
     PropertyFinish,
     QueryAddress,
     QueryError,
     QueryStart,
+)
+from vehicle_lang.validation import validate
+from vehicle_lang.verification import (
+    InvalidSpecificationError,
     SolverFailed,
     SolverNotFoundError,
     SolverNotSupportedError,

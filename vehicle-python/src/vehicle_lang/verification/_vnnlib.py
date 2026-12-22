@@ -12,16 +12,16 @@ import vnnlib.solver
 
 from ..common.compiler._haskell.verification import MetaNetwork
 from ..common.compiler.error import VehicleError
+from ..common.progress import QueryVariableAssignment
 from ._solver import (
     QueryResult,
-    QueryVariableAssignment,
     Satisfiable,
     Solver,
     SolverAssignmentInvalid,
     SolverFailed,
     SolverFailureKind,
-    SolverReturnedUnknown,
     SolverTimedOut,
+    Unknown,
     Unsatisfiable,
     check_assignment_complete,
     parse_value,
@@ -166,7 +166,7 @@ class VNNLibSolver(Solver):
         if status == vnnlib.solver.VerificationResult.TimedOut:
             raise SolverTimedOut(command)
         if status == vnnlib.solver.VerificationResult.Unknown:
-            raise SolverReturnedUnknown(command)
+            return Unknown()
         if response.assignments is None:
             raise SolverAssignmentInvalid(command, "is missing")
 

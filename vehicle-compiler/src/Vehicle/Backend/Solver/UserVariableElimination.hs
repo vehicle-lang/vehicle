@@ -20,7 +20,6 @@ import Data.List.NonEmpty (NonEmpty)
 import Data.Map qualified as Map
 import Data.Map.Ordered qualified as OMap
 import Data.Set (Set)
-import Data.Text (Text)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Backend.Solver.UserVariableElimination.EliminateExists (eliminateQuantifiedVariable)
 import Vehicle.Backend.Solver.UserVariableElimination.LinearExpr (LinearityError (..), compileLinearAssertion)
@@ -39,7 +38,7 @@ import Vehicle.Compile.Normalise.Unblock qualified as Unblocking
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly, prettyVerbose)
 import Vehicle.Compile.Resource
-import Vehicle.Compile.Variable (createUserVar)
+import Vehicle.Compile.Variable (createUserVar, getQuantifiedVariableTypeName)
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.BooleanExpr (IfTree, elimIfTree)
@@ -73,7 +72,7 @@ eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure domain) = do
     -- Update the global context, remembering whether the variable was
     -- originally a record so that it can be described as such.
     let userVarRep = getQuantifiedVariableRepresentation domain userVarShape
-    userVarType <- getUserVariableTypeName binder userVarRep
+    userVarType <- getQuantifiedVariableTypeName binder domain
     globalCtx <- get
     (userVar, newGlobalCtx) <- addUserVarToGlobalContext binder userVarRep userVarType globalCtx
     put newGlobalCtx
@@ -102,24 +101,6 @@ eliminateExists (QuantifyRatTensorArgs _pDims _bDims binder closure domain) = do
     -- The network input equalities are not part of it, as they are introduced
     -- by compilation.
     return $ CompiledBoolExpr partitions True (witnessCondition compiledBody)
-
--- | The name of the type of a user variable, as it would be written in the
--- specification. Type synonyms, e.g. `Image`, are preserved, as the type of
--- the binder has not yet been normalised. The type of a record variable has
--- already been replaced by its tensor representation, so the name of the
--- record is used instead, including as the type of the elements of a tensor
--- of records.
-getUserVariableTypeName ::
-  (MonadQueryStructure m) =>
-  UnforcedBinder Builtin ->
-  TensorRepresentation () TensorShape ->
-  m Text
-getUserVariableTypeName binder = \case
-  RecordTensor ident _ -> return $ nameOf ident
-  PlainTensor {} -> layoutAsText <$> prettyFriendlyInCtx (typeOf binder)
-  TensorOfRecords dims recordRep -> do
-    recordTypeName <- getUserVariableTypeName binder recordRep
-    return $ "Tensor " <> recordTypeName <> " " <> layoutAsText (pretty dims)
 
 eliminateExistless ::
   (MonadQueryStructure m) =>

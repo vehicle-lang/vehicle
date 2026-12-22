@@ -13,9 +13,9 @@ from pathlib import Path
 from typing import ClassVar, Collection, List, Optional, Sequence, Tuple
 
 from ..common.compiler._haskell.verification import MetaNetwork
+from ..common.progress import QueryVariableAssignment
 from ._solver import (
     QueryResult,
-    QueryVariableAssignment,
     Satisfiable,
     Solver,
     SolverFailed,

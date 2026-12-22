@@ -7,6 +7,7 @@ from vehicle_lang.training import load_loss_functions
 
 from ..helpers.frameworks import Flatten, Framework, Linear
 from ..helpers.paths import DATA_PATH
+from ..helpers.progress import counterexample_values, property_results
 
 SPEC = DATA_PATH / "test_batch_dims.vcl"
 
@@ -36,10 +37,8 @@ def test_batch_dims(framework: Framework) -> None:
     assert shapes == {(1, 2)}
 
     shapes.clear()
-    [[counterexample]] = search(
-        SPEC, backend=framework.backend(), networks={"f": network}
-    )["p"]
-    x = counterexample["x"]
+    events = search(SPEC, backend=framework.backend(), networks={"f": network})
+    x = counterexample_values(property_results(list(events))["p"])["x"]
     assert tuple(x.shape) == (2,)
     assert float(x[0]) + float(x[1]) > 0.5
     assert shapes == {(1, 2)}

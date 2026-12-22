@@ -4,11 +4,13 @@ from typing import Any, List
 
 import pytest
 import vehicle_lang.common as vcl
+from vehicle_lang.common.progress import Falsified
 from vehicle_lang.searching import search
 from vehicle_lang.training import load_loss_functions
 
 from ..helpers.frameworks import Framework, Linear
 from ..helpers.paths import DATA_PATH
+from ..helpers.progress import counterexample_values, property_results
 
 SPEC_PATH = DATA_PATH / "test_records.vcl"
 
@@ -57,20 +59,20 @@ def test_records_search(framework: Framework) -> None:
     # A network that swaps its inputs.
     model = framework.network(Linear([[0.0, 1.0], [1.0, 0.0]]))
 
-    search_results = search(
+    events = search(
         SPEC_PATH,
         backend=framework.backend(),
         logic=vcl.DL2DifferentiableLogic(),
         networks={"f": model},
         parameters={"flag": True},
-        num_searches=3,
+        num_restarts=3,
     )
+    results = property_results(list(events))
 
-    assert set(search_results) == set(PROPERTIES)
+    assert set(results) == set(PROPERTIES)
 
     # `localRecord` states `x ! 1 >= x ! 0` for the swapping network, so any
     # counter-example found must violate it.
-    for samples in search_results["localRecord"]:
-        for sample in samples:
-            x = sample["x"]
-            assert float(x[1]) < float(x[0])
+    if isinstance(results["localRecord"], Falsified):
+        x = counterexample_values(results["localRecord"])["x"]
+        assert float(x[1]) < float(x[0])

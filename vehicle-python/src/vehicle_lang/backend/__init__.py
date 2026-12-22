@@ -13,8 +13,8 @@ from .abstract._builtins import Tensor
 from .abstract._samplers import ABCSampler
 
 if TYPE_CHECKING:
-    # Imported only for type checking, as `vehicle_lang.searching` imports `Backend`.
-    from ..searching._tree import BoundVarData
+    # Imported only for type checking, as `vehicle_lang.searching` imports this module.
+    from ..searching._execute import CompiledSearchVariable
 
 
 class Backend(ABC, Generic[Tensor]):
@@ -44,5 +44,5 @@ class OptimisationBackend(Backend[Tensor]):
         """The sampler used when searching for each variable without one."""
 
     @abstractmethod
-    def _initial_point(self, bound_var: BoundVarData) -> Tensor:
+    def _initial_point(self, bound_var: CompiledSearchVariable[Tensor]) -> Tensor:
         """A uniformly random starting point within the bound variable's bounds."""
