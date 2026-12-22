@@ -13,7 +13,6 @@ tensor variable is accompanied by variables for each of its slices. See
 `NestedSliceVariable`.
 """
 
-from dataclasses import dataclass
 from fractions import Fraction
 from typing import (
     Callable,
@@ -24,7 +23,6 @@ from typing import (
     Optional,
     Sequence,
     Tuple,
-    Union,
 )
 
 from typing_extensions import TypeAlias
@@ -54,39 +52,11 @@ from ..common.compiler._haskell.verification import (
     Sparse,
 )
 from ..common.compiler.error import VehicleInternalError
-from ._solver import QueryVariableAssignment
-
-################################################################################
-# Values of the quantified variables
-
-# The value of a variable of a record type, given by the value of each field.
-RecordValue: TypeAlias = Dict[str, DenseTensor]
-
-# The value of a variable: a tensor, of which a scalar is the zero-dimensional
-# case, or a record.
-WitnessValue: TypeAlias = Union[DenseTensor, RecordValue]
-
-
-@dataclass(frozen=True)
-class QuantifiedVariableAssignment:
-    """A quantified variable assignment in a witness or counterexample."""
-
-    # The name of the variable's type as it would be written in the
-    # specification, e.g. `Image` for a variable declared as `x : Image`, where
-    # `type Image = Tensor Real [28, 28]`. The type of a variable without a
-    # type annotation is the type inferred for it, e.g. `Tensor Real [28, 28]`
-    # or `Real`, and the type of a record variable is the name of the record.
-    type_name: str
-    value: WitnessValue
-
-
-@dataclass(eq=False)
-class ReconstructionError(VehicleInternalError):
-    """
-    Raised when the values of the user variables cannot be reconstructed,
-    which indicates a bug in Vehicle.
-    """
-
+from ..progress import (
+    QuantifiedVariableAssignment,
+    QueryVariableAssignment,
+)
+from ..progress._values import ReconstructionError, witness_value
 
 ################################################################################
 # Tensors
@@ -341,46 +311,12 @@ def _apply_step(assignment: _Assignment, step: CompilationStep) -> None:
     assignment.update(values)
 
 
-def _user_variable_value(
-    name: str, representation: TensorRepresentation[TensorShape], value: DenseTensor
-) -> WitnessValue:
-    """
-    Converts the value of a user variable back into the form that the variable
-    had in the specification, e.g. a record.
-    """
-    if isinstance(representation, PlainTensor):
-        return value
-    if isinstance(representation, TensorOfRecords):
-        # Quantifying over a tensor of records is rejected by the type-checker.
-        raise ReconstructionError(
-            f"the variable {name} is a tensor of records, which is not yet supported"
-        )
-    assert isinstance(representation, RecordTensor)
-    fields = _unstack(value)
-    if len(fields) != len(representation.fields):
-        raise ReconstructionError(
-            f"the value of the record variable {name} has {len(fields)} fields "
-            f"but its type has {len(representation.fields)}"
-        )
-    record: RecordValue = {}
-    for (field_name, field_representation), field_value in zip(
-        representation.fields, fields
-    ):
-        if not isinstance(field_representation, PlainTensor):
-            raise ReconstructionError(
-                f"the record variable {name} has a field {field_name} that is "
-                "itself a record, which is not yet supported"
-            )
-        record[field_name] = field_value
-    return record
-
-
 def reconstruct_variables(
     variables: QuerySetVariables,
     query_variable_mapping: Mapping[str, SliceVariable],
     steps: Sequence[CompilationStep],
     query_assignment: QueryVariableAssignment,
-) -> Dict[str, QuantifiedVariableAssignment]:
+) -> Dict[str, QuantifiedVariableAssignment[DenseTensor]]:
     """
     Reconstructs the values of the user variables of a query set.
 
@@ -408,13 +344,15 @@ def reconstruct_variables(
     for step in steps:
         _apply_step(assignment, step)
 
-    result: Dict[str, QuantifiedVariableAssignment] = {}
+    result: Dict[str, QuantifiedVariableAssignment[DenseTensor]] = {}
     for variable, info in variables.ordered_user_variables():
         name = variables.variable_name(variable)
         if variable not in assignment:
             raise ReconstructionError(
                 f"the compilation steps do not give a value for the variable {name}"
             )
-        value = _user_variable_value(name, info.userVariableRep, assignment[variable])
+        value = witness_value(
+            name, info.userVariableRep, assignment[variable], _unstack
+        )
         result[name] = QuantifiedVariableAssignment(info.userVariableType, value)
     return result

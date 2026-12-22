@@ -8,15 +8,15 @@ from fractions import Fraction
 from pathlib import Path
 
 import pytest
+from vehicle_lang.progress._events import command_line
 from vehicle_lang.verification._solver import (
     QueryResult,
     Satisfiable,
     SolverAssignmentInvalid,
     SolverFailed,
-    SolverReturnedUnknown,
     SolverTimedOut,
+    Unknown,
     Unsatisfiable,
-    command_line,
 )
 from vehicle_lang.verification._vnnlib import (
     SolverNotSupportedError,
@@ -142,8 +142,7 @@ def test_solver_args_are_passed_to_solver(test_solver: TestSolver, query: Path) 
 
 
 def test_unknown(test_solver: TestSolver, query: Path) -> None:
-    with pytest.raises(SolverReturnedUnknown, match="could not decide"):
-        _verify(test_solver, query, result="unknown")
+    assert _verify(test_solver, query, result="unknown") == Unknown()
 
 
 def test_exit_code(test_solver: TestSolver, query: Path) -> None:

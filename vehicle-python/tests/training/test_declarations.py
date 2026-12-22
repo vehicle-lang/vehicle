@@ -8,6 +8,7 @@ from vehicle_lang.training import load_loss_functions
 
 from ..helpers.frameworks import Framework
 from ..helpers.paths import DATA_PATH
+from ..helpers.progress import counterexample_values, property_results
 
 BOUNDED = DATA_PATH / "test_bounded.vcl"
 KEYWORDS = DATA_PATH / "test_python_keyword.vcl"
@@ -36,13 +37,13 @@ def test_load_python_keyword_names(framework: Framework) -> None:
 
 
 def test_search_python_keyword_names(framework: Framework) -> None:
-    results = search(
+    events = search(
         KEYWORDS, backend=framework.backend(), networks={"lambda": lambda x: x + 5.0}
     )
-    [samples] = results["pass"]
-    assert len(samples) == 1 and "x" in samples[0]
+    values = counterexample_values(property_results(list(events))["pass"])
+    assert set(values) == {"x"}
 
 
 def test_search_missing_network(framework: Framework) -> None:
     with pytest.raises(VehicleUserError, match="network 'network'.*`networks`"):
-        search(BOUNDED, backend=framework.backend())
+        list(search(BOUNDED, backend=framework.backend()))

@@ -170,6 +170,19 @@ def test_counterexample(
     assert "x: [-2.4, -1.6]\n" in out
 
 
+def test_unknown(test_solver: TestSolver, capsys: pytest.CaptureFixture[str]) -> None:
+    test_solver.configure([{"match": "*", "result": "unknown"}])
+    exit_code, out, err = _run(capsys, _args(test_solver))
+    assert exit_code == 0
+    assert out == (
+        "Verifying properties:\n"
+        "  p!0: unknown - vnnlibTestSolver could not decide whether a witness exists\n"
+        "  p!1: unknown - vnnlibTestSolver could not decide whether a counterexample exists\n"
+        "  p: 2 unknown\n"
+    )
+    assert err == ""
+
+
 def test_witness_without_variables(
     test_solver: TestSolver, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:

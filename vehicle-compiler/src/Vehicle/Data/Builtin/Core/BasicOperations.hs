@@ -126,6 +126,9 @@ instance Pretty Quantifier where
 -- quantifiers over the underlying tensor, but we remember the structure of the
 -- record so that the backends can describe the variable in terms of the
 -- original record (e.g. in error messages and in witnesses/counter-examples).
+--
+-- TODO: need to think about whether this can be unified with `TensorRepresentation`
+-- somehow, but need to take into account finite quantifiers as well.
 data QuantifierDomain
   = -- | The quantifier was originally over a tensor.
     TensorDomain
@@ -134,7 +137,7 @@ data QuantifierDomain
     -- fields of the record.
     RecordDomain (TensorRepresentation () TensorShape)
   deriving stock (Show, Eq, Ord, Generic)
-  deriving anyclass (NFData, Hashable, Serialize)
+  deriving anyclass (NFData, Hashable, Serialize, ToJSON)
 
 --------------------------------------------------------------------------------
 -- Domains

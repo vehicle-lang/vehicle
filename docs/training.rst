@@ -193,28 +193,31 @@ of the networks, datasets and parameters used by the properties:
 
    import vehicle_lang.common as vcl
    from vehicle_lang.backend.pytorch import PyTorchBackend
+   from vehicle_lang.progress import Falsified, PropertyFinish
    from vehicle_lang.searching import search
 
-   results = search(
+   for event in search(
        "spec.vcl",
        backend=PyTorchBackend(),
        logic=vcl.VehicleDifferentiableLogic(),
        networks={"network": model},
-       num_searches=5,
-   )
+       num_restarts=5,
+   ):
+       if isinstance(event, PropertyFinish) and isinstance(event.result, Falsified):
+           counterexample = event.result.counterexample()
+           print(f"{event.property_address}: found {counterexample.variables}")
 
-   for property_name, searches in results.items():
-       for samples in searches:
-           if samples:
-               print(f"{property_name}: found {samples[0]}")
+``search`` yields the same progress events as ``verify`` (see :doc:`verifying`),
+described in ``vehicle_lang.progress``, so the same code can consume either, and
+``search_async`` does the same without blocking the event loop.
+The result of each property, in its ``PropertyFinish`` event, is ``Falsified`` if a
+counter-example to a ``forall`` was found, and ``Verified`` if a witness of an ``exists``
+was found, in which case the values of the quantified variables are tensors of the
+backend's library.
+Otherwise it is ``Inconclusive``, as the search is not exhaustive.
 
-The search for each property is repeated ``num_searches`` times, each time from a
-different random starting point.
-The result maps the name of each property to a list with one entry for each search.
-Each entry is a list of samples, where each sample is a dictionary mapping the names
-of the quantified variables to their values.
-The list is empty if that search did not find a counter-example (for a ``forall``
-property) or witness (for an ``exists`` property).
+Each query is searched up to ``num_restarts`` times, each time from a different random
+starting point, until a counter-example or witness is found.
 
 The starting points are chosen at random within the bounds that the property places
 on each quantified variable, e.g. ``0 < x < 1`` in ``forall x . 0 < x < 1 => ...``.
@@ -305,6 +308,8 @@ Loss API reference
 .. autofunction:: vehicle_lang.training.load_loss_functions
 
 .. autofunction:: vehicle_lang.searching.search
+
+.. autofunction:: vehicle_lang.searching.search_async
 
 .. automodule:: vehicle_lang.backend.pytorch
     :members: PyTorchBackend, PyTorchSampler, DefaultPyTorchSampler

@@ -1,5 +1,7 @@
 """Test the generation of witnesses and adversarial examples for properties using gradient-based search."""
 
+import asyncio
+from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
@@ -8,36 +10,44 @@ from vehicle_lang.common import (
     QLLAdditiveDifferentiableLogic,
     VehicleDifferentiableLogic,
 )
-from vehicle_lang.searching import search
+from vehicle_lang.progress import (
+    Falsified,
+    Inconclusive,
+    NoCounterexampleFound,
+    NoWitnessFound,
+    ProgressEvent,
+    PropertyAddress,
+    QueryAddress,
+    QueryFinish,
+    QuerySatisfied,
+    QueryStart,
+    QueryUndecided,
+)
+from vehicle_lang.searching import _execute, search, search_async
 
 from ..helpers.frameworks import Framework, Linear, ReLU
 from ..helpers.paths import DATA_PATH
+from ..helpers.progress import counterexample_values, property_results
 
 BOUNDED = DATA_PATH / "test_bounded.vcl"
 INCREASING = DATA_PATH / "test_increasing.vcl"
 AND_GATE = DATA_PATH / "test_and_gate.vcl"
 MULTIPLE_INPUTS_NETWORK = DATA_PATH / "test_multiple_inputs_network.vcl"
 
-NUM_SEARCHES = 5
+NUM_RESTARTS = 5
 
 
-def _counterexamples(
-    search_results: Dict[str, Any], property_name: str
-) -> List[Dict[str, float]]:
+def _counterexample(
+    events: List[ProgressEvent], property_name: str
+) -> Dict[str, float]:
     """
-    The counterexample found by each search for the only property searched, as
-    floats. The properties searched are false, and each search must find a
-    counterexample.
+    The counterexample found for the only property searched, as floats. The
+    property searched is false, and the search must find a counterexample.
     """
-    assert set(search_results) == {property_name}
-    results = search_results[property_name]
-    assert len(results) == NUM_SEARCHES
-    found = []
-    for samples in results:
-        # A counterexample consists of only one sample.
-        [sample] = samples
-        found.append({name: float(value) for name, value in sample.items()})
-    return found
+    results = property_results(events)
+    assert set(results) == {property_name}
+    values = counterexample_values(results[property_name])
+    return {name: float(value) for name, value in values.items()}
 
 
 @pytest.mark.xfail(  # type: ignore[untyped-decorator]
@@ -50,21 +60,20 @@ def test_search_bounded(framework: Framework) -> None:
     # A network that calculates `y = 2x`.
     model = framework.network(Linear([[2.0]]))
 
-    search_results = search(
+    events = search(
         BOUNDED,
         backend=framework.backend(),
         logic=VehicleDifferentiableLogic(),
         declarations=["network", "bounded"],
         networks={"network": model},
-        num_searches=NUM_SEARCHES,
+        num_restarts=NUM_RESTARTS,
     )
 
-    for sample in _counterexamples(search_results, "bounded"):
-        x = sample["x"]
-        output = 2.0 * x
-        # The counterexample violates the property.
-        assert 0 < x < 1
-        assert not (0 < output < 1)
+    x = _counterexample(list(events), "bounded")["x"]
+    output = 2.0 * x
+    # The counterexample violates the property.
+    assert 0 < x < 1
+    assert not (0 < output < 1)
 
 
 def test_search_and_gate(framework: Framework) -> None:
@@ -72,7 +81,7 @@ def test_search_and_gate(framework: Framework) -> None:
     # A network that calculates `x1 - x2`.
     model = framework.network(Linear([[1.0, -1.0]]))
 
-    search_results = search(
+    events = search(
         AND_GATE,
         backend=framework.backend(),
         logic=VehicleDifferentiableLogic(),
@@ -81,20 +90,20 @@ def test_search_and_gate(framework: Framework) -> None:
         # dimension, so it has to be added to the input and removed from the
         # output.
         networks={"andGate": lambda x: model(x[None, :])[0]},
-        num_searches=NUM_SEARCHES,
+        num_restarts=NUM_RESTARTS,
     )
 
-    for sample in _counterexamples(search_results, "andGateCorrect"):
-        x1, x2 = sample["x1"], sample["x2"]
-        output = x1 - x2
-        # The counterexample violates the property.
-        assert (0 <= x1 <= 1) and (0 <= x2 <= 1)
-        assert (
-            (x1 >= 0.5 and x2 >= 0.5 and not output >= 0.5)
-            or (x1 >= 0.5 and x2 <= 0.5 and not output <= 0.5)
-            or (x1 <= 0.5 and x2 >= 0.5 and not output <= 0.5)
-            or (x1 <= 0.5 and x2 <= 0.5 and not output <= 0.5)
-        )
+    sample = _counterexample(list(events), "andGateCorrect")
+    x1, x2 = sample["x1"], sample["x2"]
+    output = x1 - x2
+    # The counterexample violates the property.
+    assert (0 <= x1 <= 1) and (0 <= x2 <= 1)
+    assert (
+        (x1 >= 0.5 and x2 >= 0.5 and not output >= 0.5)
+        or (x1 >= 0.5 and x2 <= 0.5 and not output <= 0.5)
+        or (x1 <= 0.5 and x2 >= 0.5 and not output <= 0.5)
+        or (x1 <= 0.5 and x2 <= 0.5 and not output <= 0.5)
+    )
 
 
 def test_search_increasing(framework: Framework) -> None:
@@ -104,21 +113,20 @@ def test_search_increasing(framework: Framework) -> None:
         Linear([[1.0], [-1.0]], [-0.5, 0.5]), ReLU(), Linear([[1.0, 1.0]])
     )
 
-    search_results = search(
+    events = search(
         INCREASING,
         backend=framework.backend(),
         logic=VehicleDifferentiableLogic(),
         declarations=["f", "increasing"],
         networks={"f": model},
-        num_searches=NUM_SEARCHES,
+        num_restarts=NUM_RESTARTS,
     )
 
-    for sample in _counterexamples(search_results, "increasing"):
-        x = sample["x"]
-        output = abs(x - 0.5)
-        # The counterexample violates the property.
-        assert 0 < x < 1
-        assert not (x <= output)
+    x = _counterexample(list(events), "increasing")["x"]
+    output = abs(x - 0.5)
+    # The counterexample violates the property.
+    assert 0 < x < 1
+    assert not (x <= output)
 
 
 def test_search_multiple_inputs_network(framework: Framework) -> None:
@@ -132,23 +140,23 @@ def test_search_multiple_inputs_network(framework: Framework) -> None:
     def network(a: Any, b: Any) -> Any:
         return b[:, 1:] - a
 
-    search_results = search(
+    events = search(
         MULTIPLE_INPUTS_NETWORK,
         backend=framework.backend(),
         logic=VehicleDifferentiableLogic(),
         declarations=["g", "bounded"],
         networks={"g": network},
-        num_searches=NUM_SEARCHES,
+        num_restarts=NUM_RESTARTS,
     )
 
-    assert set(search_results) == {"bounded"}
-    assert len(search_results["bounded"]) == NUM_SEARCHES
-    for [sample] in search_results["bounded"]:
-        a = framework.to_python(sample["x.a"])
-        b = framework.to_python(sample["x.b"])
-        # The counterexample violates the property.
-        assert 0 <= a[0] <= 1 and 0 <= b[0] <= 1 and 0 <= b[1] <= 1
-        assert b[1] - a[0] > 0.5
+    results = property_results(list(events))
+    assert set(results) == {"bounded"}
+    sample = counterexample_values(results["bounded"])
+    a = framework.to_python(sample["x.a"])
+    b = framework.to_python(sample["x.b"])
+    # The counterexample violates the property.
+    assert 0 <= a[0] <= 1 and 0 <= b[0] <= 1 and 0 <= b[1] <= 1
+    assert b[1] - a[0] > 0.5
 
 
 def test_search_logic_parameter(framework: Framework) -> None:
@@ -159,11 +167,13 @@ def test_search_logic_parameter(framework: Framework) -> None:
     networks = {"network": framework.network(Linear([[1.0]]))}
 
     with pytest.raises(VehicleUserError, match="qllTemperature"):
-        search(
-            BOUNDED,
-            backend=framework.backend(),
-            logic=QLLAdditiveDifferentiableLogic(),
-            networks=networks,
+        list(
+            search(
+                BOUNDED,
+                backend=framework.backend(),
+                logic=QLLAdditiveDifferentiableLogic(),
+                networks=networks,
+            )
         )
 
     for logic, parameters in [
@@ -171,11 +181,154 @@ def test_search_logic_parameter(framework: Framework) -> None:
         # Values passed via `parameters` are used as they are, and so must be tensors.
         (QLLAdditiveDifferentiableLogic(), {"qllTemperature": framework.tensor(1.0)}),
     ]:
-        search_results = search(
+        events = search(
             BOUNDED,
             backend=framework.backend(),
             logic=logic,
             networks=networks,
             parameters=parameters,
         )
-        assert set(search_results.keys()) == {"bounded"}
+        assert set(property_results(list(events))) == {"bounded"}
+
+
+# `f` is the identity.
+UNDECIDED_SPEC = """\
+@network
+f : Tensor Real [1] -> Tensor Real [1]
+
+@property
+holds : Bool
+holds = forall x . 0 <= x <= 1 => f [x] ! 0 <= 2
+
+@property
+conjunction : Bool
+conjunction = (exists x . 0 <= x <= 1 and f [x] ! 0 >= 5)
+  and (forall y . 0 <= y <= 1 => f [y] ! 0 <= 0.5)
+"""
+
+
+def _search_undecided(
+    framework: Framework, tmp_path: Path, num_restarts: int = 1
+) -> List[ProgressEvent]:
+    framework.seed(0)
+    specification = tmp_path / "spec.vcl"
+    specification.write_text(UNDECIDED_SPEC)
+    events = search(
+        specification,
+        backend=framework.backend(),
+        logic=VehicleDifferentiableLogic(),
+        networks={"f": lambda x: x},
+        num_restarts=num_restarts,
+    )
+    return list(events)
+
+
+def test_search_no_counterexample(framework: Framework, tmp_path: Path) -> None:
+    """
+    Tests that a property for which no counterexample is found is undecided
+    rather than verified, as a counterexample may still exist.
+    """
+    events = _search_undecided(framework, tmp_path)
+    holds = PropertyAddress("holds", ())
+    query = QueryAddress(1, holds)
+    assert property_results(events)["holds"] == Inconclusive(
+        (NoCounterexampleFound((query,), ("x",)),)
+    )
+    assert QueryFinish(query, QueryUndecided()) in events
+
+
+def test_search_undecided_conjunct(framework: Framework, tmp_path: Path) -> None:
+    """
+    Tests that a conjunction is still searched after a conjunct is undecided,
+    as a later conjunct may be false, which decides the conjunction.
+    """
+    events = _search_undecided(framework, tmp_path)
+    conjunction = PropertyAddress("conjunction", ())
+    first, second = QueryAddress(1, conjunction), QueryAddress(2, conjunction)
+    assert QueryFinish(first, QueryUndecided()) in events
+    assert QueryFinish(second, QuerySatisfied()) in events
+    result = property_results(events)["conjunction"]
+    # Only the counterexample is evidence, as it alone decides the conjunction.
+    assert isinstance(result, Falsified)
+    counterexample = result.counterexample()
+    assert counterexample is not None and counterexample.query == second
+    y = counterexample.variables["y"]
+    assert y.type_name == "Real" and not isinstance(y.value, dict)
+    assert 0.5 < float(y.value) <= 1
+
+
+def test_search_undecided_witness(framework: Framework, tmp_path: Path) -> None:
+    """Tests the evidence of an `exists` for which no witness is found."""
+    framework.seed(0)
+    specification = tmp_path / "spec.vcl"
+    specification.write_text(
+        UNDECIDED_SPEC.split("@property")[0]
+        + "@property\nfound : Bool\nfound = exists x . 0 <= x <= 1 and f [x] ! 0 >= 5\n"
+    )
+    events = list(
+        search(specification, backend=framework.backend(), networks={"f": lambda x: x})
+    )
+    found = PropertyAddress("found", ())
+    assert property_results(events)["found"] == Inconclusive(
+        (NoWitnessFound((QueryAddress(1, found),), ("x",)),)
+    )
+
+
+def test_search_restarts(
+    framework: Framework, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Tests that a query for which no witness is found is searched again, up to
+    `num_restarts` times in all.
+    """
+    calls: List[str] = []
+    _optimise_candidate = _execute._optimise_candidate
+
+    def counting_search_witness(*args: Any, **kwargs: Any) -> Any:
+        calls.append("search")
+        return _optimise_candidate(*args, **kwargs)
+
+    monkeypatch.setattr(_execute, "_optimise_candidate", counting_search_witness)
+    events = _search_undecided(framework, tmp_path, num_restarts=3)
+    # `holds` and the first conjunct of `conjunction` are never found, so are
+    # each searched 3 times, while the second conjunct is found at once.
+    assert [e.query_address for e in events if isinstance(e, QueryStart)] == [
+        QueryAddress(1, PropertyAddress("holds", ())),
+        QueryAddress(1, PropertyAddress("conjunction", ())),
+        QueryAddress(2, PropertyAddress("conjunction", ())),
+    ]
+    assert len(calls) == 7
+
+
+def test_search_invalid_restarts(framework: Framework) -> None:
+    with pytest.raises(ValueError, match="num_restarts"):
+        list(
+            search(
+                BOUNDED,
+                backend=framework.backend(),
+                networks={"network": framework.network(Linear([[1.0]]))},
+                num_restarts=0,
+            )
+        )
+
+
+def test_search_async(framework: Framework, tmp_path: Path) -> None:
+    """Tests that `search_async` produces the same events as `search`."""
+    expected = _search_undecided(framework, tmp_path)
+
+    async def run() -> List[ProgressEvent]:
+        framework.seed(0)
+        return [
+            event
+            async for event in search_async(
+                tmp_path / "spec.vcl",
+                backend=framework.backend(),
+                logic=VehicleDifferentiableLogic(),
+                networks={"f": lambda x: x},
+            )
+        ]
+
+    events = asyncio.run(run())
+    # The values found depend on the random starting points.
+    assert [type(e) for e in events] == [type(e) for e in expected]
+    assert property_results(events).keys() == property_results(expected).keys()

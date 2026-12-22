@@ -5,43 +5,42 @@ solver that answers each query as it is told to.
 
 from fractions import Fraction
 from pathlib import Path
-from typing import List, Optional
+from typing import List
 
 import pytest
 from vehicle_lang.common._cache import property_result_path
 from vehicle_lang.common._integrity import AlteredResourcesError
+from vehicle_lang.common.compiler._haskell.data import DenseTensor
 from vehicle_lang.common.compiler._haskell.verification import (
     PropertyAddress,
     QueryAddress,
 )
-from vehicle_lang.validation import validate
-from vehicle_lang.verification._events import (
-    MultiPropertyFinish,
-    MultiPropertyStart,
+from vehicle_lang.progress import (
+    Falsified,
+    Inconclusive,
     ProgressEvent,
     PropertyFinish,
+    PropertyResult,
     PropertyStart,
     QueryError,
     QueryFinish,
     QuerySkipped,
     QueryStart,
-    VerificationFinish,
-    VerificationStart,
-)
-from vehicle_lang.verification._evidence import (
-    Falsified,
-    PropertyResult,
+    QueryUndecided,
     Verified,
 )
+from vehicle_lang.validation import validate
 from vehicle_lang.verification._execute import execute_verification
 from vehicle_lang.verification._solver import (
     QueryResult,
     Satisfiable,
     SolverTimedOut,
+    Unknown,
     Unsatisfiable,
 )
 
 from ..helpers.compile import MULTIPROPERTY_SPEC, compile_specification
+from ..helpers.progress import check_event_order
 from ..helpers.solvers import FakeSolver
 from ..helpers.verification import (
     P0,
@@ -49,12 +48,15 @@ from ..helpers.verification import (
     counterexample,
     multiproperty_events,
     no_counterexample,
+    no_counterexample_found,
     no_witness,
+    no_witness_found,
     witness,
 )
 
 SAT = Satisfiable({"f_X": Fraction(1, 2), "f_Y": Fraction(0)})
 UNSAT = Unsatisfiable()
+UNKNOWN = Unknown()
 
 # `p!0` is a disjunction of two queries, and `p!1` is a single negated query.
 MULTIPROPERTY_SOURCE = MULTIPROPERTY_SPEC.read_text()
@@ -77,56 +79,8 @@ c = (forall x . 0 < x < 1 => f x <= 1) and (exists x . 0 < x < 1 and f x >= 3)
 
 def _run(cache: Path, solver: FakeSolver) -> List[ProgressEvent]:
     events = list(execute_verification(cache, solver))
-    _check_event_order(events)
+    check_event_order(events)
     return events
-
-
-def _check_event_order(events: List[ProgressEvent]) -> None:
-    """Checks the guarantees on the order of events given by `verify`."""
-    assert isinstance(events[0], VerificationStart)
-    assert isinstance(events[-1], VerificationFinish)
-    multi_property: Optional[str] = None
-    property: Optional[PropertyAddress] = None
-    query: Optional[QueryAddress] = None
-    # The number of queries of the current property not yet run or skipped.
-    remaining = 0
-    for previous, event in zip(events, events[1:]):
-        assert previous.timestamp <= event.timestamp
-    for event in events[1:-1]:
-        if isinstance(event, MultiPropertyStart):
-            assert multi_property is None
-            multi_property = event.property_name
-        elif isinstance(event, MultiPropertyFinish):
-            assert property is None and event.property_name == multi_property
-            multi_property = None
-        elif isinstance(event, PropertyStart):
-            assert multi_property == event.property_address.propertyName
-            assert property is None
-            property = event.property_address
-            remaining = event.total_queries
-        elif isinstance(event, PropertyFinish):
-            assert query is None and event.property_address == property
-            # Every query was either run or skipped.
-            assert remaining == 0
-            property = None
-        elif isinstance(event, QueryStart):
-            assert query is None and event.query_address.property == property
-            query = event.query_address
-            remaining -= 1
-        elif isinstance(event, QuerySkipped):
-            assert query is None and event.query_address.property == property
-            remaining -= 1
-        elif isinstance(event, QueryFinish):
-            assert event.query_address == query
-            query = None
-        elif isinstance(event, QueryError):
-            # Ends both the query and its property.
-            assert event.query_address == query
-            query = None
-            property = None
-        else:
-            raise AssertionError(f"unexpected event {event}")
-    assert multi_property is None and property is None and query is None
 
 
 def _result(cache: Path, address: PropertyAddress) -> str:
@@ -169,6 +123,33 @@ def test_unsatisfiable_query_set(tmp_path: Path) -> None:
     assert _result(cache, P0) == "False"
 
 
+def test_undecided_query_does_not_stop_query_set(tmp_path: Path) -> None:
+    cache = compile_specification(tmp_path, MULTIPROPERTY_SOURCE).cache
+    solver = FakeSolver(
+        {"p-0-query1.txt": UNKNOWN, "p-0-query2.txt": SAT, "p-1-query1.txt": UNSAT}
+    )
+    events = _run(cache, solver)
+    assert QueryFinish(QueryAddress(1, P0), QueryUndecided()) in events
+    assert PropertyFinish(P0, Verified((witness(2, P0),))) in events
+
+
+def test_undecided_query_set(tmp_path: Path) -> None:
+    cache = compile_specification(tmp_path, MULTIPROPERTY_SOURCE).cache
+    solver = FakeSolver(
+        {"p-0-query1.txt": UNKNOWN, "p-0-query2.txt": UNSAT, "p-1-query1.txt": UNKNOWN}
+    )
+    events = _run(cache, solver)
+    # Not every query of `p!0` was shown to be unsatisfiable, so it is not
+    # known whether there is a witness.
+    assert PropertyFinish(P0, Inconclusive((no_witness_found([1, 2], P0),))) in events
+    assert (
+        PropertyFinish(P1, Inconclusive((no_counterexample_found([1], P1),))) in events
+    )
+    # A property that was not shown to be true is recorded as not verified.
+    assert _result(cache, P0) == "False"
+    assert _result(cache, P1) == "False"
+
+
 def test_counterexample(tmp_path: Path) -> None:
     cache = compile_specification(tmp_path, MULTIPROPERTY_SOURCE).cache
     solver = FakeSolver({"p-0-query1.txt": SAT, "p-1-query1.txt": SAT})
@@ -205,13 +186,25 @@ def test_trivial_property(tmp_path: Path) -> None:
             ["c-query1.txt", "c-query2.txt"],
             Verified((no_counterexample([1], C), witness(2, C))),
         ),
+        # The first is undecided, but the second may still be false.
+        (
+            (UNKNOWN, UNSAT),
+            ["c-query1.txt", "c-query2.txt"],
+            Falsified((no_witness([2], C),)),
+        ),
+        # The second is true, which leaves the conjunction undecided.
+        (
+            (UNKNOWN, SAT),
+            ["c-query1.txt", "c-query2.txt"],
+            Inconclusive((no_counterexample_found([1], C),)),
+        ),
     ],
 )  # type: ignore[untyped-decorator]
 def test_conjunction(
     tmp_path: Path,
     answers: List[QueryResult],
     queries: List[str],
-    result: PropertyResult,
+    result: PropertyResult[DenseTensor],
 ) -> None:
     cache = compile_specification(tmp_path, STRUCTURE_SPEC).cache
     solver = FakeSolver({"c-query1.txt": answers[0], "c-query2.txt": answers[1]})
@@ -251,10 +244,14 @@ D = PropertyAddress("d", ())
             (SAT, UNSAT, SAT),
             Falsified((no_witness([2], D, "y"), counterexample(3, D, "z"))),
         ),
+        # The first disjunct is undecided, but the second is true.
+        ((UNKNOWN, SAT, UNSAT), Verified((no_counterexample([3], D, "z"),))),
+        # The first disjunct is undecided, and the second is false.
+        ((UNKNOWN, SAT, SAT), Inconclusive((no_witness_found([1], D, "x"),))),
     ],
 )  # type: ignore[untyped-decorator]
 def test_disjunction(
-    tmp_path: Path, answers: List[QueryResult], result: PropertyResult
+    tmp_path: Path, answers: List[QueryResult], result: PropertyResult[DenseTensor]
 ) -> None:
     cache = compile_specification(tmp_path, DISJUNCTION_SPEC).cache
     solver = FakeSolver({f"d-query{i + 1}.txt": a for i, a in enumerate(answers)})
@@ -285,7 +282,7 @@ def test_single_quantifier_helpers(tmp_path: Path) -> None:
         Verified((witness(1, C), witness(2, C))),
     ],
 )  # type: ignore[untyped-decorator]
-def test_witness_of_other_properties(result: Verified) -> None:
+def test_witness_of_other_properties(result: Verified[DenseTensor]) -> None:
     with pytest.raises(ValueError, match="not a single `exists`.*single witness"):
         result.witness()
 
@@ -299,7 +296,7 @@ def test_witness_of_other_properties(result: Verified) -> None:
         Falsified((no_witness([1], C), counterexample(2, C))),
     ],
 )  # type: ignore[untyped-decorator]
-def test_counterexample_of_other_properties(result: Falsified) -> None:
+def test_counterexample_of_other_properties(result: Falsified[DenseTensor]) -> None:
     with pytest.raises(ValueError, match="not a single `forall`.*counterexample"):
         result.counterexample()
 

@@ -3,10 +3,7 @@ The interface to the solvers that decide queries: what they are asked, the
 answers they give, and the ways in which they fail.
 """
 
-import shlex
 import signal
-import subprocess
-import sys
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from fractions import Fraction
@@ -14,7 +11,6 @@ from pathlib import Path
 from typing import (
     ClassVar,
     Collection,
-    Dict,
     FrozenSet,
     Literal,
     Optional,
@@ -25,12 +21,7 @@ from typing import (
 from typing_extensions import TypeAlias
 
 from ..common.compiler._haskell.verification import MetaNetwork
-from ..common.compiler.error import VehicleError
-
-# The values that a solver assigned to the variables of a query, keyed by the
-# names used in the plan's `queryVariableMapping`, e.g. `f_X[0, 1]` for an
-# element of a tensor and `f_X` for a scalar.
-QueryVariableAssignment: TypeAlias = Dict[str, Fraction]
+from ..progress import QueryFailure, QueryVariableAssignment
 
 
 @dataclass(frozen=True)
@@ -45,36 +36,17 @@ class Unsatisfiable:
     """The query is not satisfiable."""
 
 
-# The answer to a query that the solver decided.
-QueryResult: TypeAlias = Union[Satisfiable, Unsatisfiable]
+@dataclass(frozen=True)
+class Unknown:
+    """The solver reported that it could not decide whether the query is satisfiable."""
+
+
+# The answer that the solver gave to a query.
+QueryResult: TypeAlias = Union[Satisfiable, Unsatisfiable, Unknown]
 
 
 ################################################################################
 # Failures
-
-
-# Failures are compared by their values, so that the `QueryError` events that
-# carry them can be compared, which makes them unhashable.
-@dataclass
-class QueryFailure(VehicleError):
-    """
-    Raised when the solver does not decide a query, i.e. it fails, gives up,
-    or gives an answer that cannot be used, and carried by the `QueryError`
-    event for the query.
-    """
-
-    # The command that was run, so that the failure can be reproduced.
-    command: Tuple[str, ...]
-
-    def _reproducer(self) -> str:
-        return f"The command run was:\n\n  {command_line(self.command)}"
-
-
-def command_line(command: Tuple[str, ...]) -> str:
-    """The command as it would be typed in a terminal on this platform."""
-    if sys.platform == "win32":
-        return subprocess.list2cmdline(command)
-    return shlex.join(command)
 
 
 # How the solver failed: it could not be started, was killed by a signal, exited
@@ -126,17 +98,6 @@ class SolverTimedOut(QueryFailure):
 
     def __str__(self) -> str:
         return "Verification timed out."
-
-
-@dataclass
-class SolverReturnedUnknown(QueryFailure):
-    """The solver reported that it could not decide the query."""
-
-    def __str__(self) -> str:
-        return (
-            "The solver could not decide whether the query is satisfiable.\n\n"
-            + self._reproducer()
-        )
 
 
 @dataclass
@@ -214,7 +175,8 @@ class Solver(ABC):
         :param meta_network: the networks used in the query.
         :param variables: the variables that a satisfying assignment must give
             values for.
-        :raises QueryFailure: if the solver does not decide the query.
+        :raises QueryFailure: if the solver fails, or gives an answer that
+            cannot be used.
         """
 
 

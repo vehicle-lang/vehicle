@@ -6,12 +6,14 @@ from typing import Any, Dict, List, Mapping, Union
 
 from vehicle_lang.common._cache import property_result_path
 from vehicle_lang.common.compiler._haskell.data import DenseTensor
-from vehicle_lang.verification import (
+from vehicle_lang.progress import (
     CounterexampleFound,
     MultiPropertyFinish,
     MultiPropertyStart,
     NoCounterexampleExists,
+    NoCounterexampleFound,
     NoWitnessExists,
+    NoWitnessFound,
     ProgressEvent,
     PropertyAddress,
     PropertyFinish,
@@ -19,10 +21,12 @@ from vehicle_lang.verification import (
     QuantifiedVariableAssignment,
     QueryAddress,
     QueryFinish,
+    QuerySatisfied,
     QuerySkipped,
     QueryStart,
-    VerificationFinish,
-    VerificationStart,
+    QueryUnsatisfiable,
+    RunFinish,
+    RunStart,
     Verified,
     WitnessFound,
 )
@@ -56,7 +60,7 @@ def scalar(value: Union[int, Fraction]) -> DenseTensor:
     return DenseTensor((), (Fraction(value),))
 
 
-def real(value: Union[int, Fraction]) -> QuantifiedVariableAssignment:
+def real(value: Union[int, Fraction]) -> QuantifiedVariableAssignment[DenseTensor]:
     return QuantifiedVariableAssignment("Real", scalar(value))
 
 
@@ -65,7 +69,7 @@ def witness(
     property: PropertyAddress,
     name: str = "x",
     value: Fraction = Fraction(1, 2),
-) -> WitnessFound:
+) -> WitnessFound[DenseTensor]:
     """A witness that assigns the value to the variable `name` of type `Real`."""
     return WitnessFound(QueryAddress(query, property), {name: real(value)})
 
@@ -75,7 +79,7 @@ def counterexample(
     property: PropertyAddress,
     name: str = "x",
     value: Fraction = Fraction(1, 2),
-) -> CounterexampleFound:
+) -> CounterexampleFound[DenseTensor]:
     """A counterexample that assigns the value to the variable `name` of type `Real`."""
     return CounterexampleFound(QueryAddress(query, property), {name: real(value)})
 
@@ -94,6 +98,20 @@ def no_counterexample(
     )
 
 
+def no_witness_found(
+    queries: List[int], property: PropertyAddress, name: str = "x"
+) -> NoWitnessFound:
+    return NoWitnessFound(tuple(QueryAddress(q, property) for q in queries), (name,))
+
+
+def no_counterexample_found(
+    queries: List[int], property: PropertyAddress, name: str = "x"
+) -> NoCounterexampleFound:
+    return NoCounterexampleFound(
+        tuple(QueryAddress(q, property) for q in queries), (name,)
+    )
+
+
 ################################################################################
 # Events
 
@@ -105,18 +123,18 @@ def multiproperty_events(assignment: Mapping[str, Fraction]) -> List[ProgressEve
     and the query of `p!1` is not satisfiable.
     """
     return [
-        VerificationStart(),
+        RunStart(),
         MultiPropertyStart("p"),
         PropertyStart(P0, 2),
         QueryStart(QueryAddress(1, P0)),
-        QueryFinish(QueryAddress(1, P0), True, dict(assignment)),
+        QueryFinish(QueryAddress(1, P0), QuerySatisfied(dict(assignment))),
         # The second query of `p!0` is not needed.
         QuerySkipped(QueryAddress(2, P0)),
         PropertyFinish(P0, Verified((witness(1, P0),))),
         PropertyStart(P1, 1),
         QueryStart(QueryAddress(1, P1)),
-        QueryFinish(QueryAddress(1, P1), False),
+        QueryFinish(QueryAddress(1, P1), QueryUnsatisfiable()),
         PropertyFinish(P1, Verified((no_counterexample([1], P1),))),
         MultiPropertyFinish("p"),
-        VerificationFinish(),
+        RunFinish(),
     ]

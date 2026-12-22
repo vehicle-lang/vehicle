@@ -10,11 +10,13 @@ from typing import Any, Callable, Dict, Tuple
 
 import pytest
 import vehicle_lang.common as vcl
+from vehicle_lang.progress import Falsified
 from vehicle_lang.searching import search
 from vehicle_lang.training import load_loss_functions
 
 from ..helpers.frameworks import Flatten, Framework, Linear
 from ..helpers.paths import DATA_PATH
+from ..helpers.progress import counterexample_values, property_results
 
 SPEC_PATH = DATA_PATH / "test_tensor_records.vcl"
 
@@ -125,7 +127,7 @@ def test_tensor_records_search(framework: Framework) -> None:
         Flatten(), Linear([[1.0, 0.0, 1.0, 0.0], [0.0, 1.0, 0.0, 1.0]])
     )
 
-    search_results = search(
+    events = search(
         SPEC_PATH,
         backend=framework.backend(),
         logic=vcl.DL2DifferentiableLogic(),
@@ -133,25 +135,28 @@ def test_tensor_records_search(framework: Framework) -> None:
         # indices of a dataset.
         declarations=["networkIO", "nestedInPlainRecord"],
         networks={"f": framework.network(SWAP), "g": image_network},
-        num_searches=3,
+        num_restarts=3,
     )
+    results = property_results(list(events))
 
-    assert set(search_results) == {"networkIO", "nestedInPlainRecord"}
+    assert set(results) == {"networkIO", "nestedInPlainRecord"}
 
     # `networkIO` states `x.b >= x.a` for the swapping network, so any
-    # counter-example found must violate it. The variable `x` is a tensor
-    # whose elements are the fields of the record.
-    for samples in search_results["networkIO"]:
-        for sample in samples:
-            assert set(sample) == {"x"}
-            x = sample["x"]
-            assert tuple(x.shape) == (2,)
-            assert float(x[1]) < float(x[0])
+    # counter-example found must violate it. The variable `x` is a `@tensor`
+    # record, whose value is given by the value of each field.
+    if isinstance(results["networkIO"], Falsified):
+        counterexample = results["networkIO"].counterexample()
+        assert counterexample is not None
+        [(name, x)] = counterexample.variables.items()
+        assert name == "x" and x.type_name == "Pair"
+        assert isinstance(x.value, dict) and set(x.value) == {"a", "b"}
+        assert float(x.value["b"]) < float(x.value["a"])
 
     # `nestedInPlainRecord` quantifies over a record that is not annotated
     # with `@tensor`, so its fields are searched for separately.
-    for samples in search_results["nestedInPlainRecord"]:
-        for sample in samples:
-            assert set(sample) == {"r.point", "r.weight"}
-            assert tuple(sample["r.point"].shape) == (2,)
-            assert tuple(sample["r.weight"].shape) == ()
+    if isinstance(results["nestedInPlainRecord"], Falsified):
+        values = counterexample_values(results["nestedInPlainRecord"])
+        assert set(values) == {"r.point", "r.weight"}
+        assert set(values["r.point"]) == {"a", "b"}
+        assert tuple(values["r.point"]["a"].shape) == ()
+        assert tuple(values["r.weight"].shape) == ()

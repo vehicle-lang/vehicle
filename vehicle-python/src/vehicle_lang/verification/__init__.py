@@ -16,36 +16,11 @@ from ..common._cache import VerificationCacheError as VerificationCacheError
 from ..common._integrity import AlteredResourcesError as AlteredResourcesError
 from ..common._integrity import MissingResourcesError as MissingResourcesError
 from ..common._integrity import ResourceIntegrityError as ResourceIntegrityError
-from ..common.compiler._haskell.verification import PropertyAddress as PropertyAddress
-from ..common.compiler._haskell.verification import QueryAddress as QueryAddress
 from ..common.compiler.typing import DeclarationName
-from ._events import MultiPropertyFinish as MultiPropertyFinish
-from ._events import MultiPropertyStart as MultiPropertyStart
-from ._events import ProgressEvent as ProgressEvent
-from ._events import PropertyFinish as PropertyFinish
-from ._events import PropertyStart as PropertyStart
-from ._events import QueryError as QueryError
-from ._events import QueryFinish as QueryFinish
-from ._events import QuerySkipped as QuerySkipped
-from ._events import QueryStart as QueryStart
-from ._events import VerificationFinish as VerificationFinish
-from ._events import VerificationStart as VerificationStart
-from ._evidence import CounterexampleFound as CounterexampleFound
-from ._evidence import Falsified as Falsified
-from ._evidence import NoCounterexampleExists as NoCounterexampleExists
-from ._evidence import NoWitnessExists as NoWitnessExists
-from ._evidence import PropertyResult as PropertyResult
-from ._evidence import Verified as Verified
-from ._evidence import WitnessFound as WitnessFound
-from ._reconstruct import QuantifiedVariableAssignment as QuantifiedVariableAssignment
-from ._reconstruct import RecordValue as RecordValue
-from ._reconstruct import WitnessValue as WitnessValue
-from ._solver import QueryFailure as QueryFailure
-from ._solver import QueryVariableAssignment as QueryVariableAssignment
+from ..progress import ProgressEvent
 from ._solver import SolverAssignmentInvalid as SolverAssignmentInvalid
 from ._solver import SolverFailed as SolverFailed
 from ._solver import SolverFailureKind as SolverFailureKind
-from ._solver import SolverReturnedUnknown as SolverReturnedUnknown
 from ._solver import SolverTimedOut as SolverTimedOut
 from ._verify import InvalidSpecificationError as InvalidSpecificationError
 from ._verify import SolverNotFoundError as SolverNotFoundError
@@ -56,37 +31,11 @@ from ._worker import WorkerCrashed as WorkerCrashed
 __all__ = [
     "verify",
     "verify_async",
-    "PropertyAddress",
-    "QueryAddress",
-    "ProgressEvent",
-    "VerificationStart",
-    "VerificationFinish",
-    "MultiPropertyStart",
-    "MultiPropertyFinish",
-    "PropertyStart",
-    "PropertyFinish",
-    "QueryStart",
-    "QueryFinish",
-    "QuerySkipped",
-    "QueryError",
-    "QueryFailure",
     "SolverAssignmentInvalid",
     "SolverFailed",
     "SolverFailureKind",
-    "SolverReturnedUnknown",
     "SolverTimedOut",
     "WorkerCrashed",
-    "PropertyResult",
-    "Verified",
-    "Falsified",
-    "WitnessFound",
-    "NoCounterexampleExists",
-    "CounterexampleFound",
-    "NoWitnessExists",
-    "QuantifiedVariableAssignment",
-    "QueryVariableAssignment",
-    "RecordValue",
-    "WitnessValue",
     "AlteredResourcesError",
     "InvalidSpecificationError",
     "MissingResourcesError",
@@ -127,19 +76,9 @@ def verify(
     executable, is also supported, but is deprecated. Its queries are compiled
     to Marabou's own query format instead.
 
-    It is guaranteed that:
-        - The first event is a VerificationStart event.
-        - The last event is a VerificationFinish event.
-        - For every MultiPropertyStart event, there is a corresponding MultiPropertyFinish event with the same property_name.
-        - For every PropertyStart event, there is a corresponding PropertyFinish or QueryError event with the same property.
-          A QueryError event means that the property could not be decided, and its `failure` says why.
-        - For every QueryStart event, there is a corresponding QueryFinish or QueryError event with the same query_address.
-        - A PropertyStart event gives the number of queries in the property, `total_queries`. If the property ends with a PropertyFinish event,
-          each of those queries has exactly one QueryStart event, if it was run, or QuerySkipped event, if its result was not needed, in between.
-          If it ends with a QueryError event, the queries that had not yet been run or skipped are not reported.
-        - Every event has a `timestamp`, the time at which it happened, as given by `time.time()`.
-        - Higher-level property events (VerificationStart, MultiPropertyStart, PropertyStart) always start before lower-level property events, and finish after lower-level property events. For example, if a PropertyStart event for property P occurs between a MultiPropertyStart event for property P and its corresponding MultiPropertyFinish event, then the corresponding PropertyFinish event for property P also occurs between the same MultiPropertyStart and MultiPropertyFinish events.
-    Other than that, the order is not guaranteed, and in particular, events from different properties may be interleaved in any order.
+    The events, and the guarantees on their order, are described in
+    `vehicle_lang.progress`. A property is `Inconclusive` if the solver
+    reported that it could not decide one of the queries needed to decide it.
 
     The problems that prevent verification from starting, e.g. a solver that
     cannot be found or a specification that cannot be compiled, are raised
