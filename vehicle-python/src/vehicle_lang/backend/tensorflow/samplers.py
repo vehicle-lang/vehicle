@@ -103,6 +103,21 @@ class DefaultTensorFlowSampler(TensorFlowSampler):
         self.seed = seed
         self.unbounded_search_distance = unbounded_search_distance
 
+    def initial_point(
+        self,
+        dims: Sequence[int],
+        lower_bound: tf.Tensor,
+        upper_bound: tf.Tensor,
+    ) -> tf.Tensor:
+        """A uniformly random point in the starting region of the bounds."""
+        start_low, start_high = self.starting_region(
+            tf.cast(lower_bound, tf.float32),
+            tf.cast(upper_bound, tf.float32),
+            self.unbounded_search_distance,
+        )
+        range_size = start_high - start_low
+        return start_low + tf.random.uniform(shape=dims, dtype=tf.float32) * range_size
+
     def _get_loss_and_input(
         self,
         dims: Sequence[int],
@@ -145,12 +160,7 @@ class DefaultTensorFlowSampler(TensorFlowSampler):
         # Use multiple random starting points to ensure diversity
         for _ in range(self.num_samples):
             # Start from a random initial point in the valid range
-            current_point = tf.add(
-                start_low,
-                tf.multiply(
-                    tf.random.uniform(shape=dims, dtype=tf.float32), range_size
-                ),
-            )
+            current_point = self.initial_point(dims, lb, ub)
 
             # Perform PGD iterations from this starting point
             for _ in range(self.num_steps):
@@ -196,6 +206,15 @@ class ConstantTensorFlowSampler(TensorFlowSampler):
     def __init__(self, constant_value: tf.Tensor, num_samples: int = 10):
         self.constant_value = constant_value
         self.num_samples = num_samples
+
+    def initial_point(
+        self,
+        dims: Sequence[int],
+        lower_bound: tf.Tensor,
+        upper_bound: tf.Tensor,
+    ) -> tf.Tensor:
+        """Returns the constant value."""
+        return self.constant_value
 
     def _get_loss_and_input(
         self,

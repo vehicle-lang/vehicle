@@ -21,16 +21,25 @@ dependencies = [
     "jaxtyping>=0.2, <0.4",
     "black>=24.0.0",
     "vnnlib>=1.2,<2",
+    "numpy>=1.21,<3",
+    # Earlier versions of the ONNX reference implementation get some operators wrong,
+    # e.g. the `ReduceMax` of an empty Boolean tensor.
+    "onnx>=1.23,<2",
 ]
 
 [project.optional-dependencies]
 pygments = ["pygments>=2.14,<3"]
-numpy = ["numpy>=1.21,<3"]
 jax = ["jax>=0.4.26"]
 # These deliberately have no platform or version markers, so that installing an extra
 # fails if the framework is unavailable, rather than silently installing nothing.
 tensorflow = ["tensorflow>=2,<3"]
 pytorch = ["torch>=2,<3"]
+
+[project.scripts]
+vehicle = "vehicle_lang.__main__:main"
+
+[project.entry-points.'pygments.lexers']
+vehicle = "vehicle_lang.common.pygments:VehicleLexer"
 
 # Dependencies for developing the package, which, unlike extras, are not published.
 # uv installs the `dev` group by default.
@@ -51,12 +60,6 @@ dev = [
   "pre-commit>=4.3.0",
   { include-group = "test" },
 ]
-
-[project.scripts]
-vehicle = "vehicle_lang.__main__:main"
-
-[project.entry-points.'pygments.lexers']
-vehicle = "vehicle_lang.common.pygments:VehicleLexer"
 
 [tool.uv]
 # The TensorFlow 2.22 wheels require different versions of h5py on different versions of
@@ -97,8 +100,9 @@ test-extras = ["tensorflow"]
 manylinux-x86_64-image = "wenkokke/manylinux_2_28_ghc965_x86_64"
 
 [[tool.cibuildwheel.overrides]]
-# There are no TensorFlow wheels for Python 3.13 or later on Intel Macs.
-select = "cp31{3,4}-macosx_x86_64"
+# The last TensorFlow release for Intel Macs is 2.16.2, which requires ml-dtypes~=0.3.1,
+# whereas onnx>=1.23 requires ml_dtypes>=0.5.4, and so they cannot be installed together.
+select = "*-macosx_x86_64"
 test-extras = []
 
 [tool.mypy]

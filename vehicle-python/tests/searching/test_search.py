@@ -274,6 +274,32 @@ def test_search_undecided_witness(framework: Framework, tmp_path: Path) -> None:
     )
 
 
+def test_search_unbounded_variable(framework: Framework, tmp_path: Path) -> None:
+    """
+    Tests that a variable which the domain leaves unbounded starts the search
+    at a finite point. Otherwise the gradient of `x`, which is optimised while
+    `y` keeps its starting point, is not a number, and `x` is not optimised.
+    """
+    framework.seed(0)
+    specification = tmp_path / "spec.vcl"
+    specification.write_text(
+        UNDECIDED_SPEC.split("@property")[0]
+        + "@property\nfound : Bool\n"
+        + "found = exists x y . 0 <= x <= 1 and f [x] ! 0 >= 0.9\n"
+        + "  and 0.001 * f [x] ! 0 * f [y] ! 0 <= 1\n"
+    )
+    events = list(
+        search(
+            specification,
+            backend=framework.backend(),
+            networks={"f": lambda x: x},
+            num_restarts=1,
+        )
+    )
+    found = PropertyAddress("found", ())
+    assert QueryFinish(QueryAddress(1, found), QuerySatisfied()) in events
+
+
 def test_search_restarts(
     framework: Framework, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

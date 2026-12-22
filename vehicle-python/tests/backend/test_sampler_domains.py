@@ -16,6 +16,9 @@ def test_empty_sampling_domain_rejection(framework: Framework) -> None:
     """An empty domain is rejected before the sampler's `_get_loss_and_input()` is invoked."""
 
     class FailingSampler(framework.Sampler):  # type: ignore[name-defined,misc]
+        def initial_point(self, dims: Any, lower_bound: Any, upper_bound: Any) -> Any:
+            raise AssertionError("initial_point() should not be called when training.")
+
         def _get_loss_and_input(
             self,
             dims: Any,

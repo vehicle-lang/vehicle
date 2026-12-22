@@ -75,13 +75,6 @@ class CompiledSearchVariable(Generic[Tensor]):
     upper_bound: Tensor
 
 
-InitialPointFn = Callable[[CompiledSearchVariable[Tensor]], Tensor]
-"""
-A backend-specific function that generates a starting value for a variable of
-a search within its bounds.
-"""
-
-
 @dataclass
 class CompiledSearch(Generic[Tensor]):
     """A specification compiled for searching."""
@@ -99,7 +92,6 @@ class CompiledSearch(Generic[Tensor]):
 def execute_search(
     compiled_search: CompiledSearch[Tensor],
     samplers: Mapping[str, ABCSampler[Any, Tensor]],
-    initial_point: InitialPointFn[Tensor],
     num_restarts: int,
 ) -> Iterator[ProgressEvent]:
     """
@@ -109,7 +101,6 @@ def execute_search(
     Args:
         compiled_search: The specification compiled for searching
         samplers: A dictionary of Sampler objects for each variable to optimise
-        initial_point: A backend-specific function generating a starting value for a variable
         num_restarts: The number of times to search for a witness of each query before giving up
     Returns:
         The progress events, as described in `vehicle_lang.common.progress`.
@@ -121,7 +112,7 @@ def execute_search(
     return evaluate_run(
         [(address.propertyName, [address]) for address in trees],
         trees.__getitem__,
-        _QuerySetSearcher(compiled_search, samplers, initial_point, num_restarts),
+        _QuerySetSearcher(compiled_search, samplers, num_restarts),
         lambda _address, _result: None,
     )
 
@@ -132,7 +123,6 @@ class _QuerySetSearcher(QuerySetDecider[DisjunctAll[SearchQuery], Tensor]):
 
     compiled_search: CompiledSearch[Tensor]
     samplers: Mapping[str, ABCSampler[Any, Tensor]]
-    initial_point: InitialPointFn[Tensor]
     num_restarts: int
 
     @override
@@ -176,9 +166,7 @@ class _QuerySetSearcher(QuerySetDecider[DisjunctAll[SearchQuery], Tensor]):
         bool_fn = _with_variable_names(functions[f"{name}_bool"])
         variables = self.compiled_search.variables[name]
         for _ in range(self.num_restarts):
-            candidate = _optimise_candidate(
-                variables, loss_fn, self.samplers, self.initial_point
-            )
+            candidate = _optimise_candidate(variables, loss_fn, self.samplers)
             # Check whether the candidate found by gradient descent is a witness.
             if bool(bool_fn(**candidate)):
                 return candidate
@@ -243,7 +231,6 @@ def _optimise_candidate(
     variables: Sequence[CompiledSearchVariable[Tensor]],
     loss_fn: Callable[..., Any],
     samplers: Mapping[str, ABCSampler[Any, Tensor]],
-    initial_point: InitialPointFn[Tensor],
 ) -> dict[str, Tensor]:
     """
     Uses gradient descent to search for a candidate witness, i.e. values of the
@@ -253,8 +240,8 @@ def _optimise_candidate(
     Args:
         variables: The name, dims, lower bound and upper bound of each variable to optimise
         loss_fn: A callable representing the loss function to minimise
-        samplers: A dictionary of Sampler objects for each variable to optimise
-        initial_point: A backend-specific function generating a starting value for a variable
+        samplers: A dictionary of Sampler objects for each variable to optimise, which
+            also give the starting value of each variable
     Returns:
         A dictionary containing the optimised value of each variable
     """
@@ -270,7 +257,12 @@ def _optimise_candidate(
         return new_inputs
 
     # Set starting points for all variables
-    current_inputs = {variable.name: initial_point(variable) for variable in variables}
+    current_inputs = {
+        variable.name: samplers[variable.name].initial_point(
+            variable.dims, variable.lower_bound, variable.upper_bound
+        )
+        for variable in variables
+    }
 
     # Find an optimal value for each variable one at a time while keeping all
     # other variables constant
