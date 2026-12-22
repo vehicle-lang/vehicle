@@ -5,7 +5,7 @@ through a solver, reporting progress as it goes.
 The boolean structure of each property is evaluated by
 `vehicle_lang.common.progress._evaluate`, and each of its query sets is decided by
 running its queries in turn until one is satisfiable. The result of each
-property is written to the cache (`<property>.vcl-result`) so that
+property is written to the cache (`<property>/result.vcl-result`) so that
 `vehicle validate` and the interactive theorem prover backends can read it.
 """
 

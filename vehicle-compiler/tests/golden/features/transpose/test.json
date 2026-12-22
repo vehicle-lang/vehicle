@@ -14,11 +14,11 @@
       "fake.onnx"
     ],
     "produces": [
-      "VNNLib.queries/positionsInRange-query1.txt",
-      "VNNLib.queries/positionsInRange-query2.txt",
-      "VNNLib.queries/positionUnderLimit-query1.txt",
-      "VNNLib.queries/boundedScalar-query1.txt",
-      "VNNLib.queries/*.vcl-plan"
+      "VNNLib.queries/positionsInRange/query1.txt",
+      "VNNLib.queries/positionsInRange/query2.txt",
+      "VNNLib.queries/positionUnderLimit/query1.txt",
+      "VNNLib.queries/boundedScalar/query1.txt",
+      "VNNLib.queries/*/plan.vcl-plan"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"

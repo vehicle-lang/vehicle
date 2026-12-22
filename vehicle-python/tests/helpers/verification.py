@@ -22,7 +22,6 @@ from vehicle_lang.common.progress import (
     QueryAddress,
     QueryFinish,
     QuerySatisfied,
-    QuerySkipped,
     QueryStart,
     QueryUnsatisfiable,
     RunFinish,
@@ -36,10 +35,12 @@ P0 = PropertyAddress("p", (0,))
 P1 = PropertyAddress("p", (1,))
 
 # Rules for `vnnlibTestSolver` under which both properties of
-# `MULTIPROPERTY_SPEC` hold, `p!0` with the witness `x = 0.5`.
+# `MULTIPROPERTY_SPEC` hold, `p!0` with the witness `x = 0.5` from its second
+# query. The rules only see the names of the query files, and only `p!0` has a
+# second query, so it is the one that is satisfiable.
 RULES: List[Dict[str, Any]] = [
     {
-        "match": "p-0-query1.txt",
+        "match": "query2.txt",
         "result": "sat",
         "assignments": {"f_X": [0.5], "f_Y": [0.25]},
     },
@@ -119,18 +120,19 @@ def no_counterexample_found(
 def multiproperty_events(assignment: Mapping[str, Fraction]) -> List[ProgressEvent]:
     """
     The events of verifying `MULTIPROPERTY_SPEC`, when the first query of
-    `p!0` is satisfied by the solver's assignment, whose value of `x` is 0.5,
-    and the query of `p!1` is not satisfiable.
+    `p!0` is not satisfiable, its second is satisfied by the solver's
+    assignment, whose value of `x` is 0.5, and the query of `p!1` is not
+    satisfiable.
     """
     return [
         RunStart(),
         MultiPropertyStart("p"),
         PropertyStart(P0, 2),
         QueryStart(QueryAddress(1, P0)),
-        QueryFinish(QueryAddress(1, P0), QuerySatisfied(dict(assignment))),
-        # The second query of `p!0` is not needed.
-        QuerySkipped(QueryAddress(2, P0)),
-        PropertyFinish(P0, Verified((witness(1, P0),))),
+        QueryFinish(QueryAddress(1, P0), QueryUnsatisfiable()),
+        QueryStart(QueryAddress(2, P0)),
+        QueryFinish(QueryAddress(2, P0), QuerySatisfied(dict(assignment))),
+        PropertyFinish(P0, Verified((witness(2, P0),))),
         PropertyStart(P1, 1),
         QueryStart(QueryAddress(1, P1)),
         QueryFinish(QueryAddress(1, P1), QueryUnsatisfiable()),

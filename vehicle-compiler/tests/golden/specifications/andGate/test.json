@@ -32,8 +32,8 @@
     "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -o Marabou.queries/ --network andGate:fake.onnx",
     "needs": ["spec.vcl", "fake.onnx"],
     "produces": [
-      "Marabou.queries/*.txt",
-      "Marabou.queries/andGateCorrect.vcl-plan"
+      "Marabou.queries/*/*.txt",
+      "Marabou.queries/andGateCorrect/plan.vcl-plan"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"

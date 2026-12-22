@@ -6,9 +6,9 @@
     "fake.onnx"
   ],
   "produces": [
-    "Marabou.queries/trivialSemantic2.vcl-plan",
-    "Marabou.queries/trivialSemantic1.vcl-plan",
-    "Marabou.queries/trivial.vcl-plan"
+    "Marabou.queries/trivialSemantic2/plan.vcl-plan",
+    "Marabou.queries/trivialSemantic1/plan.vcl-plan",
+    "Marabou.queries/trivial/plan.vcl-plan"
   ],
   "ignore": {
     "lines": ".*\"fileHash\".*"

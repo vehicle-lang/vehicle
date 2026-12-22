@@ -12,6 +12,7 @@ from typing import List, Set
 import pytest
 from vehicle_lang.common._cache import (
     VerificationCacheError,
+    property_folder,
     property_plan_path,
     property_result_path,
     query_path,
@@ -161,7 +162,7 @@ def test_decode_golden_plan_details() -> None:
     """Checks the decoded values of an example plan in detail."""
     plan = read_property_plan_file(
         HASKELL_GOLDEN_TESTS_PATH
-        / "specifications/andGate/Marabou.queries/andGateCorrect.vcl-plan.golden"
+        / "specifications/andGate/Marabou.queries/andGateCorrect/plan.vcl-plan.golden"
     )
     assert isinstance(plan, NonTrivial)
     assert isinstance(plan.value, Query)
@@ -198,7 +199,7 @@ def test_decode_golden_plan_details() -> None:
 def test_decode_golden_record_plan() -> None:
     plan = read_property_plan_file(
         HASKELL_GOLDEN_TESTS_PATH
-        / "features/tensorLike-quantifier/Marabou.queries/p.vcl-plan.golden"
+        / "features/tensorLike-quantifier/Marabou.queries/p/plan.vcl-plan.golden"
     )
     assert isinstance(plan, NonTrivial)
     representations = [
@@ -249,9 +250,11 @@ def test_file_names() -> None:
     cache = Path("cache")
     address = PropertyAddress("p", (1, 0))
     assert str(address) == "p!0!1"
-    assert property_plan_path(cache, address) == cache / "p-0-1.vcl-plan"
-    assert property_result_path(cache, address) == cache / "p-0-1.vcl-result"
-    assert query_path(cache, QueryAddress(3, address)) == cache / "p-0-1-query3.txt"
+    folder = cache / "p-0-1"
+    assert property_folder(cache, address) == folder
+    assert property_plan_path(cache, address) == folder / "plan.vcl-plan"
+    assert property_result_path(cache, address) == folder / "result.vcl-result"
+    assert query_path(cache, QueryAddress(3, address)) == folder / "query3.txt"
     assert witness_predicates_path(cache) == cache / ".vcl-witness-predicates"
 
 
