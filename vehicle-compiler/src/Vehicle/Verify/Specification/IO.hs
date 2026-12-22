@@ -17,7 +17,8 @@ import Control.Monad.IO.Class (MonadIO (..))
 import Data.Aeson (ToJSON, decode)
 import Data.Aeson.Encode.Pretty (encodePretty')
 import Data.ByteString.Lazy qualified as BIO
-import System.FilePath ((<.>), (</>))
+import System.Directory (createDirectoryIfMissing)
+import System.FilePath (takeDirectory, (<.>), (</>))
 import Vehicle.Backend.Prelude (writeResultToFile)
 import Vehicle.Compile.Prelude
 import Vehicle.Data.Code.JSON (JProg)
@@ -91,7 +92,9 @@ writeJSONFile ::
 writeJSONFile description file value = do
   logDebug MinDetail $ "Creating file:" <+> pretty file
 
-  errorOr <- liftIO $ try @IOException (BIO.writeFile file (encodePretty' prettyJSONConfig value))
+  errorOr <- liftIO $ try @IOException $ do
+    createDirectoryIfMissing True (takeDirectory file)
+    BIO.writeFile file (encodePretty' prettyJSONConfig value)
 
   case errorOr of
     Left err ->
@@ -129,6 +132,5 @@ witnessPredicatesFileName folder =
 
 propertyPlanFileName :: FilePath -> PropertyAddress -> FilePath
 propertyPlanFileName folder propertyAddress =
-  folder
-    </> calculatePropertyFilePrefix propertyAddress
-      <.> propertyVerificationPlanFileExtension
+  calculatePropertyFolder folder propertyAddress
+    </> "plan" <.> propertyVerificationPlanFileExtension

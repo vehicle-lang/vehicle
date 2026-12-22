@@ -73,7 +73,9 @@ class TestSolver:
     def configure(self, rules: List[Dict[str, Any]]) -> None:
         """
         Sets the rules, each a dictionary with the keys of a `[[rules]]` entry,
-        e.g. `{"match": "p-query1.txt", "result": "unsat"}`.
+        e.g. `{"match": "query1.txt", "result": "unsat"}`. As the rules
+        only see the name of the file, not its folder, they cannot tell apart
+        queries with the same number in different properties.
         """
         lines = ["[solver]", 'name = "vnnlibTestSolver"', 'version = "1.0.0"']
         for rule in rules:
@@ -156,11 +158,20 @@ def satisfiable(assignment: Mapping[str, Union[int, Fraction]]) -> Satisfiable:
     return Satisfiable({name: Fraction(value) for name, value in assignment.items()})
 
 
+def query_name(query_file: Path) -> str:
+    """
+    The path of a query file relative to the cache, e.g. `p-0/query1.txt`,
+    which identifies the query, unlike the name of the file alone.
+    """
+    return f"{query_file.parent.name}/{query_file.name}"
+
+
 class FakeSolver:
     """
     Answers each query of a specification whose only network is `f`, as given
-    by `answers` for the name of its file, or else by `default`, and records
-    the names of the files of the queries it is asked.
+    by `answers` for its name, or else by `default`, and records the names of
+    the queries it is asked. The name of a query is the path of its file
+    relative to the cache, e.g. `p-0/query1.txt`.
     """
 
     def __init__(
@@ -178,9 +189,10 @@ class FakeSolver:
     ) -> QueryResult:
         assert query_file.is_file()
         assert [name for name, _, _ in meta_network] == ["f"]
-        self.queries.append(query_file.name)
-        answer = self.answers.get(query_file.name, self.default)
-        assert answer is not None, f"no answer for {query_file.name}"
+        name = query_name(query_file)
+        self.queries.append(name)
+        answer = self.answers.get(name, self.default)
+        assert answer is not None, f"no answer for {name}"
         if isinstance(answer, QueryFailure):
             raise answer
         if isinstance(answer, Satisfiable):

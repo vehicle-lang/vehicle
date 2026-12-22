@@ -14,8 +14,8 @@
       "fake.onnx"
     ],
     "produces": [
-      "VNNLIB.queries/p.vcl-plan",
-      "VNNLIB.queries/*.txt"
+      "VNNLIB.queries/p/plan.vcl-plan",
+      "VNNLIB.queries/*/*.txt"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"

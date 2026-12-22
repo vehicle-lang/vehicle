@@ -192,6 +192,8 @@ f : Tensor Real [n] -> Tensor Real [1]
 
 * Fixed a bug where the parts of a conjunction bracketed to the left, e.g. `(a and b) and c`, were not verified in the order in which they are written.
 
+* **Breaking:** Each property's files in the verification cache are now in their own folder, named after the property, e.g. `robust-0-query1.txt` is now `robust-0/query1.txt`, `robust-0.vcl-plan` is now `robust-0/plan.vcl-plan` and `robust-0.vcl-result` is now `robust-0/result.vcl-result`. Verification caches written by earlier versions must be compiled again.
+
 * Fixed a soundness bug where compiling a specification into an existing verification cache left the results of the previous verification in it, so `vehicle validate` could report the new properties as verified before they had been. The existing cache is now deleted before the new one is written. To avoid deleting other files, compiling into a non-empty folder that is not a verification cache is now an error.
 
 ### All ITP backends

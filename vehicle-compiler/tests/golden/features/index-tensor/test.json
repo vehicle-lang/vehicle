@@ -14,7 +14,7 @@
     "name": "Marabou",
     "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -o Marabou.queries/ --network f:fake.onnx --dataset labels:labels.idx",
     "needs": ["spec.vcl", "fake.onnx", "labels.idx"],
-    "produces": ["Marabou.queries/*.txt", "Marabou.queries/*.vcl-plan"],
+    "produces": ["Marabou.queries/*/*.txt", "Marabou.queries/*/plan.vcl-plan"],
     "ignore": {
       "lines": ".*\"fileHash\".*"
     },

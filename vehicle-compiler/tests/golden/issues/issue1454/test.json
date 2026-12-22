@@ -6,10 +6,10 @@
     "network.onnx"
   ],
   "produces": [
-    "Marabou.queries/p.vcl-plan",
-    "Marabou.queries/p-query1.txt",
-    "Marabou.queries/q.vcl-plan",
-    "Marabou.queries/q-query1.txt"
+    "Marabou.queries/p/plan.vcl-plan",
+    "Marabou.queries/p/query1.txt",
+    "Marabou.queries/q/plan.vcl-plan",
+    "Marabou.queries/q/query1.txt"
   ],
   "sizeOnly": ".vcl-plan"
 }

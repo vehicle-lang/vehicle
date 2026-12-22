@@ -72,10 +72,16 @@ instance Pretty PropertyAddress where
   pretty (PropertyAddress name indices) =
     concatWith (\a b -> a <> "!" <> b) (pretty name : fmap pretty (reverse indices))
 
--- | The prefix used for all files generated for the property.
+-- | The prefix used for all names generated for the property, e.g. the folder
+-- in the verification cache that holds its files.
 calculatePropertyFilePrefix :: PropertyAddress -> FilePath
 calculatePropertyFilePrefix (PropertyAddress propertyName indices) =
   intercalate "-" (unpack propertyName : fmap show (reverse indices))
+
+-- | The folder in the verification cache that holds the files of the property.
+calculatePropertyFolder :: FilePath -> PropertyAddress -> FilePath
+calculatePropertyFolder verificationCache propertyAddress =
+  verificationCache </> calculatePropertyFilePrefix propertyAddress
 
 --------------------------------------------------------------------------------
 -- Addresses
@@ -98,12 +104,9 @@ instance Pretty QueryAddress where
   pretty (QueryAddress property queryID) = pretty property <+> brackets (pretty queryID)
 
 calculateQueryFileName :: FilePath -> QueryAddress -> FilePath
-calculateQueryFileName verificationCache (QueryAddress propertyAddress queryID) = do
-  verificationCache
-    </> calculatePropertyFilePrefix propertyAddress
-      <> "-query"
-      <> show queryID
-        <.> "txt"
+calculateQueryFileName verificationCache (QueryAddress propertyAddress queryID) =
+  calculatePropertyFolder verificationCache propertyAddress
+    </> "query" <> show queryID <.> "txt"
 
 --------------------------------------------------------------------------------
 -- Queries

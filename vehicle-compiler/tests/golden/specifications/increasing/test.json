@@ -14,8 +14,8 @@
       "fake.onnx"
     ],
     "produces": [
-      "Marabou.queries/*.txt",
-      "Marabou.queries/increasing.vcl-plan"
+      "Marabou.queries/*/*.txt",
+      "Marabou.queries/increasing/plan.vcl-plan"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"

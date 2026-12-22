@@ -6,13 +6,13 @@
     "network.onnx"
   ],
   "produces": [
-    "Marabou.queries/indexOnce.vcl-plan",
-    "Marabou.queries/indexOnce-query1.txt",
-    "Marabou.queries/indexOnce-query2.txt",
-    "Marabou.queries/indexOnce-query3.txt",
-    "Marabou.queries/indexOnce-query4.txt",
-    "Marabou.queries/indexTwice.vcl-plan",
-    "Marabou.queries/indexTwice-query1.txt"
+    "Marabou.queries/indexOnce/plan.vcl-plan",
+    "Marabou.queries/indexOnce/query1.txt",
+    "Marabou.queries/indexOnce/query2.txt",
+    "Marabou.queries/indexOnce/query3.txt",
+    "Marabou.queries/indexOnce/query4.txt",
+    "Marabou.queries/indexTwice/plan.vcl-plan",
+    "Marabou.queries/indexTwice/query1.txt"
   ],
   "sizeOnly": ".vcl-plan"
 }

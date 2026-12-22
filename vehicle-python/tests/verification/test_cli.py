@@ -208,7 +208,7 @@ def test_multiple_quantifiers(
 ) -> None:
     def sat(query: int, x: float) -> Dict[str, Any]:
         assignments = {"f_X": [x], "f_Y": [9.0]}
-        match = f"p-query{query}.txt"
+        match = f"query{query}.txt"
         return {"match": match, "result": "sat", "assignments": assignments}
 
     test_solver.configure([sat(1, 0.5), sat(3, 5.5), {"match": "*", "result": "unsat"}])
@@ -257,8 +257,8 @@ def test_properties(test_solver: TestSolver, tmp_path: Path) -> None:
     cache = tmp_path / "cache"
     args = ["-s", str(spec), "-v", test_solver.executable, "-n", f"f:{FAKE_NETWORK}"]
     assert main([*args, "-y", "q", "--cache", str(cache)]) == 0
-    assert (cache / "q.vcl-plan").exists()
-    assert not (cache / "p-0.vcl-plan").exists()
+    assert (cache / "q" / "plan.vcl-plan").exists()
+    assert not (cache / "p-0").exists()
 
 
 def test_solver_not_found(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:

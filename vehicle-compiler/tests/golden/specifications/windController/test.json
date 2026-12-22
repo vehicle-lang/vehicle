@@ -21,8 +21,8 @@
       "controller.onnx"
     ],
     "produces": [
-      "VNNLib.queries/*.txt",
-      "VNNLib.queries/*.vcl-plan"
+      "VNNLib.queries/*/*.txt",
+      "VNNLib.queries/*/plan.vcl-plan"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"
@@ -37,8 +37,8 @@
       "controller.onnx"
     ],
     "produces": [
-      "Marabou.queries/*.txt",
-      "Marabou.queries/*.vcl-plan"
+      "Marabou.queries/*/*.txt",
+      "Marabou.queries/*/plan.vcl-plan"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"
