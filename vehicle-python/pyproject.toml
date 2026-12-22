@@ -22,7 +22,9 @@ dependencies = [
     "black>=24.0.0",
     "vnnlib>=1.2,<2",
     "numpy>=1.21,<3",
-    "onnx>=1.17,<2",
+    # Earlier versions of the ONNX reference implementation get some operators wrong,
+    # e.g. the `ReduceMax` of an empty Boolean tensor.
+    "onnx>=1.23,<2",
 ]
 
 [project.optional-dependencies]
@@ -98,8 +100,9 @@ test-extras = ["tensorflow"]
 manylinux-x86_64-image = "wenkokke/manylinux_2_28_ghc965_x86_64"
 
 [[tool.cibuildwheel.overrides]]
-# There are no TensorFlow wheels for Python 3.13 or later on Intel Macs.
-select = "cp31{3,4}-macosx_x86_64"
+# The last TensorFlow release for Intel Macs is 2.16.2, which requires ml-dtypes~=0.3.1,
+# whereas onnx>=1.23 requires ml_dtypes>=0.5.4, and so they cannot be installed together.
+select = "*-macosx_x86_64"
 test-extras = []
 
 [tool.mypy]

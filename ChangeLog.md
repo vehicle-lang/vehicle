@@ -8,6 +8,8 @@
 
 * **Breaking:** Dropped distribution for `musllinux` wheels as there are no TensorFlow or PyTorch `musllinux` wheels available. Vehicle can therefore no longer be installed from PyPI on Linux distributions based on musl, such as Alpine.
 
+* **Breaking:** `vehicle_lang[tensorflow]` can no longer be installed on Intel Macs, as `vehicle_lang` now depends on `onnx>=1.23`, which cannot be installed alongside TensorFlow 2.16.2, the last release of TensorFlow for Intel Macs.
+
 * Added support for Python 3.14. The free-threaded build is not currently supported.
 
 ### Language

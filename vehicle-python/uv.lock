@@ -1598,7 +1598,7 @@ requires-dist = [
     { name = "jax", marker = "extra == 'jax'", specifier = ">=0.4.26" },
     { name = "jaxtyping", specifier = ">=0.2,<0.4" },
     { name = "numpy", specifier = ">=1.21,<3" },
-    { name = "onnx", specifier = ">=1.17,<2" },
+    { name = "onnx", specifier = ">=1.23,<2" },
     { name = "pygments", marker = "extra == 'pygments'", specifier = ">=2.14,<3" },
     { name = "tensorflow", marker = "extra == 'tensorflow'", specifier = ">=2,<3" },
     { name = "torch", marker = "extra == 'pytorch'", specifier = ">=2,<3" },
