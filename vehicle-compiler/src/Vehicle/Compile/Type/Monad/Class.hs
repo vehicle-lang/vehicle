@@ -83,7 +83,10 @@ emptyTypeCheckerDeclState =
 
 -- | The meta-variables and constraints relating the variables currently in scope.
 data TypeCheckerState builtin = TypeCheckerState
-  { importedModules :: !(ImportedModuleContext builtin),
+  { -- | The instances of the builtin type-classes, which are available in every
+    -- module rather than being exported by any one of them.
+    builtinInstances :: !(InstanceDatabase builtin),
+    importedModules :: !(ImportedModuleContext builtin),
     currentModuleInterface :: !(ModuleTypingInterface builtin),
     declsByName :: !(Map Identifier (Decl builtin)),
     currentFreeCtx :: !(FreeCtx builtin),
@@ -95,12 +98,13 @@ emptyTypeCheckerState ::
   InstanceDatabase builtin ->
   ImportedModuleContext builtin ->
   TypeCheckerState builtin
-emptyTypeCheckerState instanceDatabase importedModules = do
+emptyTypeCheckerState builtinInstances importedModules = do
   let typedModules = fmap (\(_, interface, _) -> moduleDeclarations $ typedModule interface) importedModules
   let importedDeclsByName = mconcat $ fmap (fromMappedValueList identifierOf) typedModules
   TypeCheckerState
-    { importedModules = importedModules,
-      currentModuleInterface = emptyModuleTypingInterface {instanceDatabase = instanceDatabase},
+    { builtinInstances = builtinInstances,
+      importedModules = importedModules,
+      currentModuleInterface = emptyModuleTypingInterface,
       currentFreeCtx = mergeImportedFreeCtxs importedModules,
       declsByName = importedDeclsByName,
       currentDeclState = emptyTypeCheckerDeclState
@@ -175,9 +179,11 @@ getInstanceCandidatesFromFreeCtx ::
   InstanceGoal builtin ->
   m [InstanceCandidate MetaID builtin]
 getInstanceCandidatesFromFreeCtx goal = do
+  builtins <- getsTypeCheckerState builtinInstances
   imports <- getsTypeCheckerState importedModules
   current <- getsTypeCheckerState currentModuleInterface
-  return $ concatInCombinedContext typingInterface (lookupInstances goal . instanceDatabase) current imports
+  let declared = concatInCombinedContext typingInterface (lookupInstances goal . instanceDatabase) current imports
+  return $ lookupInstances goal builtins <> declared
 
 -- | Gets the type from the database
 getBuiltinTypeFromDatabase ::

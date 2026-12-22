@@ -75,15 +75,51 @@ instance HasIdentifier Identifier where
 userModulePath :: ModulePath
 userModulePath = ModulePath ["User"]
 
--- | The path of the module in the stdlib that contains its definitions.
-stdlibDefinitionsModulePath :: ModulePath
-stdlibDefinitionsModulePath = ModulePath ["Definitions"]
+-- | The modules of the standard library. Each is in the file
+-- `lib/StandardLibrary/<name>.vcl`, and every user module imports all of them implicitly.
+data StdlibModule
+  = -- | The type-classes that the surface syntax is desugared into, other than
+    -- the quantifiers.
+    StdCore
+  | -- | Finite types and quantifiers.
+    StdQuantifiers
+  | -- | The constraints on the types of resources, e.g. networks and datasets.
+    StdResources
+  | -- | Differentiable logics.
+    StdDifferentiableLogics
+  | -- | Encodings of values as tensors of reals.
+    StdEncodings
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
 
-stdlibIdentifier :: Name -> Identifier
-stdlibIdentifier = Identifier stdlibDefinitionsModulePath
+stdlibModulePath :: StdlibModule -> ModulePath
+stdlibModulePath m = ModulePath ["StandardLibrary", name]
+  where
+    name = case m of
+      StdCore -> "Core"
+      StdQuantifiers -> "Quantifiers"
+      StdResources -> "Resources"
+      StdDifferentiableLogics -> "DifferentiableLogics"
+      StdEncodings -> "Encodings"
+
+stdlibModules :: [StdlibModule]
+stdlibModules = [minBound .. maxBound]
+
+stdlibIdentifier :: StdlibModule -> Name -> Identifier
+stdlibIdentifier m = Identifier (stdlibModulePath m)
+
+isStdlibModulePath :: ModulePath -> Bool
+isStdlibModulePath path = path `elem` fmap stdlibModulePath stdlibModules
 
 isStdlibIdent :: Identifier -> Bool
-isStdlibIdent ident = modulePath ident == stdlibDefinitionsModulePath
+isStdlibIdent ident = isStdlibModulePath (modulePath ident)
+
+-- | The path of the module of the identifiers that the compiler makes up for
+-- its own purposes, e.g. for printing, which refer to no declaration.
+internalModulePath :: ModulePath
+internalModulePath = ModulePath ["<internal>"]
+
+internalIdentifier :: Name -> Identifier
+internalIdentifier = Identifier internalModulePath
 
 -- | Whether the object was written by the user, i.e. it is in either the
 -- specification itself or one of the user's modules that it imports.

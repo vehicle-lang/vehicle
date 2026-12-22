@@ -237,7 +237,7 @@ lookupVariable p name = do
       -- Return it as a fake declaration for now, the `UnboundName` error will be picked up later.
       return $
         Left $
-          DefPostulate (DefPostulateInfo mempty (stdlibIdentifier "Unknown") ())
+          DefPostulate (DefPostulateInfo mempty (internalIdentifier "Unknown") ())
 
 lookupMaybeVariable ::
   (MonadReader (LocalCtx builtin) m) =>
@@ -316,7 +316,7 @@ isScopingBuiltinModule = asks $ isBuiltinModule . currentModulePath
 
 fakeRecord :: GenericDecl ()
 fakeRecord =
-  DefRecord (DefRecordInfo mempty (stdlibIdentifier "unknownRecord") Nothing mempty mempty mempty)
+  DefRecord (DefRecordInfo mempty (internalIdentifier "unknownRecord") Nothing mempty mempty mempty)
 
 --------------------------------------------------------------------------------
 -- Utility functions

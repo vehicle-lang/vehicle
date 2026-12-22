@@ -20,7 +20,7 @@ standardBuiltinInstances :: InstanceDatabase Builtin
 standardBuiltinInstances = makeInstanceDatabase allInstances
 
 -- All other type-classes and their instances are declared in the standard
--- library (`lib/Definitions.vcl`). The ones that remain here cannot be moved
+-- library (`lib/StandardLibrary/`). The ones that remain here cannot be moved
 -- there because:
 --
 --   * `HasNatLits`, `HasRatLits` and `HasVecLits` are coercions inserted

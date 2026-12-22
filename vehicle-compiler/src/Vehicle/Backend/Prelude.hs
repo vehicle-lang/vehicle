@@ -58,7 +58,7 @@ instance HasName DifferentiableLogicID Name where
 -- | The declaration that defines the logic.
 logicIdentifier :: DifferentiableLogicID -> Identifier
 logicIdentifier = \case
-  BuiltinLogic logic -> stdlibIdentifier (nameOf (BuiltinLogic logic))
+  BuiltinLogic logic -> stdlibIdentifier StdDifferentiableLogics (nameOf (BuiltinLogic logic))
   CustomLogic name -> Identifier userModulePath name
 
 --------------------------------------------------------------------------------

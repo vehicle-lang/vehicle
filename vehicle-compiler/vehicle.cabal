@@ -439,17 +439,20 @@ library unit-tests-common
     Vehicle.Test.Unit.Common
     Vehicle.Test.Unit.Compile.CommandLine
     Vehicle.Test.Unit.Compile.ONNX
+    Vehicle.Test.Unit.Libraries.Stdlib
 
   build-depends:
     , base
     , bytestring
     , containers
+    , filepath
     , hashable
     , mtl
     , optparse-applicative
     , tagged
     , tasty
     , tasty-hunit
+    , temporary
     , text
     , vehicle
     , vehicle-syntax

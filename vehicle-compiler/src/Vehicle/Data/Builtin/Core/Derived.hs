@@ -26,7 +26,14 @@ instance Pretty DerivedFunction where
     QuantifyInList q -> pretty q <> "InList"
 
 instance HasIdentifier DerivedFunction where
-  identifierOf f = stdlibIdentifier $ layoutAsText $ pretty f
+  identifierOf f = stdlibIdentifier (derivedFunctionModule f) $ layoutAsText $ pretty f
+
+-- | The module of the standard library that defines the derived function.
+derivedFunctionModule :: DerivedFunction -> StdlibModule
+derivedFunctionModule = \case
+  TypeAnn -> StdCore
+  QuantifyFinite _ -> StdQuantifiers
+  QuantifyInList _ -> StdQuantifiers
 
 instance HasName DerivedFunction Name where
   nameOf = nameOf . identifierOf

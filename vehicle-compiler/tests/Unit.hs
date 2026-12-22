@@ -6,6 +6,7 @@ import Test.Tasty
   )
 import Vehicle.Test.Unit.Compile.CommandLine (commandLineParserTests)
 import Vehicle.Test.Unit.Compile.ONNX (onnxTests)
+import Vehicle.Test.Unit.Libraries.Stdlib (stdlibTests)
 
 main :: IO ()
 main = do
@@ -14,5 +15,6 @@ main = do
     testGroup
       "Tests"
       [ commandLineParserTests,
-        onnxTests
+        onnxTests,
+        stdlibTests
       ]
