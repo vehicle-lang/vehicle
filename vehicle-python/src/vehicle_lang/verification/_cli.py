@@ -21,7 +21,7 @@ from ..common.compiler._haskell.data import DenseTensor
 from ..common.compiler._haskell.verification import PropertyAddress
 from ..common.compiler.bindings import session
 from ..common.compiler.error import VehicleError
-from ..progress import (
+from ..common.progress import (
     CounterexampleFound,
     Falsified,
     Inconclusive,

@@ -35,7 +35,7 @@ from vehicle_lang.common.compiler.list import (
     UnknownResourceSummary,
     list_entities,
 )
-from vehicle_lang.progress import (
+from vehicle_lang.common.progress import (
     PropertyAddress,
 )
 

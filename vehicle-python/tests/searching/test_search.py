@@ -10,7 +10,7 @@ from vehicle_lang.common import (
     QLLAdditiveDifferentiableLogic,
     VehicleDifferentiableLogic,
 )
-from vehicle_lang.progress import (
+from vehicle_lang.common.progress import (
     Falsified,
     Inconclusive,
     NoCounterexampleFound,

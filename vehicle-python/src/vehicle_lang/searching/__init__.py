@@ -13,7 +13,7 @@ from ..common.compiler.typing import (
     DifferentiableLogic,
     DL2DifferentiableLogic,
 )
-from ..progress import ProgressEvent
+from ..common.progress import ProgressEvent
 from ._execute import execute_search
 from ._prepare import compile_search
 
@@ -42,7 +42,7 @@ def search(
     proceeds.
 
     The events, and the guarantees on their order, are described in
-    `vehicle_lang.progress`, and are the same as those of `verify`. A search
+    `vehicle_lang.common.progress`, and are the same as those of `verify`. A search
     that does not find a witness does not show that none exists, so a property
     is never shown to be true by the absence of a counterexample, nor false by
     the absence of a witness: it is `Inconclusive` instead. The values of the

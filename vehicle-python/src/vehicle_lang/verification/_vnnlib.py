@@ -12,7 +12,7 @@ import vnnlib.solver
 
 from ..common.compiler._haskell.verification import MetaNetwork
 from ..common.compiler.error import VehicleError
-from ..progress import QueryVariableAssignment
+from ..common.progress import QueryVariableAssignment
 from ._solver import (
     QueryResult,
     Satisfiable,

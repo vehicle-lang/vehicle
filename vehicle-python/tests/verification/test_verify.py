@@ -12,7 +12,7 @@ from typing import List
 
 import pytest
 from vehicle_lang import VehicleUserError
-from vehicle_lang.progress import (
+from vehicle_lang.common.progress import (
     MultiPropertyStart,
     ProgressEvent,
     PropertyFinish,

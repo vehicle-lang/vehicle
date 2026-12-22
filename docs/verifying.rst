@@ -145,7 +145,7 @@ The ``vehicle_lang.verification.verify`` helper exposes the same functionality p
 
 All keyword arguments map directly to the CLI flags documented above.
 ``verify`` yields the progress events as verification proceeds, and closing the iterator early cancels verification.
-The events, and the guarantees on their order, are described in ``vehicle_lang.progress``, and are also produced by ``search`` (see :doc:`training`).
+The events, and the guarantees on their order, are described in ``vehicle_lang.common.progress``, and are also produced by ``search`` (see :doc:`training`).
 ``verify_async`` does the same as an asynchronous iterator, without blocking the event loop.
 Problems that prevent verification from starting, such as a solver that cannot be found or a specification that cannot be compiled, are raised as a ``vehicle_lang.VehicleError``.
 A query that the solver fails to decide, for example because it crashes or times out, does not raise an exception: it is reported as a ``QueryError`` event, whose ``failure`` field says what went wrong, and the property is left undecided.
@@ -157,7 +157,7 @@ Its ``evidence`` lists the quantified sub-properties that decided the property, 
 
 .. code-block:: python
 
-  import vehicle_lang.progress as vcl
+  import vehicle_lang.common.progress as vcl
 
   for event in result:
      if isinstance(event, vcl.PropertyFinish):
@@ -185,7 +185,7 @@ They raise a ``ValueError`` if the property is not a single quantifier of that k
 
 .. autofunction:: vehicle_lang.verification.verify
 
-.. automodule:: vehicle_lang.progress
+.. automodule:: vehicle_lang.common.progress
 
 Advanced verification
 ---------------------

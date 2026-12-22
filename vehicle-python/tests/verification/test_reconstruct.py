@@ -18,7 +18,7 @@ from vehicle_lang.common.compiler._haskell.verification import (
     NestedSliceVariable,
     QueryAddress,
 )
-from vehicle_lang.progress import (
+from vehicle_lang.common.progress import (
     CounterexampleFound,
     Falsified,
     ProgressEvent,
@@ -29,7 +29,7 @@ from vehicle_lang.progress import (
     Verified,
     WitnessFound,
 )
-from vehicle_lang.progress._values import ReconstructionError
+from vehicle_lang.common.progress._values import ReconstructionError
 from vehicle_lang.verification._execute import execute_verification
 from vehicle_lang.verification._reconstruct import (
     _child_variables,

@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Mapping, Union
 
 from vehicle_lang.common._cache import property_result_path
 from vehicle_lang.common.compiler._haskell.data import DenseTensor
-from vehicle_lang.progress import (
+from vehicle_lang.common.progress import (
     CounterexampleFound,
     MultiPropertyFinish,
     MultiPropertyStart,

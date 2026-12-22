@@ -52,11 +52,11 @@ from ..common.compiler._haskell.verification import (
     Sparse,
 )
 from ..common.compiler.error import VehicleInternalError
-from ..progress import (
+from ..common.progress import (
     QuantifiedVariableAssignment,
     QueryVariableAssignment,
 )
-from ..progress._values import ReconstructionError, witness_value
+from ..common.progress._values import ReconstructionError, witness_value
 
 ################################################################################
 # Tensors

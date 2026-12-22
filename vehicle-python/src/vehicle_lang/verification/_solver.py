@@ -21,7 +21,7 @@ from typing import (
 from typing_extensions import TypeAlias
 
 from ..common.compiler._haskell.verification import MetaNetwork
-from ..progress import QueryFailure, QueryVariableAssignment
+from ..common.progress import QueryFailure, QueryVariableAssignment
 
 
 @dataclass(frozen=True)

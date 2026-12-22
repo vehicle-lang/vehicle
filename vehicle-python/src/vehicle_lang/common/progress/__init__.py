@@ -27,8 +27,8 @@ otherwise, e.g. if the solver could not decide one of its queries, or if
 `search` did not find a counterexample, which does not show that none exists.
 """
 
-from ..common.compiler._haskell.verification import PropertyAddress as PropertyAddress
-from ..common.compiler._haskell.verification import QueryAddress as QueryAddress
+from ..compiler._haskell.verification import PropertyAddress as PropertyAddress
+from ..compiler._haskell.verification import QueryAddress as QueryAddress
 from ._events import MultiPropertyFinish as MultiPropertyFinish
 from ._events import MultiPropertyStart as MultiPropertyStart
 from ._events import ProgressEvent as ProgressEvent

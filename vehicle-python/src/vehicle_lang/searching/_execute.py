@@ -3,7 +3,7 @@ Searches for witnesses and counterexamples to the properties of a
 specification, reporting progress as it goes.
 
 The boolean structure of each property is evaluated by
-`vehicle_lang.progress._evaluate`, and each of its query sets is decided by
+`vehicle_lang.common.progress._evaluate`, and each of its query sets is decided by
 searching for a witness of each of its queries in turn until one is found. A
 search that does not find a witness does not show that none exists, so a query
 set is never shown to be unsatisfiable.
@@ -42,7 +42,7 @@ from ..common.compiler._haskell.program import (
     TensorDomain,
 )
 from ..common.compiler._haskell.verification import PropertyAddress, QueryAddress
-from ..progress import (
+from ..common.progress import (
     ProgressEvent,
     QuantifiedVariableAssignment,
     QueryFinish,
@@ -52,14 +52,14 @@ from ..progress import (
     QueryUndecided,
     WitnessValue,
 )
-from ..progress._evaluate import (
+from ..common.progress._evaluate import (
     QuerySetDecider,
     QuerySetOutcome,
     QuerySetSatisfied,
     QuerySetUndecided,
     evaluate_run,
 )
-from ..progress._values import ReconstructionError, witness_value
+from ..common.progress._values import ReconstructionError, witness_value
 
 
 @dataclass
@@ -112,7 +112,7 @@ def execute_search(
         initial_point: A backend-specific function generating a starting value for a variable
         num_restarts: The number of times to search for a witness of each query before giving up
     Returns:
-        The progress events, as described in `vehicle_lang.progress`.
+        The progress events, as described in `vehicle_lang.common.progress`.
     """
     trees = {
         PropertyAddress(tree.name, ()): tree.booleanExpression

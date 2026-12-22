@@ -24,7 +24,7 @@ from typing import IO, Any, Collection, Dict, Optional, Tuple, Type
 
 from ..common.compiler._haskell.verification import MetaNetwork
 from ..common.compiler.error import VehicleError
-from ..progress import QueryFailure
+from ..common.progress import QueryFailure
 from ._solver import (
     QueryResult,
     Solver,

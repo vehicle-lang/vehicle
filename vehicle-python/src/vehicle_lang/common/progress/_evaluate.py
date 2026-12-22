@@ -26,7 +26,7 @@ from typing import (
 
 from typing_extensions import TypeAlias
 
-from ..common.compiler._haskell.data import (
+from ..compiler._haskell.data import (
     BooleanExpr,
     Conjunct,
     Disjunct,
@@ -37,7 +37,7 @@ from ..common.compiler._haskell.data import (
     Trivial,
     boolean_expr_children,
 )
-from ..common.compiler._haskell.verification import PropertyAddress, QueryAddress
+from ..compiler._haskell.verification import PropertyAddress, QueryAddress
 from ._events import (
     MultiPropertyFinish,
     MultiPropertyStart,

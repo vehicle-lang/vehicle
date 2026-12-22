@@ -4,7 +4,7 @@ from typing import Any, List
 
 import pytest
 import vehicle_lang.common as vcl
-from vehicle_lang.progress import Falsified
+from vehicle_lang.common.progress import Falsified
 from vehicle_lang.searching import search
 from vehicle_lang.training import load_loss_functions
 

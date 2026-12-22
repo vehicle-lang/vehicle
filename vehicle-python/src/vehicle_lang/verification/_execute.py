@@ -3,7 +3,7 @@ Verifies the properties in a verification cache by running their queries
 through a solver, reporting progress as it goes.
 
 The boolean structure of each property is evaluated by
-`vehicle_lang.progress._evaluate`, and each of its query sets is decided by
+`vehicle_lang.common.progress._evaluate`, and each of its query sets is decided by
 running its queries in turn until one is satisfiable. The result of each
 property is written to the cache (`<property>.vcl-result`) so that
 `vehicle validate` and the interactive theorem prover backends can read it.
@@ -33,7 +33,7 @@ from ..common.compiler._haskell.verification import (
     multi_property_addresses,
     query_set_query_plans,
 )
-from ..progress import (
+from ..common.progress import (
     ProgressEvent,
     PropertyResult,
     QueryError,
@@ -46,7 +46,7 @@ from ..progress import (
     QueryUnsatisfiable,
     Verified,
 )
-from ..progress._evaluate import (
+from ..common.progress._evaluate import (
     PropertyErrored,
     QuerySetDecider,
     QuerySetOutcome,

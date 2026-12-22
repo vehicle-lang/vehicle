@@ -15,7 +15,7 @@ from vehicle_lang.common.compiler._haskell.verification import (
     PropertyAddress,
     QueryAddress,
 )
-from vehicle_lang.progress import (
+from vehicle_lang.common.progress import (
     Falsified,
     Inconclusive,
     ProgressEvent,

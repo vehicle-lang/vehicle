@@ -2,7 +2,7 @@
 
 from typing import Any, Dict, List, Optional
 
-from vehicle_lang.progress import (
+from vehicle_lang.common.progress import (
     Falsified,
     MultiPropertyFinish,
     MultiPropertyStart,
@@ -22,7 +22,7 @@ from vehicle_lang.progress import (
 
 
 def check_event_order(events: List[ProgressEvent]) -> None:
-    """Checks the guarantees on the order of events given in `vehicle_lang.progress`."""
+    """Checks the guarantees on the order of events given in `vehicle_lang.common.progress`."""
     assert isinstance(events[0], RunStart)
     assert isinstance(events[-1], RunFinish)
     multi_property: Optional[str] = None

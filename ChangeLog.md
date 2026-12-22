@@ -214,7 +214,7 @@ f : Tensor Real [n] -> Tensor Real [1]
 
 * **Breaking:** The Python interface is now split into a module for each functionality:
   - `verify`, `verify_async` and their errors from `vehicle_lang.verification`;
-  - the progress events of `verify` and `search`, and the results and evidence that they carry, from `vehicle_lang.progress`;
+  - the progress events of `verify` and `search`, and the results and evidence that they carry, from `vehicle_lang.common.progress`;
   - `validate` from `vehicle_lang.validation`;
   - `load_loss_functions` from `vehicle_lang.training`;
   - `search` and `search_async` from `vehicle_lang.searching`;

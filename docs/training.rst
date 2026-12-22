@@ -193,7 +193,7 @@ of the networks, datasets and parameters used by the properties:
 
    import vehicle_lang.common as vcl
    from vehicle_lang.backend.pytorch import PyTorchBackend
-   from vehicle_lang.progress import Falsified, PropertyFinish
+   from vehicle_lang.common.progress import Falsified, PropertyFinish
    from vehicle_lang.searching import search
 
    for event in search(
@@ -208,7 +208,7 @@ of the networks, datasets and parameters used by the properties:
            print(f"{event.property_address}: found {counterexample.variables}")
 
 ``search`` yields the same progress events as ``verify`` (see :doc:`verifying`),
-described in ``vehicle_lang.progress``, so the same code can consume either, and
+described in ``vehicle_lang.common.progress``, so the same code can consume either, and
 ``search_async`` does the same without blocking the event loop.
 The result of each property, in its ``PropertyFinish`` event, is ``Falsified`` if a
 counter-example to a ``forall`` was found, and ``Verified`` if a witness of an ``exists``

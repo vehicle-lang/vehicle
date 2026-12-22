@@ -17,7 +17,7 @@ from ..common._integrity import AlteredResourcesError as AlteredResourcesError
 from ..common._integrity import MissingResourcesError as MissingResourcesError
 from ..common._integrity import ResourceIntegrityError as ResourceIntegrityError
 from ..common.compiler.typing import DeclarationName
-from ..progress import ProgressEvent
+from ..common.progress import ProgressEvent
 from ._solver import SolverAssignmentInvalid as SolverAssignmentInvalid
 from ._solver import SolverFailed as SolverFailed
 from ._solver import SolverFailureKind as SolverFailureKind
@@ -77,7 +77,7 @@ def verify(
     to Marabou's own query format instead.
 
     The events, and the guarantees on their order, are described in
-    `vehicle_lang.progress`. A property is `Inconclusive` if the solver
+    `vehicle_lang.common.progress`. A property is `Inconclusive` if the solver
     reported that it could not decide one of the queries needed to decide it.
 
     The problems that prevent verification from starting, e.g. a solver that

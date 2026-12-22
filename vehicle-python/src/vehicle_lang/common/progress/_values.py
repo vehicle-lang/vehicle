@@ -8,13 +8,13 @@ from typing import Any, Callable, Dict, Generic, Sequence, TypeVar, Union
 
 from typing_extensions import TypeAlias
 
-from ..common.compiler._haskell.resource import (
+from ..compiler._haskell.resource import (
     PlainTensor,
     RecordTensor,
     TensorOfRecords,
     TensorRepresentation,
 )
-from ..common.compiler.error import VehicleInternalError
+from ..compiler.error import VehicleInternalError
 
 # The type of the tensors in the values, which is
 # `vehicle_lang.common.compiler._haskell.data.DenseTensor` for `verify`, and

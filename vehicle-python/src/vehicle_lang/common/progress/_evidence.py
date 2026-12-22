@@ -22,7 +22,7 @@ from typing import Any, Dict, Generic, Optional, Sequence, Tuple, Type, TypeVar,
 
 from typing_extensions import TypeAlias
 
-from ..common.compiler._haskell.verification import QueryAddress
+from ..compiler._haskell.verification import QueryAddress
 from ._values import QuantifiedVariableAssignment, V
 
 ################################################################################

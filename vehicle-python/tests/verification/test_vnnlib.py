@@ -8,7 +8,7 @@ from fractions import Fraction
 from pathlib import Path
 
 import pytest
-from vehicle_lang.progress._events import command_line
+from vehicle_lang.common.progress._events import command_line
 from vehicle_lang.verification._solver import (
     QueryResult,
     Satisfiable,

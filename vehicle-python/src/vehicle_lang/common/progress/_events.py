@@ -13,8 +13,8 @@ from typing import Dict, Generic, Optional, Tuple, Union
 
 from typing_extensions import TypeAlias
 
-from ..common.compiler._haskell.verification import PropertyAddress, QueryAddress
-from ..common.compiler.error import VehicleError
+from ..compiler._haskell.verification import PropertyAddress, QueryAddress
+from ..compiler.error import VehicleError
 from ._evidence import PropertyResult, Verified
 from ._values import V
 

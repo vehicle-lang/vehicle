@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import ClassVar, Collection, List, Optional, Sequence, Tuple
 
 from ..common.compiler._haskell.verification import MetaNetwork
-from ..progress import QueryVariableAssignment
+from ..common.progress import QueryVariableAssignment
 from ._solver import (
     QueryResult,
     Satisfiable,
