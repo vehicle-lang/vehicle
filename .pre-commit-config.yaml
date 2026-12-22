@@ -37,7 +37,7 @@ repos:
       - id: mixed-line-ending
       - id: trailing-whitespace
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: "v0.17.7"
+    rev: "v0.17.8"
     hooks:
       # Runs before the lint below, so that it re-sorts any imports left behind.
       - id: ruff-check
@@ -57,7 +57,7 @@ repos:
       - id: ruff-format
         types_or: [python, pyi]
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: "v2.4.1"
+    rev: "v2.5.0"
     hooks:
       - id: mypy
         name: mypy (vehicle-python)
