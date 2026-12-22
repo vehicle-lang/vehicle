@@ -13,9 +13,9 @@ bounded_1 : Tensor Real;
 bounded_1 = search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseGreaterEqualThan [] (f x) 1.0
 
 @property;
-bounded_0_bool : Tensor Bool;
+bounded_0_bool : Bool;
 bounded_0_bool = \(x : Tensor Real) -> (< {[]}{[]} 0.0 x and < {[]}{[]} x 1.0) and >= {[]}{[]} 0.0 (f x)
 
 @property;
-bounded_1_bool : Tensor Bool;
+bounded_1_bool : Bool;
 bounded_1_bool = \(x : Tensor Real) -> (< {[]}{[]} 0.0 x and < {[]}{[]} x 1.0) and >= {[]}{[]} (f x) 1.0

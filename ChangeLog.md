@@ -153,6 +153,8 @@ Only the properties of the specification itself are compiled, not those of the m
 * **Soundness**: Fixed a bug where loss functions and searches combined a loss with a boolean that does not depend on a network or quantified variable incorrectly. For example `b and l`, where `b` is false, had the loss of a true property rather than of a false one,
   and `forall j . j != i => f x ! i > f x ! j`, as in the definition of `advises` in the MNIST robustness example, only constrained the score of `i` against itself rather than against every other label.
 
+* Fixed a bug where `search` failed with an internal error on properties declared over a vector or tensor, e.g. `p : Vector Bool 2; p = foreach i . ...`.
+
 * Fixed a bug where `search` started a quantified variable that the specification leaves unbounded, e.g. the `y` in `exists x y . 0 <= x <= 1 and ...`, at an infinite or undefined value, so that the variables searched before it could not be optimised.
 
 * **Breaking:** Samplers now give the starting value of their variable when the other variables are searched, so custom samplers must implement the new `initial_point(dims, lower_bound, upper_bound)` method. Those of `DefaultPyTorchSampler` and `DefaultTensorFlowSampler` are uniformly random within the bounds, or within `unbounded_search_distance` along a dimension that is unbounded.

@@ -21,17 +21,17 @@ r_2 : Tensor Bool;
 r_2 = False
 
 @property;
-p_0_bool : Tensor Bool;
+p_0_bool : Bool;
 p_0_bool = \(q.x : Tensor Real) (q.y : Tensor Real) -> ((<= {[]}{[]} 0.0 q.x and <= {[]}{[]} q.x 1.0) and <= {[]}{[]} 0.0 q.y and <= {[]}{[]} q.y 1.0) and <= {[]}{[]} (f (stack{Real} [q.x, q.y]) ! 0) 0.0
 
 @property;
-r_0_bool : Tensor Bool;
+r_0_bool : Bool;
 r_0_bool = \(w.pt.x : Tensor Real) (w.pt.y : Tensor Real) -> 0 == 1 and ((<= {[]}{[]} 0.0 w.pt.x and <= {[]}{[]} w.pt.x 1.0) and <= {[]}{[]} 0.0 w.pt.y and <= {[]}{[]} w.pt.y 1.0) and > {[]}{[]} (f (stack{Real} [w.pt.x, w.pt.y]) ! 0) 0.0
 
 @property;
-r_1_bool : Tensor Bool;
+r_1_bool : Bool;
 r_1_bool = \(w.pt.x : Tensor Real) (w.pt.y : Tensor Real) -> 1 == 1 and ((<= {[]}{[]} 0.0 w.pt.x and <= {[]}{[]} w.pt.x 1.0) and <= {[]}{[]} 0.0 w.pt.y and <= {[]}{[]} w.pt.y 1.0) and > {[]}{[]} (f (stack{Real} [w.pt.x, w.pt.y]) ! 0) 0.0
 
 @property;
-r_2_bool : Tensor Bool;
+r_2_bool : Bool;
 r_2_bool = \(w.pt.x : Tensor Real) (w.pt.y : Tensor Real) -> 2 == 1 and ((<= {[]}{[]} 0.0 w.pt.x and <= {[]}{[]} w.pt.x 1.0) and <= {[]}{[]} 0.0 w.pt.y and <= {[]}{[]} w.pt.y 1.0) and > {[]}{[]} (f (stack{Real} [w.pt.x, w.pt.y]) ! 0) 0.0

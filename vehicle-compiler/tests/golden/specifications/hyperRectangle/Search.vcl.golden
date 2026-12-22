@@ -27,5 +27,5 @@ property_0 : Tensor Real;
 property_0 = search (x : Tensor Real) {[30]} in [foreach {30} (\(i : Index) -> minList (inputTranspose ! i)), foreach {30} (\(i : Index) -> maxList (inputTranspose ! i))] -> DL2Loss.reduceDisjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseGreaterThan [] (classifier x ! pos) (classifier x ! i)) (i != pos) DL2Loss.trueElement)))
 
 @property;
-property_0_bool : Tensor Bool;
+property_0_bool : Bool;
 property_0_bool = \(x : Tensor Real) -> reduceAnd (foreach {30} (\(i : Index) -> <= {[]}{[]} (vectorMin ! i) (x ! i) and <= {[]}{[]} (x ! i) (vectorMax ! i))) and reduceOr (foreach {2} (\(i : Index) -> not (i != pos => > {[]}{[]} (classifier x ! pos) (classifier x ! i))))

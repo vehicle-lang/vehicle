@@ -9,5 +9,5 @@ q_0 : Tensor Real;
 q_0 = search (x.image : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]], (x.meta : Tensor Real) {[2]} in [const -infinity [2], const infinity [2]] -> DL2Loss.pointwiseLessThan [] ((let (x : Input) = {image = x.image, meta = x.meta} in f (stack{Real} [x.image]) (stack{Real} [x.meta]) ! 0) ! 2) 0.0
 
 @property;
-q_0_bool : Tensor Bool;
+q_0_bool : Bool;
 q_0_bool = \(x.image : Tensor Real) (x.meta : Tensor Real) -> ((<= {[]}{[]} 0.0 (x.image ! 0) and <= {[]}{[]} (x.image ! 0) 1.0) and <= {[]}{[]} 0.0 (x.image ! 1) and <= {[]}{[]} (x.image ! 1) 1.0) and < {[]}{[]} ((let (x : Input) = {image = x.image, meta = x.meta} in f (stack{Real} [x.image]) (stack{Real} [x.meta]) ! 0) ! 2) 0.0

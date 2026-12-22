@@ -20,8 +20,10 @@ from vehicle_lang.common.compiler._haskell.program import (
     TensorDomain,
 )
 from vehicle_lang.common.compiler._haskell.verification import (
+    MultiProperty,
     PropertyAddress,
     QueryAddress,
+    SingleProperty,
 )
 from vehicle_lang.common.compiler.typing import LossMode
 
@@ -49,7 +51,11 @@ def test_search_trees(tmp_path: Path) -> None:
         target=vcl_common.DL2DifferentiableLogic(),
     )
     assert isinstance(program, SearchMain)
-    trees = {tree.name: tree.booleanExpression for tree in program.trees}
+    trees = {}
+    for name, tree in program.trees:
+        assert isinstance(tree, SingleProperty)
+        assert tree.property.address == PropertyAddress(name, ())
+        trees[name] = tree.property.booleanExpression
 
     def query(number: int, variable: str) -> SearchQuery:
         address = QueryAddress(number, PropertyAddress("p", ()))
@@ -73,3 +79,43 @@ def test_search_trees(tmp_path: Path) -> None:
 
     # A property decided during compilation.
     assert trees["t"] == Trivial(True)
+
+
+FOREACH_SPECIFICATION = """
+@network
+f : Tensor Real [1] -> Tensor Real [1]
+
+bounds : Vector Real 2
+bounds = [0.5, 5]
+
+@property
+p : Vector Bool 2
+p = foreach i . exists x . 0 <= x <= 1 and f [x] ! 0 >= bounds ! i
+"""
+
+
+def test_search_trees_foreach(tmp_path: Path) -> None:
+    """
+    Tests that a property declared with `foreach` has a tree for each of its
+    elements, whose searches are named after the element.
+    """
+    specification = tmp_path / "spec.vcl"
+    specification.write_text(FOREACH_SPECIFICATION)
+    program = load_ast(
+        specification,
+        mode=LossMode.Search,
+        target=vcl_common.DL2DifferentiableLogic(),
+    )
+    assert isinstance(program, SearchMain)
+    [(name, tree)] = program.trees
+    assert name == "p"
+    assert isinstance(tree, MultiProperty)
+    for index, element in enumerate(tree.properties):
+        assert isinstance(element, SingleProperty)
+        address = PropertyAddress("p", (index,))
+        assert element.property.address == address
+        variables = (SearchUserVariable("x", "Real", TensorDomain()),)
+        query = SearchQuery(QueryAddress(1, address), f"p-{index}_0", variables)
+        assert element.property.booleanExpression == NonTrivial(
+            Query(QuerySet(False, DisjunctAll((query,))))
+        )

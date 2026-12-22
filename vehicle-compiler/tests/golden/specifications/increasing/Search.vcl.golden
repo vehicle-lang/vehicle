@@ -9,5 +9,5 @@ increasing_0 : Tensor Real;
 increasing_0 = search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseGreaterThan [] x (f x)
 
 @property;
-increasing_0_bool : Tensor Bool;
+increasing_0_bool : Bool;
 increasing_0_bool = \(x : Tensor Real) -> (< {[]}{[]} 0.0 x and < {[]}{[]} x 1.0) and > {[]}{[]} x (f x)

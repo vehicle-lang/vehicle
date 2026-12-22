@@ -17,7 +17,7 @@ from ..common._cache import (
 from ..common._integrity import check_resources_integrity
 from ..common.compiler._haskell.verification import (
     PropertyAddress,
-    multi_property_addresses,
+    multi_property_leaves,
 )
 
 
@@ -43,7 +43,7 @@ def validate(cache: Union[str, Path]) -> bool:
     results = [
         _read_property_result(cache, address)
         for _, tree in index.properties
-        for address in multi_property_addresses(tree)
+        for address in multi_property_leaves(tree)
     ]
     return all(results)
 

@@ -16,7 +16,7 @@ from .data import BooleanExpr, DisjunctAll, MaybeTrivial, QuerySet, TensorShape
 from .decode import JsonValue, decode, haskell
 from .provenance import Provenance
 from .resource import TensorRepresentation
-from .verification import QueryAddress
+from .verification import MultiPropertyTree, PropertyAddress, QueryAddress
 
 Name: TypeAlias = str
 ComparisonOp: TypeAlias = Literal["Eq", "Ne", "Le", "Lt", "Ge", "Gt"]
@@ -688,13 +688,13 @@ class SearchQuery:
 @dataclass(frozen=True)
 class BooleanTree(AST):
     """
-    The boolean structure of a property, as the Haskell type
+    The boolean structure of an individual property, as the Haskell type
     `Vehicle.Backend.LossSearch.BooleanTree`. Each query set is a disjunction
     of the searches that may find a witness for it.
     """
 
     provenance: Provenance = field(repr=False)
-    name: Name
+    address: PropertyAddress
     booleanExpression: MaybeTrivial[BooleanExpr[QuerySet[DisjunctAll[SearchQuery]]]]
 
 
@@ -725,5 +725,7 @@ class SearchMain(Program):
     trees as boolean expressions and loss.
     """
 
-    trees: Sequence[BooleanTree]
+    # The boolean tree of each individual property, grouped by the property
+    # declaration it comes from, as in the verification cache index.
+    trees: Sequence[Tuple[Name, MultiPropertyTree[BooleanTree]]]
     program: Main

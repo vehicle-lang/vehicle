@@ -23,6 +23,7 @@ from typing import (
     Mapping,
     Optional,
     Sequence,
+    Tuple,
     cast,
 )
 
@@ -41,7 +42,11 @@ from ..common.compiler._haskell.program import (
     SearchUserVariable,
     TensorDomain,
 )
-from ..common.compiler._haskell.verification import PropertyAddress, QueryAddress
+from ..common.compiler._haskell.verification import (
+    MultiPropertyTree,
+    QueryAddress,
+    multi_property_leaves,
+)
 from ..common.progress import (
     ProgressEvent,
     QuantifiedVariableAssignment,
@@ -82,8 +87,9 @@ class CompiledSearch(Generic[Tensor]):
     # The compiled functions, i.e. the loss of each search declaration and the
     # function that checks whether a candidate is a witness, keyed by name.
     functions: dict[str, Any]
-    # The boolean structure of each property.
-    trees: Sequence[BooleanTree]
+    # The boolean structure of each individual property, grouped by the
+    # property declaration it comes from.
+    trees: Sequence[Tuple[str, MultiPropertyTree[BooleanTree]]]
     # The variables of each search declaration, in the order in which they are
     # bound, keyed by the name of the declaration.
     variables: dict[str, List[CompiledSearchVariable[Tensor]]]
@@ -105,12 +111,19 @@ def execute_search(
     Returns:
         The progress events, as described in `vehicle_lang.common.progress`.
     """
+    properties = [
+        (name, multi_property_leaves(tree)) for name, tree in compiled_search.trees
+    ]
     trees = {
-        PropertyAddress(tree.name, ()): tree.booleanExpression
-        for tree in compiled_search.trees
+        tree.address: tree.booleanExpression
+        for _, individual_properties in properties
+        for tree in individual_properties
     }
     return evaluate_run(
-        [(address.propertyName, [address]) for address in trees],
+        [
+            (name, [tree.address for tree in individual_properties])
+            for name, individual_properties in properties
+        ],
         trees.__getitem__,
         _QuerySetSearcher(compiled_search, samplers, num_restarts),
         lambda _address, _result: None,

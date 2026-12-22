@@ -5,7 +5,7 @@ from typing import Dict
 import pytest
 from vehicle_lang.common._cache import read_cache_index
 from vehicle_lang.common.compiler._haskell.decode import decode
-from vehicle_lang.common.compiler._haskell.verification import multi_property_addresses
+from vehicle_lang.common.compiler._haskell.verification import multi_property_leaves
 from vehicle_lang.common.compiler.bindings import session
 from vehicle_lang.common.compiler.list import (
     DatasetIndexType,
@@ -67,7 +67,7 @@ def test_property_addresses_match_verification(tmp_path: Path) -> None:
     cache = tmp_path / "cache"
     compile_queries(spec, cache, {"f": FAKE_NETWORK}, declarations=["multiProperty"])
     [(_, tree)] = read_cache_index(cache).properties
-    assert summary.addresses() == multi_property_addresses(tree)
+    assert summary.addresses() == multi_property_leaves(tree)
     # The element `[1][0]` has its indices stored innermost first.
     assert summary.addresses()[1] == PropertyAddress("multiProperty", (0, 1))
 
