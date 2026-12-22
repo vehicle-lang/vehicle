@@ -8,6 +8,7 @@ module Vehicle.Libraries.Stdlib
     stdlibInstanceOps,
     stdlibCompilerReferencedDecls,
     isCompilerReferenced,
+    stdlibReferencedIdentifiers,
     stdlibDependenciesOfBuiltin,
     isBuiltinModule,
     validPropertyTypeIdent,
@@ -31,24 +32,20 @@ module Vehicle.Libraries.Stdlib
     divTCProj,
     hasEqIdent,
     hasOrderIdent,
-    stdlibCompareRatTensorReduced,
     validDatasetTypeIdent,
-    validDatasetListElementTypeIdent,
     validDatasetTensorElementTypeIdent,
     differentiableTensorLogicIdent,
   )
 where
 
 import Control.Monad.IO.Class (MonadIO)
-import Data.Bifunctor (Bifunctor (..))
+import Data.ByteString (ByteString)
 import Data.FileEmbed (embedFile, makeRelativeToProject)
 import Data.Map (fromList, keys)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text.Encoding (decodeUtf8)
 import Vehicle.Backend.Prelude
-import Vehicle.Data.Builtin.Core (ComparisonOp)
-import Vehicle.Data.Builtin.Core.BasicOperations (ComparisonOp (..))
 import Vehicle.Data.Builtin.Core.Derived (DerivedFunction (..))
 import Vehicle.Data.Builtin.Core.StdlibTypeClassOp
 import Vehicle.Data.Builtin.Standard.Core (Builtin (..), BuiltinFunction (..), Quantifier (..))
@@ -59,7 +56,7 @@ import Vehicle.Prelude
 stdlibInstanceOps :: Set Identifier
 stdlibInstanceOps =
   Set.fromList $
-    fmap (stdlibIdentifier . stdlibTypeClassOpName) stdlibTypeClassOps
+    fmap stdlibTypeClassOpIdentifier stdlibTypeClassOps
 
 -- | The declarations of the standard library that the compiler itself refers to
 -- by name, rather than only through references in the program.
@@ -72,6 +69,37 @@ stdlibCompilerReferencedDecls =
     <> Set.fromList [indexIsFiniteIdent, boolIsFiniteIdent]
     -- Operations of the type-classes, which are replaced by the methods of their instances
     <> stdlibInstanceOps
+
+-- | Every declaration of the standard library that the compiler refers to.
+-- The tests check that each is declared in the module of the stdlib that its
+-- identifier names, so any new reference should be added here.
+stdlibReferencedIdentifiers :: [Identifier]
+stdlibReferencedIdentifiers =
+  Set.toList stdlibCompilerReferencedDecls
+    <> fmap (logicIdentifier . BuiltinLogic) (enumerate @BuiltinDifferentiableLogicID)
+    <> [ validPropertyTypeIdent,
+         validInferableParameterTypeIdent,
+         validNonInferableParameterTypeIdent,
+         validTensorLikeTypeIdent,
+         validNetworkTypeIdent,
+         validNetworkIOTypeIdent,
+         validNetworkFieldTypeIdent,
+         validDatasetTypeIdent,
+         validDatasetTensorElementTypeIdent,
+         hasQuantifierIdent,
+         isFiniteIdent,
+         hasAddIdent,
+         hasSubIdent,
+         hasMulIdent,
+         hasDivIdent,
+         hasEqIdent,
+         hasOrderIdent,
+         addTCProj,
+         subTCProj,
+         mulTCProj,
+         divTCProj,
+         differentiableTensorLogicIdent
+       ]
 
 isCompilerReferenced :: Identifier -> Bool
 isCompilerReferenced ident = ident `Set.member` stdlibCompilerReferencedDecls
@@ -103,79 +131,76 @@ stdlibBuiltinModulePath typeSystem = ModulePath $ case typeSystem of
   Just GradientCarryingTypes -> ["Builtins", "GradientCarrying"]
 
 validPropertyTypeIdent :: Identifier
-validPropertyTypeIdent = stdlibIdentifier "HasValidPropertyType"
+validPropertyTypeIdent = stdlibIdentifier StdResources "HasValidPropertyType"
 
 validInferableParameterTypeIdent :: Identifier
-validInferableParameterTypeIdent = stdlibIdentifier "HasValidInferableParameterType"
+validInferableParameterTypeIdent = stdlibIdentifier StdResources "HasValidInferableParameterType"
 
 validNonInferableParameterTypeIdent :: Identifier
-validNonInferableParameterTypeIdent = stdlibIdentifier "HasValidNonInferableParameterType"
+validNonInferableParameterTypeIdent = stdlibIdentifier StdResources "HasValidNonInferableParameterType"
 
 validTensorLikeTypeIdent :: Identifier
-validTensorLikeTypeIdent = stdlibIdentifier "HasValidTensorLikeType"
+validTensorLikeTypeIdent = stdlibIdentifier StdResources "HasValidTensorLikeType"
 
 validNetworkTypeIdent :: Identifier
-validNetworkTypeIdent = stdlibIdentifier "HasValidNetworkType"
+validNetworkTypeIdent = stdlibIdentifier StdResources "HasValidNetworkType"
 
 validNetworkIOTypeIdent :: Identifier
-validNetworkIOTypeIdent = stdlibIdentifier "HasValidNetworkIOType"
+validNetworkIOTypeIdent = stdlibIdentifier StdResources "HasValidNetworkIOType"
 
 validNetworkFieldTypeIdent :: Identifier
-validNetworkFieldTypeIdent = stdlibIdentifier "HasValidNetworkFieldType"
+validNetworkFieldTypeIdent = stdlibIdentifier StdResources "HasValidNetworkFieldType"
 
 validDatasetTypeIdent :: Identifier
-validDatasetTypeIdent = stdlibIdentifier "HasValidDatasetType"
-
-validDatasetListElementTypeIdent :: Identifier
-validDatasetListElementTypeIdent = stdlibIdentifier "HasValidDatasetListElementType"
+validDatasetTypeIdent = stdlibIdentifier StdResources "HasValidDatasetType"
 
 validDatasetTensorElementTypeIdent :: Identifier
-validDatasetTensorElementTypeIdent = stdlibIdentifier "HasValidDatasetTensorElementType"
+validDatasetTensorElementTypeIdent = stdlibIdentifier StdResources "HasValidDatasetTensorElementType"
 
 hasQuantifierIdent :: Identifier
-hasQuantifierIdent = stdlibIdentifier "HasQuantifier"
+hasQuantifierIdent = stdlibIdentifier StdQuantifiers "HasQuantifier"
 
 isFiniteIdent :: Identifier
-isFiniteIdent = stdlibIdentifier "IsFinite"
+isFiniteIdent = stdlibIdentifier StdQuantifiers "IsFinite"
 
 indexIsFiniteIdent :: Identifier
-indexIsFiniteIdent = stdlibIdentifier "indexIsFinite"
+indexIsFiniteIdent = stdlibIdentifier StdQuantifiers "indexIsFinite"
 
 boolIsFiniteIdent :: Identifier
-boolIsFiniteIdent = stdlibIdentifier "boolIsFinite"
+boolIsFiniteIdent = stdlibIdentifier StdQuantifiers "boolIsFinite"
 
 hasAddIdent :: Identifier
-hasAddIdent = stdlibIdentifier "HasAdd"
+hasAddIdent = stdlibIdentifier StdCore "HasAdd"
 
 addTCProj :: Identifier
-addTCProj = stdlibIdentifier (stdlibTypeClassOpName AddTC)
+addTCProj = stdlibTypeClassOpIdentifier AddTC
 
 hasSubIdent :: Identifier
-hasSubIdent = stdlibIdentifier "HasSub"
+hasSubIdent = stdlibIdentifier StdCore "HasSub"
 
 subTCProj :: Identifier
-subTCProj = stdlibIdentifier (stdlibTypeClassOpName SubTC)
+subTCProj = stdlibTypeClassOpIdentifier SubTC
 
 hasMulIdent :: Identifier
-hasMulIdent = stdlibIdentifier "HasMul"
+hasMulIdent = stdlibIdentifier StdCore "HasMul"
 
 mulTCProj :: Identifier
-mulTCProj = stdlibIdentifier (stdlibTypeClassOpName MulTC)
+mulTCProj = stdlibTypeClassOpIdentifier MulTC
 
 hasDivIdent :: Identifier
-hasDivIdent = stdlibIdentifier "HasDiv"
+hasDivIdent = stdlibIdentifier StdCore "HasDiv"
 
 divTCProj :: Identifier
-divTCProj = stdlibIdentifier (stdlibTypeClassOpName DivTC)
+divTCProj = stdlibTypeClassOpIdentifier DivTC
 
 differentiableTensorLogicIdent :: Identifier
-differentiableTensorLogicIdent = stdlibIdentifier "DifferentiableTensorLogic"
+differentiableTensorLogicIdent = stdlibIdentifier StdDifferentiableLogics "DifferentiableTensorLogic"
 
 hasEqIdent :: Identifier
-hasEqIdent = stdlibIdentifier "HasEq"
+hasEqIdent = stdlibIdentifier StdCore "HasEq"
 
 hasOrderIdent :: Identifier
-hasOrderIdent = stdlibIdentifier "HasOrder"
+hasOrderIdent = stdlibIdentifier StdCore "HasOrder"
 
 isBuiltinModule :: ModulePath -> Bool
 isBuiltinModule = \case
@@ -185,29 +210,17 @@ isBuiltinModule = \case
 stdlibName :: LibraryName
 stdlibName = "std"
 
-stdlibCompareRatTensorReduced :: ComparisonOp -> Identifier
-stdlibCompareRatTensorReduced op = do
-  let prefix = case op of
-        Le -> "le"
-        Lt -> "lt"
-        Ge -> "ge"
-        Gt -> "gt"
-        Eq -> "eq"
-        Ne -> "ne"
-
-  stdlibIdentifier $ prefix <> "RatTensorReduced"
-
 stdlibContent :: LibraryContent
 stdlibContent =
-  fromList $
-    fmap
-      (second decodeUtf8)
-      [ (stdlibDefinitionsModulePath, $(makeRelativeToProject "lib/Definitions.vcl" >>= embedFile))
-      -- (stdlibBuiltinModulePath Nothing, $(makeRelativeToProject "lib/Builtins/Standard.vcl" >>= embedFile)),
-      -- (stdlibBuiltinModulePath $ Just PolarityTypes, $(makeRelativeToProject "lib/Builtins/Polarity.vcl" >>= embedFile)),
-      -- (stdlibBuiltinModulePath $ Just LinearityTypes, $(makeRelativeToProject "lib/Builtins/Linearity.vcl" >>= embedFile)),
-      -- (stdlibBuiltinModulePath $ Just DecidabilityTypes, $(makeRelativeToProject "lib/Builtins/Decidability.vcl" >>= embedFile))
-      ]
+  fromList [(stdlibModulePath m, decodeUtf8 (stdlibModuleContent m)) | m <- stdlibModules]
+
+stdlibModuleContent :: StdlibModule -> ByteString
+stdlibModuleContent = \case
+  StdCore -> $(makeRelativeToProject "lib/StandardLibrary/Core.vcl" >>= embedFile)
+  StdQuantifiers -> $(makeRelativeToProject "lib/StandardLibrary/Quantifiers.vcl" >>= embedFile)
+  StdResources -> $(makeRelativeToProject "lib/StandardLibrary/Resources.vcl" >>= embedFile)
+  StdDifferentiableLogics -> $(makeRelativeToProject "lib/StandardLibrary/DifferentiableLogics.vcl" >>= embedFile)
+  StdEncodings -> $(makeRelativeToProject "lib/StandardLibrary/Encodings.vcl" >>= embedFile)
 
 getStdlib :: (MonadIO m) => m Library
 getStdlib = do

@@ -12,6 +12,8 @@ module Vehicle.Data.Builtin.Core.StdlibTypeClassOp
   ( StdlibTypeClassOp (..),
     stdlibTypeClassOps,
     stdlibTypeClassOpName,
+    stdlibTypeClassOpModule,
+    stdlibTypeClassOpIdentifier,
     lookupStdlibTypeClassOp,
   )
 where
@@ -20,6 +22,7 @@ import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Text (Text)
 import Prettyprinter (Pretty (..))
+import Vehicle.Data.AST.Name (Identifier, StdlibModule (..), stdlibIdentifier)
 import Vehicle.Data.Builtin.Core.BasicOperations (ComparisonOp (..), Quantifier (..), comparisonOps)
 
 data StdlibTypeClassOp
@@ -87,6 +90,26 @@ stdlibTypeClassOpName = \case
   FoldTC -> "foldTC"
   ToIndexTC -> "toIndex"
   FromIndexTC -> "fromIndex"
+
+-- | The module of the stdlib that declares the type-class of the operation.
+stdlibTypeClassOpModule :: StdlibTypeClassOp -> StdlibModule
+stdlibTypeClassOpModule = \case
+  QuantifierTC {} -> StdQuantifiers
+  AddTC -> StdCore
+  SubTC -> StdCore
+  MulTC -> StdCore
+  DivTC -> StdCore
+  NegTC -> StdCore
+  ComparisonTC {} -> StdCore
+  AtTC -> StdCore
+  ForeachTC -> StdCore
+  MapTC -> StdCore
+  FoldTC -> StdCore
+  ToIndexTC -> StdQuantifiers
+  FromIndexTC -> StdQuantifiers
+
+stdlibTypeClassOpIdentifier :: StdlibTypeClassOp -> Identifier
+stdlibTypeClassOpIdentifier op = stdlibIdentifier (stdlibTypeClassOpModule op) (stdlibTypeClassOpName op)
 
 -- | Finds the stdlib type-class operation with the provided name, if any.
 lookupStdlibTypeClassOp :: Text -> Maybe StdlibTypeClassOp

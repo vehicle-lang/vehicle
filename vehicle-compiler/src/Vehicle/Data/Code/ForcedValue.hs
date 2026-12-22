@@ -157,7 +157,7 @@ cheatEnvToValues (BoundEnv env) = fmap entryToValue env
   where
     entryToValue :: (GenericBinder (), GenericThunk meta builtin) -> GenericForcedValue meta builtin
     entryToValue (binder, value) = do
-      let ident = stdlibIdentifier (fromMaybe "_" (nameOf binder) <> " =")
+      let ident = internalIdentifier (fromMaybe "_" (nameOf binder) <> " =")
       let arg = explicit value
       VFreeVar ident [arg]
 

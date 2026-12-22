@@ -55,7 +55,7 @@ import Vehicle.Data.Code.Interface.Args
 import Vehicle.Data.Code.Interface.Patterns
 import Vehicle.Data.Tensor (ExtendedRatTensor, Tensor (ConstantTensor), pattern ZeroDimTensor)
 import Vehicle.Data.Variable.Bound.Context.Name
-import Vehicle.Prelude (Doc, GenericArg (..), HasIdentifier (..), HasName (..), HasType (..), Identifier (..), indent, jsonOptions, line, resolutionError, stdlibIdentifier)
+import Vehicle.Prelude (Doc, GenericArg (..), HasIdentifier (..), HasName (..), HasType (..), Identifier (..), indent, internalIdentifier, jsonOptions, line, resolutionError)
 import Vehicle.Prelude.Error (developerError)
 import Vehicle.Prelude.Logging.Class
 
@@ -255,7 +255,7 @@ type MonadJSON m =
   )
 
 unsupportedError :: (MonadJSON m, Pretty a) => a -> m b
-unsupportedError a = throwError [UnsupportedLossOperation (stdlibIdentifier "unknown", mempty) Nothing (pretty a)]
+unsupportedError a = throwError [UnsupportedLossOperation (internalIdentifier "unknown", mempty) Nothing (pretty a)]
 
 dependentTypesError :: (Pretty a) => a -> b
 dependentTypesError b = developerError $ "Conversion of" <+> pretty b <+> "is not yet implemented"
