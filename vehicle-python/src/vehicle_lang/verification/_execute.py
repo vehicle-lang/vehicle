@@ -30,7 +30,7 @@ from ..common.compiler._haskell.verification import (
     QueryAddress,
     QueryPlan,
     QuerySetPlan,
-    multi_property_addresses,
+    multi_property_leaves,
     query_set_query_plans,
 )
 from ..common.progress import (
@@ -87,7 +87,7 @@ def execute_verification(cache: Path, solver: QuerySolver) -> Iterator[ProgressE
     index = read_cache_index(cache)
     check_resources_integrity(index.resourcesIntegrityInfo)
     return evaluate_run(
-        [(name, multi_property_addresses(tree)) for name, tree in index.properties],
+        [(name, multi_property_leaves(tree)) for name, tree in index.properties],
         partial(read_property_plan, cache),
         _QuerySetVerifier(cache, solver),
         partial(_write_property_result, cache),

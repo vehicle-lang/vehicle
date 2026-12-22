@@ -21,17 +21,17 @@ andGateCorrect_3 : Tensor Real;
 andGateCorrect_3 = search (x1 : Tensor Real) {[]} in [0.0, 0.5], (x2 : Tensor Real) {[]} in [0.0, 0.5] -> DL2Loss.pointwiseGreaterThan [] (andGate (stack{Real} [x1, x2]) ! 0) 0.5
 
 @property;
-andGateCorrect_0_bool : Tensor Bool;
+andGateCorrect_0_bool : Bool;
 andGateCorrect_0_bool = \(x1 : Tensor Real) (x2 : Tensor Real) -> ((<= {[]}{[]} 0.0 x1 and <= {[]}{[]} x1 1.0) and <= {[]}{[]} 0.0 x2 and <= {[]}{[]} x2 1.0) and (>= {[]}{[]} x1 0.5 and >= {[]}{[]} x2 0.5) and < {[]}{[]} (andGate (stack{Real} [x1, x2]) ! 0) 0.5
 
 @property;
-andGateCorrect_1_bool : Tensor Bool;
+andGateCorrect_1_bool : Bool;
 andGateCorrect_1_bool = \(x1 : Tensor Real) (x2 : Tensor Real) -> ((<= {[]}{[]} 0.0 x1 and <= {[]}{[]} x1 1.0) and <= {[]}{[]} 0.0 x2 and <= {[]}{[]} x2 1.0) and (>= {[]}{[]} x1 0.5 and <= {[]}{[]} x2 0.5) and > {[]}{[]} (andGate (stack{Real} [x1, x2]) ! 0) 0.5
 
 @property;
-andGateCorrect_2_bool : Tensor Bool;
+andGateCorrect_2_bool : Bool;
 andGateCorrect_2_bool = \(x1 : Tensor Real) (x2 : Tensor Real) -> ((<= {[]}{[]} 0.0 x1 and <= {[]}{[]} x1 1.0) and <= {[]}{[]} 0.0 x2 and <= {[]}{[]} x2 1.0) and (<= {[]}{[]} x1 0.5 and >= {[]}{[]} x2 0.5) and > {[]}{[]} (andGate (stack{Real} [x1, x2]) ! 0) 0.5
 
 @property;
-andGateCorrect_3_bool : Tensor Bool;
+andGateCorrect_3_bool : Bool;
 andGateCorrect_3_bool = \(x1 : Tensor Real) (x2 : Tensor Real) -> ((<= {[]}{[]} 0.0 x1 and <= {[]}{[]} x1 1.0) and <= {[]}{[]} 0.0 x2 and <= {[]}{[]} x2 1.0) and (<= {[]}{[]} x1 0.5 and <= {[]}{[]} x2 0.5) and > {[]}{[]} (andGate (stack{Real} [x1, x2]) ! 0) 0.5

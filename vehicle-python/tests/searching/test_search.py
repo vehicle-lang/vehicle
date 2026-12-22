@@ -17,17 +17,23 @@ from vehicle_lang.common.progress import (
     NoWitnessFound,
     ProgressEvent,
     PropertyAddress,
+    PropertyFinish,
     QueryAddress,
     QueryFinish,
     QuerySatisfied,
     QueryStart,
     QueryUndecided,
+    Verified,
 )
 from vehicle_lang.searching import _execute, search, search_async
 
 from ..helpers.frameworks import Framework, Linear, ReLU
 from ..helpers.paths import DATA_PATH
-from ..helpers.progress import counterexample_values, property_results
+from ..helpers.progress import (
+    check_event_order,
+    counterexample_values,
+    property_results,
+)
 
 BOUNDED = DATA_PATH / "test_bounded.vcl"
 INCREASING = DATA_PATH / "test_increasing.vcl"
@@ -271,6 +277,43 @@ def test_search_undecided_witness(framework: Framework, tmp_path: Path) -> None:
     found = PropertyAddress("found", ())
     assert property_results(events)["found"] == Inconclusive(
         (NoWitnessFound((QueryAddress(1, found),), ("x",)),)
+    )
+
+
+FOREACH_SPEC = """\
+@network
+f : Tensor Real [1] -> Tensor Real [1]
+
+bounds : Vector Real 2
+bounds = [0.5, 5]
+
+@property
+p : Vector Bool 2
+p = foreach i . exists x . 0 <= x <= 1 and f [x] ! 0 >= bounds ! i
+"""
+
+
+def test_search_foreach(framework: Framework, tmp_path: Path) -> None:
+    """
+    Tests that each element of a property declared with `foreach` is searched
+    as a separate individual property, as for verification.
+    """
+    framework.seed(0)
+    specification = tmp_path / "spec.vcl"
+    specification.write_text(FOREACH_SPEC)
+    events = list(
+        search(specification, backend=framework.backend(), networks={"f": lambda x: x})
+    )
+    check_event_order(events)
+    results = {
+        e.property_address: e.result for e in events if isinstance(e, PropertyFinish)
+    }
+    first, second = PropertyAddress("p", (0,)), PropertyAddress("p", (1,))
+    assert list(results) == [first, second]
+    # A witness exists for the first element, but not for the second.
+    assert isinstance(results[first], Verified)
+    assert results[second] == Inconclusive(
+        (NoWitnessFound((QueryAddress(1, second),), ("x",)),)
     )
 
 

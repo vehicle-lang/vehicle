@@ -72,8 +72,8 @@ def check_event_order(events: List[ProgressEvent]) -> None:
 def property_results(events: List[ProgressEvent]) -> Dict[str, PropertyResult[Any]]:
     """
     The result of each property, keyed by its name, after checking the order
-    of the events. Each property must have a single individual property, as
-    those searched by `search` do.
+    of the events. Each property must have a single individual property, i.e.
+    must not be declared over a tensor, e.g. via `foreach`.
     """
     check_event_order(events)
     finishes = [e for e in events if isinstance(e, PropertyFinish)]

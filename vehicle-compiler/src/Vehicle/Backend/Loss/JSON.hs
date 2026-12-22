@@ -8,7 +8,7 @@ where
 import Data.Aeson (ToJSON (..), genericToJSON)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..))
-import Vehicle.Backend.LossSearch (BooleanTree)
+import Vehicle.Backend.LossSearch (SearchProperty)
 import Vehicle.Compile.Error (MonadBackend)
 import Vehicle.Compile.Prelude qualified as S (Prog)
 import Vehicle.Data.Builtin.Standard.Core (Builtin)
@@ -19,16 +19,18 @@ import Vehicle.Prelude (jsonOptions)
 -- Public methods
 --------------------------------------------------------------------------------
 
-convertToJSONSearchProg :: (MonadBackend m) => ([BooleanTree], S.Prog Builtin) -> m JSearchProg
-convertToJSONSearchProg (booleanTrees, prog) =
-  SearchMain booleanTrees <$> convertToJSONProg prog
+convertToJSONSearchProg :: (MonadBackend m) => ([SearchProperty], S.Prog Builtin) -> m JSearchProg
+convertToJSONSearchProg (properties, prog) =
+  SearchMain properties <$> convertToJSONProg prog
 
 --------------------------------------------------------------------------------
 -- The AST exported to JSON
 --------------------------------------------------------------------------------
 
 data JSearchProg = SearchMain
-  { trees :: [BooleanTree],
+  { -- | The boolean tree of each individual property, grouped by the
+    -- property declaration it comes from, as in the verification cache index.
+    trees :: [SearchProperty],
     program :: JProg
   }
   deriving stock (Generic)

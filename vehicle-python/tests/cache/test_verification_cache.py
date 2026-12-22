@@ -53,7 +53,7 @@ from vehicle_lang.common.compiler._haskell.verification import (
     SingleProperty,
     SolveEquality,
     SolveInequalities,
-    multi_property_addresses,
+    multi_property_leaves,
     property_plan_size,
     query_plans,
 )
@@ -274,7 +274,7 @@ def test_read_compiled_cache(tmp_path: Path) -> None:
     assert name == "p"
     assert isinstance(tree, MultiProperty)
     assert all(isinstance(child, SingleProperty) for child in tree.properties)
-    addresses = multi_property_addresses(tree)
+    addresses = multi_property_leaves(tree)
     assert addresses == [P0, P1]
 
     witness_predicates = read_witness_predicates(cache)

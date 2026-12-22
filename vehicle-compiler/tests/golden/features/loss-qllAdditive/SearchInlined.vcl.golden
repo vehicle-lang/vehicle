@@ -12,5 +12,5 @@ p_0 : Tensor Real;
 p_0 = search (x : Tensor Real) {[1]} in [const -1.0 [1], const 1.0 [1]] -> QLLAdditive.pointwiseLessThan [] (f x ! 0) 0.0
 
 @property;
-p_0_bool : Tensor Bool;
+p_0_bool : Bool;
 p_0_bool = \(x : Tensor Real) -> (<= {[]}{[]} (- 1.0) (x ! 0) and <= {[]}{[]} (x ! 0) 1.0) and < {[]}{[]} (f x ! 0) 0.0
