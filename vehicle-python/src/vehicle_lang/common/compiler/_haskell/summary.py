@@ -13,7 +13,13 @@ from ..error import VehicleInternalError
 from .decode import haskell
 from .error import VehicleUserError
 from .provenance import Provenance
-from .resource import DatasetType, DimsSummary, NetworkType, ParameterType
+from .resource import (
+    DatasetType,
+    DimsSummary,
+    NetworkType,
+    ParameterType,
+    TensorRepresentation,
+)
 from .verification import PropertyAddress
 
 ################################################################################
@@ -60,6 +66,8 @@ class Inferred(ResourceStatus):
     resources.
     """
 
+    value: int
+
 
 @haskell
 @dataclass(frozen=True)
@@ -84,6 +92,9 @@ class TypeSummary:
     provenance: Provenance
     name: str
     typeText: str
+    # The representation of the type as a tensor, if it is tensor-like (i.e. a
+    # tensor, a `@tensor` record or a tensor of them).
+    tensorRepresentation: Optional[TensorRepresentation[DimsSummary]]
 
 
 @haskell

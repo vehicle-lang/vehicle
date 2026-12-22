@@ -4,6 +4,7 @@ module Vehicle.Compile.Resource.Extract
   ( getParameterType,
     getDatasetType,
     getNetworkType,
+    getTensorRepresentation,
     resourceTypingError,
     summariseSize,
     summariseDims,
@@ -11,6 +12,7 @@ module Vehicle.Compile.Resource.Extract
 where
 
 import Control.Monad (filterM)
+import Data.Bifunctor (first)
 import Data.Proxy (Proxy (..))
 import Data.Set qualified as Set
 import Data.Text (Text, pack)
@@ -152,22 +154,46 @@ getNetworkType tensorDimensions networkType = do
 
     -- The representation of a tensor or of a tensor of `@tensor` records.
     tensorRepresentation :: InputOrOutput -> UnforcedType Builtin -> m (TensorRepresentation NetworkBaseType dims)
-    tensorRepresentation io tElem = do
-      forcedType <- forceThunk tElem
+    tensorRepresentation io typ = do
+      maybeRep <- getTensorRepresentation (tensorDimensions io) typ
+      case maybeRep of
+        Just rep -> return $ first (const NetworkRatType) rep
+        Nothing -> do
+          forcedType <- forceThunk typ
+          resourceTypingError ("network" <+> pretty io <+> "tensor") forcedType
+
+--------------------------------------------------------------------------------
+-- Tensor representations
+
+-- | The representation of a tensor-like type, i.e. a tensor or a tensor of
+-- `@tensor` records (including a single record), or `Nothing` if the type is
+-- not tensor-like. The provided function is used to calculate the dimensions
+-- of the tensors.
+getTensorRepresentation ::
+  forall m dims.
+  (MonadExtract m, MonadNameContext m) =>
+  (UnforcedDims Builtin -> m dims) ->
+  UnforcedType Builtin ->
+  m (Maybe (TensorRepresentation () dims))
+getTensorRepresentation tensorDimensions = go
+  where
+    go :: UnforcedType Builtin -> m (Maybe (TensorRepresentation () dims))
+    go typ = do
+      forcedType <- forceThunk typ
       case toTypeValue forcedType of
         VTensorType tensorElem dims -> do
           forcedTensorElem <- forceThunk tensorElem
           case forcedTensorElem of
             VTensorRecordType ident -> do
               fields <- getTensorisableRecordFields ident
-              recFields <- traverse (\(name, typ) -> (name,) <$> tensorRepresentation io (Unforced emptyBoundEnv typ)) fields
-              let recordRep = RecordTensor ident recFields
+              maybeRecFields <- traverse (\(name, fieldType) -> fmap (name,) <$> go (Unforced emptyBoundEnv fieldType)) fields
               forcedDims <- forceThunk dims
-              case forcedDims of
-                IDimNil -> return recordRep
-                _ -> TensorOfRecords <$> tensorDimensions io dims <*> pure recordRep
-            _ -> PlainTensor NetworkRatType <$> tensorDimensions io dims
-        _ -> resourceTypingError ("network" <+> pretty io <+> "tensor") forcedType
+              case (sequence maybeRecFields, forcedDims) of
+                (Nothing, _) -> return Nothing
+                (Just recFields, IDimNil) -> return $ Just $ RecordTensor ident recFields
+                (Just recFields, _) -> Just <$> (TensorOfRecords <$> tensorDimensions dims <*> pure (RecordTensor ident recFields))
+            _ -> Just . PlainTensor () <$> tensorDimensions dims
+        _ -> return Nothing
 
 --------------------------------------------------------------------------------
 -- Summaries

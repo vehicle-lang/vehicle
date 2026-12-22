@@ -3,6 +3,25 @@
   "types": [
     {
       "typeText": "Tensor Real [28, 28]",
+      "tensorRepresentation": {
+        "tag": "PlainTensor",
+        "contents": [
+          [],
+          {
+            "tag": "KnownDims",
+            "contents": [
+              {
+                "tag": "KnownSize",
+                "contents": 28
+              },
+              {
+                "tag": "KnownSize",
+                "contents": 28
+              }
+            ]
+          }
+        ]
+      },
       "tag": "TypeSummary",
       "provenance": {
         "tag": "Provenance",
@@ -17,6 +36,16 @@
     },
     {
       "typeText": "Index 10",
+      "tensorRepresentation": {
+        "tag": "PlainTensor",
+        "contents": [
+          [],
+          {
+            "tag": "KnownDims",
+            "contents": []
+          }
+        ]
+      },
       "tag": "TypeSummary",
       "provenance": {
         "tag": "Provenance",
@@ -83,7 +112,8 @@
       "typeText": "Nat",
       "tag": "ParameterSummary",
       "status": {
-        "tag": "Inferred"
+        "tag": "Inferred",
+        "contents": 2
       },
       "provenance": {
         "tag": "Provenance",

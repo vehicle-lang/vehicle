@@ -14,7 +14,8 @@
       "typeText": "Nat",
       "tag": "ParameterSummary",
       "status": {
-        "tag": "Inferred"
+        "tag": "Inferred",
+        "contents": 4
       },
       "provenance": {
         "tag": "Provenance",
