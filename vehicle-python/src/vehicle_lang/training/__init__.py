@@ -14,7 +14,6 @@ from ..common.compiler.typing import (
     DeclarationName,
     DifferentiableLogic,
     DL2DifferentiableLogic,
-    LossMode,
 )
 
 __all__ = ["load_loss_functions"]
@@ -56,7 +55,6 @@ def load_loss_functions(
 
     program = load_ast(
         specification,
-        mode=LossMode.Training,
         target=logic,
         declarations=declarations,
         parameters=parameters,

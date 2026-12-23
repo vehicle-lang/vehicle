@@ -372,7 +372,7 @@ The tests live in `vehicle-compiler/tests/golden/`, sorted into the categories `
   },
   {
     "name": "Marabou",
-    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -o Marabou.queries/ --network controller:controller.onnx",
+    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries --cache Marabou.queries/ --network controller:controller.onnx",
     "needs": ["spec.vcl", "controller.onnx"],
     "produces": ["Marabou.queries/*.txt", "Marabou.queries/*.vcl-plan"],
     "ignore": {

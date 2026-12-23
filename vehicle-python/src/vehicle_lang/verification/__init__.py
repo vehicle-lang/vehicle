@@ -12,6 +12,7 @@ from typing import (
     Sequence,
 )
 
+from ..common._cache import InvalidSpecificationError as InvalidSpecificationError
 from ..common._cache import VerificationCacheError as VerificationCacheError
 from ..common._integrity import AlteredResourcesError as AlteredResourcesError
 from ..common._integrity import MissingResourcesError as MissingResourcesError
@@ -22,7 +23,6 @@ from ._solver import SolverAssignmentInvalid as SolverAssignmentInvalid
 from ._solver import SolverFailed as SolverFailed
 from ._solver import SolverFailureKind as SolverFailureKind
 from ._solver import SolverTimedOut as SolverTimedOut
-from ._verify import InvalidSpecificationError as InvalidSpecificationError
 from ._verify import SolverNotFoundError as SolverNotFoundError
 from ._verify import prepare_verification
 from ._vnnlib import SolverNotSupportedError as SolverNotSupportedError

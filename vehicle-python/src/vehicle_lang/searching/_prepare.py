@@ -5,11 +5,16 @@ from typing import (
     List,
     Mapping,
     MutableMapping,
-    cast,
 )
 
-from ..backend.abstract import PythonTranslation, load_ast
+from ..backend.abstract import (
+    PythonTranslation,
+    format_parameter_value,
+    loss_compile_options,
+)
 from ..backend.abstract._translation import py_identifier
+from ..common._cache import read_search_index, read_search_program, read_search_tree
+from ..common._interrupts import keep_interrupt_handler
 from ..common.compiler._haskell.error import VehicleUserError
 from ..common.compiler._haskell.program import (
     Binder,
@@ -18,15 +23,18 @@ from ..common.compiler._haskell.program import (
     Expression,
     Lam,
     Main,
-    SearchMain,
     SearchRatTensor,
     SearchVariable,
 )
+from ..common.compiler._haskell.verification import (
+    SearchCacheIndex,
+    multi_property_leaves,
+)
 from ..common.compiler._utils import merge_parameters
+from ..common.compiler.bindings import session
 from ..common.compiler.typing import (
     DeclarationName,
     DifferentiableLogic,
-    LossMode,
 )
 from ._execute import (
     CompiledSearch,
@@ -34,18 +42,43 @@ from ._execute import (
 )
 
 
-def compile_search(
+def compile_search_into_cache(
     specification: str | Path,
+    cache: Path,
     *,
     logic: DifferentiableLogic,
     declarations: Iterable[DeclarationName],
+) -> None:
+    """
+    Compiles a specification for searching into a cache. The values of the
+    parameters of the logic are inlined, whereas the values of the other
+    parameters are only provided when the search is run.
+
+    :raises VehicleUserError: if the specification cannot be compiled.
+    """
+    args = loss_compile_options(specification, declarations, logic, parameters={})
+    with keep_interrupt_handler():
+        session.execute_command(
+            ["--json", "compile", "search", *args, "--cache", str(cache)]
+        )
+
+
+def read_compiled_search(
+    cache: Path,
+    *,
+    logic: DifferentiableLogic,
     networks: Mapping[DeclarationName, Any] | None = None,
     datasets: Mapping[DeclarationName, Any] | None = None,
     parameters: Mapping[DeclarationName, Any] | None = None,
     translator: PythonTranslation,
 ) -> CompiledSearch[Any]:
-    """Compiles a specification for searching."""
+    """
+    Reads a specification compiled for searching from a cache, and compiles
+    its functions to the backend's library.
 
+    :raises VerificationCacheError: if the cache cannot be read.
+    :raises ValueError: if the cache was compiled with a different logic.
+    """
     if networks is None:
         networks = {}
     if datasets is None:
@@ -53,35 +86,40 @@ def compile_search(
     if parameters is None:
         parameters = {}
 
-    # The values of the parameters of the logic are inlined, whereas the values
-    # of the other parameters are added to the declaration context, so that
-    # their values do not need to be numbers. They must not contradict each other.
+    index = read_search_index(cache)
+    _check_logic(cache, index, logic)
+    # The values of the parameters of the logic were inlined, whereas the
+    # values of the other parameters are added to the declaration context, so
+    # that their values do not need to be numbers. They must not contradict
+    # each other.
     merge_parameters(logic, parameters)
-    search_program = load_ast(
-        specification,
-        mode=LossMode.Search,
-        target=logic,
-        declarations=declarations,
-        parameters={},
-    )
-    search_program = cast(SearchMain, search_program)
+    program = read_search_program(cache)
+    properties = [
+        (name, multi_property_leaves(tree)) for name, tree in index.properties
+    ]
+    trees = {
+        address: read_search_tree(cache, address).booleanExpression
+        for _, addresses in properties
+        for address in addresses
+    }
+    specification = index.resourcesIntegrityInfo.specificationSummary.filePath
 
     # The context that the generated code is run in, which is shared by the
     # loss functions and the bounds of the variables.
     declaration_context: dict[str, Any] = {}
     _add_resources_to_context(
-        search_program.program,
+        program,
         declaration_context=declaration_context,
         networks=networks,
         datasets=datasets,
         parameters=parameters,
     )
 
-    variables_by_declaration, program = _split_root_searches(search_program.program)
+    variables_by_declaration, functions_program = _split_root_searches(program)
 
     functions = translator.compile_program(
         path=specification,
-        program=program,
+        program=functions_program,
         samplers={},
         declaration_context=declaration_context,
     )
@@ -95,9 +133,38 @@ def compile_search(
 
     return CompiledSearch(
         functions=functions,
-        trees=search_program.trees,
+        properties=properties,
+        trees=trees,
         variables=variables,
     )
+
+
+def _check_logic(
+    cache: Path, index: SearchCacheIndex, logic: DifferentiableLogic
+) -> None:
+    """
+    Checks that the cache was compiled with the logic, including the values of
+    its parameters, as they were inlined into the compiled functions.
+
+    :raises ValueError: if it was not.
+    """
+    name = logic._vehicle_option_name()
+    if index.logic != name:
+        raise ValueError(
+            f"The cache '{cache}' was compiled for search with the logic "
+            f"{index.logic}, not {name}. Pass that logic to `search`, or "
+            "compile the specification into the cache again."
+        )
+    recorded = index.resourcesIntegrityInfo.parameterSummaries
+    for parameter, value in logic._vehicle_parameters().items():
+        formatted = format_parameter_value(parameter, value)
+        if recorded.get(parameter) != formatted:
+            raise ValueError(
+                f"The cache '{cache}' was compiled for search with the value "
+                f"{recorded.get(parameter)!r} for the parameter {parameter!r} "
+                f"of the logic, not {formatted!r}. Compile the specification "
+                "into the cache again."
+            )
 
 
 def _compile_search_variables(

@@ -1,8 +1,7 @@
 [
   {
     "name": "Search",
-    "run": "vehicle compile loss --lossMode Search -s spec.vcl -l DL2Loss -e p -o Search.vcl",
-    "needs": ["spec.vcl"],
-    "produces": ["Search.vcl"]
+    "run": "vehicle compile search -s spec.vcl -l DL2Loss -e p",
+    "needs": ["spec.vcl"]
   }
 ]

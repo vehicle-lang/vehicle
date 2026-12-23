@@ -4,7 +4,11 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Union
 
-from vehicle_lang.common._cache import property_result_path
+from vehicle_lang.common._cache import (
+    CacheBackend,
+    PropertyStatus,
+    write_property_result,
+)
 from vehicle_lang.common.compiler._haskell.data import DenseTensor
 from vehicle_lang.common.progress import (
     CounterexampleFound,
@@ -50,7 +54,8 @@ RULES: List[Dict[str, Any]] = [
 
 def record_result(cache: Path, address: PropertyAddress, verified: bool) -> None:
     """Records the result of a property, as `vehicle verify` does."""
-    property_result_path(cache, address).write_text(str(verified), encoding="utf-8")
+    status = PropertyStatus.VERIFIED if verified else PropertyStatus.FALSIFIED
+    write_property_result(cache, address, CacheBackend.VERIFICATION, status)
 
 
 ################################################################################

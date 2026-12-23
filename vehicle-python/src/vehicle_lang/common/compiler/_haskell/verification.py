@@ -1,8 +1,11 @@
 """
-The contents of the verification cache that `vehicle compile queries` writes: the
-cache index (`.vcl-cache-index`), which lists the properties and the resources
-used to compile them, and one verification plan (`<property>/plan.vcl-plan`) for
-each property, which describes how to verify it using the queries.
+The contents of the cache that `vehicle compile queries` and
+`vehicle compile search` write: the index of each (the
+verification index `.vcl-cache-index` and the search index `.vcl-search-index`),
+which lists the properties and the resources used to compile them, and one
+verification plan (`<property>/plan.vcl-plan`) for each property, which
+describes how to verify it using the queries. The search tree of each property
+is a `BooleanTree` from `program`.
 
 The files are JSON produced by the generic Aeson instances of the
 corresponding types in the Haskell implementation, using `jsonOptions` so that
@@ -373,4 +376,20 @@ class ResourcesIntegrityInfo:
 @dataclass(frozen=True)
 class SpecificationCacheIndex:
     resourcesIntegrityInfo: ResourcesIntegrityInfo
+    properties: Tuple[Tuple[str, MultiPropertyTree[PropertyAddress]], ...]
+
+
+@haskell
+@dataclass(frozen=True)
+class SearchCacheIndex:
+    """
+    The index of the output of compiling a specification for search, which is
+    stored in the same cache as that for verification.
+    """
+
+    # The specification and the parameters used to compile it. Search is not
+    # given the networks or datasets until it is run.
+    resourcesIntegrityInfo: ResourcesIntegrityInfo
+    # The differentiable logic whose losses are searched, as passed to `--logic`.
+    logic: str
     properties: Tuple[Tuple[str, MultiPropertyTree[PropertyAddress]], ...]

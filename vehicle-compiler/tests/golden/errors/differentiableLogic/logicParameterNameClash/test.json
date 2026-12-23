@@ -1,13 +1,13 @@
 [
   {
     "name": "Loss",
-    "run": "vehicle compile loss -s spec.vcl -l QLLAdditive -o loss.vcl",
+    "run": "vehicle compile train -s spec.vcl -l QLLAdditive -o loss.vcl",
     "needs": ["spec.vcl"],
     "produces": []
   },
   {
     "name": "OtherLogic",
-    "run": "vehicle compile loss -s spec.vcl -l DL2Loss -o DL2Loss.vcl",
+    "run": "vehicle compile train -s spec.vcl -l DL2Loss -o DL2Loss.vcl",
     "needs": ["spec.vcl"],
     "produces": []
   }

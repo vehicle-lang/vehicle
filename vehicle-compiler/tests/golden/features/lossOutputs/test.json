@@ -1,7 +1,7 @@
 [
   {
     "name": "DL2Loss",
-    "run": "vehicle compile loss -s spec.vcl -l DL2Loss -o DL2Loss.vcl --declaration belowOne",
+    "run": "vehicle compile train -s spec.vcl -l DL2Loss -o DL2Loss.vcl --declaration belowOne",
     "needs": ["spec.vcl"],
     "produces": ["DL2Loss.vcl"]
   },

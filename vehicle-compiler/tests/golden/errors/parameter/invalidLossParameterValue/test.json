@@ -1,7 +1,7 @@
 [
   {
     "name": "Loss",
-    "run": "vehicle compile loss -s spec.vcl -l QLLAdditive --parameter qllTemperature:abc -o loss.vcl",
+    "run": "vehicle compile train -s spec.vcl -l QLLAdditive --parameter qllTemperature:abc -o loss.vcl",
     "needs": ["spec.vcl"],
     "produces": []
   }

@@ -1,6 +1,7 @@
 module Vehicle.Compile
   ( CompileOptions (..),
-    LossOptions (..),
+    TrainOptions (..),
+    SearchOptions (..),
     QueryOptions (..),
     ITPOptions (..),
     compile,
@@ -22,10 +23,10 @@ import Vehicle.Backend.ITP.Core (unsupportedBuiltinFeature)
 import Vehicle.Backend.ITP.Imandra
 import Vehicle.Backend.ITP.Isabelle
 import Vehicle.Backend.ITP.Rocq
-import Vehicle.Backend.Loss.JSON (convertToJSONSearchProg)
+import Vehicle.Backend.Loss.JSON (JSearchProg (..), convertToJSONSearchProg)
 import Vehicle.Backend.Loss.LogicCompilation (findLogicDeclaration)
 import Vehicle.Backend.Loss.NetworkCalls (makeNetworkCallsExplicit)
-import Vehicle.Backend.LossSearch (convertToSearchTree)
+import Vehicle.Backend.LossSearch (BooleanTree (..), convertToSearchTree)
 import Vehicle.Backend.LossTraining (convertToLossTensors)
 import Vehicle.Backend.Prelude
 import Vehicle.Backend.Solver
@@ -43,7 +44,10 @@ import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.JSON (convertToJSONProg)
 import Vehicle.Prelude.Logging
 import Vehicle.TypeCheck (TypeCheckOptions (..), runCompileMonad, typeCheckUserProg)
+import Vehicle.Verify.Cache (CacheBackend (..), prepareCacheFolder)
 import Vehicle.Verify.QueryFormat
+import Vehicle.Verify.Specification (SearchCacheIndex (..))
+import Vehicle.Verify.Specification.IO (writeSearchCacheIndex, writeSearchProgram, writeSearchTree)
 
 --------------------------------------------------------------------------------
 -- Interface
@@ -51,16 +55,27 @@ import Vehicle.Verify.QueryFormat
 data CompileOptions
   = ITPTarget ITPOptions
   | QueryTarget QueryOptions
-  | LossTarget LossOptions
+  | TrainTarget TrainOptions
+  | SearchTarget SearchOptions
   deriving stock (Show, Eq)
 
-data LossOptions = LossOptions
-  { lossFunctionMode :: LossFunctionMode,
-    differentiableLogicID :: DifferentiableLogicID,
+-- | Compiling the loss functions of a specification, to train with.
+data TrainOptions = TrainOptions
+  { differentiableLogicID :: DifferentiableLogicID,
     specification :: FilePath,
     declarationsToCompile :: DeclarationNames,
     parameterValues :: ParameterValues,
     outputFile :: Maybe FilePath
+  }
+  deriving stock (Show, Eq)
+
+-- | Compiling a specification to search for counterexamples and witnesses.
+data SearchOptions = SearchOptions
+  { differentiableLogicID :: DifferentiableLogicID,
+    specification :: FilePath,
+    declarationsToCompile :: DeclarationNames,
+    parameterValues :: ParameterValues,
+    cache :: Maybe FilePath
   }
   deriving stock (Show, Eq)
 
@@ -71,8 +86,7 @@ data QueryOptions = QueryOptions
     networkLocations :: NetworkLocations,
     datasetLocations :: DatasetLocations,
     parameterValues :: ParameterValues,
-    outputFolder :: Maybe FilePath,
-    verificationCache :: Maybe FilePath
+    cache :: Maybe FilePath
   }
   deriving stock (Show, Eq)
 
@@ -92,13 +106,15 @@ data ITPOptions = ITPOptions
 
 specificationOf :: CompileOptions -> FilePath
 specificationOf = \case
-  LossTarget LossOptions {..} -> specification
+  TrainTarget TrainOptions {..} -> specification
+  SearchTarget SearchOptions {..} -> specification
   QueryTarget QueryOptions {..} -> specification
   ITPTarget ITPOptions {..} -> specification
 
 declarationsOf :: CompileOptions -> DeclarationNames
 declarationsOf = \case
-  LossTarget LossOptions {..} -> declarationsToCompile
+  TrainTarget TrainOptions {..} -> declarationsToCompile
+  SearchTarget SearchOptions {..} -> declarationsToCompile
   QueryTarget QueryOptions {..} -> declarationsToCompile
   ITPTarget ITPOptions {..} -> declarationsToCompile
 
@@ -116,7 +132,8 @@ compile loggingSettings outputAsJSON options = do
   runCompileMonad loggingSettings outputAsJSON $ do
     checkResourceNamesAreUnique prog
     case options of
-      LossTarget lossOptions -> compileToLossFunction roots lossOptions prog outputAsJSON
+      TrainTarget trainOptions -> compileToTrainingLoss roots trainOptions prog outputAsJSON
+      SearchTarget searchOptions -> compileToSearch roots searchOptions prog outputAsJSON
       QueryTarget queryOptions -> compileToQueryFormat queryOptions prog
       ITPTarget itpOptions -> compileToITP roots itpOptions prog
 
@@ -124,7 +141,8 @@ compile loggingSettings outputAsJSON options = do
 -- roots of the program.
 backendDeclarationsOf :: (MonadFrontend m) => CompileOptions -> Prog Builtin -> m (Set Identifier)
 backendDeclarationsOf options prog = case options of
-  LossTarget LossOptions {..} -> Set.singleton <$> findLogicDeclaration differentiableLogicID prog
+  TrainTarget TrainOptions {..} -> Set.singleton <$> findLogicDeclaration differentiableLogicID prog
+  SearchTarget SearchOptions {..} -> Set.singleton <$> findLogicDeclaration differentiableLogicID prog
   QueryTarget {} -> return mempty
   ITPTarget {} -> return mempty
 
@@ -151,6 +169,60 @@ checkResourceNamesAreUnique (Main decls) = go mempty decls
 --------------------------------------------------------------------------------
 -- Backend-specific compilation functions
 
+compileToTrainingLoss ::
+  forall m.
+  (MonadBackend m, MonadStdIO m) =>
+  ProgramRoots ->
+  TrainOptions ->
+  Prog Builtin ->
+  OutputAsJSON ->
+  m ()
+compileToTrainingLoss roots TrainOptions {..} typedProg outputAsJSON = do
+  (_, expandedProg) <- expandLossResources specification parameterValues typedProg
+  lossTensorProg <- convertToLossTensors roots differentiableLogicID expandedProg
+  batchedProg <- makeNetworkCallsExplicit lossTensorProg
+  hoistedProg <- hoistInferableParameters batchedProg
+  functionalisedProg <- functionaliseResources hoistedProg
+  jsonProg <- convertToJSONProg functionalisedProg
+  let outputText
+        | outputAsJSON = prettyAsJSON jsonProg
+        | otherwise = pretty jsonProg
+  writeResultToFile Nothing outputFile outputText
+
+-- | Compiles the specification for search. If a cache is given then the
+-- output is written to it, and otherwise the compiled program is printed.
+compileToSearch ::
+  forall m.
+  (MonadBackend m, MonadStdIO m) =>
+  ProgramRoots ->
+  SearchOptions ->
+  Prog Builtin ->
+  OutputAsJSON ->
+  m ()
+compileToSearch roots SearchOptions {..} typedProg outputAsJSON = do
+  -- Prepare the cache before compiling, so that a cache that cannot be
+  -- written to is reported straight away, as for verification.
+  traverse_ (prepareCacheFolder SearchBackend) cache
+  (integrity, expandedProg) <- expandLossResources specification parameterValues typedProg
+  (properties, boolDecls, domainExtractedProg) <- convertToSearchTree expandedProg
+  -- boolDecls are not converted into loss
+  lossTensorProg <- convertToLossTensors roots differentiableLogicID domainExtractedProg
+  searchProg <- makeNetworkCallsExplicit $ Main (programDeclarations lossTensorProg ++ boolDecls)
+  jsonSearchProg <- convertToJSONSearchProg (properties, searchProg)
+  case cache of
+    Nothing -> do
+      let outputText
+            | outputAsJSON = prettyAsJSON jsonSearchProg
+            | otherwise = pretty jsonSearchProg
+      writeResultToFile Nothing Nothing outputText
+    Just folder -> do
+      -- The index is written last, so that the cache is only complete once
+      -- all of the files that it refers to have been written.
+      writeSearchProgram folder (program jsonSearchProg)
+      traverse_ (traverse_ (writeSearchTree folder) . snd) properties
+      let addresses = [(name, fmap address tree) | (name, tree) <- properties]
+      writeSearchCacheIndex folder (SearchCacheIndex integrity (nameOf differentiableLogicID) addresses)
+
 compileToQueryFormat ::
   (MonadBackend m, MonadStdIO m) =>
   QueryOptions ->
@@ -160,7 +232,7 @@ compileToQueryFormat QueryOptions {..} typedProg = do
   logCompilerPass Solver $ do
     let solver = queryFormats queryFormatID
     let resources = Resources specification networkLocations datasetLocations parameterValues
-    compileToQueries solver typedProg resources outputFolder
+    compileToQueries solver typedProg resources cache
 
 compileToITP ::
   (MonadBackend m, MonadStdIO m) =>
@@ -218,69 +290,28 @@ checkNoCaseExpressions itp = traverse_ (traverseBuiltinsM checkBuiltin)
       BuiltinFunction Case {} -> throwError (UnimplementedFeature p (unsupportedBuiltinFeature b (pretty itp)) :| [])
       _ -> return $ normAppList (Builtin p b) args
 
-compileToLossFunction ::
-  forall m.
+-- | Expands the resources of a specification that is compiled to loss
+-- functions, and erases the constructs that the loss backends do not support.
+-- Returns the integrity information of the resources and the expanded program.
+--
+-- The values of any parameters that were provided are inlined. Unlike the
+-- solver backend, the loss backends do not require all the resources to be
+-- provided, as the remaining ones become arguments of the loss functions, but
+-- any parameters that are provided must have valid values.
+expandLossResources ::
   (MonadBackend m, MonadStdIO m) =>
-  ProgramRoots ->
-  LossOptions ->
+  FilePath ->
+  ParameterValues ->
   Prog Builtin ->
-  OutputAsJSON ->
-  m ()
-compileToLossFunction roots LossOptions {..} typedProg outputAsJSON = do
-  -- Inline the values of any parameters that were provided. Unlike the solver
-  -- backend, the loss backend does not require all the resources to be
-  -- provided, as the remaining ones become arguments of the loss functions,
-  -- but any parameters that are provided must have valid values.
+  m (ResourcesIntegrityInfo, Prog Builtin)
+expandLossResources specification parameterValues typedProg = do
   resources <- mkExternalResources specification mempty mempty parameterValues
   expandedResources@ExpandedResourcesResult {expandedProg = expandedProg} <- expandResources resources typedProg
   case resourceErrors expandedResources of
     err : errs -> throwError $ fmap ResourceError (err :| errs)
     [] -> return ()
-
   tensorRecordFreeProg <- eraseEnumsAndTensorRecordsAndRecordQuantifiers expandedProg
-  if lossFunctionMode == Training
-    then compileToTrainingLoss roots differentiableLogicID outputFile tensorRecordFreeProg outputAsJSON
-    else compileToSearchLoss roots differentiableLogicID outputFile tensorRecordFreeProg outputAsJSON
-
-compileToTrainingLoss ::
-  forall m.
-  (MonadBackend m, MonadStdIO m) =>
-  ProgramRoots ->
-  DifferentiableLogicID ->
-  Maybe FilePath ->
-  Prog Builtin ->
-  OutputAsJSON ->
-  m ()
-compileToTrainingLoss roots differentiableLogicID outputFile typedProg outputAsJSON = do
-  lossTensorProg <- convertToLossTensors roots differentiableLogicID typedProg
-  batchedProg <- makeNetworkCallsExplicit lossTensorProg
-  hoistedProg <- hoistInferableParameters batchedProg
-  functionalisedProg <- functionaliseResources hoistedProg
-  jsonProg <- convertToJSONProg functionalisedProg
-  let outputText
-        | outputAsJSON = prettyAsJSON jsonProg
-        | otherwise = pretty jsonProg
-  writeResultToFile Nothing outputFile outputText
-
-compileToSearchLoss ::
-  forall m.
-  (MonadBackend m, MonadStdIO m) =>
-  ProgramRoots ->
-  DifferentiableLogicID ->
-  Maybe FilePath ->
-  Prog Builtin ->
-  OutputAsJSON ->
-  m ()
-compileToSearchLoss roots differentiableLogicID outputFile typedProg outputAsJSON = do
-  (booleanTrees, boolDecls, domainExtractedProg) <- convertToSearchTree typedProg
-  -- boolDecls are not converted into loss
-  lossTensorProg <- convertToLossTensors roots differentiableLogicID domainExtractedProg
-  searchProg <- makeNetworkCallsExplicit $ Main (programDeclarations lossTensorProg ++ boolDecls)
-  jsonSearchProg <- convertToJSONSearchProg (booleanTrees, searchProg)
-  let outputText
-        | outputAsJSON = prettyAsJSON jsonSearchProg
-        | otherwise = pretty jsonSearchProg
-  writeResultToFile Nothing outputFile outputText
+  return (integrityInfo expandedResources, tensorRecordFreeProg)
 
 hoistInferableParameters ::
   (MonadBackend m, PrintableBuiltin builtin) =>

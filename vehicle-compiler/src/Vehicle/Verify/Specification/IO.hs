@@ -6,9 +6,9 @@ module Vehicle.Verify.Specification.IO
     readSpecificationCacheIndex,
     writeVerificationQuery,
     writePropertyVerificationPlan,
-    specificationCacheIndexFileName,
-    witnessPredicatesFileName,
-    propertyPlanFileName,
+    writeSearchCacheIndex,
+    writeSearchProgram,
+    writeSearchTree,
   )
 where
 
@@ -18,10 +18,12 @@ import Data.Aeson (ToJSON, decode)
 import Data.Aeson.Encode.Pretty (encodePretty')
 import Data.ByteString.Lazy qualified as BIO
 import System.Directory (createDirectoryIfMissing)
-import System.FilePath (takeDirectory, (<.>), (</>))
+import System.FilePath (takeDirectory)
+import Vehicle.Backend.LossSearch (BooleanTree (..))
 import Vehicle.Backend.Prelude (writeResultToFile)
 import Vehicle.Compile.Prelude
 import Vehicle.Data.Code.JSON (JProg)
+import Vehicle.Verify.Cache
 import Vehicle.Verify.Core
 import Vehicle.Verify.QueryFormat
 import Vehicle.Verify.Specification
@@ -35,7 +37,7 @@ writeSpecificationCacheIndex ::
   SpecificationCacheIndex ->
   m ()
 writeSpecificationCacheIndex folder =
-  writeJSONFile "cache index" (specificationCacheIndexFileName folder)
+  writeJSONFile "cache index" (cacheIndexFileName VerificationBackend folder)
 
 -- | Writes the program containing the functions that check the results of the
 -- solver for each query set, and the declarations they use.
@@ -83,6 +85,36 @@ writePropertyVerificationPlan ::
 writePropertyVerificationPlan folder propertyAddress =
   writeJSONFile "verification plan" (propertyPlanFileName folder propertyAddress)
 
+--------------------------------------------------------------------------------
+-- Search output
+
+writeSearchCacheIndex ::
+  (MonadLogger m, MonadStdIO m) =>
+  FilePath ->
+  SearchCacheIndex ->
+  m ()
+writeSearchCacheIndex folder =
+  writeJSONFile "search index" (cacheIndexFileName SearchBackend folder)
+
+-- | Writes the program containing the declarations that are searched for
+-- every property.
+writeSearchProgram ::
+  (MonadLogger m, MonadStdIO m) =>
+  FilePath ->
+  JProg ->
+  m ()
+writeSearchProgram folder =
+  writeJSONFile "search program" (searchProgramFileName folder)
+
+-- | Writes the boolean tree of an individual property to its folder.
+writeSearchTree ::
+  (MonadLogger m, MonadStdIO m) =>
+  FilePath ->
+  BooleanTree ->
+  m ()
+writeSearchTree folder tree =
+  writeJSONFile "search tree" (searchTreeFileName folder (address tree)) tree
+
 writeJSONFile ::
   (MonadLogger m, MonadStdIO m, ToJSON a) =>
   Doc () ->
@@ -115,22 +147,5 @@ writeVerificationQuery ::
   m ()
 writeVerificationQuery queryFormat verificationCache (queryAddress, queryText) = do
   let queryOutputForm = queryOutputFormat queryFormat
-  let queryFilePath = calculateQueryFileName verificationCache queryAddress
+  let queryFilePath = queryFileName verificationCache queryAddress
   writeResultToFile (Just queryOutputForm) (Just queryFilePath) (pretty queryText)
-
-specificationCacheIndexFileName :: FilePath -> FilePath
-specificationCacheIndexFileName folder =
-  folder
-    </> ""
-      <.> specificationCacheIndexFileExtension
-
-witnessPredicatesFileName :: FilePath -> FilePath
-witnessPredicatesFileName folder =
-  folder
-    </> ""
-      <.> witnessPredicatesFileExtension
-
-propertyPlanFileName :: FilePath -> PropertyAddress -> FilePath
-propertyPlanFileName folder propertyAddress =
-  calculatePropertyFolder folder propertyAddress
-    </> "plan" <.> propertyVerificationPlanFileExtension

@@ -1,7 +1,7 @@
 Usage: vehicle compile queries (-f|--format FORMAT) (-s|--specification FILE) 
                                [-e|--declaration NAME] [-n|--network NAME:FILE] 
                                [-d|--dataset NAME:FILE] 
-                               [-p|--parameter NAME:VALUE] [-o|--output FILE] 
+                               [-p|--parameter NAME:VALUE] 
                                [-c|--cache DIRECTORY]
 
   Compile a specification to VNN-LIB queries for a solver.
@@ -30,10 +30,10 @@ Available options:
                            colon-separated pair of the name of the parameter in
                            the specification and its value. Can be provided
                            multiple times.
-  -o,--output FILE         Output location for compiled file(s). Defaults to
-                           `stdout` if not provided.
-  -c,--cache DIRECTORY     The location of the verification cache that can be
-                           used to check the verification status of the
-                           specification. Should be passed when compiling to an
-                           ITP.
+  -c,--cache DIRECTORY     The folder of the cache to write the output to. Any
+                           output of an earlier compilation for the same backend
+                           is replaced, but that of other backends, e.g. of
+                           compiling for search rather than for verification, is
+                           kept. If not provided then the queries are printed
+                           instead.
   -h,--help                Show this help text

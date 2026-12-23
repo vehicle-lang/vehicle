@@ -1,7 +1,7 @@
 [
   {
     "name": "VNNLib",
-    "run": "vehicle compile queries -f VNNLibQueries -s spec.vcl -o VNNLib.queries/ -n classify:network.onnx -d inputDataset:features.idx",
+    "run": "vehicle compile queries -f VNNLibQueries -s spec.vcl --cache VNNLib.queries/ -n classify:network.onnx -d inputDataset:features.idx",
     "needs": [
       "spec.vcl",
       "network.onnx",

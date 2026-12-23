@@ -1,0 +1,61 @@
+{
+  "tag": "BooleanTree",
+  "provenance": {
+    "tag": "Provenance",
+    "contents": [
+      16,
+      1,
+      16,
+      7
+    ]
+  },
+  "booleanExpression": {
+    "tag": "NonTrivial",
+    "contents": {
+      "tag": "Query",
+      "contents": {
+        "tag": "QuerySet",
+        "querySet": {
+          "unDisjunctAll": [
+            {
+              "tag": "SearchQuery",
+              "searchQueryVariables": [
+                {
+                  "tag": "SearchUserVariable",
+                  "searchVariableType": "Real",
+                  "searchVariableName": "x",
+                  "searchVariableDomain": {
+                    "tag": "TensorDomain"
+                  }
+                }
+              ],
+              "searchQueryName": "nested-0-1_0",
+              "searchQueryAddress": {
+                "tag": "QueryAddress",
+                "queryID": 1,
+                "property": {
+                  "tag": "PropertyAddress",
+                  "propertyName": "nested",
+                  "propertyIndices": [
+                    1,
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "tag": "DisjunctAll"
+        },
+        "negated": true
+      }
+    }
+  },
+  "address": {
+    "tag": "PropertyAddress",
+    "propertyName": "nested",
+    "propertyIndices": [
+      1,
+      0
+    ]
+  }
+}

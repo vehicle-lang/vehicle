@@ -8,6 +8,7 @@ import Vehicle.Prelude (DeclarationNames)
 import Vehicle.Prelude.IO (MonadStdIO, fatalError)
 import Vehicle.Prelude.Logging
 import Vehicle.Resource
+import Vehicle.Verify.Cache (CacheBackend (..), cacheIndexFileName)
 import Vehicle.Verify.Specification (SpecificationCacheIndex (..))
 import Vehicle.Verify.Specification.IO
 
@@ -46,7 +47,7 @@ export loggingSettings outputAsJSON ExportOptions {..} = do
             fatalError
               "`--declaration`, `--network`, `--dataset`, and `--parameter` may only be used with `--specification`, not `--cache`."
       (Nothing, Just cache) -> do
-        let cacheIndexFile = specificationCacheIndexFileName cache
+        let cacheIndexFile = cacheIndexFileName VerificationBackend cache
         SpecificationCacheIndex {..} <- liftIO $ readSpecificationCacheIndex cacheIndexFile
         let spec = filePath $ specificationSummary resourcesIntegrityInfo
         let resources = reparseResources resourcesIntegrityInfo

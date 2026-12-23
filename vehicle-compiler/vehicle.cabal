@@ -352,6 +352,7 @@ library
     Vehicle.Prelude.Supply
     Vehicle.Prelude.Version
     Vehicle.Prelude.WriterCPS
+    Vehicle.Verify.Cache
     Vehicle.Verify.Core
     Vehicle.Verify.QueryFormat.Core
     Vehicle.Verify.QueryFormat.Interface

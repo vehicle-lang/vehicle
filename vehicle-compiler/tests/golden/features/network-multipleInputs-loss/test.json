@@ -1,14 +1,13 @@
 [
   {
     "name": "DL2Loss",
-    "run": "vehicle compile loss -s spec.vcl -l DL2Loss -e p -o DL2Loss.vcl",
+    "run": "vehicle compile train -s spec.vcl -l DL2Loss -e p -o DL2Loss.vcl",
     "needs": ["spec.vcl"],
     "produces": ["DL2Loss.vcl"]
   },
   {
     "name": "Search",
-    "run": "vehicle compile loss --lossMode Search -s spec.vcl -l DL2Loss -e q -o Search.vcl",
-    "needs": ["spec.vcl"],
-    "produces": ["Search.vcl"]
+    "run": "vehicle compile search -s spec.vcl -l DL2Loss -e q",
+    "needs": ["spec.vcl"]
   }
 ]

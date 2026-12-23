@@ -142,9 +142,7 @@ Only the properties of the specification itself are compiled, not those of the m
 
 * Fixed an internal error when `log`, `exp` or `^` is applied to a quantified variable in a comparison between reals, e.g. `f x ! 0 <= exp (x ! 0)`, or when arithmetic over a quantified variable appears inside `min` or `max`, e.g. `f x ! 0 <= min (x ! 0 + 1) 0.5`.
 
-* `vehicle compile loss` without `--json` now prints exactly the program that is exported to JSON, including the information previously omitted, such as the types of lambda-bound variables, the element types of tensors and the dimensions of comparisons. Operations that previously printed the same way, e.g. indexing into vectors and tensors, are now distinguished.
 
-* The `lhsBinderCount` field has been removed from function declarations in the JSON output of `vehicle compile loss` and in the witness predicates of verification plans, as it was frequently incorrect.
 
 * Networks with multiple inputs (i.e. whose input type is a record that is not annotated with `@tensor`) are now supported by `load_loss_functions` and `search`.
   Their implementations are called with one argument per field of the input record, in the order in which the fields are declared.
@@ -158,6 +156,10 @@ Only the properties of the specification itself are compiled, not those of the m
 * Fixed a bug where `search` started a quantified variable that the specification leaves unbounded, e.g. the `y` in `exists x y . 0 <= x <= 1 and ...`, at an infinite or undefined value, so that the variables searched before it could not be optimised.
 
 * **Breaking:** Samplers now give the starting value of their variable when the other variables are searched, so custom samplers must implement the new `initial_point(dims, lower_bound, upper_bound)` method. Those of `DefaultPyTorchSampler` and `DefaultTensorFlowSampler` are uniformly random within the bounds, or within `unbounded_search_distance` along a dimension that is unbounded.
+
+* `search` now compiles the specification into a cache, given by its new `cache` argument, or else into a temporary folder that is deleted afterwards, and records the result of each property in it, e.g. in `robust-0/search.vcl-result`. The cache may be the same as the one used for verification, in which case the output and results of both are kept. A cache that has already been compiled for search can be searched again by passing it to `search` in place of the specification, along with the logic it was compiled with. A specification can also be compiled into a cache for search with `vehicle compile search --cache <folder>`.
+
+* **Breaking:** `vehicle compile loss` has been replaced by two separate commands: `vehicle compile train`, which compiles loss functions for training and takes the same options as `vehicle compile loss --lossMode Training`, and `vehicle compile search`, which compiles a search for counterexamples and witnesses. Like `vehicle compile queries`, `vehicle compile search` writes its output to the cache given by `--cache`, or else prints it, and no longer accepts `--output`.
 
 ### Solver backend
 
@@ -202,9 +204,15 @@ f : Tensor Real [n] -> Tensor Real [1]
 
 * Fixed a bug where the parts of a conjunction bracketed to the left, e.g. `(a and b) and c`, were not verified in the order in which they are written.
 
-* **Breaking:** Each property's files in the verification cache are now in their own folder, named after the property, e.g. `robust-0-query1.txt` is now `robust-0/query1.txt`, `robust-0.vcl-plan` is now `robust-0/plan.vcl-plan` and `robust-0.vcl-result` is now `robust-0/result.vcl-result`. Verification caches written by earlier versions must be compiled again.
+* **Breaking:** Each property's files in the verification cache are now in their own folder, named after the property, e.g. `robust-0-query1.txt` is now `robust-0/query1.txt`, `robust-0.vcl-plan` is now `robust-0/plan.vcl-plan` and `robust-0.vcl-result` is now `robust-0/verification.vcl-result`. Verification caches written by earlier versions must be compiled again.
 
-* Fixed a soundness bug where compiling a specification into an existing verification cache left the results of the previous verification in it, so `vehicle validate` could report the new properties as verified before they had been. The existing cache is now deleted before the new one is written. To avoid deleting other files, compiling into a non-empty folder that is not a verification cache is now an error.
+* **Breaking:** `vehicle compile queries` now takes the folder of the verification cache to write to with `--cache` (or `-c`), rather than with `--output`, as for `vehicle verify`. Its `--cache` option was previously accepted but ignored.
+
+* **Breaking:** The result of verifying a property is now recorded in the cache as a JSON object such as `{"status": "Falsified"}`, whose status is `Verified`, `Falsified`, `Inconclusive` or `Errored`, rather than as `True` or `False`, so that a property that was shown to be false can be told apart from one that could not be decided. `vehicle validate` treats only `Verified` as verified.
+
+* A verification cache can now also hold the output of compiling the specification for search, and the results of searching it (see the loss backend). Each owns its own files, so compiling for one keeps the output and results of the other.
+
+* Fixed a soundness bug where compiling a specification into an existing verification cache left the results of the previous verification in it, so `vehicle validate` could report the new properties as verified before they had been. The files of the previous compilation, and its results, are now deleted before the new ones are written. To avoid deleting other files, compiling into a non-empty folder that is not a verification cache is now an error.
 
 ### All ITP backends
 
@@ -230,17 +238,21 @@ f : Tensor Real [n] -> Tensor Real [1]
   - `validate` from `vehicle_lang.validation`;
   - `load_loss_functions` from `vehicle_lang.training`;
   - `search` and `search_async` from `vehicle_lang.searching`;
-  - `export` and `ITP` from `vehicle_lang.exporting`;
+  - `export_from_cache`, `export_from_specification` and `ITP` from `vehicle_lang.exporting`;
   - `Backend` from `vehicle_lang.backend`;
   - `__version__` (previously `VERSION`), `VehicleError`, `VehicleUserError` and `VehicleInternalError` from `vehicle_lang`.
 
-* **Breaking:** `compile_specification` has been renamed to `compile`, and now returns nothing, as its output is written to `output_file`. It has also been fixed, as it previously always failed. Arguments that do not apply to the target, e.g. `module_name` when compiling to queries, now raise a `ValueError`.
+* **Breaking:** `compile_specification`, which always failed, has been removed. To compile a specification to loss functions, to queries or for search, use `load_loss_functions`, `verify` or `search`, which compile it themselves. To export a specification to an ITP, use `export_from_cache` if it has been verified, or else `export_from_specification`, which exports its properties as assumptions, as `vehicle export --specification` does.
 
-* **Breaking:** The argument giving the specification is now called `specification` in every function, as it already was in `verify`, `list_entities` and `typecheck`. It was previously called `path` in `load_loss_functions`, `search` and `compile`, so calls that pass it by keyword must be updated.
+* **Breaking:** The argument giving the specification is now called `specification` in every function, as it already was in `verify`, `list_entities` and `typecheck`. It was previously called `path` in `load_loss_functions` and `search`, so calls that pass it by keyword must be updated.
 
 * **Breaking:** `vehicle_lang.validate` now returns whether every property in the verification cache has been verified, and raises a `ResourceIntegrityError` (a `MissingResourcesError` or an `AlteredResourcesError`) if the specification, networks or datasets have been moved or altered since, rather than returning the JSON output of `vehicle validate` as a string.
 
 * `vehicle validate` now reports a property whose queries have not been run as unverified, rather than failing.
+
+* Added `read_results` to `vehicle_lang.validation`, which reads the results of verifying and searching each property in a cache, as `PropertyResults` holding a `PropertyStatus` for each, and reports whether they are `inconsistent`. It raises a `VerificationCacheError` if the two were compiled from different versions of the specification.
+
+* `InvalidSpecificationError` is now also raised by `search`, and exported from `vehicle_lang.searching`, if the specification is neither a `.vcl` file nor a cache compiled for search.
 
 * **Breaking:** `PropertyFinish` events now carry a `result`, which is `Verified`, `Falsified` or `Inconclusive`, in place of the `verified` field, which is now a read-only property that is true only for `Verified`. The `evidence` of the result lists every quantified sub-property that was needed to decide the property, so e.g. `(exists x . ...) and (exists y . ...)` has a witness for both `x` and `y`. Each is either a `WitnessFound` or `CounterexampleFound`, with the quantified variables and their values, or a `NoWitnessExists` or `NoCounterexampleExists`. The evidence of an `Inconclusive` result lists the quantified sub-properties that were left undecided, each a `NoWitnessFound` or `NoCounterexampleFound`. For the common case of a single quantifier, `Verified.witness()` and `Falsified.counterexample()` give the `WitnessFound` or `CounterexampleFound` directly.
 
