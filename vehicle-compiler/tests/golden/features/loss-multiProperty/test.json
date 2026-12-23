@@ -4,7 +4,10 @@
     "run": "vehicle --json compile search -s spec.vcl -l DL2Loss",
     "needs": [
       "spec.vcl"
-    ]
+    ],
+    "ignore": {
+      "lines": ".*libraries/std/.*"
+    }
   },
   {
     "name": "SharedCache",
@@ -16,8 +19,12 @@
     "produces": [
       "Shared.cache/*/plan.vcl-plan",
       "Shared.cache/*/query1.txt",
-      "Shared.cache/*/search.vcl-search",
-      "Shared.cache/.vcl-search-program"
-    ]
+      "Shared.cache/*/search.vcl-search"
+    ],
+    "ignore": {
+      "files": [
+        "Shared.cache/.vcl-search-program"
+      ]
+    }
   }
 ]

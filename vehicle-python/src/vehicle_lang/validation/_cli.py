@@ -5,36 +5,17 @@ holds, using the Python implementation.
 
 It is run by `vehicle_lang.__main__`. Its text output is read by the Agda and
 Rocq libraries, which accept a proof if it contains `Status: verified`, and
-the Rocq library also requires the exit code to be 0. The output is therefore
-the same as that of the Haskell implementation it replaced.
+the Rocq library also requires the exit code to be 0.
 """
 
-import argparse
 import sys
 from typing import Sequence
 
-from ..common._cli import VehicleArgumentParser
+from ..common._cache import VerificationCache
 from ..common._integrity import ResourceIntegrityError
 from ..common.compiler.error import VehicleError
-from ._validate import validate
-
-
-def _parser() -> argparse.ArgumentParser:
-    parser = VehicleArgumentParser(
-        prog="vehicle validate",
-        description="Validate a verification result to check whether it still holds.",
-    )
-    parser.add_argument(
-        "-c",
-        "--cache",
-        metavar="DIRECTORY",
-        required=True,
-        help=(
-            "The location of the verification cache to validate. This is the "
-            "folder generated via the `vehicle verify` command."
-        ),
-    )
-    return parser
+from . import validate
+from ._cli_parser import parser
 
 
 def main(args: Sequence[str]) -> int:
@@ -45,10 +26,10 @@ def main(args: Sequence[str]) -> int:
     The exit code is 0 whenever the cache can be read, whether or not the
     properties are verified, as the status is given by the output.
     """
-    options = _parser().parse_args(args)
+    options = parser().parse_args(args)
     integrity_error = None
     try:
-        verified = validate(options.cache)
+        verified = validate(VerificationCache.open(options.cache))
     except ResourceIntegrityError as e:
         integrity_error = e
     except VehicleError as e:

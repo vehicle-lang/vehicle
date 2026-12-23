@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Mapping
 
 from ..backend import OptimisationBackend
 from ..backend.abstract import load_ast
@@ -25,7 +25,6 @@ def load_loss_functions(
     backend: OptimisationBackend[Tensor],
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
     samplers: Mapping[str, ABCSampler[Any, Tensor]] | None = None,
-    declarations: Iterable[DeclarationName] = (),
     parameters: Mapping[DeclarationName, Any] | None = None,
 ) -> dict[str, Any]:
     """
@@ -56,7 +55,6 @@ def load_loss_functions(
     program = load_ast(
         specification,
         target=logic,
-        declarations=declarations,
         parameters=parameters,
     )
 

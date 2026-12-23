@@ -3,6 +3,7 @@ The interface to the solvers that decide queries: what they are asked, the
 answers they give, and the ways in which they fail.
 """
 
+import shutil
 import signal
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -21,6 +22,7 @@ from typing import (
 from typing_extensions import TypeAlias
 
 from ..common.compiler._haskell.verification import MetaNetwork
+from ..common.compiler.error import VehicleError
 from ..common.progress import QueryFailure, QueryVariableAssignment
 
 
@@ -209,3 +211,39 @@ def check_assignment_complete(
             command,
             "is incomplete, as it has no values for " + ", ".join(sorted(missing)),
         )
+
+
+################################################################################
+# Locating the solver
+
+
+@dataclass(eq=False)
+class SolverNotFoundError(VehicleError):
+    """Raised when the solver executable cannot be found."""
+
+    solver: str
+
+    def __str__(self) -> str:
+        return (
+            "Could not locate the solver either at the location:\n"
+            f"  {Path(self.solver).absolute()}\n"
+            f"or as an executable named '{self.solver}' on the system PATH.\n"
+            "Please either provide the path to the solver or add it to the "
+            "PATH environment variable."
+        )
+
+
+def locate_solver(solver: str | Path) -> str:
+    """
+    The location of the solver executable, which is either given by its path,
+    or is the name of an executable on the system PATH.
+
+    :raises SolverNotFoundError: if the solver cannot be found.
+    """
+    path = Path(solver).absolute()
+    if path.is_file():
+        return str(path)
+    found = shutil.which(str(solver))
+    if found is None:
+        raise SolverNotFoundError(str(solver))
+    return found

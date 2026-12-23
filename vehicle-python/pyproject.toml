@@ -32,8 +32,9 @@ pygments = ["pygments>=2.14,<3"]
 jax = ["jax>=0.4.26"]
 # These deliberately have no platform or version markers, so that installing an extra
 # fails if the framework is unavailable, rather than silently installing nothing.
-tensorflow = ["tensorflow>=2,<3"]
-pytorch = ["torch>=2,<3"]
+# `tf2onnx` and `onnxscript` convert networks to ONNX in order to verify them.
+tensorflow = ["tensorflow>=2,<3", "tf2onnx>=1.17,<2"]
+pytorch = ["torch>=2,<3", "onnxscript>=0.5,<1"]
 
 [project.scripts]
 vehicle = "vehicle_lang.__main__:main"

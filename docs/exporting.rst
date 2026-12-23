@@ -48,14 +48,14 @@ In this case the properties in the specification are exported as assumptions
 Exporting from Python
 ---------------------
 
-To export a specification from its verification cache from Python, as ``vehicle export --cache`` does, use ``vehicle_lang.exporting.export_from_cache``. To export a specification that has not been verified, as ``vehicle export --specification`` does, use ``vehicle_lang.exporting.export_from_specification``. To check a verification cache as part of a script, use ``vehicle_lang.validation.validate``.
+To export a specification from its verification cache from Python, as ``vehicle export --cache`` does, use ``vehicle_lang.exporting.export``, given the cache opened with ``vehicle_lang.verification.VerificationCache.open``. To export a specification that has not been verified, as ``vehicle export --specification`` does, use ``vehicle_lang.exporting.export_as_assumptions``. To check a verification cache as part of a script, use ``vehicle_lang.validation.validate``.
 
 .. autoclass:: vehicle_lang.exporting.ITP
      :members:
 
-.. autofunction:: vehicle_lang.exporting.export_from_cache
+.. autofunction:: vehicle_lang.exporting.export
 
-.. autofunction:: vehicle_lang.exporting.export_from_specification
+.. autofunction:: vehicle_lang.exporting.export_as_assumptions
 
 Command-line options
 --------------------

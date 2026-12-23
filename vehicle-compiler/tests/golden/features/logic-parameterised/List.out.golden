@@ -12,7 +12,8 @@
           25,
           1,
           25,
-          9
+          9,
+          "spec.vcl"
         ]
       },
       "name": "property",
@@ -35,7 +36,8 @@
           2,
           1,
           2,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -58,7 +60,8 @@
           22,
           1,
           22,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "networkType": {
@@ -90,7 +93,8 @@
           }
         }
       },
-      "name": "f"
+      "name": "f",
+      "batchDimensions": 0
     }
   ],
   "logics": [
@@ -133,7 +137,8 @@
           4,
           1,
           4,
-          12
+          12,
+          "spec.vcl"
         ]
       },
       "parameters": [

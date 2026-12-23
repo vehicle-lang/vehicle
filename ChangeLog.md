@@ -12,10 +12,33 @@
 
 * Added support for Python 3.14. The free-threaded build is not currently supported.
 
-### Language
+### Language changes
 
-* Added the `@tensor` annotation for records, which allows tensors whose indices each have their own meaning
-  to be represented as records, e.g.
+#### Precedence changes
+
+**Breaking**: The precedence of several operators has changed to match common conventions in other programming languages. Some existing specifications without brackets may change meaning, so we recommend checking any that use these operators:
+
+* `and` now binds tighter than `or`, so `a and b or c` means `(a and b) or c` whereas previously it was interpreted as `a and (b or c)`.
+
+* `not` now binds looser than function application, `!` and comparisons, but tighter than `and` and `or`, so `not f x` means `not (f x)`, `not xs ! 0` means `not (xs ! 0)` and `not x > 0` means `not (x > 0)`.
+
+* `::` now binds tighter than comparisons, so `x :: xs == ys` means `(x :: xs) == ys`.
+
+* `^` is now right associative, so `2 ^ 3 ^ 2` means `2 ^ (3 ^ 2)`, and the exponent may be negated, e.g. `x ^ -1`.
+
+* `-` now binds looser than `^`, so `- x ^ 2` means `- (x ^ 2)`.
+
+#### Multiple files
+
+* Specifications can now be split between multiple files.
+
+* The statement `import A.B` at the top of a file imports the module in the file `A/B.vcl`, relative to the directory containing the specification.
+
+* Note that only the properties in the primary specification itself are compiled, not those of the modules it imports.
+
+#### Tensor-like records
+
+* Added the `@tensor` annotation for records, which allows tensors whose indices each have their own meaning to be represented as records, e.g.
 ```
 @tensor
 record Measurements where
@@ -23,7 +46,10 @@ record Measurements where
   , pressure    : Real
   , humidity    : Real
   }
+```
 
+* Such records can be used anywhere where a normal tensor would be, including as the input and output of networks and fields can then be referred to by name (e.g. `x.humidity` rather than `x ! 2`).
+```
 @network
 predict : Measurements -> Tensor Real [1]
 
@@ -31,12 +57,22 @@ predict : Measurements -> Tensor Real [1]
 p : Bool
 p = forall x . 0 <= x.humidity <= 0.1 => predict x ! 0 <= 0.1
 ```
-  Fields can then be referred to by name (e.g. `x.humidity` rather than `x ! 2`). These can be used as inputs and outputs of networks and elements of datasets,
-  and tensors of them (e.g. `Tensor Measurements [5]`) can be quantified over, both directly and as the fields of other records. The loss and
-  verification backends still compile the records down to their underlying tensors (here `Tensor Real [3]`), while ITP backends use the record interface.
-  See the documentation for documentation.
 
-* Quantification over plain records is now allowed as long as each of the fields is also quantifiable over, e.g.
+* The loss and verification backends compile such records down to their underlying tensors (e.g. `Measurement` -> `Tensor Real [3]`), while ITP backends use the record interface.
+
+#### Enums
+
+* Added finite enumeration types, e.g. `enum Colour = Red | Green | Blue`.
+
+* Values of an enum can be compared with `==` and `!=`, quantified over, and used as record fields and as elements of tensors.
+
+* Enums are not yet supported by the Rocq, Isabelle and Imandra backends.
+
+#### Improvements to quantification
+
+* Quantification over `Bool` is now allowed.
+
+* Quantification over records is now allowed as long as each of the fields is also quantifiable over, e.g.
 ```
 record Point where
   { x : Real
@@ -56,11 +92,9 @@ r : Bool
 r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
 ```
 
-* Quantification over `Bool` is now allowed.
+#### Syntactic improvements
 
-* Added finite enumeration types, e.g. `enum Colour = Red | Green | Blue`. Values of an enum can be
-  compared with `==` and `!=`, quantified over, and used as record fields. Enums are not yet supported
-  by the Rocq, Isabelle and Imandra backends.
+* Tensors can now have elements of type `Index n`, e.g. `Tensor (Index 10) [100]`.
 
 * Rational literals can now be written in scientific notation, e.g. `1e-3`. Previously `1e-3` was silently parsed as `1 e - 3`.
 
@@ -73,107 +107,52 @@ r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
 
 * The `.` after the variables of a quantifier may now be immediately followed by the body, e.g. `forall (x : Real).x > 0` and `forall x .x > 0` previously failed to parse.
 
-* The precedence of several operators has changed to match common conventions. **Some existing specifications without brackets may change meaning**, so we recommend checking any that use these operators:
-  - `and` now binds tighter than `or`, so `a and b or c` means `(a and b) or c` (previously `a and (b or c)`).
-  - `not` now binds looser than function application, `!` and comparisons, but tighter than `and` and `or`, so `not f x` means `not (f x)`, `not xs ! 0` means `not (xs ! 0)` and `not x > 0` means `not (x > 0)`.
-  - `::` now binds tighter than comparisons, so `x :: xs == ys` means `(x :: xs) == ys`.
-  - `^` is now right associative, so `2 ^ 3 ^ 2` means `2 ^ (3 ^ 2)`, and the exponent may be negated, e.g. `x ^ -1`.
-  - Negation now binds looser than `^`, so `- x ^ 2` means `- (x ^ 2)`.
-
-* Specifications can now be split between multiple files.
-The statement `import A.B` at the top of a file imports the module in the file `A/B.vcl`, relative to the directory containing the specification.
-Only the properties of the specification itself are compiled, not those of the modules it imports.
-
-* The number of batch dimensions that the implementation of a network has can now be declared using the new `batchDims` option, e.g.
-  ```
-  @network(batchDims=1)
-  f : Tensor Real [28, 28] -> Tensor Real [10]
-  ```
-  If it is used, then the shapes in the network's ONNX file are checked against its type, and the loss backends call the network with
-  inputs of shape `[1, 28, 28]` and expect outputs of shape `[1, 10]`, so that models that operate on batches can be passed to them directly.
-
 * Added the `mapTensor` function, which applies a function to every element of a tensor, whatever its rank, e.g.
   `mapTensor (\v -> 2 * v) x` doubles every element of `x : Tensor Real [2, 3]`. It is not yet supported by the ITP backends.
 
-* Tensors can now have elements of type `Index n` and enums, e.g. `Tensor (Index 10) [100]` for the labels of a dataset of 100 images and `Tensor Colour [2, 2]` for an enum `Colour`.
+### Type-checker changes
 
-### Type-checker
+* We now produce multiple error messages instead of one-at-a-time.
 
-* Type-checker now produces multiple error messages instead of one-at-a-time.
+* Major improvements to the readability of typing errors.
 
-* Various major improvements to the readability of the error messages produced.
+* Bugs fixed: previously  numeric literals could not be used as the exponent of `^`, e.g. `x ^ 2` previously failed to type-check with the error `'Real' is not equal to 'Real'`.
 
-* Fixed a bug where numeric literals could not be used as the exponent of `^`, e.g. `x ^ 2` previously failed to type-check with the error `'Real' is not equal to 'Real'`.
+### Training backend changes
 
-* Quantified variables in `forall`, `exists` and `foreach` must be explicit. Writing an implicit variable, e.g. `forall {x : Real} . ...`, now reports a clear error suggesting how to fix it.
+* **Soundness**: Fixed a bug where loss functions combined a loss with a boolean that does not depend on a network or quantified variable was compiled incorrectly.
+For example `False and l`, had the loss of a true property rather than of a false one.
+In the definition of `advises` in the MNIST robustness example, `forall j . j != i => f x ! i > f x ! j`, only constrained the score of `i` against itself rather than against every other label.
 
-* Type errors inside a quantifier now point to the quantifier itself, rather than to an unknown location or to an incorrect range.
+* Loss function generation now supports specifications with:
+  - arbitrary records
+  - networks with multiple inputs.
 
-* Fixed a bug where an undefined variable in the type of an `@property` declaration, e.g. `@property robust : Vector Bool n`, produced an error saying the type was unsupported rather than that the variable was not in scope.
-
-### Loss backend
-
-* **Breaking:** `load_specification` has been renamed to `load_loss_functions`, and it and `search` are now defined once, in `vehicle_lang.training` and `vehicle_lang.searching` respectively, rather than separately for PyTorch and TensorFlow, and the library that they use is passed to them via a new `backend` argument, e.g.
-  `load_loss_functions("spec.vcl", backend=PyTorchBackend())`, where `PyTorchBackend` is imported from `vehicle_lang.backend.pytorch`, or `TensorFlowBackend` from `vehicle_lang.backend.tensorflow`.
-
-* Added an ONNX backend, `ONNXReferenceBackend` in `vehicle_lang.backend.onnx`, which evaluates specifications with the semantics of the ONNX operators, as given by the reference implementation of the ONNX specification. Unlike the PyTorch and TensorFlow backends, it is always installed, as `onnx` and `numpy` are now dependencies of `vehicle_lang`. It cannot be used to train with or search specifications.
-
-* Gradient-based counter-example and witness search via `search` is now available for TensorFlow in `vehicle_lang.loss.tensorflow`, as well as the existing PyTorch implementation in `vehicle_lang.loss.pytorch`.
-
-* Fixed the implementation of plain records in the loss backend so that they now successfully compile.
-
-* Fixed a bug where compiling with a user-defined logic and `--declaration` reported that the logic did not exist unless it was one of the requested declarations.
-
-* Added a new builtin differentiable logic `QLLAdditive`, whose conjunction and disjunction are smooth approximations of `max` and `min`.
-  It depends on the parameter `qllTemperature`, whose value only needs to be provided when `QLLAdditive` is the selected logic.
+* A new builtin differentiable logic `QLLAdditive`.
+  The logic depends on the parameter `qllTemperature`, whose value only needs to be provided when `QLLAdditive` is the selected logic.
   Its value can be fixed when creating the logic in Python, e.g. `QLLAdditiveDifferentiableLogic(qllTemperature=1)`, or otherwise passed to the loss functions when they are called, e.g. `loss_fn(qllTemperature=1, ...)`.
 
-* `load_loss_functions` now accepts parameter values via a new `parameters` argument, which are inlined into the loss functions so that they are no longer arguments of them.
-  The values of the parameters of a logic can also be provided when creating it, e.g. `CustomDifferentiableLogic("myLogic", p=1)`.
-  Parameters whose values need to change during training should not be provided, and instead passed to the loss functions when they are called.
+* Fixed internal error thrown during loss function execution when a declaration in the specification had the name of a Python keyword.
 
-* `search` now gives a clear error if no value is provided for a network, dataset or parameter, rather than a `KeyError`.
+### Search backend changes
 
-* Fixed a bug where `load_loss_functions` and `search` failed if a declaration in the specification had the name of a Python keyword, e.g. `pass`.
+* **Soundness**: fixed a bug where `search` could miss counter-examples to comparisons between tensors, e.g. for `forall x . f x <= [1, 2]` it only searched for an `x` that violated the comparison for every element of the tensor, rather than for any element.
 
-* `load_loss_functions` now only returns the declarations in the specification, and no longer also returns modules used by the generated code (e.g. `torch`) and the differentiable logic.
-
-* Fixed a bug where `search` could miss counter-examples to comparisons between tensors, e.g. for `forall x . f x <= [1, 2]` it only searched for an `x` that violated the comparison for every element of the tensor, rather than for any element.
-
-* Fixed an internal error when `log`, `exp` or `^` is applied to a quantified variable in a comparison between reals, e.g. `f x ! 0 <= exp (x ! 0)`, or when arithmetic over a quantified variable appears inside `min` or `max`, e.g. `f x ! 0 <= min (x ! 0 + 1) 0.5`.
-
-
-
-* Networks with multiple inputs (i.e. whose input type is a record that is not annotated with `@tensor`) are now supported by `load_loss_functions` and `search`.
-  Their implementations are called with one argument per field of the input record, in the order in which the fields are declared.
-  Networks with multiple outputs are not yet supported.
-
-* **Soundness**: Fixed a bug where loss functions and searches combined a loss with a boolean that does not depend on a network or quantified variable incorrectly. For example `b and l`, where `b` is false, had the loss of a true property rather than of a false one,
-  and `forall j . j != i => f x ! i > f x ! j`, as in the definition of `advises` in the MNIST robustness example, only constrained the score of `i` against itself rather than against every other label.
-
-* Fixed a bug where `search` failed with an internal error on properties declared over a vector or tensor, e.g. `p : Vector Bool 2; p = foreach i . ...`.
+* Search now supports specifications with properties over vectors and tensors of `Bool`s.
 
 * Fixed a bug where `search` started a quantified variable that the specification leaves unbounded, e.g. the `y` in `exists x y . 0 <= x <= 1 and ...`, at an infinite or undefined value, so that the variables searched before it could not be optimised.
 
-* **Breaking:** Samplers now give the starting value of their variable when the other variables are searched, so custom samplers must implement the new `initial_point(dims, lower_bound, upper_bound)` method. Those of `DefaultPyTorchSampler` and `DefaultTensorFlowSampler` are uniformly random within the bounds, or within `unbounded_search_distance` along a dimension that is unbounded.
-
-* `search` now compiles the specification into a cache, given by its new `cache` argument, or else into a temporary folder that is deleted afterwards, and records the result of each property in it, e.g. in `robust-0/search.vcl-result`. The cache may be the same as the one used for verification, in which case the output and results of both are kept. A cache that has already been compiled for search can be searched again by passing it to `search` in place of the specification, along with the logic it was compiled with. A specification can also be compiled into a cache for search with `vehicle compile search --cache <folder>`.
-
-* **Breaking:** `vehicle compile loss` has been replaced by two separate commands: `vehicle compile train`, which compiles loss functions for training and takes the same options as `vehicle compile loss --lossMode Training`, and `vehicle compile search`, which compiles a search for counterexamples and witnesses. Like `vehicle compile queries`, `vehicle compile search` writes its output to the cache given by `--cache`, or else prints it, and no longer accepts `--output`.
-
 ### Solver backend
 
-* Networks with multiple inputs and/or outputs are now supported when compiling to VNNLIB queries. Such networks are declared by using a record as the input or output type, with a field for each input or output of the network, e.g.
-```
-record Input where
-  { image : Tensor Real [28, 28]
-  , meta  : Tensor Real [2]
-  }
+* **Breaking:** The command-line command `vehicle compile queries` now takes the folder of the verification cache to write to with `--cache` (or `-c`), rather than with `--output`, as for `vehicle verify`.
 
-@network
-f : Input -> Tensor Real [10]
-```
-The fields are matched with the inputs (or outputs) of the network in the order in which they are declared. Marabou queries do not support such networks, and an error is now reported if one is used.
+* **Soundness:** Fixed a bug where a query was sometimes passed to the solver even though the bounds on some of its network input elements were inconsistent (e.g. `0 <= x <= 1 and x >= 31`). Such queries are now correctly detected as unsatisfiable without calling the solver. Previously, Marabou could incorrectly return a witness or counter-example for them.
+
+* **Soundness:** Fixed a bug where the negation of a comparison between tensors inside a `forall .. in` or `exists .. in` was compiled incorrectly, e.g. for `forall x . forall i in xs . f x <= [1, 2]` the solver only searched for counter-examples that violated the comparison for every element of the tensor, rather than for any element. Properties could therefore be incorrectly reported as verified.
+
+* **Soundness:** Fixed a bug where compiling a specification into an existing verification cache left the results of the previous verification in it, so `vehicle validate` could report the new properties as verified before they had been. The files of the previous compilation, and its results, are now deleted before the new ones are written. To avoid deleting other files, compiling into a non-empty folder that is not a verification cache is now an error.
+
+* Networks with multiple inputs and/or outputs are now supported when compiling to VNNLIB queries. Note that Marabou queries do not support such networks, and an error is now reported if Marabou is used.
 
 * The values of inferable parameters can now be inferred from the sizes of the inputs and outputs of a network, which are read from its ONNX file, e.g.
 ```
@@ -186,35 +165,19 @@ f : Tensor Real [n] -> Tensor Real [1]
 
 * The VNNLIB queries produced now use the standard-compliant `real` type instead of `Real`.
 
-* The error message for a `@dataset` whose dimensions are not constant now correctly refers to it as a `@dataset` rather than a `@parameter`.
+* Fixed the following internal errors:
+  - when `log`, `exp` or `^` was applied to a quantified variable in a comparison between reals, e.g. `f x ! 0 <= exp (x ! 0)
+  - when arithmetic over a quantified variable appears inside `min` or `max`, e.g. `f x ! 0 <= min (x ! 0 + 1) 0.5`.
+  - when the elements of a tensor are combined with a value that does not depend on the quantified index, e.g. `exists i . x ! i - x ! 0 < 0`.
+  - when a property contains a non-linear constraint involving `exp` or `log`, or a power that is not rational (e.g. `2 ^ 0.5`). These are now reported as unsupported non-linear constraints.
+  - when `reduceMin` or `reduceMax` is applied to a tensor that depends on a quantified variable or the output of a network, e.g. `f x ! 0 <= reduceMin x`.
+  - when indexing into a boolean tensor computed from the output of a network, e.g. `nonNegative (f x) ! 0 ! 0` or `forall i j . nonNegative (f x) ! i ! j` where `nonNegative y = foreach i j . y ! i ! j >= 0`.
 
-* The error message for network inputs that cannot be bounded has been rewritten to be clearer.
+* `verify` takes a new `timeout` argument, the time limit in seconds for each query.
 
-* Fixed a bug where a query was passed to the solver even though the bounds on some of its network input elements were inconsistent (e.g. `0 <= x ! 0 <= 1 and x ! 0 >= 31`). Such queries are now correctly detected as unsatisfiable without calling the solver. Previously, Marabou could incorrectly return a witness or counter-example for them.
+* `vehicle verify` now prints every witness and counterexample needed to decide a property, rather than only the last one found.
 
-* Fixed an internal error when the elements of a tensor are combined with a value that does not depend on the quantified index, e.g. `exists i . x ! i - x ! 0 < 0`.
-
-* Fixed a soundness bug where the negation of a comparison between tensors inside a `forall .. in` or `exists .. in` was compiled incorrectly, e.g. for `forall x . forall i in xs . f x <= [1, 2]` the solver only searched for counter-examples that violated the comparison for every element of the tensor, rather than for any element. Properties could therefore be incorrectly reported as verified.
-
-* Fixed an internal error when a property contains a non-linear constraint involving `exp` or `log`, or a power that is not rational (e.g. `2 ^ 0.5`). These are now reported as unsupported non-linear constraints.
-
-* Fixed an internal error when `reduceMin` or `reduceMax` is applied to a tensor that depends on a quantified variable or the output of a network, e.g. `f x ! 0 <= reduceMin x`.
-
-* Fixed internal errors when indexing into a boolean tensor computed from the output of a network, e.g. `nonNegative (f x) ! 0 ! 0` or `forall i j . nonNegative (f x) ! i ! j` where `nonNegative y = foreach i j . y ! i ! j >= 0`.
-
-* Fixed a bug where the parts of a conjunction bracketed to the left, e.g. `(a and b) and c`, were not verified in the order in which they are written.
-
-* **Breaking:** Each property's files in the verification cache are now in their own folder, named after the property, e.g. `robust-0-query1.txt` is now `robust-0/query1.txt`, `robust-0.vcl-plan` is now `robust-0/plan.vcl-plan` and `robust-0.vcl-result` is now `robust-0/verification.vcl-result`. Verification caches written by earlier versions must be compiled again.
-
-* **Breaking:** `vehicle compile queries` now takes the folder of the verification cache to write to with `--cache` (or `-c`), rather than with `--output`, as for `vehicle verify`. Its `--cache` option was previously accepted but ignored.
-
-* **Breaking:** The result of verifying a property is now recorded in the cache as a JSON object such as `{"status": "Falsified"}`, whose status is `Verified`, `Falsified`, `Inconclusive` or `Errored`, rather than as `True` or `False`, so that a property that was shown to be false can be told apart from one that could not be decided. `vehicle validate` treats only `Verified` as verified.
-
-* A verification cache can now also hold the output of compiling the specification for search, and the results of searching it (see the loss backend). Each owns its own files, so compiling for one keeps the output and results of the other.
-
-* Fixed a soundness bug where compiling a specification into an existing verification cache left the results of the previous verification in it, so `vehicle validate` could report the new properties as verified before they had been. The files of the previous compilation, and its results, are now deleted before the new ones are written. To avoid deleting other files, compiling into a non-empty folder that is not a verification cache is now an error.
-
-### All ITP backends
+### ITP backends changes
 
 * Using a feature that is not yet supported by a particular ITP backend (e.g. `transpose` in Agda, `exp` in Rocq) now reports a user-facing error pointing to the offending expression, rather than crashing with an internal developer error.
 
@@ -230,55 +193,71 @@ f : Tensor Real [n] -> Tensor Real [1]
 
 * Fixed a bug where `not`, `and` and `or` were missing necessary brackets in the generated code, which could change the meaning of a property, e.g. `not (a and b)` was previously output as `\<not> a \<and> b`.
 
-### Other API changes
+### Python API changes
 
-* **Breaking:** The Python interface is now split into a module for each functionality:
-  - `verify`, `verify_async` and their errors from `vehicle_lang.verification`;
-  - the progress events of `verify` and `search`, and the results and evidence that they carry, from `vehicle_lang.common.progress`;
-  - `validate` from `vehicle_lang.validation`;
-  - `load_loss_functions` from `vehicle_lang.training`;
-  - `search` and `search_async` from `vehicle_lang.searching`;
-  - `export_from_cache`, `export_from_specification` and `ITP` from `vehicle_lang.exporting`;
-  - `Backend` from `vehicle_lang.backend`;
-  - `__version__` (previously `VERSION`), `VehicleError`, `VehicleUserError` and `VehicleInternalError` from `vehicle_lang`.
+#### Overall
 
-* **Breaking:** `compile_specification`, which always failed, has been removed. To compile a specification to loss functions, to queries or for search, use `load_loss_functions`, `verify` or `search`, which compile it themselves. To export a specification to an ITP, use `export_from_cache` if it has been verified, or else `export_from_specification`, which exports its properties as assumptions, as `vehicle export --specification` does.
+* Added `vehicle_lang.Specification`, the simplest way to use a specification from Python. It is created with the path of the specification, the backend of the library that the networks belong to (`"onnx"`, `"pytorch"` or `"tensorflow"`). Its methods `generate_loss_functions`, `search`, `verify`, `export` and `export_as_assumptions` compile the specification as needed, into the cache, and take the networks, datasets and parameters. `generate_loss_functions` and `search` need a backend that can optimise, which type checkers check. See the new page "Using Vehicle from Python" in the documentation.
 
-* **Breaking:** The argument giving the specification is now called `specification` in every function, as it already was in `verify`, `list_entities` and `typecheck`. It was previously called `path` in `load_loss_functions` and `search`, so calls that pass it by keyword must be updated.
+* **Breaking:** The old Python interface that is now used to implement the `Specification` class is now split into one module for each peice of functionality. Advanced users can therefore access individual functionality as follows:
+  - `vehicle_lang.training` exports `load_loss_functions`;
+  - `vehicle_lang.searching` exports `compile_search`, `search`;
+  - `vehicle_lang.verification` exports `compile_queries`, `verify`;
+  - `vehicle_lang.validation` exports `validate`;
+  - `vehicle_lang.exporting` exports `export`, `export_as_assumptions`;
 
-* **Breaking:** `vehicle_lang.validate` now returns whether every property in the verification cache has been verified, and raises a `ResourceIntegrityError` (a `MissingResourcesError` or an `AlteredResourcesError`) if the specification, networks or datasets have been moved or altered since, rather than returning the JSON output of `vehicle validate` as a string.
+* **Breaking:** The declarations of a specification to compile can no longer be selected in Python: the `declarations` argument of `load_loss_functions`, `load_ast`, `compile_search` and `export_as_assumptions`, and now every declaration of the specification is compiled.
 
-* `vehicle validate` now reports a property whose queries have not been run as unverified, rather than failing.
+* Added a new folder `vehicle_lang.backends`. Within this folder are the backends for each of PyTorch and Tensorflow.
 
-* Added `read_results` to `vehicle_lang.validation`, which reads the results of verifying and searching each property in a cache, as `PropertyResults` holding a `PropertyStatus` for each, and reports whether they are `inconsistent`. It raises a `VerificationCacheError` if the two were compiled from different versions of the specification.
+* Added a new ONNX backend, `ONNXReferenceBackend` in `vehicle_lang.backend.onnx.reference`, which evaluates specifications with the semantics of the ONNX operators, as given by the reference implementation of the ONNX specification. Unlike the PyTorch and TensorFlow backends, it is always installed, as `onnx` and `numpy` are now dependencies of `vehicle_lang`. It cannot be used to train with or search specifications.
 
-* `InvalidSpecificationError` is now also raised by `search`, and exported from `vehicle_lang.searching`, if the specification is neither a `.vcl` file nor a cache compiled for search.
+#### Python Training API
 
-* **Breaking:** `PropertyFinish` events now carry a `result`, which is `Verified`, `Falsified` or `Inconclusive`, in place of the `verified` field, which is now a read-only property that is true only for `Verified`. The `evidence` of the result lists every quantified sub-property that was needed to decide the property, so e.g. `(exists x . ...) and (exists y . ...)` has a witness for both `x` and `y`. Each is either a `WitnessFound` or `CounterexampleFound`, with the quantified variables and their values, or a `NoWitnessExists` or `NoCounterexampleExists`. The evidence of an `Inconclusive` result lists the quantified sub-properties that were left undecided, each a `NoWitnessFound` or `NoCounterexampleFound`. For the common case of a single quantifier, `Verified.witness()` and `Falsified.counterexample()` give the `WitnessFound` or `CounterexampleFound` directly.
+* **Breaking:** `load_specification` has been renamed to `load_loss_functions`. It now requires that the backend training library is passed via a new `backend` argument, and the `path` argument in `load_loss_functions` has been renamed to specification`.
 
-* **Breaking:** `QueryFinish` events now carry a `result`, which is `QuerySatisfied` (with the solver's raw satisfying assignment to the variables of the query, if any), `QueryUnsatisfiable` or `QueryUndecided`, in place of the `satisfied` field.
+* **Breaking:** Samplers now give the starting value of their variable when the other variables are searched, so custom samplers must implement the new `initial_point(dims, lower_bound, upper_bound)` method.
 
-* **Breaking:** A query that the solver reports it cannot decide (`unknown`) is now reported as a `QueryFinish` event with a `QueryUndecided` result, rather than as a `QueryError`, and the remaining queries are still run, as they may decide the property. A property that is left undecided is reported as `Inconclusive`, and `vehicle verify` reports it as `unknown`. `SolverReturnedUnknown` has been removed.
+* `load_loss_functions` now accepts parameter values via a new `parameters` argument, which are inlined into the loss functions so that they are no longer arguments of them.
+The values of the parameters of a logic can also be provided when creating it, e.g. `CustomDifferentiableLogic("myLogic", p=1)`.
+Parameters whose values need to change during training should not be provided, and can instead be passed to the loss functions when they are called.
 
-* **Breaking:** The `VerificationStart` and `VerificationFinish` events have been renamed to `RunStart` and `RunFinish`, as they are also produced by `search`.
+#### Python Search API
 
-* **Breaking:** `search` now returns an iterator that yields the same progress events as `verify`, as the search proceeds, rather than returning a dictionary of samples at the end, so that the same code can consume either. Witnesses and counterexamples are given in `PropertyFinish` events, with the values of the quantified variables as tensors of the backend's library, and the value of a `@tensor` record variable as a dictionary of its fields. As a search that does not find a counterexample does not show that none exists, such a property is `Inconclusive` rather than `Verified`, and a conjunction is still searched after one of its parts is undecided. The `num_searches` argument has been replaced by `num_restarts`, the number of times that each query is searched for a witness, from a new random starting point, before it is reported as undecided. Added `search_async`, which does the same without blocking the event loop.
+* **Breaking:** The search API is now split into two steps to mirror the verification API:
+  - `compile_search` compiles the specification for search into a cache, given the `logic` that `search` used to take, and returns a `SearchCache`.
+  - `search` then performs the actual search in the cache, and records the result of each property in it, e.g. in `robust-0/search.vcl-result`.
+The cache may be the same as the one used for verification, in which case the output and results of both are kept.
 
-* **Breaking:** `verify` now returns an iterator that yields the progress events of a verification as they happen, rather than returning a list of them all at the end, and added `verify_async`, which does the same without blocking the event loop. Closing the iterator early cancels the verification and stops the solver. To get the list of events as before, use `list(verify(...))`.
+* **Breaking:** `search` now returns an iterator that yields the same progress events as `verify`, as the search proceeds, rather than returning a dictionary of samples at the end.
 
-* `verify` and `verify_async` take a new `timeout` argument, the time limit in seconds for each query. The `solver_args` argument is now a sequence of strings that comes after `cache`, so it should be passed by keyword.
+* **Breaking:** The `num_searches` argument to `search` has been replaced by `num_restarts`, the number of times that each query is searched for a witness, from a new random starting point, before it is reported as undecided.
 
-* `vehicle verify` now prints every witness and counterexample needed to decide a property, rather than only the last one found.
+* As with verification, the `search` function takes a training backend (currently either PyTorch or Tensorflow). This means that search is now available for TensorFlow in `vehicle_lang.loss.tensorflow`.
 
-* `QueryError` events now carry a structured `failure`, rather than only an error message.
+* The `search` function now gives a clear error if no value is provided for a network, dataset or parameter, rather than a `KeyError`.
 
-* `PropertyStart` events now carry `total_queries`, the number of queries in the property, so that progress through a property can be shown.
+#### Python verify API
 
-* Added a `QuerySkipped` event, which is reported for each query that is not run because the result of its property was decided without it.
+* **Breaking:** `vehicle_lang.verification.verify` now verifies a verification cache, rather than a specification. A specification is first compiled to a cache with the new `compile_queries`, which takes the `networks`, `datasets`, `parameters` and `backend` that `verify` used to, and the solver whose query format to compile to, and returns the cache, a `VerificationCache`.
 
-* Every progress event now has a `timestamp`, the time at which it happened as given by `time.time()`, so that the time spent on a property or query can be measured from its start and finish events.
+* **Breaking:** The `properties` argument of `verify` has been removed, and `backend` must now be given. `verify` now takes only the cache, the solver, `timeout` and `solver_args`.
 
-* Problems that prevent verification from starting are raised as exceptions, including the new `SolverNotFoundError` if the solver cannot be found, and `SolverNotSupportedError` if it does not implement the VNN-LIB 2.0 solver interface.
+* **Breaking:** The progress events from verification have been reworked to provide much more detailed information:
+  - Every progress event now has a `timestamp`, the time at which it happened as given by `time.time()`, so that the time spent on a property or query can be measured from its start and finish events.
+  - `PropertyStart` events now carry `total_queries`, the number of queries in the property, so that progress through a property can be shown.
+  - `PropertyFinish` events now carry a `result`, which is `Verified`, `Falsified` or `Inconclusive`, in place of the `verified` field, which has now become a read-only property that is true only for `Verified`. The `evidence` of the result lists every quantified sub-property that was needed to decide the property, so e.g. `(exists x . ...) and (exists y . ...)` has a witness for both `x` and `y`. Each is either a `WitnessFound` or `CounterexampleFound`, with the quantified variables and their values, or a `NoWitnessExists` or `NoCounterexampleExists`. The evidence of an `Inconclusive` result lists the quantified sub-properties that were left undecided, each a `NoWitnessFound` or `NoCounterexampleFound`. For the common case of a single quantifier, `Verified.witness()` and `Falsified.counterexample()` give the `WitnessFound` or `CounterexampleFound` directly.
+  - A property that is left undecided is reported as `Inconclusive`, and `vehicle verify` reports it as `unknown`. `SolverReturnedUnknown` has been removed.
+  - A query that the solver reports it cannot decide (`unknown`) is now reported as a `QueryFinish` event with a `QueryUndecided` result, rather than as a `QueryError`, and the remaining queries are still run, as they may decide the property.
+  - `QueryFinish` events now carry a `result`, which is `QuerySatisfied` (with the solver's raw satisfying assignment to the variables of the query, if any), `QueryUnsatisfiable` or `QueryUndecided`, in place of the `satisfied` field.
+  - `QueryError` events now carry a structured `failure`, rather than only an error message.
+  - New `QuerySkipped` event, which is reported for each query that is not run because the result of its property was decided without it.
+
+#### Python validate API
+
+* **Breaking:** `vehicle_lang.validate` now takes a `VerificationCache`, and returns whether every property in it has been verified, and raises a `ResourceIntegrityError` (a `MissingResourcesError` or an `AlteredResourcesError`) if the specification, networks or datasets have been moved or altered since, rather than returning the JSON output of `vehicle validate` as a string.
+
+* **Breaking:** `verify` and `search` now return a `Run` (from `vehicle_lang.common.progress`) that yields the progress events as they happen, rather than returning a list of them all at the end. A run can be iterated over either synchronously, with `for`, or asynchronously, with `async for`, without blocking the event loop. It can be cancelled from any thread with its `cancel` method, which stops the solver, and is also cancelled when iteration ends early, e.g. by leaving a `with` block around it or by cancelling the task that is iterating over it. To get the list of events as before, use `list(verify(...))`.
 
 ## v0.30.0
 

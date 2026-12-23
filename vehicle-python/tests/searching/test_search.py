@@ -25,7 +25,7 @@ from vehicle_lang.common.progress import (
     QueryUndecided,
     Verified,
 )
-from vehicle_lang.searching import _execute, search, search_async
+from vehicle_lang.searching import _execute
 
 from ..helpers.frameworks import Framework, Linear, ReLU
 from ..helpers.paths import DATA_PATH
@@ -34,11 +34,12 @@ from ..helpers.progress import (
     counterexample_values,
     property_results,
 )
+from ..helpers.searching import compile_and_search
 
 BOUNDED = DATA_PATH / "test_bounded.vcl"
 INCREASING = DATA_PATH / "test_increasing.vcl"
 AND_GATE = DATA_PATH / "test_and_gate.vcl"
-MULTIPLE_INPUTS_NETWORK = DATA_PATH / "test_multiple_inputs_network.vcl"
+MULTIPLE_INPUTS_NETWORK = DATA_PATH / "test_batched_multiple_inputs_network.vcl"
 
 NUM_RESTARTS = 5
 
@@ -61,16 +62,16 @@ def _counterexample(
     reason="The search domain of `0 < x < 1` is [0, 1], and the search converges "
     "to `x = 1`, which is not a counterexample as the bound is strict.",
 )
-def test_search_bounded(framework: Framework) -> None:
+def test_search_bounded(framework: Framework, tmp_path: Path) -> None:
     framework.seed(0)
     # A network that calculates `y = 2x`.
     model = framework.network(Linear([[2.0]]))
 
-    events = search(
+    events = compile_and_search(
         BOUNDED,
+        tmp_path / "cache",
         backend=framework.backend(),
         logic=VehicleDifferentiableLogic(),
-        declarations=["network", "bounded"],
         networks={"network": model},
         num_restarts=NUM_RESTARTS,
     )
@@ -82,16 +83,16 @@ def test_search_bounded(framework: Framework) -> None:
     assert not (0 < output < 1)
 
 
-def test_search_and_gate(framework: Framework) -> None:
+def test_search_and_gate(framework: Framework, tmp_path: Path) -> None:
     framework.seed(0)
     # A network that calculates `x1 - x2`.
     model = framework.network(Linear([[1.0, -1.0]]))
 
-    events = search(
+    events = compile_and_search(
         AND_GATE,
+        tmp_path / "cache",
         backend=framework.backend(),
         logic=VehicleDifferentiableLogic(),
-        declarations=["andGate", "andGateCorrect"],
         # The specification does not declare that the network has a batch
         # dimension, so it has to be added to the input and removed from the
         # output.
@@ -112,18 +113,18 @@ def test_search_and_gate(framework: Framework) -> None:
     )
 
 
-def test_search_increasing(framework: Framework) -> None:
+def test_search_increasing(framework: Framework, tmp_path: Path) -> None:
     framework.seed(0)
     # A network that calculates `y = |x - 0.5|`.
     model = framework.network(
         Linear([[1.0], [-1.0]], [-0.5, 0.5]), ReLU(), Linear([[1.0, 1.0]])
     )
 
-    events = search(
+    events = compile_and_search(
         INCREASING,
+        tmp_path / "cache",
         backend=framework.backend(),
         logic=VehicleDifferentiableLogic(),
-        declarations=["f", "increasing"],
         networks={"f": model},
         num_restarts=NUM_RESTARTS,
     )
@@ -135,7 +136,7 @@ def test_search_increasing(framework: Framework) -> None:
     assert not (x <= output)
 
 
-def test_search_multiple_inputs_network(framework: Framework) -> None:
+def test_search_multiple_inputs_network(framework: Framework, tmp_path: Path) -> None:
     """
     Tests searching with a network with several inputs, which is called with the
     fields of the input record as separate arguments, in the order in which they
@@ -146,11 +147,11 @@ def test_search_multiple_inputs_network(framework: Framework) -> None:
     def network(a: Any, b: Any) -> Any:
         return b[:, 1:] - a
 
-    events = search(
+    events = compile_and_search(
         MULTIPLE_INPUTS_NETWORK,
+        tmp_path / "cache",
         backend=framework.backend(),
         logic=VehicleDifferentiableLogic(),
-        declarations=["g", "bounded"],
         networks={"g": network},
         num_restarts=NUM_RESTARTS,
     )
@@ -165,7 +166,7 @@ def test_search_multiple_inputs_network(framework: Framework) -> None:
     assert b[1] - a[0] > 0.5
 
 
-def test_search_logic_parameter(framework: Framework) -> None:
+def test_search_logic_parameter(framework: Framework, tmp_path: Path) -> None:
     """
     Tests that searching requires the values of the parameters of the logic,
     which can be provided when creating the logic or via `parameters`.
@@ -174,8 +175,9 @@ def test_search_logic_parameter(framework: Framework) -> None:
 
     with pytest.raises(VehicleUserError, match="qllTemperature"):
         list(
-            search(
+            compile_and_search(
                 BOUNDED,
+                tmp_path / "cache",
                 backend=framework.backend(),
                 logic=QLLAdditiveDifferentiableLogic(),
                 networks=networks,
@@ -187,8 +189,9 @@ def test_search_logic_parameter(framework: Framework) -> None:
         # Values passed via `parameters` are used as they are, and so must be tensors.
         (QLLAdditiveDifferentiableLogic(), {"qllTemperature": framework.tensor(1.0)}),
     ]:
-        events = search(
+        events = compile_and_search(
             BOUNDED,
+            tmp_path / "cache",
             backend=framework.backend(),
             logic=logic,
             networks=networks,
@@ -219,8 +222,9 @@ def _search_undecided(
     framework.seed(0)
     specification = tmp_path / "spec.vcl"
     specification.write_text(UNDECIDED_SPEC)
-    events = search(
+    events = compile_and_search(
         specification,
+        tmp_path / "cache",
         backend=framework.backend(),
         logic=VehicleDifferentiableLogic(),
         networks={"f": lambda x: x},
@@ -272,7 +276,12 @@ def test_search_undecided_witness(framework: Framework, tmp_path: Path) -> None:
         + "@property\nfound : Bool\nfound = exists x . 0 <= x <= 1 and f [x] ! 0 >= 5\n"
     )
     events = list(
-        search(specification, backend=framework.backend(), networks={"f": lambda x: x})
+        compile_and_search(
+            specification,
+            tmp_path / "cache",
+            backend=framework.backend(),
+            networks={"f": lambda x: x},
+        )
     )
     found = PropertyAddress("found", ())
     assert property_results(events)["found"] == Inconclusive(
@@ -302,7 +311,12 @@ def test_search_foreach(framework: Framework, tmp_path: Path) -> None:
     specification = tmp_path / "spec.vcl"
     specification.write_text(FOREACH_SPEC)
     events = list(
-        search(specification, backend=framework.backend(), networks={"f": lambda x: x})
+        compile_and_search(
+            specification,
+            tmp_path / "cache",
+            backend=framework.backend(),
+            networks={"f": lambda x: x},
+        )
     )
     check_event_order(events)
     results = {
@@ -332,8 +346,9 @@ def test_search_unbounded_variable(framework: Framework, tmp_path: Path) -> None
         + "  and 0.001 * f [x] ! 0 * f [y] ! 0 <= 1\n"
     )
     events = list(
-        search(
+        compile_and_search(
             specification,
+            tmp_path / "cache",
             backend=framework.backend(),
             networks={"f": lambda x: x},
             num_restarts=1,
@@ -369,28 +384,29 @@ def test_search_restarts(
     assert len(calls) == 7
 
 
-def test_search_invalid_restarts(framework: Framework) -> None:
+def test_search_invalid_restarts(framework: Framework, tmp_path: Path) -> None:
+    # Raised by the call, rather than when iteration starts.
     with pytest.raises(ValueError, match="num_restarts"):
-        list(
-            search(
-                BOUNDED,
-                backend=framework.backend(),
-                networks={"network": framework.network(Linear([[1.0]]))},
-                num_restarts=0,
-            )
+        compile_and_search(
+            BOUNDED,
+            tmp_path / "cache",
+            backend=framework.backend(),
+            networks={"network": framework.network(Linear([[1.0]]))},
+            num_restarts=0,
         )
 
 
 def test_search_async(framework: Framework, tmp_path: Path) -> None:
-    """Tests that `search_async` produces the same events as `search`."""
+    """Tests that iterating a search asynchronously produces the same events."""
     expected = _search_undecided(framework, tmp_path)
 
     async def run() -> List[ProgressEvent]:
         framework.seed(0)
         return [
             event
-            async for event in search_async(
+            async for event in compile_and_search(
                 tmp_path / "spec.vcl",
+                tmp_path / "cache",
                 backend=framework.backend(),
                 logic=VehicleDifferentiableLogic(),
                 networks={"f": lambda x: x},
@@ -401,3 +417,23 @@ def test_search_async(framework: Framework, tmp_path: Path) -> None:
     # The values found depend on the random starting points.
     assert [type(e) for e in events] == [type(e) for e in expected]
     assert property_results(events).keys() == property_results(expected).keys()
+
+
+def test_search_cancel(framework: Framework, tmp_path: Path) -> None:
+    """Tests that a cancelled search produces no more events."""
+    specification = tmp_path / "spec.vcl"
+    specification.write_text(UNDECIDED_SPEC)
+    events: List[ProgressEvent] = []
+    with compile_and_search(
+        specification,
+        tmp_path / "cache",
+        backend=framework.backend(),
+        logic=VehicleDifferentiableLogic(),
+        networks={"f": lambda x: x},
+    ) as run:
+        for event in run:
+            events.append(event)
+            if isinstance(event, QueryStart):
+                run.cancel()
+    assert run.cancelled
+    assert isinstance(events[-1], QueryStart)

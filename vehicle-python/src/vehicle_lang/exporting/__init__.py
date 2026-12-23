@@ -1,17 +1,18 @@
 """Exporting specifications to interactive theorem provers."""
 
 from pathlib import Path
-from typing import Any, Iterable, List, Mapping, Optional
+from typing import Any, List, Mapping, Optional
 
+from ..common._cache import VerificationCache
 from ..common.compiler.bindings import session
 from ..common.compiler.typing import ITP as ITP
 from ..common.compiler.typing import DeclarationName
 
 
-def export_from_cache(
+def export(
     target: ITP,
+    cache: VerificationCache,
     *,
-    cache: str | Path,
     output_file: Optional[str | Path] = None,
     module_name: Optional[str] = None,
 ) -> Optional[str]:
@@ -24,7 +25,7 @@ def export_from_cache(
     cache.
 
     :param target: The ITP to export to.
-    :param cache: The location of the verification cache.
+    :param cache: The verification cache.
     :param output_file: The location to write the exported code to. If not provided then the code is returned instead.
     :param module_name: Override the name of the exported module.
 
@@ -33,14 +34,13 @@ def export_from_cache(
     :raises VehicleUserError: If the specification cannot be exported to the ITP.
     :raises VehicleInternalError: If the verification cache cannot be read.
     """
-    return _export(target, ["--cache", str(cache)], output_file, module_name)
+    return _export(target, ["--cache", str(cache.folder)], output_file, module_name)
 
 
-def export_from_specification(
+def export_as_assumptions(
     target: ITP,
-    *,
     specification: str | Path,
-    declarations: Iterable[DeclarationName] = (),
+    *,
     networks: Optional[Mapping[DeclarationName, str | Path]] = None,
     datasets: Optional[Mapping[DeclarationName, str | Path]] = None,
     parameters: Optional[Mapping[DeclarationName, Any]] = None,
@@ -54,7 +54,6 @@ def export_from_specification(
 
     :param target: The ITP to export to.
     :param specification: The location of the specification.
-    :param declarations: The names of the declarations to export, defaults to all declarations.
     :param networks: A map from the network names in the specification to files containing the networks.
     :param datasets: A map from the dataset names in the specification to files containing the datasets.
     :param parameters: A map from the parameter names in the specification to their values.
@@ -66,8 +65,6 @@ def export_from_specification(
     :raises VehicleUserError: If the specification cannot be exported to the ITP.
     """
     source: List[str] = ["--specification", str(specification)]
-    for name in declarations:
-        source.extend(["--declaration", name])
     for name, path in (networks or {}).items():
         source.extend(["--network", f"{name}:{path}"])
     for name, path in (datasets or {}).items():
@@ -101,7 +98,7 @@ def _export(
 
 
 __all__ = [
-    "export_from_cache",
-    "export_from_specification",
+    "export",
+    "export_as_assumptions",
     "ITP",
 ]

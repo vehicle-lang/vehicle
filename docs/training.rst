@@ -171,7 +171,6 @@ Pass a ``samplers`` dictionary if you want to override the default implementatio
        "spec.vcl",
        backend=PyTorchBackend(),
        samplers=custom,
-       declarations=["output_bounded"],
    )
 
 
@@ -186,20 +185,27 @@ trying to verify it.
 Unlike verification, the search is not exhaustive: if no counter-example is found,
 that does not mean that the property holds.
 
-Use the ``search`` function, passing the backend to search with and the implementations
-of the networks, datasets and parameters used by the properties:
+Searching takes two steps. ``compile_search`` compiles the specification for search into
+a cache, using the logic whose losses are minimised, and returns the cache, a
+``vehicle_lang.searching.SearchCache``. ``search`` then searches the cache, given the backend to
+search with and the implementations of the networks, datasets and parameters used by the
+properties:
 
 .. code-block:: python
 
    import vehicle_lang.common as vcl
    from vehicle_lang.backend.pytorch import PyTorchBackend
    from vehicle_lang.common.progress import Falsified, PropertyFinish
-   from vehicle_lang.searching import search
+   from vehicle_lang.searching import compile_search, search
 
-   for event in search(
+   cache = compile_search(
        "spec.vcl",
-       backend=PyTorchBackend(),
+       "spec-cache",
        logic=vcl.VehicleDifferentiableLogic(),
+   )
+   for event in search(
+       cache,
+       backend=PyTorchBackend(),
        networks={"network": model},
        num_restarts=5,
    ):
@@ -207,9 +213,15 @@ of the networks, datasets and parameters used by the properties:
            counterexample = event.result.counterexample()
            print(f"{event.property_address}: found {counterexample.variables}")
 
-``search`` yields the same progress events as ``verify`` (see :doc:`verifying`),
-described in ``vehicle_lang.common.progress``, so the same code can consume either, and
-``search_async`` does the same without blocking the event loop.
+The same cache can be searched any number of times, e.g. with different networks, and
+a cache that has already been compiled can be opened with ``SearchCache.open("spec-cache")``.
+The cache may also be compiled for verification, and the result of each property is
+recorded in it.
+
+``search`` returns a run that yields the same progress events as ``verify`` (see :doc:`verifying`),
+described in ``vehicle_lang.common.progress``, so the same code can consume either.
+As with ``verify``, the run can also be iterated over asynchronously, without blocking the
+event loop, and cancelled, in which case it stops once the query that it is searching is finished.
 The result of each property, in its ``PropertyFinish`` event, is ``Falsified`` if a
 counter-example to a ``forall`` was found, and ``Verified`` if a witness of an ``exists``
 was found, in which case the values of the quantified variables are tensors of the
@@ -230,8 +242,8 @@ To search with TensorFlow instead, pass ``backend=TensorFlowBackend()``.
 Unlike when training, every parameter used by the properties must be given a value
 when searching. The values of the parameters of the logic can be provided when
 creating it, e.g. ``vcl.QLLAdditiveDifferentiableLogic(qllTemperature=1)``, in which
-case they are inlined, or via ``parameters``, in which case they are used as they are,
-and so must be tensors.
+case they are inlined when compiling, or via the ``parameters`` of ``search``, in which
+case they are used as they are, and so must be tensors.
 
 Records
 -------
@@ -307,9 +319,12 @@ Loss API reference
 
 .. autofunction:: vehicle_lang.training.load_loss_functions
 
-.. autofunction:: vehicle_lang.searching.search
+.. autofunction:: vehicle_lang.searching.compile_search
 
-.. autofunction:: vehicle_lang.searching.search_async
+.. autoclass:: vehicle_lang.searching.SearchCache
+    :members: open, folder, read_results
+
+.. autofunction:: vehicle_lang.searching.search
 
 .. automodule:: vehicle_lang.backend.pytorch
     :members: PyTorchBackend, PyTorchSampler, DefaultPyTorchSampler

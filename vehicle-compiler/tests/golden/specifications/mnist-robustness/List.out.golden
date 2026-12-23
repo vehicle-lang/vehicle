@@ -29,7 +29,8 @@
           5,
           6,
           5,
-          11
+          11,
+          "spec.vcl"
         ]
       },
       "name": "Image"
@@ -53,7 +54,8 @@
           9,
           6,
           9,
-          11
+          11,
+          "spec.vcl"
         ]
       },
       "name": "Label"
@@ -70,7 +72,8 @@
           92,
           1,
           92,
-          7
+          7,
+          "spec.vcl"
         ]
       },
       "name": "robust",
@@ -97,7 +100,8 @@
           37,
           1,
           37,
-          8
+          8,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -118,7 +122,8 @@
           72,
           1,
           72,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -141,7 +146,8 @@
           22,
           1,
           22,
-          11
+          11,
+          "spec.vcl"
         ]
       },
       "networkType": {
@@ -187,7 +193,8 @@
           }
         }
       },
-      "name": "classifier"
+      "name": "classifier",
+      "batchDimensions": 0
     }
   ],
   "logics": [
@@ -236,7 +243,8 @@
           78,
           1,
           78,
-          15
+          15,
+          "spec.vcl"
         ]
       },
       "name": "trainingImages",
@@ -288,7 +296,8 @@
           81,
           1,
           81,
-          15
+          15,
+          "spec.vcl"
         ]
       },
       "name": "trainingLabels",

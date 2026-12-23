@@ -7,7 +7,8 @@
         2,
         21,
         2,
-        22
+        22,
+        "indexOutOfBoundsConcrete.vcl"
       ]
     },
     "problem": "the value '1' is too big to be used as an index of size '1'.",

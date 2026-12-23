@@ -35,6 +35,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
+import Vehicle.Backend.Loss.NetworkCalls (makeNetworkCallsExplicit)
 import Vehicle.Compile.Erase.DerivedBuiltins (eraseDerivedBuiltinsInExpr)
 import Vehicle.Compile.Erase.FiniteQuantifiers (expandFiniteQuantifiersInExpr)
 import Vehicle.Compile.Erase.Instances (eraseStdlibInstanceOps)
@@ -260,11 +261,16 @@ exportWitnessPredicate (propertyIdent, p) prefix index WitnessPredicate {..} =
           DefFunction (DefFunctionInfo p ident (FunctionDecl Nothing) witnessPredicateArity typ body)
     logDebug MaxDetail $ "check-function" <+> pretty name <+> "=" <+> prettyFriendlyEmptyCtx body
     usedDecls <- collectDeclarations body
+    -- The networks are called in the way the loss backends call them, e.g.
+    -- with their batch dimensions, as the witness predicates are evaluated by
+    -- the same backends, using the same implementations of the networks.
+    Main adaptedDecls <- makeNetworkCallsExplicit (Main (usedDecls <> [decl]))
+    let (adaptedUsedDecls, adaptedDecl) = splitAt (length usedDecls) adaptedDecls
     let convert = do
-          jsonDecl <- convertToJSONDecls [decl]
+          jsonDecl <- convertToJSONDecls adaptedDecl
           -- Converted separately, as declarations that are not needed at
           -- runtime, e.g. records, have no JSON.
-          jsonUsedDecls <- traverse (\usedDecl -> (identifierOf usedDecl,) <$> convertToJSONDecls [usedDecl]) usedDecls
+          jsonUsedDecls <- traverse (\usedDecl -> (identifierOf usedDecl,) <$> convertToJSONDecls [usedDecl]) adaptedUsedDecls
           return (jsonDecl, jsonUsedDecls)
     result <- (Right <$> convert) `catchError` (return . Left)
     case result of

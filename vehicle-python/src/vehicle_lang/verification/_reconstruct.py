@@ -50,6 +50,7 @@ from ..common.compiler._haskell.verification import (
     SolveEquality,
     SolveInequalities,
     Sparse,
+    UserVariableInfo,
 )
 from ..common.compiler.error import VehicleInternalError
 from ..common.progress import (
@@ -311,14 +312,15 @@ def _apply_step(assignment: _Assignment, step: CompilationStep) -> None:
     assignment.update(values)
 
 
-def reconstruct_variables(
+def reconstruct_tensors(
     variables: QuerySetVariables,
     query_variable_mapping: Mapping[str, SliceVariable],
     steps: Sequence[CompilationStep],
     query_assignment: QueryVariableAssignment,
-) -> Dict[str, QuantifiedVariableAssignment[DenseTensor]]:
+) -> List[Tuple[str, UserVariableInfo, DenseTensor]]:
     """
-    Reconstructs the values of the user variables of a query set.
+    Reconstructs the values of the user variables of a query set, as tensors,
+    which are the arguments of the query set's witness predicate.
 
     :param variables: the variables of the query set.
     :param query_variable_mapping: the variable that each query variable
@@ -327,8 +329,8 @@ def reconstruct_variables(
         partition.
     :param query_assignment: the values that the solver assigned to the query
         variables.
-    :returns: the user variables, keyed by their names, in the order in which
-        they are bound.
+    :returns: the name, information and value of each user variable, in the
+        order in which they are bound.
     :raises ReconstructionError: if the values cannot be reconstructed.
     """
     unknown = query_assignment.keys() - query_variable_mapping.keys()
@@ -344,15 +346,31 @@ def reconstruct_variables(
     for step in steps:
         _apply_step(assignment, step)
 
-    result: Dict[str, QuantifiedVariableAssignment[DenseTensor]] = {}
+    result: List[Tuple[str, UserVariableInfo, DenseTensor]] = []
     for variable, info in variables.ordered_user_variables():
         name = variables.variable_name(variable)
         if variable not in assignment:
             raise ReconstructionError(
                 f"the compilation steps do not give a value for the variable {name}"
             )
-        value = witness_value(
-            name, info.userVariableRep, assignment[variable], _unstack
-        )
-        result[name] = QuantifiedVariableAssignment(info.userVariableType, value)
+        result.append((name, info, assignment[variable]))
     return result
+
+
+def variable_assignments(
+    tensors: Iterable[Tuple[str, UserVariableInfo, DenseTensor]],
+) -> Dict[str, QuantifiedVariableAssignment[DenseTensor]]:
+    """
+    The values of the user variables, as given by `reconstruct_tensors`, in
+    the form that the variables had in the specification, e.g. records, keyed
+    by their names.
+
+    :raises ReconstructionError: if a value does not match its variable.
+    """
+    return {
+        name: QuantifiedVariableAssignment(
+            info.userVariableType,
+            witness_value(name, info.userVariableRep, tensor, _unstack),
+        )
+        for name, info, tensor in tensors
+    }

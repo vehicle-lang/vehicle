@@ -12,7 +12,8 @@
           58,
           1,
           58,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "name": "p",
@@ -39,7 +40,8 @@
           5,
           1,
           5,
-          10
+          10,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -60,7 +62,8 @@
           8,
           1,
           8,
-          11
+          11,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -81,7 +84,8 @@
           11,
           1,
           11,
-          5
+          5,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -102,7 +106,8 @@
           14,
           1,
           14,
-          8
+          8,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -123,7 +128,8 @@
           17,
           1,
           17,
-          6
+          6,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -148,7 +154,8 @@
           20,
           1,
           20,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -171,7 +178,8 @@
           35,
           1,
           35,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "networkType": {
@@ -266,7 +274,8 @@
           ]
         }
       },
-      "name": "f"
+      "name": "f",
+      "batchDimensions": 0
     },
     {
       "typeText": "Pair -> Pair",
@@ -280,7 +289,8 @@
           39,
           1,
           39,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "networkType": {
@@ -368,7 +378,8 @@
           }
         }
       },
-      "name": "g"
+      "name": "g",
+      "batchDimensions": 0
     },
     {
       "typeText": "Tensor Real (if flag then [1] else [2, 2]) -> Tensor Real [1]",
@@ -382,7 +393,8 @@
           43,
           1,
           43,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "networkType": {
@@ -422,7 +434,8 @@
           }
         }
       },
-      "name": "h"
+      "name": "h",
+      "batchDimensions": 0
     }
   ],
   "logics": [
@@ -471,7 +484,8 @@
           46,
           1,
           46,
-          6
+          6,
+          "spec.vcl"
         ]
       },
       "name": "pairs",
@@ -544,7 +558,8 @@
           49,
           1,
           49,
-          7
+          7,
+          "spec.vcl"
         ]
       },
       "name": "images",
@@ -587,7 +602,8 @@
           52,
           1,
           52,
-          7
+          7,
+          "spec.vcl"
         ]
       },
       "name": "labels",
@@ -623,7 +639,8 @@
           55,
           1,
           55,
-          8
+          8,
+          "spec.vcl"
         ]
       },
       "name": "shifted",

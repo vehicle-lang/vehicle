@@ -1,75 +1,35 @@
 """
-Prepares and runs the verification of a specification: finds the solver,
-compiles the specification to queries if needed, and runs the queries in a
-worker process.
+Compiles a specification to queries in a verification cache, resolving its
+networks, and verifies a verification cache by running its queries in a worker
+process, checking the witnesses that the solver finds with the networks.
 """
 
-import shutil
-import tempfile
-from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
-from types import TracebackType
 from typing import (
     Any,
-    Callable,
-    Iterable,
     Iterator,
     List,
     Mapping,
     Optional,
     Sequence,
-    Type,
 )
 
-from ..common._cache import (
-    SPECIFICATION_FILE_EXTENSION,
-    CacheBackend,
-    InvalidSpecificationError,
-    is_verification_cache,
-)
+from typing_extensions import override
+
+from ..backend import Backend
+from ..common._cache import Cache, VerificationCache
 from ..common._interrupts import keep_interrupt_handler
 from ..common.compiler.bindings import session
-from ..common.compiler.error import VehicleError
 from ..common.compiler.typing import DeclarationName
 from ..common.progress import ProgressEvent
+from ..common.progress._run import Execution
+from ._check import WitnessChecker
 from ._execute import execute_verification
 from ._marabou import MarabouSolver, is_marabou
-from ._solver import Solver
+from ._networks import load_cached_networks, resolve_networks
+from ._solver import Solver, locate_solver
 from ._vnnlib import VNNLibSolver
 from ._worker import SolverProcess
-
-
-@dataclass(eq=False)
-class SolverNotFoundError(VehicleError):
-    """Raised when the solver executable cannot be found."""
-
-    solver: str
-
-    def __str__(self) -> str:
-        return (
-            "Could not locate the solver either at the location:\n"
-            f"  {Path(self.solver).absolute()}\n"
-            f"or as an executable named '{self.solver}' on the system PATH.\n"
-            "Please either provide the path to the solver or add it to the "
-            "PATH environment variable."
-        )
-
-
-def locate_solver(solver: str | Path) -> str:
-    """
-    The location of the solver executable, which is either given by its path,
-    or is the name of an executable on the system PATH.
-
-    :raises SolverNotFoundError: if the solver cannot be found.
-    """
-    path = Path(solver).absolute()
-    if path.is_file():
-        return str(path)
-    found = shutil.which(str(solver))
-    if found is None:
-        raise SolverNotFoundError(str(solver))
-    return found
 
 
 def make_solver(
@@ -82,8 +42,7 @@ def make_solver(
     name of an executable on the system PATH.
 
     :raises SolverNotFoundError: if the solver cannot be found.
-    :raises SolverNotSupportedError: if the solver does not implement the
-        VNN-LIB 2 solver interface.
+    :raises SolverNotSupportedError: if the solver does not implement the VNN-LIB 2 solver interface.
     """
     executable = locate_solver(solver)
     if is_marabou(executable):
@@ -91,23 +50,23 @@ def make_solver(
     return VNNLibSolver.create(executable, timeout, solver_args)
 
 
-def compile_queries_command(
+def compile_queries_raising_errors(
     specification: Path,
     cache: Path,
     query_format: str,
-    properties: Optional[Iterable[DeclarationName]],
-    networks: Mapping[DeclarationName, str | Path],
+    networks: Mapping[DeclarationName, Path],
     datasets: Mapping[DeclarationName, str | Path],
     parameters: Mapping[DeclarationName, Any],
-) -> List[str]:
+) -> None:
     """
-    The arguments to Vehicle that compile a specification to queries in the
-    given format, e.g. `VNNLibQueries`, in a verification cache.
+    Compiles a specification to queries in the given format, e.g. `VNNLibQueries`, in a
+    verification cache, given the file of each network. Vehicle's output is
+    captured, with its warnings printed to stderr and its errors raised.
 
-    Used both by `compile_queries_raising_errors`, and by `vehicle verify`,
-    which runs Vehicle so that it prints its own warnings and errors.
+    :raises VehicleUserError: if the specification cannot be compiled.
     """
     args: List[str] = [
+        "--json",
         "compile",
         "queries",
         "--format",
@@ -117,160 +76,103 @@ def compile_queries_command(
         "--cache",
         str(cache),
     ]
-    for property_name in sorted(set(properties or [])):
-        args.extend(["--declaration", property_name])
-    for name, path in networks.items():
-        args.extend(["--network", f"{name}:{path}"])
-    for name, path in datasets.items():
-        args.extend(["--dataset", f"{name}:{path}"])
+    for name, network in networks.items():
+        args.extend(["--network", f"{name}:{network}"])
+    for name, dataset in datasets.items():
+        args.extend(["--dataset", f"{name}:{dataset}"])
     for name, value in parameters.items():
         args.extend(["--parameter", f"{name}:{value}"])
-    return args
-
-
-def compile_queries_raising_errors(
-    specification: Path,
-    cache: Path,
-    query_format: str,
-    properties: Optional[Iterable[DeclarationName]],
-    networks: Mapping[DeclarationName, str | Path],
-    datasets: Mapping[DeclarationName, str | Path],
-    parameters: Mapping[DeclarationName, Any],
-) -> None:
-    """
-    Compiles a specification to queries in the given format, e.g.
-    `VNNLibQueries`, in a verification cache. Vehicle's output is captured,
-    with its warnings printed to stderr and its errors raised.
-
-    :raises VehicleUserError: if the specification cannot be compiled.
-    """
-    args = compile_queries_command(
-        specification,
-        cache,
-        query_format,
-        properties,
-        networks,
-        datasets,
-        parameters,
-    )
     with keep_interrupt_handler():
-        session.execute_command(["--json", *args])
+        session.execute_command(args)
 
 
-# Compiles a specification to queries in a verification cache, given the
-# specification, the folder for the cache and the query format. Raises an
-# exception if the specification cannot be compiled.
-CompileQueries = Callable[[Path, Path, str], None]
-
-
-class Verification:
+class Verification(Execution):
     """
-    A verification run, which is prepared, i.e. the specification compiled and
-    the cache checked, when it is created.
-
-    Use it as a context manager, and iterate over `events` to verify the
-    specification. If the context is left by an exception then verification is
-    cancelled, which kills the solver if it is running. `cancel` may also be
-    called from another thread.
+    The execution of a verification run of a verification cache, which is
+    prepared, i.e. the cache read and the witness predicates compiled, when it
+    is created.
     """
 
     def __init__(
         self,
-        specification: str | Path,
+        cache: VerificationCache,
         solver: Solver,
-        compile_queries: CompileQueries,
-        cache: Optional[str | Path] = None,
+        networks: Mapping[DeclarationName, Any],
     ) -> None:
         """
-        :param specification: the specification file, or a verification cache,
-            in which case `compile_queries` and `cache` are not used.
+        :param cache: the verification cache.
         :param solver: the solver to verify with.
-        :param compile_queries: compiles the specification. Any exception that
-            it raises is propagated.
-        :param cache: the folder to compile the specification to, defaults to
-            a temporary folder that is deleted afterwards.
+        :param networks: the ONNX networks, loaded with the ONNX backend, with
+            which the witnesses found by the solver are checked.
+        :raises VerificationCacheError: if the cache cannot be read.
+        :raises ResourceIntegrityError: if any of the resources used to
+            compile the cache have been moved or altered.
         """
-        self._temporary: Optional[tempfile.TemporaryDirectory[str]] = None
         self._process = SolverProcess(solver)
-        try:
-            path = Path(specification)
-            if is_verification_cache(path):
-                folder = path
-            elif path.suffix == SPECIFICATION_FILE_EXTENSION:
-                folder = self._make_folder(cache)
-                compile_queries(path, folder, solver.query_format)
-            else:
-                raise InvalidSpecificationError(
-                    str(specification), CacheBackend.VERIFICATION
-                )
-            self.events: Iterator[ProgressEvent] = execute_verification(
-                folder, self._process
-            )
-        except BaseException:
-            self._cleanup()
-            raise
-
-    def _make_folder(self, cache: Optional[str | Path]) -> Path:
-        if cache is not None:
-            return Path(cache)
-        self._temporary = tempfile.TemporaryDirectory(
-            prefix="vehicle-", ignore_cleanup_errors=True
+        self._events = execute_verification(
+            cache, self._process, WitnessChecker(cache, networks)
         )
-        return Path(self._temporary.name)
 
-    def __enter__(self) -> "Verification":
-        return self
+    @override
+    def events(self) -> Iterator[ProgressEvent]:
+        return self._events
 
-    def __exit__(
-        self,
-        exc_type: Optional[Type[BaseException]],
-        exc: Optional[BaseException],
-        traceback: Optional[TracebackType],
-    ) -> None:
-        if exc_type is None:
-            self.finish()
-        else:
-            self.cancel()
-
-    def finish(self) -> None:
-        """Stops the worker process, once verification has finished."""
-        self._process.close()
-        self._cleanup()
-
-    def cancel(self) -> None:
-        """Stops verifying, killing the solver if it is running."""
+    @override
+    def interrupt(self) -> None:
+        """Kills the solver if it is running."""
         self._process.kill()
-        self._cleanup()
 
-    def _cleanup(self) -> None:
-        if self._temporary is not None:
-            self._temporary.cleanup()
+    @override
+    def close(self) -> None:
+        """Stops the worker process."""
+        self._process.close()
+
+
+def compile_queries(
+    specification: str | Path,
+    cache: str | Path,
+    solver: str | Path,
+    backend: Backend[Any],
+    networks: Optional[Mapping[DeclarationName, Any]],
+    datasets: Optional[Mapping[DeclarationName, str | Path]],
+    parameters: Optional[Mapping[DeclarationName, Any]],
+) -> VerificationCache:
+    """
+    Finds the solver and compiles the specification to queries in the format
+    that it accepts, converting the networks that are not ONNX files to ONNX
+    in the cache, and raising any errors. The parameters are as for
+    `vehicle_lang.verification.compile_queries`.
+    """
+    query_format = make_solver(solver).query_format
+    folder = Cache(Path(cache))
+    datasets = datasets or {}
+    parameters = parameters or {}
+    files = resolve_networks(
+        Path(specification), backend, networks or {}, datasets, parameters, folder
+    )
+    compile_queries_raising_errors(
+        Path(specification),
+        folder.folder,
+        query_format,
+        files,
+        datasets,
+        parameters,
+    )
+    return VerificationCache(folder)
 
 
 def prepare_verification(
-    specification: str | Path,
+    cache: VerificationCache,
     solver: str | Path,
-    properties: Optional[Iterable[DeclarationName]],
-    networks: Optional[Mapping[DeclarationName, str | Path]],
-    datasets: Optional[Mapping[DeclarationName, str | Path]],
-    parameters: Optional[Mapping[DeclarationName, Any]],
-    cache: Optional[str | Path],
     timeout: Optional[int],
     solver_args: Sequence[str],
 ) -> Verification:
     """
-    Finds the solver and prepares to verify the specification, raising any
-    errors. The parameters are as for `verify`.
+    Finds the solver and prepares to verify the cache, raising any errors. The
+    parameters are as for `vehicle_lang.verification.verify`.
     """
     return Verification(
-        specification,
-        make_solver(solver, timeout, solver_args),
-        partial(
-            compile_queries_raising_errors,
-            properties=properties,
-            networks=networks or {},
-            datasets=datasets or {},
-            parameters=parameters or {},
-        ),
         cache,
+        make_solver(solver, timeout, solver_args),
+        load_cached_networks(cache),
     )

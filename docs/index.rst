@@ -22,6 +22,7 @@ Contents
    installation.md
    language/index.rst
    type-checking.rst
+   python.rst
    training.rst
    verifying.rst
    exporting.rst

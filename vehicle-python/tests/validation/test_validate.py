@@ -10,7 +10,7 @@ from typing import Tuple
 
 import pytest
 from vehicle_lang import VehicleUserError
-from vehicle_lang.common._cache import CacheBackend, property_result_path
+from vehicle_lang.common._cache import VerificationCache
 from vehicle_lang.validation import (
     AlteredResourcesError,
     VerificationCacheError,
@@ -47,20 +47,20 @@ def verified_cache(tmp_path: Path) -> CompiledSpecification:
 
 def test_verified(verified_cache: CompiledSpecification) -> None:
     cache = verified_cache.cache
-    assert validate(cache)
-    assert validate(str(cache))
+    assert validate(VerificationCache.open(cache))
+    assert validate(VerificationCache.open(str(cache)))
 
 
 def test_unverified(verified_cache: CompiledSpecification) -> None:
     cache = verified_cache.cache
     record_result(cache, P1, False)
-    assert not validate(cache)
+    assert not validate(VerificationCache.open(cache))
 
 
 def test_not_yet_verified(tmp_path: Path) -> None:
     # Only compiled, so the properties have no results.
     cache = _compile(tmp_path).cache
-    assert not validate(cache)
+    assert not validate(VerificationCache.open(cache))
 
 
 def test_recompiled(verified_cache: CompiledSpecification) -> None:
@@ -70,8 +70,8 @@ def test_recompiled(verified_cache: CompiledSpecification) -> None:
     extra = cache / "extra.txt"
     extra.write_text("")
     verified_cache.recompile(cache)
-    assert not validate(cache)
-    assert not property_result_path(cache, P0, CacheBackend.VERIFICATION).exists()
+    assert not validate(VerificationCache.open(cache))
+    assert not VerificationCache.open(cache).result_path(P0).exists()
     # Files in the cache that Vehicle did not write are kept.
     assert extra.exists()
 
@@ -81,7 +81,7 @@ def test_compile_to_empty_folder(tmp_path: Path) -> None:
     cache = tmp_path / "empty"
     cache.mkdir()
     compiled.recompile(cache)
-    assert not validate(cache)
+    assert not validate(VerificationCache.open(cache))
 
 
 def test_compile_to_non_cache_folder(tmp_path: Path) -> None:
@@ -101,21 +101,21 @@ def test_resources_checked(verified_cache: CompiledSpecification) -> None:
     network, cache = verified_cache.network, verified_cache.cache
     network.write_text("FAKE CHANGED ONNX NETWORK\n")
     with pytest.raises(AlteredResourcesError) as info:
-        validate(cache)
+        validate(VerificationCache.open(cache))
     assert [r.name for r in info.value.resources] == ["f"]
 
 
 def test_invalid_result(verified_cache: CompiledSpecification) -> None:
     cache = verified_cache.cache
-    result = property_result_path(cache, P0, CacheBackend.VERIFICATION)
+    result = VerificationCache.open(cache).result_path(P0)
     result.write_text("Maybe", encoding="utf-8")
     with pytest.raises(VerificationCacheError, match="found 'Maybe'"):
-        validate(cache)
+        validate(VerificationCache.open(cache))
 
 
 def test_no_cache(tmp_path: Path) -> None:
     with pytest.raises(VerificationCacheError, match=r"\.vcl-cache-index"):
-        validate(tmp_path)
+        validate(VerificationCache.open(tmp_path))
 
 
 ################################################################################

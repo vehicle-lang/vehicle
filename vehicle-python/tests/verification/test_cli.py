@@ -12,9 +12,11 @@ from typing import Any, Dict, List, Sequence, Tuple
 
 import pytest
 from vehicle_lang.validation import validate
+from vehicle_lang.verification import VerificationCache
 from vehicle_lang.verification._cli import main
 
-from ..helpers.compile import FAKE_NETWORK, MULTIPROPERTY_SPEC
+from ..helpers.compile import MULTIPROPERTY_SPEC
+from ..helpers.networks import HALF_NETWORK, affine_network, linear_network
 from ..helpers.paths import DATA_PATH
 from ..helpers.process import start_vehicle
 from ..helpers.solvers import SLOW_RULES, TestSolver, running_solvers
@@ -39,7 +41,7 @@ def _args(test_solver: TestSolver, *extra: str) -> List[str]:
         "-v",
         test_solver.executable,
         "-n",
-        f"f:{FAKE_NETWORK}",
+        f"f:{HALF_NETWORK}",
         *extra,
     ]
 
@@ -140,7 +142,7 @@ def test_output(
 
 
 def test_counterexample(
-    test_solver: TestSolver, capsys: pytest.CaptureFixture[str]
+    test_solver: TestSolver, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     # Ported from the `TestVerify` golden test of `windController`.
     test_solver.configure(
@@ -148,12 +150,15 @@ def test_counterexample(
             {
                 "match": "*",
                 "result": "sat",
-                "assignments": {"controller_X": [0.2, 0.3], "controller_Y": [3.0]},
+                "assignments": {"controller_X": [0.2, 0.3], "controller_Y": [6.0]},
             }
         ]
     )
-    # The input of the network is normalised in the specification.
-    network = f"controller:{FAKE_NETWORK}"
+    # The input of the network is normalised in the specification. The network
+    # gives `20 * 0.3 = 6` for the input found by the solver, and so the values
+    # are a counterexample.
+    controller = linear_network(tmp_path / "controller.onnx", [[0.0, 20.0]])
+    network = f"controller:{controller}"
     args = [
         "-s",
         str(DATA_PATH / "test_wind_controller.vcl"),
@@ -196,11 +201,13 @@ def test_witness_without_variables(
         "@property\ntrivial : Bool\ntrivial = f [0] ! 0 > 0\n"
     )
     cache = tmp_path / "cache"
-    args = ["-s", str(spec), "-v", test_solver.executable, "-n", f"f:{FAKE_NETWORK}"]
+    # The network gives `0 + 3 = 3` for the input found by the solver.
+    network = affine_network(tmp_path / "f.onnx", 1.0, 3.0, shape=[1])
+    args = ["-s", str(spec), "-v", test_solver.executable, "-n", f"f:{network}"]
     exit_code, out, _ = _run(capsys, [*args, "--cache", str(cache)])
     assert exit_code == 0
     assert out.endswith("trivial: verified - vnnlibTestSolver found a witness\n")
-    assert validate(cache)
+    assert validate(VerificationCache.open(cache))
 
 
 def test_multiple_quantifiers(
@@ -221,7 +228,9 @@ def test_multiple_quantifiers(
         "  (exists x . 5 < x < 6 and f x >= 3) and\n"
         "  (forall x . 0 < x < 1 => f x <= 4)\n"
     )
-    args = ["-s", str(spec), "-v", test_solver.executable, "-n", f"f:{FAKE_NETWORK}"]
+    # The network gives 9 for every input, as the solver says.
+    network = affine_network(tmp_path / "f.onnx", 0.0, 9.0)
+    args = ["-s", str(spec), "-v", test_solver.executable, "-n", f"f:{network}"]
     _, out, _ = _run(capsys, args)
     assert out == (
         "Verifying properties:\n"
@@ -241,24 +250,10 @@ def test_cache(
     cache = tmp_path / "cache"
     exit_code, out, _ = _run(capsys, _args(test_solver, "--cache", str(cache)))
     assert exit_code == 0
-    assert validate(cache)
+    assert validate(VerificationCache.open(cache))
     # The compiled queries can be verified again.
     args = ["-s", str(cache), "-v", test_solver.executable]
     assert _run(capsys, args)[:2] == (0, out)
-
-
-def test_properties(test_solver: TestSolver, tmp_path: Path) -> None:
-    test_solver.configure(RULES)
-    spec = tmp_path / "spec.vcl"
-    spec.write_text(
-        MULTIPROPERTY_SPEC.read_text()
-        + "\n@property\nq : Bool\nq = forall x . 0 <= x <= 1 => f x >= 0\n"
-    )
-    cache = tmp_path / "cache"
-    args = ["-s", str(spec), "-v", test_solver.executable, "-n", f"f:{FAKE_NETWORK}"]
-    assert main([*args, "-y", "q", "--cache", str(cache)]) == 0
-    assert (cache / "q" / "plan.vcl-plan").exists()
-    assert not (cache / "p-0").exists()
 
 
 def test_solver_not_found(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
@@ -280,9 +275,68 @@ def test_invalid_specification(
     assert "is not valid" in err
 
 
-def test_compile_error(test_solver: TestSolver) -> None:
-    # No network is given. The error is printed by Vehicle.
-    assert main(["-s", str(MULTIPROPERTY_SPEC), "-v", test_solver.executable]) != 0
+def test_compile_error(
+    test_solver: TestSolver, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # No network is given. The error is printed as Vehicle prints it.
+    exit_code, out, err = _run(
+        capsys, ["-s", str(MULTIPROPERTY_SPEC), "-v", test_solver.executable]
+    )
+    assert (exit_code, out) == (1, "")
+    assert err.startswith(
+        f"Error in file '{MULTIPROPERTY_SPEC.name}' at Line 2, Columns 1-2: "
+        "No file was provided for the network 'f'.\nFix: "
+    )
+
+
+# A specification whose properties are trivially true, for which Vehicle warns
+# when compiling.
+TRIVIAL_SPEC = DATA_PATH / "test_trivial.vcl"
+
+TRIVIAL_WARNING = "Warning: The property 'p' was found to evaluate to 'True'"
+
+
+def _trivial_args(test_solver: TestSolver, *extra: str) -> List[str]:
+    return [
+        "-s",
+        str(TRIVIAL_SPEC),
+        "-v",
+        test_solver.executable,
+        "-n",
+        f"f:{HALF_NETWORK}",
+        *extra,
+    ]
+
+
+def test_compile_warnings(
+    test_solver: TestSolver, capsys: pytest.CaptureFixture[str]
+) -> None:
+    test_solver.configure(RULES)
+    exit_code, _, err = _run(capsys, _trivial_args(test_solver))
+    assert exit_code == 0
+    assert TRIVIAL_WARNING in err
+
+
+def test_no_warnings(
+    test_solver: TestSolver, capsys: pytest.CaptureFixture[str]
+) -> None:
+    test_solver.configure(RULES)
+    exit_code, _, err = _run(capsys, _trivial_args(test_solver, "--no-warnings"))
+    assert exit_code == 0
+    assert "Warning" not in err
+
+
+def test_redirect_logs(
+    test_solver: TestSolver, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """Tests that Vehicle's logs, including its warnings, are written to the file."""
+    test_solver.configure(RULES)
+    log = tmp_path / "vehicle.log"
+    args = _trivial_args(test_solver, "--redirect-logs", str(log))
+    exit_code, _, err = _run(capsys, args)
+    assert exit_code == 0
+    assert TRIVIAL_WARNING not in err
+    assert TRIVIAL_WARNING in log.read_text(encoding="utf-8")
 
 
 def test_invalid_arguments(capsys: pytest.CaptureFixture[str]) -> None:

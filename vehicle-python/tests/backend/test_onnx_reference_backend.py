@@ -21,19 +21,8 @@ from ..training.test_loss import CASES
 
 BUILTINS = ONNXBuiltins()
 
-# The specifications of the cases of the other backends that have quantifiers,
-# which the ONNX backend does not support.
-QUANTIFIED = {"test_multiple_inputs_network"}
-
 ONNX_CASES = [
-    pytest.param(
-        *case,
-        id=f"{case[0]}-{case[1]}-{i}",
-        marks=[pytest.mark.skip(reason="It has quantifiers")]
-        if case[0] in QUANTIFIED
-        else [],
-    )
-    for i, case in enumerate(CASES)
+    pytest.param(*case, id=f"{case[0]}-{case[1]}-{i}") for i, case in enumerate(CASES)
 ]
 
 

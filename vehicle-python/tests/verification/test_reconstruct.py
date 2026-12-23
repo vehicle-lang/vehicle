@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Dict, List, Union
 
 import pytest
+from vehicle_lang.common._cache import VerificationCache
 from vehicle_lang.common.compiler._haskell.data import (
     DenseTensor,
     Identifier,
@@ -37,7 +38,7 @@ from vehicle_lang.verification._reconstruct import (
 )
 
 from ..helpers.compile import MULTIPROPERTY_SPEC, compile_specification
-from ..helpers.solvers import FakeSolver, satisfiable
+from ..helpers.solvers import AcceptingChecker, FakeSolver, satisfiable
 from ..helpers.verification import P0, P1, counterexample, real, scalar, witness
 
 
@@ -62,7 +63,9 @@ def _property_values(
 def test_counterexample(tmp_path: Path) -> None:
     cache = compile_specification(tmp_path, MULTIPROPERTY_SPEC.read_text()).cache
     solver = _solver({"f_X": Fraction(1, 2), "f_Y": 2})
-    events = list(execute_verification(cache, solver))
+    events = list(
+        execute_verification(VerificationCache.open(cache), solver, AcceptingChecker())
+    )
     # The query of `p!1` is negated, so the values are a counterexample.
     assert PropertyFinish(P1, Falsified((counterexample(1, P1),))) in events
     # The query's event has the solver's assignment to the query variables.
@@ -76,7 +79,11 @@ def test_unknown_variable(tmp_path: Path) -> None:
     cache = compile_specification(tmp_path, MULTIPROPERTY_SPEC.read_text()).cache
     solver = _solver({"f_X": Fraction(1, 2), "f_Y": 2, "g_X": 0})
     with pytest.raises(ReconstructionError, match="unknown variables g_X"):
-        list(execute_verification(cache, solver))
+        list(
+            execute_verification(
+                VerificationCache.open(cache), solver, AcceptingChecker()
+            )
+        )
 
 
 def test_tensor(tmp_path: Path) -> None:
@@ -90,7 +97,14 @@ p = exists (x : Tensor Real [2]) . (forall i . 0 <= x ! i <= 1) and f x ! 0 >= 0
 """
     cache = compile_specification(tmp_path, spec).cache
     solver = _solver({"f_X[0]": Fraction(1, 4), "f_X[1]": 1, "f_Y[0]": 3})
-    witness = _property_values(list(execute_verification(cache, solver)), "p")
+    witness = _property_values(
+        list(
+            execute_verification(
+                VerificationCache.open(cache), solver, AcceptingChecker()
+            )
+        ),
+        "p",
+    )
     assert witness == {
         "x": QuantifiedVariableAssignment(
             "Tensor Real [2]", DenseTensor((2,), (Fraction(1, 4), Fraction(1)))
@@ -113,7 +127,14 @@ p = exists (x : Input) . (forall i . 0 <= x ! i <= 1) and
 """
     cache = compile_specification(tmp_path, spec).cache
     solver = _solver({"f_X[0]": Fraction(1, 4), "f_X[1]": 1, "f_Y[0]": 3})
-    witness = _property_values(list(execute_verification(cache, solver)), "p")
+    witness = _property_values(
+        list(
+            execute_verification(
+                VerificationCache.open(cache), solver, AcceptingChecker()
+            )
+        ),
+        "p",
+    )
     # The types are as written in the specification.
     assert {name: v.type_name for name, v in witness.items()} == {
         "x": "Input",
@@ -132,7 +153,14 @@ p = exists x y . 0 <= x <= 1 and y == 2 * x + 1 and f [ y ] ! 0 >= 0
 """
     cache = compile_specification(tmp_path, spec).cache
     solver = _solver({"f_X[0]": 2, "f_Y[0]": 0})
-    witness = _property_values(list(execute_verification(cache, solver)), "p")
+    witness = _property_values(
+        list(
+            execute_verification(
+                VerificationCache.open(cache), solver, AcceptingChecker()
+            )
+        ),
+        "p",
+    )
     assert witness == {"x": real(Fraction(1, 2)), "y": real(2)}
 
 
@@ -147,7 +175,14 @@ p = exists x y . x < 2 and y < 3 and x >= 1 and y >= 2 and f [x + y] ! 0 >= 0
 """
     cache = compile_specification(tmp_path, spec).cache
     solver = _solver({"f_X[0]": 4, "f_Y[0]": 0})
-    witness = _property_values(list(execute_verification(cache, solver)), "p")
+    witness = _property_values(
+        list(
+            execute_verification(
+                VerificationCache.open(cache), solver, AcceptingChecker()
+            )
+        ),
+        "p",
+    )
     x, y = witness["x"].value, witness["y"].value
     assert isinstance(x, DenseTensor) and isinstance(y, DenseTensor)
     [xv], [yv] = x.values, y.values
@@ -171,7 +206,14 @@ p = exists (x : Tensor Real [5]) .
 """
     cache = compile_specification(tmp_path, spec).cache
     solver = _solver({"f_X[0]": 10, "f_Y[0]": 3})
-    witness = _property_values(list(execute_verification(cache, solver)), "p")
+    witness = _property_values(
+        list(
+            execute_verification(
+                VerificationCache.open(cache), solver, AcceptingChecker()
+            )
+        ),
+        "p",
+    )
     values = (
         Fraction(7, 8),
         Fraction(73, 8),
@@ -201,7 +243,14 @@ p = forall x . { a = 0, b = 0 } <= x <= { a = 10, b = 10 } => (f x).a > x.a
 """
     cache = compile_specification(tmp_path, spec).cache
     solver = _solver({"f_X[0]": 1, "f_X[1]": 2, "f_Y[0]": 0, "f_Y[1]": Fraction(1, 3)})
-    witness = _property_values(list(execute_verification(cache, solver)), "p")
+    witness = _property_values(
+        list(
+            execute_verification(
+                VerificationCache.open(cache), solver, AcceptingChecker()
+            )
+        ),
+        "p",
+    )
     assert witness == {
         "x": QuantifiedVariableAssignment[DenseTensor](
             "Pair", {"a": scalar(1), "b": scalar(2)}

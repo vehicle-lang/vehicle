@@ -15,7 +15,7 @@ module Vehicle.Data.AST.Provenance
 where
 
 import Control.DeepSeq (NFData (..))
-import Data.Aeson.Types (KeyValue ((.=)), Options (..), ToJSON (..), defaultOptions, genericToJSON, object)
+import Data.Aeson.Types (KeyValue ((.=)), Options (..), ToJSON (..), Value, defaultOptions, genericToJSON, object)
 import Data.Hashable (Hashable (..))
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty
@@ -117,10 +117,17 @@ data Provenance = Provenance
   deriving anyclass (Serialize)
 
 instance ToJSON Provenance where
-  toJSON (Provenance (Range start end) _) =
+  toJSON (Provenance (Range start end) file) =
     object
       [ "tag" .= toJSON @String "Provenance",
-        "contents" .= toJSON @[Int] [posLine start, posColumn start, posLine end, posColumn end]
+        "contents"
+          .= toJSON @[Value]
+            [ toJSON (posLine start),
+              toJSON (posColumn start),
+              toJSON (posLine end),
+              toJSON (posColumn end),
+              toJSON file
+            ]
       ]
 
 noProvenance :: Provenance

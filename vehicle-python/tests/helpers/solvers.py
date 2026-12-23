@@ -18,9 +18,19 @@ import os
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
-from typing import Any, Collection, Dict, List, Mapping, Optional, Tuple, Union
+from typing import (
+    Any,
+    Collection,
+    Dict,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 
-from vehicle_lang.common.compiler._haskell.data import TensorShape
+from vehicle_lang.common.compiler._haskell.data import DenseTensor, TensorShape
 from vehicle_lang.common.compiler._haskell.resource import (
     NetworkType,
     PlainTensor,
@@ -29,6 +39,7 @@ from vehicle_lang.common.compiler._haskell.resource import (
 from vehicle_lang.common.compiler._haskell.verification import (
     MetaNetwork,
     NetworkContextInfo,
+    UserVariableInfo,
 )
 from vehicle_lang.common.progress import QueryFailure
 from vehicle_lang.verification._solver import QueryResult, Satisfiable
@@ -181,6 +192,9 @@ class FakeSolver:
         self.default = default
         self.queries: List[str] = []
 
+    def command(self, query_file: Path, meta_network: MetaNetwork) -> Tuple[str, ...]:
+        return ("fake-solver", str(query_file))
+
     def verify(
         self,
         query_file: Path,
@@ -198,3 +212,22 @@ class FakeSolver:
         if isinstance(answer, Satisfiable):
             assert set(variables) <= answer.assignment.keys()
         return answer
+
+
+class AcceptingChecker:
+    """
+    Accepts every witness, for the tests of what is done with the solver's
+    answers, which use networks that are not real, and so cannot be checked.
+    It records the witness predicates that it is asked to check.
+    """
+
+    def __init__(self) -> None:
+        self.predicates: List[str] = []
+
+    def check(
+        self,
+        predicate: str,
+        tensors: Sequence[Tuple[str, UserVariableInfo, DenseTensor]],
+        command: Tuple[str, ...],
+    ) -> None:
+        self.predicates.append(predicate)
