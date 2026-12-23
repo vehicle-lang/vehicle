@@ -13,10 +13,9 @@ import Control.Monad.Identity (Identity (..))
 import Control.Monad.Reader (MonadReader (..))
 import Control.Monad.State.Class as State (MonadState (..), modify)
 import Data.Aeson (FromJSON, Options (..), ToJSON (..), defaultOptions)
-import Data.Aeson.Encode.Pretty (Config (..), Indent (..), NumberFormat (..), encodePretty')
+import Data.Aeson.Encode.Pretty (Config (..), Indent (..), NumberFormat (..), encodePrettyToTextBuilder')
 import Data.Bifunctor (Bifunctor (..))
 import Data.Bitraversable
-import Data.ByteString.Lazy.Char8 (unpack)
 import Data.Graph (Edge, Vertex, buildG, topSort)
 import Data.Hashable (Hashable)
 import Data.List (find)
@@ -32,6 +31,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
+import Data.Text.Lazy.Builder (toLazyText)
 import GHC.Generics (Generic)
 import Numeric (readFloat, readSigned)
 import System.Console.ANSI
@@ -274,7 +274,7 @@ prettyJSONConfig =
     }
 
 prettyAsJSON :: (ToJSON a) => a -> Doc b
-prettyAsJSON x = pretty $ unpack $ encodePretty' prettyJSONConfig $ toJSON x
+prettyAsJSON x = pretty $ toLazyText $ encodePrettyToTextBuilder' prettyJSONConfig $ toJSON x
 
 jsonOptions :: Options
 jsonOptions =
