@@ -16,6 +16,7 @@ from vehicle_lang.common.progress import (
     PropertyFinish,
     QueryError,
 )
+from vehicle_lang.common.progress._events import command_line
 from vehicle_lang.validation import validate
 from vehicle_lang.verification import (
     OutputFolderNotAVerificationCacheError,
@@ -105,7 +106,7 @@ def test_wrong_witness_rejected(test_solver: TestSolver, tmp_path: Path) -> None
     assert isinstance(failure, WitnessRejected)
     assert [name for name, _ in failure.values] == ["x"]
     assert "x = 1/2" in str(failure)
-    assert "vnnlibTestSolver verify" in str(failure)
+    assert command_line((test_solver.executable, "verify")) in str(failure)
     assert _finished(events) == ["p!0"]
     assert not validate(VerificationCache.open(cache))
 
