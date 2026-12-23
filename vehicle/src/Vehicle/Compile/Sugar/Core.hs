@@ -118,6 +118,8 @@ tokForeach = mkToken B.TokForeach "foreach"
 
 tokTranspose = mkToken B.TokTranspose "transpose"
 
+tokDifferentiate = mkToken B.TokDifferentiate "differentiate"
+
 tokImpl = mkToken B.TokImpl "=>"
 
 tokAnd = mkToken B.TokAnd "and"

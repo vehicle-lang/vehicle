@@ -255,9 +255,8 @@ typeOfLossDifferentiate =
         forAllDim Irrelevant $ \m ->
           let input = tTensor (tRat .@@ [gIn]) (dimCons n dimNil)
               output = tTensor (tRat .@@ [gOut]) (dimCons m dimNil)
-              jacobianEntry = input ~> tTensor (tRat .@@ [gOut]) dimNil
-              jacobianShape = dimCons m (dimCons n dimNil)
-           in (input ~> output) ~> tTensor jacobianEntry jacobianShape
+              jacobian = tTensor (tRat .@@ [gOut]) (dimCons m (dimCons n dimNil))
+           in (input ~> output) ~> input ~> jacobian
 
 typeOfStackRatTensor :: DSLExpr (LossBuiltin mode)
 typeOfStackRatTensor =

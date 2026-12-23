@@ -289,6 +289,7 @@ collectSyntaxTokensFromExpr = \case
   Append tk -> [mkKeywordTok tk]
   Const tk -> [mkKeywordTok tk]
   Transpose tk -> [mkKeywordTok tk]
+  Differentiate tk -> [mkKeywordTok tk]
   Map tk -> [mkKeywordTok tk]
   Fold tk -> [mkKeywordTok tk]
   ReduceOr tk -> [mkKeywordTok tk]

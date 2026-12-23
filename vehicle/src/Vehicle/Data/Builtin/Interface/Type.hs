@@ -209,9 +209,8 @@ typeOfDifferentiate =
     forAllDim Irrelevant $ \m ->
       let input = tRatTensor (dimCons n dimNil)
           output = tRatTensor (dimCons m dimNil)
-          jacobianEntry = input ~> tRatTensor dimNil
-          jacobianShape = dimCons m (dimCons n dimNil)
-       in (input ~> output) ~> tTensor jacobianEntry jacobianShape
+          jacobian = input ~> tRatTensor (dimCons m (dimCons n dimNil))
+       in (input ~> output) ~> jacobian
 
 typeOfVecLiteralCast :: (HasStandardBuiltins builtin) => DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin -> DSLExpr builtin
 typeOfVecLiteralCast tCont tElem d =

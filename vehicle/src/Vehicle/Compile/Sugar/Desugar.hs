@@ -431,6 +431,7 @@ elabExpr expr = case expr of
   B.And e1 tk e2 -> builtinFunction V.And tk [e1, e2]
   B.Or e1 tk e2 -> builtinFunction V.Or tk [e1, e2]
   B.Transpose tk -> builtinFunction V.Transpose tk []
+  B.Differentiate tk -> builtinFunction V.Differentiate tk []
   B.If tk1 e1 _ e2 _ e3 -> builtinFunction V.If tk1 [e1, e2, e3]
   B.Eq e1 tk e2 -> stdlibComparison V.Eq tk e1 e2
   B.Ne e1 tk e2 -> stdlibComparison V.Ne tk e1 e2

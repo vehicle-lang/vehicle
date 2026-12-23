@@ -284,6 +284,7 @@ delabBuiltinFunction fun args = case fun of
   V.ForeachVector -> delabForeach (rawHead fun) args
   V.ReduceAndTensor -> delabApp (B.ReduceAnd tokReduceAnd) args
   V.ReduceOrTensor -> delabApp (B.ReduceOr tokReduceOr) args
+  V.Differentiate -> delabApp (B.Differentiate tokDifferentiate) args
   -- Builtins not yet in the surface syntax.
   V.ReduceAddRatTensor -> delabApp (B.ReduceAdd tokReduceAdd) args
   V.ReduceMulRatTensor -> delabApp (B.ReduceMul tokReduceMul) args
@@ -296,8 +297,6 @@ delabBuiltinFunction fun args = case fun of
   V.SearchRatTensor {} -> rawDelab
   V.WhereTensor {} -> rawDelab
   V.ReverseList -> rawDelab
-  -- TODO: probably move when it gets surface syntax?
-  V.Differentiate -> rawDelab
   where
     rawDelab = cheatDelabPretty fun args
 
