@@ -9,7 +9,6 @@ import Data.List (intercalate)
 import Data.Text (Text, unpack)
 import GHC.Generics (Generic)
 import Prettyprinter (brackets)
-import System.FilePath ((<.>), (</>))
 import Vehicle.Compile.Resource
 import Vehicle.Data.Assertion (InequalityRelation (..), Relation (..))
 import Vehicle.Data.Builtin.Core
@@ -78,11 +77,6 @@ calculatePropertyFilePrefix :: PropertyAddress -> FilePath
 calculatePropertyFilePrefix (PropertyAddress propertyName indices) =
   intercalate "-" (unpack propertyName : fmap show (reverse indices))
 
--- | The folder in the verification cache that holds the files of the property.
-calculatePropertyFolder :: FilePath -> PropertyAddress -> FilePath
-calculatePropertyFolder verificationCache propertyAddress =
-  verificationCache </> calculatePropertyFilePrefix propertyAddress
-
 --------------------------------------------------------------------------------
 -- Addresses
 
@@ -102,11 +96,6 @@ instance ToJSON QueryAddress where
 
 instance Pretty QueryAddress where
   pretty (QueryAddress property queryID) = pretty property <+> brackets (pretty queryID)
-
-calculateQueryFileName :: FilePath -> QueryAddress -> FilePath
-calculateQueryFileName verificationCache (QueryAddress propertyAddress queryID) =
-  calculatePropertyFolder verificationCache propertyAddress
-    </> "query" <> show queryID <.> "txt"
 
 --------------------------------------------------------------------------------
 -- Queries

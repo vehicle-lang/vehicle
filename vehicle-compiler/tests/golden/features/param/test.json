@@ -8,7 +8,7 @@
   },
   {
     "name": "VNNLIB",
-    "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries -n f:fake.onnx -p r:0.5 -o VNNLIB.queries/",
+    "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries -n f:fake.onnx -p r:0.5 --cache VNNLIB.queries/",
     "needs": [
       "spec.vcl",
       "fake.onnx"
@@ -23,7 +23,7 @@
   },
   {
     "name": "Loss",
-    "run": "vehicle compile loss -s spec.vcl -l DL2Loss -o Loss.vcl",
+    "run": "vehicle compile train -s spec.vcl -l DL2Loss -o Loss.vcl",
     "needs": [
       "spec.vcl"
     ],

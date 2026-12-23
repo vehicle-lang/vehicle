@@ -12,8 +12,12 @@
     "run": "vehicle compile --help"
   },
   {
-    "name": "vehicle-compile-loss",
-    "run": "vehicle compile loss --help"
+    "name": "vehicle-compile-train",
+    "run": "vehicle compile train --help"
+  },
+  {
+    "name": "vehicle-compile-search",
+    "run": "vehicle compile search --help"
   },
   {
     "name": "vehicle-compile-queries",

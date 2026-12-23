@@ -1,6 +1,6 @@
 {
   "name": "VNNLib",
-  "run": "vehicle compile queries -f VNNLibQueries -s spec.vcl -n f:network.onnx -o VNNLib.queries/",
+  "run": "vehicle compile queries -f VNNLibQueries -s spec.vcl -n f:network.onnx --cache VNNLib.queries/",
   "needs": ["spec.vcl", "network.onnx"],
   "produces": [
     "VNNLib.queries/direct/plan.vcl-plan",

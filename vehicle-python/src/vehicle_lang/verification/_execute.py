@@ -5,8 +5,8 @@ through a solver, reporting progress as it goes.
 The boolean structure of each property is evaluated by
 `vehicle_lang.common.progress._evaluate`, and each of its query sets is decided by
 running its queries in turn until one is satisfiable. The result of each
-property is written to the cache (`<property>/result.vcl-result`) so that
-`vehicle validate` and the interactive theorem prover backends can read it.
+property is written to the cache (`<property>/verification.vcl-result`) so
+that `vehicle validate` and the interactive theorem prover backends can read it.
 """
 
 from dataclasses import dataclass
@@ -17,10 +17,12 @@ from typing import Collection, Generator, Iterator, Optional, Protocol, Sequence
 from typing_extensions import override
 
 from ..common._cache import (
-    property_result_path,
+    CacheBackend,
+    property_status,
     query_path,
     read_cache_index,
     read_property_plan,
+    write_property_result,
 )
 from ..common._integrity import check_resources_integrity
 from ..common.compiler._haskell.data import DenseTensor
@@ -44,7 +46,6 @@ from ..common.progress import (
     QueryStart,
     QueryUndecided,
     QueryUnsatisfiable,
-    Verified,
 )
 from ..common.progress._evaluate import (
     PropertyErrored,
@@ -170,7 +171,6 @@ def _write_property_result(
     address: PropertyAddress,
     result: Optional[PropertyResult[DenseTensor]],
 ) -> None:
-    # Written as `True` or `False`, the format read by `vehicle validate`, so
-    # a property that was not shown to be true is written as `False`.
-    verified = isinstance(result, Verified)
-    property_result_path(cache, address).write_text(str(verified), encoding="utf-8")
+    write_property_result(
+        cache, address, CacheBackend.VERIFICATION, property_status(result)
+    )

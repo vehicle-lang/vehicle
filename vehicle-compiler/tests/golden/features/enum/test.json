@@ -22,7 +22,7 @@
   },
   {
     "name": "Marabou",
-    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -o Marabou.queries/ --network f:fake.onnx",
+    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries --cache Marabou.queries/ --network f:fake.onnx",
     "needs": [
       "spec.vcl",
       "fake.onnx"
@@ -38,7 +38,7 @@
   },
   {
     "name": "DL2Loss",
-    "run": "vehicle compile loss -s spec.vcl -l DL2Loss -o DL2Loss.vcl",
+    "run": "vehicle compile train -s spec.vcl -l DL2Loss -o DL2Loss.vcl",
     "needs": [
       "spec.vcl"
     ],
@@ -72,7 +72,7 @@
   },
   {
     "name": "Marabou-recordField",
-    "run": "vehicle compile queries -s recordField.vcl -f MarabouQueries -o Marabou-recordField.queries/ --network f:fake.onnx",
+    "run": "vehicle compile queries -s recordField.vcl -f MarabouQueries --cache Marabou-recordField.queries/ --network f:fake.onnx",
     "needs": [
       "recordField.vcl",
       "fake.onnx"
@@ -88,7 +88,7 @@
   },
   {
     "name": "DL2Loss-recordField",
-    "run": "vehicle compile loss -s recordField.vcl -l DL2Loss -o DL2Loss-recordField.vcl",
+    "run": "vehicle compile train -s recordField.vcl -l DL2Loss -o DL2Loss-recordField.vcl",
     "needs": [
       "recordField.vcl"
     ],

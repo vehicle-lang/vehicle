@@ -36,17 +36,12 @@ from ..common.compiler._haskell.data import (
     DisjunctAll,
 )
 from ..common.compiler._haskell.program import (
-    BooleanTree,
     RecordDomain,
     SearchQuery,
     SearchUserVariable,
     TensorDomain,
 )
-from ..common.compiler._haskell.verification import (
-    MultiPropertyTree,
-    QueryAddress,
-    multi_property_leaves,
-)
+from ..common.compiler._haskell.verification import PropertyAddress, QueryAddress
 from ..common.progress import (
     ProgressEvent,
     QuantifiedVariableAssignment,
@@ -58,10 +53,12 @@ from ..common.progress import (
     WitnessValue,
 )
 from ..common.progress._evaluate import (
+    PropertyTree,
     QuerySetDecider,
     QuerySetOutcome,
     QuerySetSatisfied,
     QuerySetUndecided,
+    ResultRecorder,
     evaluate_run,
 )
 from ..common.progress._values import ReconstructionError, witness_value
@@ -87,9 +84,11 @@ class CompiledSearch(Generic[Tensor]):
     # The compiled functions, i.e. the loss of each search declaration and the
     # function that checks whether a candidate is a witness, keyed by name.
     functions: dict[str, Any]
-    # The boolean structure of each individual property, grouped by the
-    # property declaration it comes from.
-    trees: Sequence[Tuple[str, MultiPropertyTree[BooleanTree]]]
+    # The name of each property declaration, and the addresses of the
+    # individual properties that it gives rise to, e.g. via `foreach`.
+    properties: Sequence[Tuple[str, Sequence[PropertyAddress]]]
+    # The boolean structure of each individual property.
+    trees: Mapping[PropertyAddress, PropertyTree[DisjunctAll[SearchQuery]]]
     # The variables of each search declaration, in the order in which they are
     # bound, keyed by the name of the declaration.
     variables: dict[str, List[CompiledSearchVariable[Tensor]]]
@@ -99,6 +98,7 @@ def execute_search(
     compiled_search: CompiledSearch[Tensor],
     samplers: Mapping[str, ABCSampler[Any, Tensor]],
     num_restarts: int,
+    record_result: ResultRecorder[Tensor],
 ) -> Iterator[ProgressEvent]:
     """
     Searches for a counterexample or witness for each property in the
@@ -108,25 +108,15 @@ def execute_search(
         compiled_search: The specification compiled for searching
         samplers: A dictionary of Sampler objects for each variable to optimise
         num_restarts: The number of times to search for a witness of each query before giving up
+        record_result: Called with the result of each individual property
     Returns:
         The progress events, as described in `vehicle_lang.common.progress`.
     """
-    properties = [
-        (name, multi_property_leaves(tree)) for name, tree in compiled_search.trees
-    ]
-    trees = {
-        tree.address: tree.booleanExpression
-        for _, individual_properties in properties
-        for tree in individual_properties
-    }
     return evaluate_run(
-        [
-            (name, [tree.address for tree in individual_properties])
-            for name, individual_properties in properties
-        ],
-        trees.__getitem__,
+        compiled_search.properties,
+        compiled_search.trees.__getitem__,
         _QuerySetSearcher(compiled_search, samplers, num_restarts),
-        lambda _address, _result: None,
+        record_result,
     )
 
 

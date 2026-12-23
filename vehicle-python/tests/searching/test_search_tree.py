@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import vehicle_lang.common as vcl_common
-from vehicle_lang.backend.abstract import load_ast
+from vehicle_lang.backend.abstract import loss_compile_options
 from vehicle_lang.common.compiler._haskell.data import (
     Conjunct,
     ConjunctAll,
@@ -14,6 +14,7 @@ from vehicle_lang.common.compiler._haskell.data import (
     Trivial,
 )
 from vehicle_lang.common.compiler._haskell.program import (
+    Program,
     SearchMain,
     SearchQuery,
     SearchUserVariable,
@@ -25,7 +26,18 @@ from vehicle_lang.common.compiler._haskell.verification import (
     QueryAddress,
     SingleProperty,
 )
-from vehicle_lang.common.compiler.typing import LossMode
+from vehicle_lang.common.compiler.bindings import session
+
+
+def compile_search(specification: Path) -> Program:
+    """Compiles a specification for search, printing the program."""
+    options = loss_compile_options(
+        specification, (), vcl_common.DL2DifferentiableLogic(), parameters={}
+    )
+    out = session.execute_command(["--json", "compile", "search", *options])
+    assert out is not None
+    return Program.from_json(out)
+
 
 SPECIFICATION = """
 @network
@@ -45,11 +57,7 @@ t = forall (i : Index 2) . i >= 0
 def test_search_trees(tmp_path: Path) -> None:
     specification = tmp_path / "spec.vcl"
     specification.write_text(SPECIFICATION)
-    program = load_ast(
-        specification,
-        mode=LossMode.Search,
-        target=vcl_common.DL2DifferentiableLogic(),
-    )
+    program = compile_search(specification)
     assert isinstance(program, SearchMain)
     trees = {}
     for name, tree in program.trees:
@@ -101,11 +109,7 @@ def test_search_trees_foreach(tmp_path: Path) -> None:
     """
     specification = tmp_path / "spec.vcl"
     specification.write_text(FOREACH_SPECIFICATION)
-    program = load_ast(
-        specification,
-        mode=LossMode.Search,
-        target=vcl_common.DL2DifferentiableLogic(),
-    )
+    program = compile_search(specification)
     assert isinstance(program, SearchMain)
     [(name, tree)] = program.trees
     assert name == "p"

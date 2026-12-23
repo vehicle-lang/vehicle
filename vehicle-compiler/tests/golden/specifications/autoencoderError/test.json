@@ -6,7 +6,7 @@
   },
   {
     "name": "VNNLib",
-    "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries -o VNNLib.queries/ --network encode:fake.onnx --network decode:fake.onnx",
+    "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries --cache VNNLib.queries/ --network encode:fake.onnx --network decode:fake.onnx",
     "needs": ["spec.vcl", "fake.onnx"],
     "produces": [],
     "ignore": {
@@ -37,8 +37,7 @@
   },
   {
     "name": "Search",
-    "run": "vehicle compile loss --lossMode Search -s spec.vcl -l DL2Loss -o Search.vcl",
-    "needs": ["spec.vcl"],
-    "produces": ["Search.vcl"]
+    "run": "vehicle compile search -s spec.vcl -l DL2Loss",
+    "needs": ["spec.vcl"]
   }
 ]

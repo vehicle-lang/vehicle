@@ -1,7 +1,7 @@
 -- | The conversion to JSON of the output of the search backend.
 module Vehicle.Backend.Loss.JSON
   ( convertToJSONSearchProg,
-    JSearchProg,
+    JSearchProg (..),
   )
 where
 

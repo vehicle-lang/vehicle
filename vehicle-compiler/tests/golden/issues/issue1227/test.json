@@ -1,7 +1,7 @@
 [
   {
     "name": "Loss",
-    "run": "vehicle compile loss -s spec.vcl -l VehicleLoss",
+    "run": "vehicle compile train -s spec.vcl -l VehicleLoss",
     "needs": [
       "spec.vcl"
     ],

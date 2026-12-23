@@ -6,7 +6,10 @@ Available options:
   -h,--help                Show this help text
 
 Available commands:
-  loss                     Compile a specification to a loss function.
+  train                    Compile a specification to loss functions to train
+                           with.
+  search                   Compile a specification to search for counterexamples
+                           and witnesses.
   queries                  Compile a specification to VNN-LIB queries for a
                            solver.
   itp                      Compile a specification to interactive theorem prover

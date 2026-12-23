@@ -1,0 +1,29 @@
+Usage: vehicle compile search (-l|--logic LOGIC) (-s|--specification FILE) 
+                              [-e|--declaration NAME] 
+                              [-p|--parameter NAME:VALUE] [-c|--cache DIRECTORY]
+
+  Compile a specification to search for counterexamples and witnesses.
+
+Available options:
+  -l,--logic LOGIC         The differentiable logic to export to. Supported options: 
+                             * VehicleLoss
+                             * DL2Loss
+                             * QLLAdditive
+  -s,--specification FILE  The .vcl file containing the specification.
+  -e,--declaration NAME    Declarations in the specification to include during
+                           compilation. Can be provided multiple times. If not
+                           provided then all declarations in the specification
+                           will be compiled.
+  -p,--parameter NAME:VALUE
+                           Provide a value for a parameter referenced in the
+                           specification. Its value should consist of a
+                           colon-separated pair of the name of the parameter in
+                           the specification and its value. Can be provided
+                           multiple times.
+  -c,--cache DIRECTORY     The folder of the cache to write the output to. Any
+                           output of an earlier compilation for the same backend
+                           is replaced, but that of other backends, e.g. of
+                           compiling for search rather than for verification, is
+                           kept. If not provided then the compiled program is
+                           printed instead.
+  -h,--help                Show this help text

@@ -16,7 +16,9 @@ from typing import IO, Dict, List, Optional, Sequence, Tuple, Union
 
 from typing_extensions import TypeAlias
 
+from ..common._cache import SPECIFICATION_FILE_EXTENSION
 from ..common._cli import VehicleArgumentParser
+from ..common._interrupts import keep_interrupt_handler
 from ..common.compiler._haskell.data import DenseTensor
 from ..common.compiler._haskell.verification import PropertyAddress
 from ..common.compiler.bindings import session
@@ -43,10 +45,8 @@ from ..common.progress import (
 )
 from ._solver import SolverTimedOut
 from ._verify import (
-    SPECIFICATION_FILE_EXTENSION,
     Verification,
     compile_queries_command,
-    keep_interrupt_handler,
     make_solver,
 )
 
@@ -281,7 +281,7 @@ class _CompilationFailed(Exception):
 
 
 def _compile_queries(
-    options: argparse.Namespace, specification: Path, output: Path, query_format: str
+    options: argparse.Namespace, specification: Path, cache: Path, query_format: str
 ) -> None:
     """
     Compiles the specification by running Vehicle, which prints its own
@@ -291,7 +291,7 @@ def _compile_queries(
     """
     args = compile_queries_command(
         specification,
-        output,
+        cache,
         query_format,
         options.property,
         dict(options.network),

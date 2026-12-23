@@ -11,6 +11,7 @@ from typing import List, Set
 
 import pytest
 from vehicle_lang.common._cache import (
+    CacheBackend,
     VerificationCacheError,
     property_folder,
     property_plan_path,
@@ -20,6 +21,7 @@ from vehicle_lang.common._cache import (
     read_property_plan,
     read_property_plan_file,
     read_witness_predicates,
+    search_tree_path,
     witness_predicates_path,
 )
 from vehicle_lang.common._integrity import (
@@ -253,7 +255,13 @@ def test_file_names() -> None:
     folder = cache / "p-0-1"
     assert property_folder(cache, address) == folder
     assert property_plan_path(cache, address) == folder / "plan.vcl-plan"
-    assert property_result_path(cache, address) == folder / "result.vcl-result"
+    verification = CacheBackend.VERIFICATION
+    assert property_result_path(cache, address, verification) == (
+        folder / "verification.vcl-result"
+    )
+    search = CacheBackend.SEARCH
+    assert property_result_path(cache, address, search) == folder / "search.vcl-result"
+    assert search_tree_path(cache, address) == folder / "search.vcl-search"
     assert query_path(cache, QueryAddress(3, address)) == folder / "query3.txt"
     assert witness_predicates_path(cache) == cache / ".vcl-witness-predicates"
 

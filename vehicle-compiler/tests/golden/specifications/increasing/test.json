@@ -8,7 +8,7 @@
   },
   {
     "name": "Marabou",
-    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -o Marabou.queries/ --network f:fake.onnx",
+    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries --cache Marabou.queries/ --network f:fake.onnx",
     "needs": [
       "spec.vcl",
       "fake.onnx"
@@ -54,7 +54,7 @@
   },
   {
     "name": "VehicleLoss",
-    "run": "vehicle compile loss -s spec.vcl -l VehicleLoss -o VehicleLoss.vcl",
+    "run": "vehicle compile train -s spec.vcl -l VehicleLoss -o VehicleLoss.vcl",
     "needs": [
       "spec.vcl"
     ],
@@ -64,12 +64,9 @@
   },
   {
     "name": "Search",
-    "run": "vehicle compile loss --lossMode Search -s spec.vcl -l DL2Loss -o Search.vcl",
+    "run": "vehicle compile search -s spec.vcl -l DL2Loss",
     "needs": [
       "spec.vcl"
-    ],
-    "produces": [
-      "Search.vcl"
     ]
   }
 ]

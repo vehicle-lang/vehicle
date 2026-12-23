@@ -5,10 +5,15 @@ solver that answers each query as it is told to.
 
 from fractions import Fraction
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 import pytest
-from vehicle_lang.common._cache import property_result_path
+from vehicle_lang.common._cache import (
+    CacheBackend,
+    PropertyStatus,
+    property_status,
+    read_property_result,
+)
 from vehicle_lang.common._integrity import AlteredResourcesError
 from vehicle_lang.common.compiler._haskell.data import DenseTensor
 from vehicle_lang.common.compiler._haskell.verification import (
@@ -83,8 +88,8 @@ def _run(cache: Path, solver: FakeSolver) -> List[ProgressEvent]:
     return events
 
 
-def _result(cache: Path, address: PropertyAddress) -> str:
-    return property_result_path(cache, address).read_text()
+def _result(cache: Path, address: PropertyAddress) -> Optional[PropertyStatus]:
+    return read_property_result(cache, address, CacheBackend.VERIFICATION)
 
 
 C = PropertyAddress("c", ())
@@ -98,9 +103,8 @@ def test_events(tmp_path: Path) -> None:
     assert _run(cache, solver) == multiproperty_events(SAT.assignment)
     # An unsatisfiable query does not stop the rest of its query set.
     assert solver.queries == ["p-0/query1.txt", "p-0/query2.txt", "p-1/query1.txt"]
-    # Written as `True` or `False`, as `vehicle validate` reads it.
-    assert _result(cache, P0) == "True"
-    assert _result(cache, P1) == "True"
+    assert _result(cache, P0) is PropertyStatus.VERIFIED
+    assert _result(cache, P1) is PropertyStatus.VERIFIED
     assert validate(cache)
 
 
@@ -112,7 +116,7 @@ def test_unsatisfiable_query_set(tmp_path: Path) -> None:
     events = _run(cache, solver)
     # Both queries were needed to show that there is no witness.
     assert PropertyFinish(P0, Falsified((no_witness([1, 2], P0),))) in events
-    assert _result(cache, P0) == "False"
+    assert _result(cache, P0) is PropertyStatus.FALSIFIED
 
 
 def test_undecided_query_does_not_stop_query_set(tmp_path: Path) -> None:
@@ -137,9 +141,8 @@ def test_undecided_query_set(tmp_path: Path) -> None:
     assert (
         PropertyFinish(P1, Inconclusive((no_counterexample_found([1], P1),))) in events
     )
-    # A property that was not shown to be true is recorded as not verified.
-    assert _result(cache, P0) == "False"
-    assert _result(cache, P1) == "False"
+    assert _result(cache, P0) is PropertyStatus.INCONCLUSIVE
+    assert _result(cache, P1) is PropertyStatus.INCONCLUSIVE
 
 
 def test_counterexample(tmp_path: Path) -> None:
@@ -148,7 +151,7 @@ def test_counterexample(tmp_path: Path) -> None:
     events = _run(cache, solver)
     # The query of `p!1` is negated, so a satisfying assignment falsifies it.
     assert PropertyFinish(P1, Falsified((counterexample(1, P1),))) in events
-    assert _result(cache, P1) == "False"
+    assert _result(cache, P1) is PropertyStatus.FALSIFIED
 
 
 def test_trivial_property(tmp_path: Path) -> None:
@@ -158,7 +161,7 @@ def test_trivial_property(tmp_path: Path) -> None:
     t = PropertyAddress("t", ())
     start = events.index(PropertyStart(t, 0))
     assert events[start + 1] == PropertyFinish(t, Verified(()))
-    assert _result(cache, t) == "True"
+    assert _result(cache, t) is PropertyStatus.VERIFIED
 
 
 @pytest.mark.parametrize(
@@ -209,7 +212,7 @@ def test_conjunction(
     assert PropertyStart(C, 2) in events
     finish = PropertyFinish(C, result)
     assert finish in events
-    assert _result(cache, C) == str(finish.verified)
+    assert _result(cache, C) is property_status(result)
 
 
 # In `d`, the quantifiers are queries 1, 2 and 3.
@@ -336,7 +339,7 @@ def test_query_failure(tmp_path: Path) -> None:
     )
     assert PropertyFinish(P1, Verified((no_counterexample([1], P1),))) in events
     assert solver.queries == ["p-0/query1.txt", "p-1/query1.txt"]
-    assert _result(cache, P0) == "False"
+    assert _result(cache, P0) is PropertyStatus.ERRORED
 
 
 def test_resources_checked_before_verification(tmp_path: Path) -> None:

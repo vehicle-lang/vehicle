@@ -10,7 +10,7 @@ from typing import Tuple
 
 import pytest
 from vehicle_lang import VehicleUserError
-from vehicle_lang.common._cache import property_result_path
+from vehicle_lang.common._cache import CacheBackend, property_result_path
 from vehicle_lang.validation import (
     AlteredResourcesError,
     VerificationCacheError,
@@ -71,8 +71,9 @@ def test_recompiled(verified_cache: CompiledSpecification) -> None:
     extra.write_text("")
     verified_cache.recompile(cache)
     assert not validate(cache)
-    assert not property_result_path(cache, P0).exists()
-    assert not extra.exists()
+    assert not property_result_path(cache, P0, CacheBackend.VERIFICATION).exists()
+    # Files in the cache that Vehicle did not write are kept.
+    assert extra.exists()
 
 
 def test_compile_to_empty_folder(tmp_path: Path) -> None:
@@ -90,7 +91,7 @@ def test_compile_to_non_cache_folder(tmp_path: Path) -> None:
     folder.mkdir()
     file = folder / "file.txt"
     file.write_text("contents")
-    with pytest.raises(VehicleUserError, match="not a verification cache"):
+    with pytest.raises(VehicleUserError, match="is not a cache"):
         compiled.recompile(folder)
     assert file.read_text() == "contents"
 
@@ -106,7 +107,8 @@ def test_resources_checked(verified_cache: CompiledSpecification) -> None:
 
 def test_invalid_result(verified_cache: CompiledSpecification) -> None:
     cache = verified_cache.cache
-    property_result_path(cache, P0).write_text("Maybe", encoding="utf-8")
+    result = property_result_path(cache, P0, CacheBackend.VERIFICATION)
+    result.write_text("Maybe", encoding="utf-8")
     with pytest.raises(VerificationCacheError, match="found 'Maybe'"):
         validate(cache)
 

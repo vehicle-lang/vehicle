@@ -1,0 +1,3973 @@
+{
+  "tag": "Main",
+  "contents": [
+    {
+      "tag": "DefFunction",
+      "contents": [
+        "DL2Loss",
+        false,
+        {
+          "tag": "TypeVar",
+          "contents": [
+            "DifferentiableTensorLogic",
+            []
+          ]
+        },
+        {
+          "tag": "Record",
+          "contents": [
+            [
+              "trueElement",
+              {
+                "tag": "RatTensor",
+                "contents": {
+                  "tag": "ConstantTensor",
+                  "contents": [
+                    [],
+                    {
+                      "tag": "Finite",
+                      "contents": {
+                        "numerator": 0,
+                        "denominator": 1
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            [
+              "falseElement",
+              {
+                "tag": "RatTensor",
+                "contents": {
+                  "tag": "ConstantTensor",
+                  "contents": [
+                    [],
+                    {
+                      "tag": "PosInfinity"
+                    }
+                  ]
+                }
+              }
+            ],
+            [
+              "pointwiseNegation",
+              {
+                "tag": "Lam",
+                "contents": [
+                  [
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            57,
+                            36,
+                            57,
+                            40
+                          ]
+                        },
+                        "dims",
+                        {
+                          "tag": "ListType",
+                          "contents": {
+                            "tag": "DimensionType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            57,
+                            42,
+                            57,
+                            43
+                          ]
+                        },
+                        "x",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  {
+                    "tag": "DivRatTensor",
+                    "contents": [
+                      {
+                        "tag": "ConstTensor",
+                        "contents": [
+                          "RatElementType",
+                          {
+                            "tag": "RatTensor",
+                            "contents": {
+                              "tag": "ConstantTensor",
+                              "contents": [
+                                [],
+                                {
+                                  "tag": "Finite",
+                                  "contents": {
+                                    "numerator": 1,
+                                    "denominator": 1
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "dims",
+                              []
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "Var",
+                        "contents": [
+                          "x",
+                          []
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              "pointwiseConjunction",
+              {
+                "tag": "Lam",
+                "contents": [
+                  [
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            0,
+                            0,
+                            0,
+                            0
+                          ]
+                        },
+                        "dims",
+                        {
+                          "tag": "ListType",
+                          "contents": {
+                            "tag": "DimensionType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            58,
+                            35,
+                            58,
+                            36
+                          ]
+                        },
+                        "x",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            58,
+                            37,
+                            58,
+                            38
+                          ]
+                        },
+                        "y",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  {
+                    "tag": "AddRatTensor",
+                    "contents": [
+                      {
+                        "tag": "Var",
+                        "contents": [
+                          "x",
+                          []
+                        ]
+                      },
+                      {
+                        "tag": "Var",
+                        "contents": [
+                          "y",
+                          []
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              "pointwiseDisjunction",
+              {
+                "tag": "Lam",
+                "contents": [
+                  [
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            0,
+                            0,
+                            0,
+                            0
+                          ]
+                        },
+                        "dims",
+                        {
+                          "tag": "ListType",
+                          "contents": {
+                            "tag": "DimensionType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            59,
+                            35,
+                            59,
+                            36
+                          ]
+                        },
+                        "x",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            59,
+                            37,
+                            59,
+                            38
+                          ]
+                        },
+                        "y",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  {
+                    "tag": "MulRatTensor",
+                    "contents": [
+                      {
+                        "tag": "Var",
+                        "contents": [
+                          "x",
+                          []
+                        ]
+                      },
+                      {
+                        "tag": "Var",
+                        "contents": [
+                          "y",
+                          []
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              "pointwiseLessThan",
+              {
+                "tag": "Lam",
+                "contents": [
+                  [
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            60,
+                            36,
+                            60,
+                            40
+                          ]
+                        },
+                        "dims",
+                        {
+                          "tag": "ListType",
+                          "contents": {
+                            "tag": "DimensionType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            60,
+                            42,
+                            60,
+                            43
+                          ]
+                        },
+                        "x",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            60,
+                            44,
+                            60,
+                            45
+                          ]
+                        },
+                        "y",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  {
+                    "tag": "MaxRatTensor",
+                    "contents": [
+                      {
+                        "tag": "ConstTensor",
+                        "contents": [
+                          "RatElementType",
+                          {
+                            "tag": "RatTensor",
+                            "contents": {
+                              "tag": "ConstantTensor",
+                              "contents": [
+                                [],
+                                {
+                                  "tag": "Finite",
+                                  "contents": {
+                                    "numerator": 0,
+                                    "denominator": 1
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "dims",
+                              []
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "SubRatTensor",
+                        "contents": [
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "x",
+                              []
+                            ]
+                          },
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "y",
+                              []
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              "pointwiseLessEqualThan",
+              {
+                "tag": "Lam",
+                "contents": [
+                  [
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            61,
+                            36,
+                            61,
+                            40
+                          ]
+                        },
+                        "dims",
+                        {
+                          "tag": "ListType",
+                          "contents": {
+                            "tag": "DimensionType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            61,
+                            42,
+                            61,
+                            43
+                          ]
+                        },
+                        "x",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            61,
+                            44,
+                            61,
+                            45
+                          ]
+                        },
+                        "y",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  {
+                    "tag": "MaxRatTensor",
+                    "contents": [
+                      {
+                        "tag": "ConstTensor",
+                        "contents": [
+                          "RatElementType",
+                          {
+                            "tag": "RatTensor",
+                            "contents": {
+                              "tag": "ConstantTensor",
+                              "contents": [
+                                [],
+                                {
+                                  "tag": "Finite",
+                                  "contents": {
+                                    "numerator": 0,
+                                    "denominator": 1
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "dims",
+                              []
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "SubRatTensor",
+                        "contents": [
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "x",
+                              []
+                            ]
+                          },
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "y",
+                              []
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              "pointwiseGreaterThan",
+              {
+                "tag": "Lam",
+                "contents": [
+                  [
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            62,
+                            36,
+                            62,
+                            40
+                          ]
+                        },
+                        "dims",
+                        {
+                          "tag": "ListType",
+                          "contents": {
+                            "tag": "DimensionType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            62,
+                            42,
+                            62,
+                            43
+                          ]
+                        },
+                        "x",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            62,
+                            44,
+                            62,
+                            45
+                          ]
+                        },
+                        "y",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  {
+                    "tag": "MaxRatTensor",
+                    "contents": [
+                      {
+                        "tag": "ConstTensor",
+                        "contents": [
+                          "RatElementType",
+                          {
+                            "tag": "RatTensor",
+                            "contents": {
+                              "tag": "ConstantTensor",
+                              "contents": [
+                                [],
+                                {
+                                  "tag": "Finite",
+                                  "contents": {
+                                    "numerator": 0,
+                                    "denominator": 1
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "dims",
+                              []
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "SubRatTensor",
+                        "contents": [
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "y",
+                              []
+                            ]
+                          },
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "x",
+                              []
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              "pointwiseGreaterEqualThan",
+              {
+                "tag": "Lam",
+                "contents": [
+                  [
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            63,
+                            36,
+                            63,
+                            40
+                          ]
+                        },
+                        "dims",
+                        {
+                          "tag": "ListType",
+                          "contents": {
+                            "tag": "DimensionType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            63,
+                            42,
+                            63,
+                            43
+                          ]
+                        },
+                        "x",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            63,
+                            44,
+                            63,
+                            45
+                          ]
+                        },
+                        "y",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  {
+                    "tag": "MaxRatTensor",
+                    "contents": [
+                      {
+                        "tag": "ConstTensor",
+                        "contents": [
+                          "RatElementType",
+                          {
+                            "tag": "RatTensor",
+                            "contents": {
+                              "tag": "ConstantTensor",
+                              "contents": [
+                                [],
+                                {
+                                  "tag": "Finite",
+                                  "contents": {
+                                    "numerator": 0,
+                                    "denominator": 1
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "dims",
+                              []
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "SubRatTensor",
+                        "contents": [
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "y",
+                              []
+                            ]
+                          },
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "x",
+                              []
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              "pointwiseEqual",
+              {
+                "tag": "Lam",
+                "contents": [
+                  [
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            0,
+                            0,
+                            0,
+                            0
+                          ]
+                        },
+                        "dims",
+                        {
+                          "tag": "ListType",
+                          "contents": {
+                            "tag": "DimensionType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            64,
+                            35,
+                            64,
+                            36
+                          ]
+                        },
+                        "x",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            64,
+                            37,
+                            64,
+                            38
+                          ]
+                        },
+                        "y",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  {
+                    "tag": "MaxRatTensor",
+                    "contents": [
+                      {
+                        "tag": "SubRatTensor",
+                        "contents": [
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "x",
+                              []
+                            ]
+                          },
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "y",
+                              []
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "SubRatTensor",
+                        "contents": [
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "y",
+                              []
+                            ]
+                          },
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "x",
+                              []
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              "pointwiseNotEqual",
+              {
+                "tag": "Lam",
+                "contents": [
+                  [
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            65,
+                            36,
+                            65,
+                            40
+                          ]
+                        },
+                        "dims",
+                        {
+                          "tag": "ListType",
+                          "contents": {
+                            "tag": "DimensionType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            65,
+                            42,
+                            65,
+                            43
+                          ]
+                        },
+                        "x",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            65,
+                            44,
+                            65,
+                            45
+                          ]
+                        },
+                        "y",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  {
+                    "tag": "DivRatTensor",
+                    "contents": [
+                      {
+                        "tag": "ConstTensor",
+                        "contents": [
+                          "RatElementType",
+                          {
+                            "tag": "RatTensor",
+                            "contents": {
+                              "tag": "ConstantTensor",
+                              "contents": [
+                                [],
+                                {
+                                  "tag": "Finite",
+                                  "contents": {
+                                    "numerator": 1,
+                                    "denominator": 1
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "tag": "Var",
+                            "contents": [
+                              "dims",
+                              []
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "MaxRatTensor",
+                        "contents": [
+                          {
+                            "tag": "SubRatTensor",
+                            "contents": [
+                              {
+                                "tag": "Var",
+                                "contents": [
+                                  "x",
+                                  []
+                                ]
+                              },
+                              {
+                                "tag": "Var",
+                                "contents": [
+                                  "y",
+                                  []
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "tag": "SubRatTensor",
+                            "contents": [
+                              {
+                                "tag": "Var",
+                                "contents": [
+                                  "y",
+                                  []
+                                ]
+                              },
+                              {
+                                "tag": "Var",
+                                "contents": [
+                                  "x",
+                                  []
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              "reduceConjunction",
+              {
+                "tag": "Lam",
+                "contents": [
+                  [
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            0,
+                            0,
+                            0,
+                            0
+                          ]
+                        },
+                        "dims",
+                        {
+                          "tag": "ListType",
+                          "contents": {
+                            "tag": "DimensionType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            66,
+                            35,
+                            66,
+                            37
+                          ]
+                        },
+                        "xs",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  {
+                    "tag": "ReduceAddRatTensor",
+                    "contents": {
+                      "tag": "Var",
+                      "contents": [
+                        "xs",
+                        []
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            [
+              "reduceDisjunction",
+              {
+                "tag": "Lam",
+                "contents": [
+                  [
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            0,
+                            0,
+                            0,
+                            0
+                          ]
+                        },
+                        "dims",
+                        {
+                          "tag": "ListType",
+                          "contents": {
+                            "tag": "DimensionType"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "Binder",
+                      "contents": [
+                        {
+                          "tag": "Provenance",
+                          "contents": [
+                            67,
+                            35,
+                            67,
+                            37
+                          ]
+                        },
+                        "xs",
+                        {
+                          "tag": "TensorType",
+                          "contents": {
+                            "tag": "RatType"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  {
+                    "tag": "ReduceMulRatTensor",
+                    "contents": {
+                      "tag": "Var",
+                      "contents": [
+                        "xs",
+                        []
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "DefAbstract",
+      "contents": [
+        "f",
+        "Network",
+        {
+          "tag": "Pi",
+          "contents": [
+            [
+              {
+                "tag": "TensorType",
+                "contents": {
+                  "tag": "RatType"
+                }
+              }
+            ],
+            {
+              "tag": "TensorType",
+              "contents": {
+                "tag": "RatType"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "DefFunction",
+      "contents": [
+        "p-0_0",
+        true,
+        {
+          "tag": "TensorType",
+          "contents": {
+            "tag": "RatType"
+          }
+        },
+        {
+          "tag": "SearchRatTensor",
+          "contents": [
+            [
+              {
+                "tag": "SearchVariable",
+                "contents": [
+                  {
+                    "tag": "Binder",
+                    "contents": [
+                      {
+                        "tag": "Provenance",
+                        "contents": [
+                          13,
+                          24,
+                          13,
+                          25
+                        ]
+                      },
+                      "x",
+                      {
+                        "tag": "TensorType",
+                        "contents": {
+                          "tag": "RatType"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "ListNil"
+                  },
+                  {
+                    "tag": "RatTensor",
+                    "contents": {
+                      "tag": "ConstantTensor",
+                      "contents": [
+                        [],
+                        {
+                          "tag": "Finite",
+                          "contents": {
+                            "numerator": 0,
+                            "denominator": 1
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "tag": "RatTensor",
+                    "contents": {
+                      "tag": "ConstantTensor",
+                      "contents": [
+                        [],
+                        {
+                          "tag": "Finite",
+                          "contents": {
+                            "numerator": 1,
+                            "denominator": 1
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            {
+              "tag": "RecordAcc",
+              "contents": [
+                {
+                  "tag": "Var",
+                  "contents": [
+                    "DL2Loss",
+                    []
+                  ]
+                },
+                "pointwiseGreaterEqualThan",
+                [
+                  {
+                    "tag": "ListNil"
+                  },
+                  {
+                    "tag": "AtTensor",
+                    "contents": [
+                      {
+                        "tag": "Var",
+                        "contents": [
+                          "f",
+                          [
+                            {
+                              "tag": "StackTensor",
+                              "contents": [
+                                "RatElementType",
+                                [
+                                  {
+                                    "tag": "Var",
+                                    "contents": [
+                                      "x",
+                                      []
+                                    ]
+                                  }
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "tag": "DimensionIndex",
+                        "contents": 0
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "AtVector",
+                    "contents": [
+                      {
+                        "tag": "VectorLiteral",
+                        "contents": [
+                          {
+                            "tag": "RatTensor",
+                            "contents": {
+                              "tag": "ConstantTensor",
+                              "contents": [
+                                [],
+                                {
+                                  "tag": "Finite",
+                                  "contents": {
+                                    "numerator": 1,
+                                    "denominator": 2
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "tag": "RatTensor",
+                            "contents": {
+                              "tag": "ConstantTensor",
+                              "contents": [
+                                [],
+                                {
+                                  "tag": "Finite",
+                                  "contents": {
+                                    "numerator": 5,
+                                    "denominator": 1
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "DimensionIndex",
+                        "contents": 0
+                      }
+                    ]
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "DefFunction",
+      "contents": [
+        "p-1_0",
+        true,
+        {
+          "tag": "TensorType",
+          "contents": {
+            "tag": "RatType"
+          }
+        },
+        {
+          "tag": "SearchRatTensor",
+          "contents": [
+            [
+              {
+                "tag": "SearchVariable",
+                "contents": [
+                  {
+                    "tag": "Binder",
+                    "contents": [
+                      {
+                        "tag": "Provenance",
+                        "contents": [
+                          13,
+                          24,
+                          13,
+                          25
+                        ]
+                      },
+                      "x",
+                      {
+                        "tag": "TensorType",
+                        "contents": {
+                          "tag": "RatType"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "ListNil"
+                  },
+                  {
+                    "tag": "RatTensor",
+                    "contents": {
+                      "tag": "ConstantTensor",
+                      "contents": [
+                        [],
+                        {
+                          "tag": "Finite",
+                          "contents": {
+                            "numerator": 0,
+                            "denominator": 1
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "tag": "RatTensor",
+                    "contents": {
+                      "tag": "ConstantTensor",
+                      "contents": [
+                        [],
+                        {
+                          "tag": "Finite",
+                          "contents": {
+                            "numerator": 1,
+                            "denominator": 1
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            {
+              "tag": "RecordAcc",
+              "contents": [
+                {
+                  "tag": "Var",
+                  "contents": [
+                    "DL2Loss",
+                    []
+                  ]
+                },
+                "pointwiseGreaterEqualThan",
+                [
+                  {
+                    "tag": "ListNil"
+                  },
+                  {
+                    "tag": "AtTensor",
+                    "contents": [
+                      {
+                        "tag": "Var",
+                        "contents": [
+                          "f",
+                          [
+                            {
+                              "tag": "StackTensor",
+                              "contents": [
+                                "RatElementType",
+                                [
+                                  {
+                                    "tag": "Var",
+                                    "contents": [
+                                      "x",
+                                      []
+                                    ]
+                                  }
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "tag": "DimensionIndex",
+                        "contents": 0
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "AtVector",
+                    "contents": [
+                      {
+                        "tag": "VectorLiteral",
+                        "contents": [
+                          {
+                            "tag": "RatTensor",
+                            "contents": {
+                              "tag": "ConstantTensor",
+                              "contents": [
+                                [],
+                                {
+                                  "tag": "Finite",
+                                  "contents": {
+                                    "numerator": 1,
+                                    "denominator": 2
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "tag": "RatTensor",
+                            "contents": {
+                              "tag": "ConstantTensor",
+                              "contents": [
+                                [],
+                                {
+                                  "tag": "Finite",
+                                  "contents": {
+                                    "numerator": 5,
+                                    "denominator": 1
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "DimensionIndex",
+                        "contents": 1
+                      }
+                    ]
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "DefFunction",
+      "contents": [
+        "nested-0-0_0",
+        true,
+        {
+          "tag": "TensorType",
+          "contents": {
+            "tag": "RatType"
+          }
+        },
+        {
+          "tag": "SearchRatTensor",
+          "contents": [
+            [
+              {
+                "tag": "SearchVariable",
+                "contents": [
+                  {
+                    "tag": "Binder",
+                    "contents": [
+                      {
+                        "tag": "Provenance",
+                        "contents": [
+                          17,
+                          31,
+                          17,
+                          32
+                        ]
+                      },
+                      "x",
+                      {
+                        "tag": "TensorType",
+                        "contents": {
+                          "tag": "RatType"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "ListNil"
+                  },
+                  {
+                    "tag": "RatTensor",
+                    "contents": {
+                      "tag": "ConstantTensor",
+                      "contents": [
+                        [],
+                        {
+                          "tag": "Finite",
+                          "contents": {
+                            "numerator": 0,
+                            "denominator": 1
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "tag": "RatTensor",
+                    "contents": {
+                      "tag": "ConstantTensor",
+                      "contents": [
+                        [],
+                        {
+                          "tag": "Finite",
+                          "contents": {
+                            "numerator": 1,
+                            "denominator": 1
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            {
+              "tag": "RecordAcc",
+              "contents": [
+                {
+                  "tag": "Var",
+                  "contents": [
+                    "DL2Loss",
+                    []
+                  ]
+                },
+                "pointwiseLessThan",
+                [
+                  {
+                    "tag": "ListNil"
+                  },
+                  {
+                    "tag": "AtTensor",
+                    "contents": [
+                      {
+                        "tag": "Var",
+                        "contents": [
+                          "f",
+                          [
+                            {
+                              "tag": "StackTensor",
+                              "contents": [
+                                "RatElementType",
+                                [
+                                  {
+                                    "tag": "Var",
+                                    "contents": [
+                                      "x",
+                                      []
+                                    ]
+                                  }
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "tag": "DimensionIndex",
+                        "contents": 0
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "SubRatTensor",
+                    "contents": [
+                      {
+                        "tag": "AtVector",
+                        "contents": [
+                          {
+                            "tag": "VectorLiteral",
+                            "contents": [
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 1,
+                                        "denominator": 2
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 5,
+                                        "denominator": 1
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "tag": "DimensionIndex",
+                            "contents": 0
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "AtVector",
+                        "contents": [
+                          {
+                            "tag": "VectorLiteral",
+                            "contents": [
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 1,
+                                        "denominator": 2
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 5,
+                                        "denominator": 1
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "tag": "DimensionIndex",
+                            "contents": 0
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "DefFunction",
+      "contents": [
+        "nested-0-1_0",
+        true,
+        {
+          "tag": "TensorType",
+          "contents": {
+            "tag": "RatType"
+          }
+        },
+        {
+          "tag": "SearchRatTensor",
+          "contents": [
+            [
+              {
+                "tag": "SearchVariable",
+                "contents": [
+                  {
+                    "tag": "Binder",
+                    "contents": [
+                      {
+                        "tag": "Provenance",
+                        "contents": [
+                          17,
+                          31,
+                          17,
+                          32
+                        ]
+                      },
+                      "x",
+                      {
+                        "tag": "TensorType",
+                        "contents": {
+                          "tag": "RatType"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "ListNil"
+                  },
+                  {
+                    "tag": "RatTensor",
+                    "contents": {
+                      "tag": "ConstantTensor",
+                      "contents": [
+                        [],
+                        {
+                          "tag": "Finite",
+                          "contents": {
+                            "numerator": 0,
+                            "denominator": 1
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "tag": "RatTensor",
+                    "contents": {
+                      "tag": "ConstantTensor",
+                      "contents": [
+                        [],
+                        {
+                          "tag": "Finite",
+                          "contents": {
+                            "numerator": 1,
+                            "denominator": 1
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            {
+              "tag": "RecordAcc",
+              "contents": [
+                {
+                  "tag": "Var",
+                  "contents": [
+                    "DL2Loss",
+                    []
+                  ]
+                },
+                "pointwiseLessThan",
+                [
+                  {
+                    "tag": "ListNil"
+                  },
+                  {
+                    "tag": "AtTensor",
+                    "contents": [
+                      {
+                        "tag": "Var",
+                        "contents": [
+                          "f",
+                          [
+                            {
+                              "tag": "StackTensor",
+                              "contents": [
+                                "RatElementType",
+                                [
+                                  {
+                                    "tag": "Var",
+                                    "contents": [
+                                      "x",
+                                      []
+                                    ]
+                                  }
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "tag": "DimensionIndex",
+                        "contents": 0
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "SubRatTensor",
+                    "contents": [
+                      {
+                        "tag": "AtVector",
+                        "contents": [
+                          {
+                            "tag": "VectorLiteral",
+                            "contents": [
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 1,
+                                        "denominator": 2
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 5,
+                                        "denominator": 1
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "tag": "DimensionIndex",
+                            "contents": 0
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "AtVector",
+                        "contents": [
+                          {
+                            "tag": "VectorLiteral",
+                            "contents": [
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 1,
+                                        "denominator": 2
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 5,
+                                        "denominator": 1
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "tag": "DimensionIndex",
+                            "contents": 1
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "DefFunction",
+      "contents": [
+        "nested-1-0_0",
+        true,
+        {
+          "tag": "TensorType",
+          "contents": {
+            "tag": "RatType"
+          }
+        },
+        {
+          "tag": "SearchRatTensor",
+          "contents": [
+            [
+              {
+                "tag": "SearchVariable",
+                "contents": [
+                  {
+                    "tag": "Binder",
+                    "contents": [
+                      {
+                        "tag": "Provenance",
+                        "contents": [
+                          17,
+                          31,
+                          17,
+                          32
+                        ]
+                      },
+                      "x",
+                      {
+                        "tag": "TensorType",
+                        "contents": {
+                          "tag": "RatType"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "ListNil"
+                  },
+                  {
+                    "tag": "RatTensor",
+                    "contents": {
+                      "tag": "ConstantTensor",
+                      "contents": [
+                        [],
+                        {
+                          "tag": "Finite",
+                          "contents": {
+                            "numerator": 0,
+                            "denominator": 1
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "tag": "RatTensor",
+                    "contents": {
+                      "tag": "ConstantTensor",
+                      "contents": [
+                        [],
+                        {
+                          "tag": "Finite",
+                          "contents": {
+                            "numerator": 1,
+                            "denominator": 1
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            {
+              "tag": "RecordAcc",
+              "contents": [
+                {
+                  "tag": "Var",
+                  "contents": [
+                    "DL2Loss",
+                    []
+                  ]
+                },
+                "pointwiseLessThan",
+                [
+                  {
+                    "tag": "ListNil"
+                  },
+                  {
+                    "tag": "AtTensor",
+                    "contents": [
+                      {
+                        "tag": "Var",
+                        "contents": [
+                          "f",
+                          [
+                            {
+                              "tag": "StackTensor",
+                              "contents": [
+                                "RatElementType",
+                                [
+                                  {
+                                    "tag": "Var",
+                                    "contents": [
+                                      "x",
+                                      []
+                                    ]
+                                  }
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "tag": "DimensionIndex",
+                        "contents": 0
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "SubRatTensor",
+                    "contents": [
+                      {
+                        "tag": "AtVector",
+                        "contents": [
+                          {
+                            "tag": "VectorLiteral",
+                            "contents": [
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 1,
+                                        "denominator": 2
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 5,
+                                        "denominator": 1
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "tag": "DimensionIndex",
+                            "contents": 1
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "AtVector",
+                        "contents": [
+                          {
+                            "tag": "VectorLiteral",
+                            "contents": [
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 1,
+                                        "denominator": 2
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 5,
+                                        "denominator": 1
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "tag": "DimensionIndex",
+                            "contents": 0
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "DefFunction",
+      "contents": [
+        "nested-1-1_0",
+        true,
+        {
+          "tag": "TensorType",
+          "contents": {
+            "tag": "RatType"
+          }
+        },
+        {
+          "tag": "SearchRatTensor",
+          "contents": [
+            [
+              {
+                "tag": "SearchVariable",
+                "contents": [
+                  {
+                    "tag": "Binder",
+                    "contents": [
+                      {
+                        "tag": "Provenance",
+                        "contents": [
+                          17,
+                          31,
+                          17,
+                          32
+                        ]
+                      },
+                      "x",
+                      {
+                        "tag": "TensorType",
+                        "contents": {
+                          "tag": "RatType"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "ListNil"
+                  },
+                  {
+                    "tag": "RatTensor",
+                    "contents": {
+                      "tag": "ConstantTensor",
+                      "contents": [
+                        [],
+                        {
+                          "tag": "Finite",
+                          "contents": {
+                            "numerator": 0,
+                            "denominator": 1
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "tag": "RatTensor",
+                    "contents": {
+                      "tag": "ConstantTensor",
+                      "contents": [
+                        [],
+                        {
+                          "tag": "Finite",
+                          "contents": {
+                            "numerator": 1,
+                            "denominator": 1
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ],
+            {
+              "tag": "RecordAcc",
+              "contents": [
+                {
+                  "tag": "Var",
+                  "contents": [
+                    "DL2Loss",
+                    []
+                  ]
+                },
+                "pointwiseLessThan",
+                [
+                  {
+                    "tag": "ListNil"
+                  },
+                  {
+                    "tag": "AtTensor",
+                    "contents": [
+                      {
+                        "tag": "Var",
+                        "contents": [
+                          "f",
+                          [
+                            {
+                              "tag": "StackTensor",
+                              "contents": [
+                                "RatElementType",
+                                [
+                                  {
+                                    "tag": "Var",
+                                    "contents": [
+                                      "x",
+                                      []
+                                    ]
+                                  }
+                                ]
+                              ]
+                            }
+                          ]
+                        ]
+                      },
+                      {
+                        "tag": "DimensionIndex",
+                        "contents": 0
+                      }
+                    ]
+                  },
+                  {
+                    "tag": "SubRatTensor",
+                    "contents": [
+                      {
+                        "tag": "AtVector",
+                        "contents": [
+                          {
+                            "tag": "VectorLiteral",
+                            "contents": [
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 1,
+                                        "denominator": 2
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 5,
+                                        "denominator": 1
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "tag": "DimensionIndex",
+                            "contents": 1
+                          }
+                        ]
+                      },
+                      {
+                        "tag": "AtVector",
+                        "contents": [
+                          {
+                            "tag": "VectorLiteral",
+                            "contents": [
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 1,
+                                        "denominator": 2
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "tag": "RatTensor",
+                                "contents": {
+                                  "tag": "ConstantTensor",
+                                  "contents": [
+                                    [],
+                                    {
+                                      "tag": "Finite",
+                                      "contents": {
+                                        "numerator": 5,
+                                        "denominator": 1
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "tag": "DimensionIndex",
+                            "contents": 1
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "DefFunction",
+      "contents": [
+        "p-0_0_bool",
+        true,
+        {
+          "tag": "BoolType"
+        },
+        {
+          "tag": "Lam",
+          "contents": [
+            [
+              {
+                "tag": "Binder",
+                "contents": [
+                  {
+                    "tag": "Provenance",
+                    "contents": [
+                      13,
+                      24,
+                      13,
+                      25
+                    ]
+                  },
+                  "x",
+                  {
+                    "tag": "TensorType",
+                    "contents": {
+                      "tag": "RatType"
+                    }
+                  }
+                ]
+              }
+            ],
+            {
+              "tag": "BoolAnd",
+              "contents": [
+                {
+                  "tag": "BoolAnd",
+                  "contents": [
+                    {
+                      "tag": "BoolCompareRatTensor",
+                      "contents": [
+                        "Le",
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "RatTensor",
+                          "contents": {
+                            "tag": "ConstantTensor",
+                            "contents": [
+                              [],
+                              {
+                                "tag": "Finite",
+                                "contents": {
+                                  "numerator": 0,
+                                  "denominator": 1
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "x",
+                            []
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "BoolCompareRatTensor",
+                      "contents": [
+                        "Le",
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "x",
+                            []
+                          ]
+                        },
+                        {
+                          "tag": "RatTensor",
+                          "contents": {
+                            "tag": "ConstantTensor",
+                            "contents": [
+                              [],
+                              {
+                                "tag": "Finite",
+                                "contents": {
+                                  "numerator": 1,
+                                  "denominator": 1
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "BoolCompareRatTensor",
+                  "contents": [
+                    "Ge",
+                    {
+                      "tag": "ListNil"
+                    },
+                    {
+                      "tag": "ListNil"
+                    },
+                    {
+                      "tag": "AtTensor",
+                      "contents": [
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "f",
+                            [
+                              {
+                                "tag": "StackTensor",
+                                "contents": [
+                                  "RatElementType",
+                                  [
+                                    {
+                                      "tag": "Var",
+                                      "contents": [
+                                        "x",
+                                        []
+                                      ]
+                                    }
+                                  ]
+                                ]
+                              }
+                            ]
+                          ]
+                        },
+                        {
+                          "tag": "DimensionIndex",
+                          "contents": 0
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "AtVector",
+                      "contents": [
+                        {
+                          "tag": "VectorLiteral",
+                          "contents": [
+                            {
+                              "tag": "RatTensor",
+                              "contents": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "tag": "Finite",
+                                    "contents": {
+                                      "numerator": 1,
+                                      "denominator": 2
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "tag": "RatTensor",
+                              "contents": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "tag": "Finite",
+                                    "contents": {
+                                      "numerator": 5,
+                                      "denominator": 1
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "DimensionIndex",
+                          "contents": 0
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "DefFunction",
+      "contents": [
+        "p-1_0_bool",
+        true,
+        {
+          "tag": "BoolType"
+        },
+        {
+          "tag": "Lam",
+          "contents": [
+            [
+              {
+                "tag": "Binder",
+                "contents": [
+                  {
+                    "tag": "Provenance",
+                    "contents": [
+                      13,
+                      24,
+                      13,
+                      25
+                    ]
+                  },
+                  "x",
+                  {
+                    "tag": "TensorType",
+                    "contents": {
+                      "tag": "RatType"
+                    }
+                  }
+                ]
+              }
+            ],
+            {
+              "tag": "BoolAnd",
+              "contents": [
+                {
+                  "tag": "BoolAnd",
+                  "contents": [
+                    {
+                      "tag": "BoolCompareRatTensor",
+                      "contents": [
+                        "Le",
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "RatTensor",
+                          "contents": {
+                            "tag": "ConstantTensor",
+                            "contents": [
+                              [],
+                              {
+                                "tag": "Finite",
+                                "contents": {
+                                  "numerator": 0,
+                                  "denominator": 1
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "x",
+                            []
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "BoolCompareRatTensor",
+                      "contents": [
+                        "Le",
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "x",
+                            []
+                          ]
+                        },
+                        {
+                          "tag": "RatTensor",
+                          "contents": {
+                            "tag": "ConstantTensor",
+                            "contents": [
+                              [],
+                              {
+                                "tag": "Finite",
+                                "contents": {
+                                  "numerator": 1,
+                                  "denominator": 1
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "BoolCompareRatTensor",
+                  "contents": [
+                    "Ge",
+                    {
+                      "tag": "ListNil"
+                    },
+                    {
+                      "tag": "ListNil"
+                    },
+                    {
+                      "tag": "AtTensor",
+                      "contents": [
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "f",
+                            [
+                              {
+                                "tag": "StackTensor",
+                                "contents": [
+                                  "RatElementType",
+                                  [
+                                    {
+                                      "tag": "Var",
+                                      "contents": [
+                                        "x",
+                                        []
+                                      ]
+                                    }
+                                  ]
+                                ]
+                              }
+                            ]
+                          ]
+                        },
+                        {
+                          "tag": "DimensionIndex",
+                          "contents": 0
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "AtVector",
+                      "contents": [
+                        {
+                          "tag": "VectorLiteral",
+                          "contents": [
+                            {
+                              "tag": "RatTensor",
+                              "contents": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "tag": "Finite",
+                                    "contents": {
+                                      "numerator": 1,
+                                      "denominator": 2
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "tag": "RatTensor",
+                              "contents": {
+                                "tag": "ConstantTensor",
+                                "contents": [
+                                  [],
+                                  {
+                                    "tag": "Finite",
+                                    "contents": {
+                                      "numerator": 5,
+                                      "denominator": 1
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "DimensionIndex",
+                          "contents": 1
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "DefFunction",
+      "contents": [
+        "nested-0-0_0_bool",
+        true,
+        {
+          "tag": "BoolType"
+        },
+        {
+          "tag": "Lam",
+          "contents": [
+            [
+              {
+                "tag": "Binder",
+                "contents": [
+                  {
+                    "tag": "Provenance",
+                    "contents": [
+                      17,
+                      31,
+                      17,
+                      32
+                    ]
+                  },
+                  "x",
+                  {
+                    "tag": "TensorType",
+                    "contents": {
+                      "tag": "RatType"
+                    }
+                  }
+                ]
+              }
+            ],
+            {
+              "tag": "BoolAnd",
+              "contents": [
+                {
+                  "tag": "BoolAnd",
+                  "contents": [
+                    {
+                      "tag": "BoolCompareRatTensor",
+                      "contents": [
+                        "Le",
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "RatTensor",
+                          "contents": {
+                            "tag": "ConstantTensor",
+                            "contents": [
+                              [],
+                              {
+                                "tag": "Finite",
+                                "contents": {
+                                  "numerator": 0,
+                                  "denominator": 1
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "x",
+                            []
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "BoolCompareRatTensor",
+                      "contents": [
+                        "Le",
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "x",
+                            []
+                          ]
+                        },
+                        {
+                          "tag": "RatTensor",
+                          "contents": {
+                            "tag": "ConstantTensor",
+                            "contents": [
+                              [],
+                              {
+                                "tag": "Finite",
+                                "contents": {
+                                  "numerator": 1,
+                                  "denominator": 1
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "BoolCompareRatTensor",
+                  "contents": [
+                    "Lt",
+                    {
+                      "tag": "ListNil"
+                    },
+                    {
+                      "tag": "ListNil"
+                    },
+                    {
+                      "tag": "AtTensor",
+                      "contents": [
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "f",
+                            [
+                              {
+                                "tag": "StackTensor",
+                                "contents": [
+                                  "RatElementType",
+                                  [
+                                    {
+                                      "tag": "Var",
+                                      "contents": [
+                                        "x",
+                                        []
+                                      ]
+                                    }
+                                  ]
+                                ]
+                              }
+                            ]
+                          ]
+                        },
+                        {
+                          "tag": "DimensionIndex",
+                          "contents": 0
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "SubRatTensor",
+                      "contents": [
+                        {
+                          "tag": "AtVector",
+                          "contents": [
+                            {
+                              "tag": "VectorLiteral",
+                              "contents": [
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 1,
+                                          "denominator": 2
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 5,
+                                          "denominator": 1
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "tag": "DimensionIndex",
+                              "contents": 0
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "AtVector",
+                          "contents": [
+                            {
+                              "tag": "VectorLiteral",
+                              "contents": [
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 1,
+                                          "denominator": 2
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 5,
+                                          "denominator": 1
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "tag": "DimensionIndex",
+                              "contents": 0
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "DefFunction",
+      "contents": [
+        "nested-0-1_0_bool",
+        true,
+        {
+          "tag": "BoolType"
+        },
+        {
+          "tag": "Lam",
+          "contents": [
+            [
+              {
+                "tag": "Binder",
+                "contents": [
+                  {
+                    "tag": "Provenance",
+                    "contents": [
+                      17,
+                      31,
+                      17,
+                      32
+                    ]
+                  },
+                  "x",
+                  {
+                    "tag": "TensorType",
+                    "contents": {
+                      "tag": "RatType"
+                    }
+                  }
+                ]
+              }
+            ],
+            {
+              "tag": "BoolAnd",
+              "contents": [
+                {
+                  "tag": "BoolAnd",
+                  "contents": [
+                    {
+                      "tag": "BoolCompareRatTensor",
+                      "contents": [
+                        "Le",
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "RatTensor",
+                          "contents": {
+                            "tag": "ConstantTensor",
+                            "contents": [
+                              [],
+                              {
+                                "tag": "Finite",
+                                "contents": {
+                                  "numerator": 0,
+                                  "denominator": 1
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "x",
+                            []
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "BoolCompareRatTensor",
+                      "contents": [
+                        "Le",
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "x",
+                            []
+                          ]
+                        },
+                        {
+                          "tag": "RatTensor",
+                          "contents": {
+                            "tag": "ConstantTensor",
+                            "contents": [
+                              [],
+                              {
+                                "tag": "Finite",
+                                "contents": {
+                                  "numerator": 1,
+                                  "denominator": 1
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "BoolCompareRatTensor",
+                  "contents": [
+                    "Lt",
+                    {
+                      "tag": "ListNil"
+                    },
+                    {
+                      "tag": "ListNil"
+                    },
+                    {
+                      "tag": "AtTensor",
+                      "contents": [
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "f",
+                            [
+                              {
+                                "tag": "StackTensor",
+                                "contents": [
+                                  "RatElementType",
+                                  [
+                                    {
+                                      "tag": "Var",
+                                      "contents": [
+                                        "x",
+                                        []
+                                      ]
+                                    }
+                                  ]
+                                ]
+                              }
+                            ]
+                          ]
+                        },
+                        {
+                          "tag": "DimensionIndex",
+                          "contents": 0
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "SubRatTensor",
+                      "contents": [
+                        {
+                          "tag": "AtVector",
+                          "contents": [
+                            {
+                              "tag": "VectorLiteral",
+                              "contents": [
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 1,
+                                          "denominator": 2
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 5,
+                                          "denominator": 1
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "tag": "DimensionIndex",
+                              "contents": 0
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "AtVector",
+                          "contents": [
+                            {
+                              "tag": "VectorLiteral",
+                              "contents": [
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 1,
+                                          "denominator": 2
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 5,
+                                          "denominator": 1
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "tag": "DimensionIndex",
+                              "contents": 1
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "DefFunction",
+      "contents": [
+        "nested-1-0_0_bool",
+        true,
+        {
+          "tag": "BoolType"
+        },
+        {
+          "tag": "Lam",
+          "contents": [
+            [
+              {
+                "tag": "Binder",
+                "contents": [
+                  {
+                    "tag": "Provenance",
+                    "contents": [
+                      17,
+                      31,
+                      17,
+                      32
+                    ]
+                  },
+                  "x",
+                  {
+                    "tag": "TensorType",
+                    "contents": {
+                      "tag": "RatType"
+                    }
+                  }
+                ]
+              }
+            ],
+            {
+              "tag": "BoolAnd",
+              "contents": [
+                {
+                  "tag": "BoolAnd",
+                  "contents": [
+                    {
+                      "tag": "BoolCompareRatTensor",
+                      "contents": [
+                        "Le",
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "RatTensor",
+                          "contents": {
+                            "tag": "ConstantTensor",
+                            "contents": [
+                              [],
+                              {
+                                "tag": "Finite",
+                                "contents": {
+                                  "numerator": 0,
+                                  "denominator": 1
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "x",
+                            []
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "BoolCompareRatTensor",
+                      "contents": [
+                        "Le",
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "x",
+                            []
+                          ]
+                        },
+                        {
+                          "tag": "RatTensor",
+                          "contents": {
+                            "tag": "ConstantTensor",
+                            "contents": [
+                              [],
+                              {
+                                "tag": "Finite",
+                                "contents": {
+                                  "numerator": 1,
+                                  "denominator": 1
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "BoolCompareRatTensor",
+                  "contents": [
+                    "Lt",
+                    {
+                      "tag": "ListNil"
+                    },
+                    {
+                      "tag": "ListNil"
+                    },
+                    {
+                      "tag": "AtTensor",
+                      "contents": [
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "f",
+                            [
+                              {
+                                "tag": "StackTensor",
+                                "contents": [
+                                  "RatElementType",
+                                  [
+                                    {
+                                      "tag": "Var",
+                                      "contents": [
+                                        "x",
+                                        []
+                                      ]
+                                    }
+                                  ]
+                                ]
+                              }
+                            ]
+                          ]
+                        },
+                        {
+                          "tag": "DimensionIndex",
+                          "contents": 0
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "SubRatTensor",
+                      "contents": [
+                        {
+                          "tag": "AtVector",
+                          "contents": [
+                            {
+                              "tag": "VectorLiteral",
+                              "contents": [
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 1,
+                                          "denominator": 2
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 5,
+                                          "denominator": 1
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "tag": "DimensionIndex",
+                              "contents": 1
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "AtVector",
+                          "contents": [
+                            {
+                              "tag": "VectorLiteral",
+                              "contents": [
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 1,
+                                          "denominator": 2
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 5,
+                                          "denominator": 1
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "tag": "DimensionIndex",
+                              "contents": 0
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tag": "DefFunction",
+      "contents": [
+        "nested-1-1_0_bool",
+        true,
+        {
+          "tag": "BoolType"
+        },
+        {
+          "tag": "Lam",
+          "contents": [
+            [
+              {
+                "tag": "Binder",
+                "contents": [
+                  {
+                    "tag": "Provenance",
+                    "contents": [
+                      17,
+                      31,
+                      17,
+                      32
+                    ]
+                  },
+                  "x",
+                  {
+                    "tag": "TensorType",
+                    "contents": {
+                      "tag": "RatType"
+                    }
+                  }
+                ]
+              }
+            ],
+            {
+              "tag": "BoolAnd",
+              "contents": [
+                {
+                  "tag": "BoolAnd",
+                  "contents": [
+                    {
+                      "tag": "BoolCompareRatTensor",
+                      "contents": [
+                        "Le",
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "RatTensor",
+                          "contents": {
+                            "tag": "ConstantTensor",
+                            "contents": [
+                              [],
+                              {
+                                "tag": "Finite",
+                                "contents": {
+                                  "numerator": 0,
+                                  "denominator": 1
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "x",
+                            []
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "BoolCompareRatTensor",
+                      "contents": [
+                        "Le",
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "ListNil"
+                        },
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "x",
+                            []
+                          ]
+                        },
+                        {
+                          "tag": "RatTensor",
+                          "contents": {
+                            "tag": "ConstantTensor",
+                            "contents": [
+                              [],
+                              {
+                                "tag": "Finite",
+                                "contents": {
+                                  "numerator": 1,
+                                  "denominator": 1
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "tag": "BoolCompareRatTensor",
+                  "contents": [
+                    "Lt",
+                    {
+                      "tag": "ListNil"
+                    },
+                    {
+                      "tag": "ListNil"
+                    },
+                    {
+                      "tag": "AtTensor",
+                      "contents": [
+                        {
+                          "tag": "Var",
+                          "contents": [
+                            "f",
+                            [
+                              {
+                                "tag": "StackTensor",
+                                "contents": [
+                                  "RatElementType",
+                                  [
+                                    {
+                                      "tag": "Var",
+                                      "contents": [
+                                        "x",
+                                        []
+                                      ]
+                                    }
+                                  ]
+                                ]
+                              }
+                            ]
+                          ]
+                        },
+                        {
+                          "tag": "DimensionIndex",
+                          "contents": 0
+                        }
+                      ]
+                    },
+                    {
+                      "tag": "SubRatTensor",
+                      "contents": [
+                        {
+                          "tag": "AtVector",
+                          "contents": [
+                            {
+                              "tag": "VectorLiteral",
+                              "contents": [
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 1,
+                                          "denominator": 2
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 5,
+                                          "denominator": 1
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "tag": "DimensionIndex",
+                              "contents": 1
+                            }
+                          ]
+                        },
+                        {
+                          "tag": "AtVector",
+                          "contents": [
+                            {
+                              "tag": "VectorLiteral",
+                              "contents": [
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 1,
+                                          "denominator": 2
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "tag": "RatTensor",
+                                  "contents": {
+                                    "tag": "ConstantTensor",
+                                    "contents": [
+                                      [],
+                                      {
+                                        "tag": "Finite",
+                                        "contents": {
+                                          "numerator": 5,
+                                          "denominator": 1
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "tag": "DimensionIndex",
+                              "contents": 1
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

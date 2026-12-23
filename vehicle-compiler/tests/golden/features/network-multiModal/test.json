@@ -6,7 +6,7 @@
   },
   {
     "name": "VNNLib",
-    "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries -o VNNLib.queries/ --network f:fake.onnx",
+    "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries --cache VNNLib.queries/ --network f:fake.onnx",
     "needs": ["spec.vcl", "fake.onnx"],
     "produces": ["VNNLib.queries/*/*.txt", "VNNLib.queries/*/plan.vcl-plan"],
     "ignore": {
@@ -16,7 +16,7 @@
   },
   {
     "name": "Marabou",
-    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -o Marabou.queries/ --network f:fake.onnx --declaration scorePositive",
+    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries --cache Marabou.queries/ --network f:fake.onnx --declaration scorePositive",
     "needs": ["spec.vcl", "fake.onnx"]
   }
 ]

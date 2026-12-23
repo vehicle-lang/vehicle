@@ -1,8 +1,23 @@
 [
   {
     "name": "Search",
-    "run": "vehicle --json compile loss --lossMode Search -s spec.vcl -l DL2Loss -o Search.json",
-    "needs": ["spec.vcl"],
-    "produces": ["Search.json"]
+    "run": "vehicle --json compile search -s spec.vcl -l DL2Loss",
+    "needs": [
+      "spec.vcl"
+    ]
+  },
+  {
+    "name": "SharedCache",
+    "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries -n f:fake.onnx --cache Shared.cache/ && vehicle compile search -s spec.vcl -l DL2Loss --cache Shared.cache/",
+    "needs": [
+      "spec.vcl",
+      "fake.onnx"
+    ],
+    "produces": [
+      "Shared.cache/*/plan.vcl-plan",
+      "Shared.cache/*/query1.txt",
+      "Shared.cache/*/search.vcl-search",
+      "Shared.cache/.vcl-search-program"
+    ]
   }
 ]

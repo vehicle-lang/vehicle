@@ -9,6 +9,7 @@ module Vehicle.Verify.Specification
     multiPropertyAddresses,
     Specification (..),
     SpecificationCacheIndex (..),
+    SearchCacheIndex (..),
     PropertyVerificationPlan (..),
     GenericPropertyPlan,
     PropertyPlan,
@@ -148,6 +149,24 @@ data SpecificationCacheIndex = SpecificationCacheIndex
   deriving anyclass (FromJSON)
 
 instance ToJSON SpecificationCacheIndex where
+  toJSON = genericToJSON jsonOptions
+
+-- | The index of the output of compiling a specification for search, which is
+-- stored in the same cache as that for verification, and has its own folder
+-- for each property.
+data SearchCacheIndex = SearchCacheIndex
+  { -- | The specification and the parameters used to compile it. Search is not
+    -- given the networks or datasets until it is run.
+    resourcesIntegrityInfo :: ResourcesIntegrityInfo,
+    -- | The differentiable logic whose losses are searched, as passed to
+    -- `--logic`.
+    logic :: Text,
+    properties :: [(PropertyName, MultiProperty PropertyAddress)]
+  }
+  deriving stock (Generic)
+  deriving anyclass (FromJSON)
+
+instance ToJSON SearchCacheIndex where
   toJSON = genericToJSON jsonOptions
 
 -- | The object that provides the required information to perform the

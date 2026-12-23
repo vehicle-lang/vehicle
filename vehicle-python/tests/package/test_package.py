@@ -34,7 +34,6 @@ def test_compiler_modules_import_first() -> None:
     for module in (
         "vehicle_lang.common.compiler.bindings.session",
         "vehicle_lang.common.compiler._haskell.program",
-        "vehicle_lang.common.compiler.compile",
         "vehicle_lang.common.compiler.list",
         "vehicle_lang.common.compiler.typecheck",
     ):

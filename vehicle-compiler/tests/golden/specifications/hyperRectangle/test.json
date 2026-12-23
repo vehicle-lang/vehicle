@@ -6,7 +6,7 @@
   },
   {
     "name": "Marabou",
-    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -o Marabou.queries/ --network classifier:adv.onnx --dataset inputs:5inputs.idx",
+    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries --cache Marabou.queries/ --network classifier:adv.onnx --dataset inputs:5inputs.idx",
     "needs": ["spec.vcl", "adv.onnx", "5inputs.idx"],
     "produces": [
       "Marabou.queries/*/*.txt",
@@ -19,9 +19,8 @@
   },
   {
     "name": "Search",
-    "run": "vehicle compile loss --lossMode Search -s spec.vcl -l DL2Loss -o Search.vcl",
-    "needs": ["spec.vcl"],
-    "produces": ["Search.vcl"]
+    "run": "vehicle compile search -s spec.vcl -l DL2Loss",
+    "needs": ["spec.vcl"]
   },
   {
     "name": "Agda",

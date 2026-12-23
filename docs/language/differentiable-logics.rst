@@ -87,6 +87,6 @@ it is further from being satisfied. Note that strict and non-strict inequalities
 treated the same in this logic, but you could define them differently if desired.
 
 To use a custom logic, pass the name of its declaration wherever a logic is expected,
-e.g. ``vehicle compile loss --logic CustomDL ...`` on the command line, or
+e.g. ``vehicle compile train --logic CustomDL ...`` on the command line, or
 ``logic=vehicle_lang.common.CustomDifferentiableLogic("CustomDL")`` in Python
 (see :doc:`../training`).

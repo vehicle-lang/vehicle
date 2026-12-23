@@ -662,12 +662,12 @@ backendErrorDetails = \case
     VehicleUserError
       { provenance = Nothing,
         problem =
-          "The output folder"
+          "The cache folder"
             <+> quotePretty folder
-            <+> "already exists but is not a verification cache. Vehicle"
-            <+> "deletes the contents of the output folder before writing the"
-            <+> "cache to it, and so will not overwrite a folder it did not create.",
-        fix = Just "either choose a different output folder, or delete or empty this one."
+            <+> "already exists but is not a cache. Vehicle replaces the files"
+            <+> "of an earlier compilation in the cache, and so will not write to"
+            <+> "a non-empty folder that it did not create.",
+        fix = Just "either choose a different cache folder, or delete or empty this one."
       }
   UnsupportedLossOperation (_, p) maybeLocalProvenance op ->
     VehicleUserError

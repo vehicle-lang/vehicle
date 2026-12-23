@@ -18,8 +18,8 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import Options.Applicative
 import Options.Applicative.Types (Completer (..))
-import Vehicle.Backend.Prelude (BuiltinDifferentiableLogicID, DifferentiableLogicID, InteractiveTheoremProverID, LossFunctionMode (Training), SecondaryTypeSystem (..))
-import Vehicle.Compile (CompileOptions (..), ITPOptions (..), LossOptions (..), QueryOptions (..))
+import Vehicle.Backend.Prelude (BuiltinDifferentiableLogicID, DifferentiableLogicID, InteractiveTheoremProverID, SecondaryTypeSystem (..))
+import Vehicle.Compile (CompileOptions (..), ITPOptions (..), QueryOptions (..), SearchOptions (..), TrainOptions (..))
 import Vehicle.Export (ExportOptions (..))
 import Vehicle.LSP (LSPOptions (..))
 import Vehicle.List (ListOptions (..))
@@ -217,30 +217,50 @@ compileParserInfo = info (Compile <$> compileParser) compileDescription
 compileParser :: Parser CompileOptions
 compileParser =
   hsubparser $
-    command "loss" compileLossParserInfo
+    command "train" compileTrainParserInfo
+      <> command "search" compileSearchParserInfo
       <> command "queries" compileQueryParserInfo
       <> command "itp" compileITPParserInfo
 
 --------------------------------------------------------------------------------
--- Compile loss mode
+-- Compile train mode
 
-compileLossParserInfo :: ParserInfo CompileOptions
-compileLossParserInfo = info (LossTarget <$> compileLossParser) compileLossDescription
+compileTrainParserInfo :: ParserInfo CompileOptions
+compileTrainParserInfo = info (TrainTarget <$> compileTrainParser) compileTrainDescription
 
-compileLossDescription :: InfoMod CompileOptions
-compileLossDescription =
+compileTrainDescription :: InfoMod CompileOptions
+compileTrainDescription =
   progDesc
-    "Compile a specification to a loss function."
+    "Compile a specification to loss functions to train with."
 
-compileLossParser :: Parser LossOptions
-compileLossParser =
-  LossOptions
-    <$> lossModeParser
-    <*> lossLogicParser
+compileTrainParser :: Parser TrainOptions
+compileTrainParser =
+  TrainOptions
+    <$> lossLogicParser
     <*> specificationParser
     <*> declarationParser
     <*> parameterParser
     <*> outputParser
+
+--------------------------------------------------------------------------------
+-- Compile search mode
+
+compileSearchParserInfo :: ParserInfo CompileOptions
+compileSearchParserInfo = info (SearchTarget <$> compileSearchParser) compileSearchDescription
+
+compileSearchDescription :: InfoMod CompileOptions
+compileSearchDescription =
+  progDesc
+    "Compile a specification to search for counterexamples and witnesses."
+
+compileSearchParser :: Parser SearchOptions
+compileSearchParser =
+  SearchOptions
+    <$> lossLogicParser
+    <*> specificationParser
+    <*> declarationParser
+    <*> parameterParser
+    <*> outputCacheParser "If not provided then the compiled program is printed instead."
 
 lossLogicParser :: Parser DifferentiableLogicID
 lossLogicParser =
@@ -250,17 +270,6 @@ lossLogicParser =
       <> metavar "LOGIC"
       <> completeWith allBuiltinDifferentiableLogics
       <> helpDoc (Just ("The differentiable logic to export to." <+> supportedOptions allBuiltinDifferentiableLogics))
-
-lossModeParser :: Parser LossFunctionMode
-lossModeParser =
-  option auto $
-    long "lossMode"
-      <> short 'm'
-      <> metavar "MODE"
-      <> completeWith allLossModes
-      <> value Training
-      <> showDefault
-      <> helpDoc (Just ("Sets the loss function for training or search." <+> supportedOptions allLossModes))
 
 --------------------------------------------------------------------------------
 -- Compile query mode
@@ -282,8 +291,7 @@ compileQueryParser =
     <*> networkParser
     <*> datasetParser
     <*> parameterParser
-    <*> outputParser
-    <*> compileCacheParser
+    <*> outputCacheParser "If not provided then the queries are printed instead."
 
 queryFormatParser :: Parser QueryFormatID
 queryFormatParser =
@@ -380,9 +388,6 @@ allITPs = map show (enumerate @InteractiveTheoremProverID)
 
 allSolversFormats :: [String]
 allSolversFormats = map show (enumerate @QueryFormatID)
-
-allLossModes :: [String]
-allLossModes = map show (enumerate @LossFunctionMode)
 
 allBuiltinDifferentiableLogics :: [String]
 allBuiltinDifferentiableLogics = map show (enumerate @BuiltinDifferentiableLogicID)
@@ -616,6 +621,19 @@ exportCacheParser =
 
 compileCacheParser :: Parser (Maybe FilePath)
 compileCacheParser = optional exportCacheParser
+
+-- | The cache to write the output of the compiler to, which may already
+-- contain the output of compiling the specification for another backend.
+outputCacheParser :: String -> Parser (Maybe FilePath)
+outputCacheParser details =
+  optional $
+    cacheOption $
+      help $
+        "The folder of the cache to write the output to. Any output of an "
+          <> "earlier compilation for the same backend is replaced, but that "
+          <> "of other backends, e.g. of compiling for search rather than for "
+          <> "verification, is kept. "
+          <> details
 
 compileConstReals :: Parser Bool
 compileConstReals =

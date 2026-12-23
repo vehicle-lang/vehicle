@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Mapping, Optional
 
-from vehicle_lang.common.compiler.compile import compile
-from vehicle_lang.common.compiler.typing import QueryFormat
+from vehicle_lang.verification._verify import compile_queries_raising_errors
+from vehicle_lang.verification._vnnlib import VNNLibSolver
 
 from .paths import DATA_PATH
 
@@ -22,19 +22,21 @@ MULTIPROPERTY_SPEC = DATA_PATH / "test_multiproperty.vcl"
 
 def compile_queries(
     specification: Path,
-    output: Path,
+    cache: Path,
     networks: Mapping[str, Path],
     declarations: Optional[Iterable[str]] = None,
 ) -> Path:
     """Compiles the specification to VNN-LIB queries in a verification cache."""
-    compile(
+    compile_queries_raising_errors(
         specification,
-        target=QueryFormat.VNNLib,
-        output_file=output,
-        networks=networks,
-        declarations=declarations,
+        cache,
+        VNNLibSolver.query_format,
+        declarations,
+        networks,
+        datasets={},
+        parameters={},
     )
-    return output
+    return cache
 
 
 @dataclass(frozen=True)

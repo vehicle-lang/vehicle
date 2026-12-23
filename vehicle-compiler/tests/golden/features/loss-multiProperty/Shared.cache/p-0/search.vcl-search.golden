@@ -1,0 +1,59 @@
+{
+  "tag": "BooleanTree",
+  "provenance": {
+    "tag": "Provenance",
+    "contents": [
+      12,
+      1,
+      12,
+      2
+    ]
+  },
+  "booleanExpression": {
+    "tag": "NonTrivial",
+    "contents": {
+      "tag": "Query",
+      "contents": {
+        "tag": "QuerySet",
+        "querySet": {
+          "unDisjunctAll": [
+            {
+              "tag": "SearchQuery",
+              "searchQueryVariables": [
+                {
+                  "tag": "SearchUserVariable",
+                  "searchVariableType": "Real",
+                  "searchVariableName": "x",
+                  "searchVariableDomain": {
+                    "tag": "TensorDomain"
+                  }
+                }
+              ],
+              "searchQueryName": "p-0_0",
+              "searchQueryAddress": {
+                "tag": "QueryAddress",
+                "queryID": 1,
+                "property": {
+                  "tag": "PropertyAddress",
+                  "propertyName": "p",
+                  "propertyIndices": [
+                    0
+                  ]
+                }
+              }
+            }
+          ],
+          "tag": "DisjunctAll"
+        },
+        "negated": false
+      }
+    }
+  },
+  "address": {
+    "tag": "PropertyAddress",
+    "propertyName": "p",
+    "propertyIndices": [
+      0
+    ]
+  }
+}
