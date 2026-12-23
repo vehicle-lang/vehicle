@@ -41,8 +41,12 @@ import Vehicle.Data.Code.Interface
 --   then the type of `g` becomes `Tensor Real [2] -> Tensor Real [3] -> Tensor Real [1]`
 --   and `g r` becomes `let x = r in g x.a x.b`.
 --
--- Assumes that type synonyms and `@tensor` records have been erased, and that
--- networks with several outputs have been rejected.
+-- Networks with several outputs, i.e. whose output type is a record, are left
+-- unchanged, as there is no agreed way to call them. The loss backends reject
+-- them beforehand, and the witness predicates cannot be evaluated if they use
+-- one.
+--
+-- Assumes that type synonyms and `@tensor` records have been erased.
 makeNetworkCallsExplicit ::
   (MonadLogger m) =>
   Prog Builtin ->
@@ -90,8 +94,9 @@ findAdaptedNetwork records = \case
     Pi _ binder result -> do
       let numBatchDims = fromMaybe 0 declaredBatchDims
       let inputType = networkInputType (typeOf binder)
-      -- The output type cannot depend on the input, so the value substituted is irrelevant.
-      let outputType = tensorType (typeOf binder `substDBInto` result)
+      -- The output type cannot depend on the input, so the value substituted
+      -- is irrelevant. It is not a tensor if the network has several outputs.
+      outputType <- getExpr accessTensorType (typeOf binder `substDBInto` result)
       let network = AdaptedNetwork {..}
       case inputType of
         SingleInput {} | numBatchDims == 0 -> Nothing

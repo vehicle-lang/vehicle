@@ -25,9 +25,7 @@ def _negate(x: Any) -> Any:
 def test_index_tensors(
     framework: Framework, declaration: str, violation: float
 ) -> None:
-    losses = load_loss_functions(
-        SPEC, backend=framework.backend(), declarations=[declaration]
-    )
+    losses = load_loss_functions(SPEC, backend=framework.backend())
     loss: Callable[..., Any] = losses[declaration]
     arguments: Dict[str, Any] = {"f": _negate}
     if declaration == "dataset":

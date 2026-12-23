@@ -51,13 +51,11 @@ for the ``verify`` command when ``specification`` is a ``.vcl`` file.
 
     The ``.vcl`` file containing the specification to compile.
 
-.. option:: --property, -y
+.. option:: --backend, -b
 
-    The name of a property in the specification to verify. You may provide this
-    option multiple times to verify multiple properties at once.
-    If not provided, then by default all properties in the specification are compiled.
-    All declarations provided via this option must be annotated with
-    a ``@property`` annotation in the specification file.
+    The library that the networks belong to, one of ``onnx``, ``pytorch`` or ``tensorflow``.
+    Defaults to ``onnx``. PyTorch and TensorFlow networks are converted to ONNX for the solver.
+    It is not used when verifying a folder of compiled queries. See :ref:`checking-witnesses`.
 
 .. option:: --network, -n
 
@@ -68,6 +66,11 @@ for the ``verify`` command when ``specification`` is a ``.vcl`` file.
     .. code-block:: bash
 
       --network NAME:FILEPATH
+
+    The file must be one that the backend chosen by :option:`--backend` accepts:
+    an ONNX file (``.onnx``) for ``onnx``, a PyTorch program saved by
+    ``torch.export.save`` (``.pt2``) for ``pytorch``, or a Keras model
+    (``.keras`` or ``.h5``) for ``tensorflow``. See :ref:`checking-witnesses`.
 
     Can be used multiple times if the specification involves more than one network.
 
@@ -130,27 +133,63 @@ for the ``verify`` command when ``specification`` is a ``.vcl`` file.
 Verifying from Python
 ---------------------
 
-The ``vehicle_lang.verification.verify`` helper exposes the same functionality programmatically. Provide the ``specification`` path plus the same ``networks``, ``datasets`` and ``parameters`` dictionaries you would use on the CLI:
+Verifying from Python takes two steps. ``vehicle_lang.verification.compile_queries`` compiles the specification to queries in a verification cache, given the ``specification`` path plus the same ``networks``, ``datasets`` and ``parameters`` dictionaries you would use on the CLI, and returns the cache, a ``vehicle_lang.verification.VerificationCache``. ``vehicle_lang.verification.verify`` then verifies the cache:
 
 .. code-block:: python
 
-  from vehicle_lang.verification import verify
+  from vehicle_lang.backend.onnx import ONNXReferenceBackend
+  from vehicle_lang.verification import compile_queries, verify
 
-  for event in verify(
+  cache = compile_queries(
      specification="spec.vcl",
+     cache="spec-cache",
      networks={"controller": "controller.onnx"},
      solver="Marabou",
-  ):
+     backend=ONNXReferenceBackend(),
+  )
+  for event in verify(cache, solver="Marabou"):
      print(event)
 
+The queries are compiled to the format that the solver accepts, so the cache must be verified with a solver that accepts the same format.
+A cache that has already been compiled, e.g. by ``vehicle compile queries``, can be opened with ``VerificationCache.open("spec-cache")``, which raises a ``VerificationCacheError`` if the folder has not been compiled for verification.
 All keyword arguments map directly to the CLI flags documented above.
-``verify`` yields the progress events as verification proceeds, and closing the iterator early cancels verification.
+``verify`` returns a ``vehicle_lang.common.progress.Run``, which starts verifying when it is iterated over, and yields the progress events as verification proceeds.
+It can also be iterated over asynchronously, with ``async for``, without blocking the event loop.
+Calling its ``cancel`` method, from any thread, cancels verification and stops the solver, as does ending iteration early, e.g. by leaving a ``with`` block around it, or cancelling the task that is iterating over it.
 The events, and the guarantees on their order, are described in ``vehicle_lang.common.progress``, and are also produced by ``search`` (see :doc:`training`).
-``verify_async`` does the same as an asynchronous iterator, without blocking the event loop.
-Problems that prevent verification from starting, such as a solver that cannot be found or a specification that cannot be compiled, are raised as a ``vehicle_lang.VehicleError``.
+Problems that prevent compiling or verification from starting, such as a specification that cannot be compiled or a solver that cannot be found, are raised as a ``vehicle_lang.VehicleError``.
 A query that the solver fails to decide, for example because it crashes or times out, does not raise an exception: it is reported as a ``QueryError`` event, whose ``failure`` field says what went wrong, and the property is left undecided.
 
 A query that the solver reports it cannot decide is reported as a ``QueryFinish`` event with a ``QueryUndecided`` result, and the remaining queries are still run, as they may decide the property.
+
+The ``backend`` argument of ``compile_queries`` is the backend of the library that the networks belong to.
+Each network in ``networks`` may be given either as the path to an ONNX file, whatever the backend, or to a file of that library, as on the command line, or as a network of that library: an ``onnx.ModelProto`` for ``ONNXReferenceBackend``, a PyTorch module for ``PyTorchBackend``, or a Keras model for ``TensorFlowBackend``.
+
+.. code-block:: python
+
+  from vehicle_lang.backend.pytorch import PyTorchBackend
+
+  cache = compile_queries(
+     specification="spec.vcl",
+     cache="spec-cache",
+     backend=PyTorchBackend(),
+     networks={"controller": controller},
+     solver="Marabou",
+  )
+
+.. _checking-witnesses:
+
+Checking witnesses
+------------------
+
+Every witness or counterexample found by the solver is checked before it is accepted, by evaluating the property at it with the ONNX files of the networks that the cache was compiled with, using the ONNX reference backend.
+As the solver is only given ONNX files, PyTorch and TensorFlow networks are first converted to ONNX, and the witnesses are checked with the converted networks.
+The converted networks are written to the folder ``.vcl-networks`` in the verification cache, which the cache refers to, so that it can be validated later.
+To convert a network, Vehicle needs the shapes of its inputs, and so they must be known from its type in the specification.
+
+A witness that does not satisfy the property is rejected.
+This is reported as a ``QueryError`` event whose ``failure`` is a ``WitnessRejected``, which gives the values found by the solver, and the property is left undecided.
+A witness may be rejected because of a bug in the solver, a bug in Vehicle, or because the witness lies so close to a boundary in the property that rounding errors decide which side of it the witness lies on.
 
 The result of each property is reported as a ``PropertyFinish`` event, whose ``result`` is ``Verified``, ``Falsified``, or ``Inconclusive`` if the solver could not decide the queries needed to decide it.
 Its ``evidence`` lists the quantified sub-properties that decided the property, of which there may be several, e.g. both parts of ``(exists x . ...) and (forall y . ...)`` are needed to show that it is true:
@@ -183,7 +222,15 @@ For the common case of a property with a single quantifier, ``Verified.witness()
 They raise a ``ValueError`` if the property is not a single quantifier of that kind, and return ``None`` if it was decided without needing the solver.
 ``evidence`` is empty if the property was decided without needing the solver.
 
+.. autofunction:: vehicle_lang.verification.compile_queries
+
+.. autoclass:: vehicle_lang.verification.VerificationCache
+    :members: open, folder, read_results
+
 .. autofunction:: vehicle_lang.verification.verify
+
+.. autoclass:: vehicle_lang.common.progress.Run
+    :members: cancel, cancelled
 
 .. automodule:: vehicle_lang.common.progress
 
@@ -248,8 +295,8 @@ property that is searched.
 After verification, the folder will also contain ``verification.vcl-result``, and
 after search ``search.vcl-result``. These files store whether the property was
 found to be true (``Verified``), false (``Falsified``), neither (``Inconclusive``), or
-could not be decided because of an error (``Errored``). The results of both can be
-read with ``vehicle_lang.validation.read_results``. Only the result of verification
+could not be decided because of an error (``Errored``). The results of each can be
+read with the ``read_results`` method of the ``VerificationCache`` or ``SearchCache``. Only the result of verification
 is used by ``vehicle validate``, as search cannot show that a property holds.
 
 The folder of an individual property in a tensor of properties is named after
@@ -361,8 +408,8 @@ verification of the specification. It then prints the status of the cache:
   or its queries have not been run.
 - ``Status: unknown`` if any of the files have been moved or altered.
 
-The same check can be run from Python, where ``vehicle_lang.validation.validate`` returns
-whether every property was verified, and raises a ``ResourceIntegrityError``
+The same check can be run from Python, where ``vehicle_lang.validation.validate``, given the
+cache opened with ``VerificationCache.open``, returns whether every property was verified, and raises a ``ResourceIntegrityError``
 if any of the files have been moved or altered.
 
 .. autofunction:: vehicle_lang.validation.validate

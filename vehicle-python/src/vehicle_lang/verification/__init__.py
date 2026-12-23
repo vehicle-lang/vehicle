@@ -1,49 +1,128 @@
 """Verifying the properties of specifications."""
 
-import asyncio
+from functools import partial
 from pathlib import Path
 from typing import (
     Any,
-    AsyncGenerator,
-    Generator,
-    Iterable,
     Mapping,
     Optional,
     Sequence,
 )
 
-from ..common._cache import InvalidSpecificationError as InvalidSpecificationError
+from ..backend import Backend
+from ..common._cache import VerificationCache as VerificationCache
 from ..common._cache import VerificationCacheError as VerificationCacheError
 from ..common._integrity import AlteredResourcesError as AlteredResourcesError
 from ..common._integrity import MissingResourcesError as MissingResourcesError
 from ..common._integrity import ResourceIntegrityError as ResourceIntegrityError
 from ..common.compiler.typing import DeclarationName
-from ..common.progress import ProgressEvent
+from ..common.progress import Run
+from . import _verify
+from ._check import WitnessNotCheckable as WitnessNotCheckable
+from ._check import WitnessRejected as WitnessRejected
+from ._networks import (
+    OutputFolderNotAVerificationCacheError as OutputFolderNotAVerificationCacheError,
+)
+from ._networks import UnknownNetworkShapeError as UnknownNetworkShapeError
+from ._networks import UnsupportedNetworkError as UnsupportedNetworkError
 from ._solver import SolverAssignmentInvalid as SolverAssignmentInvalid
 from ._solver import SolverFailed as SolverFailed
 from ._solver import SolverFailureKind as SolverFailureKind
+from ._solver import SolverNotFoundError as SolverNotFoundError
 from ._solver import SolverTimedOut as SolverTimedOut
-from ._verify import SolverNotFoundError as SolverNotFoundError
 from ._verify import prepare_verification
 from ._vnnlib import SolverNotSupportedError as SolverNotSupportedError
 from ._worker import WorkerCrashed as WorkerCrashed
 
 __all__ = [
+    "compile_queries",
     "verify",
-    "verify_async",
+    "VerificationCache",
     "SolverAssignmentInvalid",
     "SolverFailed",
     "SolverFailureKind",
     "SolverTimedOut",
+    "WitnessNotCheckable",
+    "WitnessRejected",
     "WorkerCrashed",
     "AlteredResourcesError",
-    "InvalidSpecificationError",
     "MissingResourcesError",
+    "OutputFolderNotAVerificationCacheError",
     "ResourceIntegrityError",
     "SolverNotFoundError",
     "SolverNotSupportedError",
+    "UnknownNetworkShapeError",
+    "UnsupportedNetworkError",
     "VerificationCacheError",
 ]
+
+####################
+## Compile method ##
+####################
+
+
+def compile_queries(
+    specification: str | Path,
+    cache: str | Path,
+    *,
+    solver: str | Path,
+    backend: Backend[Any],
+    networks: Optional[Mapping[DeclarationName, Any]] = None,
+    datasets: Optional[Mapping[DeclarationName, str | Path]] = None,
+    parameters: Optional[Mapping[DeclarationName, Any]] = None,
+) -> VerificationCache:
+    """
+    Compile a Vehicle specification to queries in a verification cache, ready
+    to be verified by `verify`.
+
+    The queries are compiled to the format that the solver accepts, which is
+    VNN-LIB, unless the solver is Marabou, recognised by having `Marabou` in
+    the name of its executable, in which case it is Marabou's own query
+    format. Support for Marabou is deprecated. The cache must be verified with
+    a solver that accepts the same format.
+
+    The networks belong to the library of the backend that is given, and each
+    may be given either as a network of that library, or as the path to a file
+    containing one:
+
+    * `ONNXReferenceBackend`: an `onnx.ModelProto`, or a `.onnx` file.
+    * `PyTorchBackend`: a `torch.nn.Module`, or a `.pt2` file saved by `torch.export.save`.
+    * `TensorFlowBackend`: a Keras model, or a `.keras` or `.h5` file.
+
+    The solver is given the networks as ONNX files, so any network that is not
+    already an ONNX file is converted to ONNX, in the folder `.vcl-networks`
+    of the cache, which for PyTorch and TensorFlow networks requires the
+    `onnxscript` and `tf2onnx` packages respectively.
+
+    Compiling blocks until it is finished, and cannot be cancelled.
+
+    :param specification: The path to the Vehicle specification file to compile.
+    :param cache: The folder in which to store the compiled queries, which must either not exist, be empty, or already contain a cache.
+    :param solver: The path to the solver executable that the cache is to be verified with, or the name of the executable on the system path.
+    :param backend: The backend of the library that the networks belong to.
+    :param networks: A map from the network names in the specification to the networks, or to files containing them.
+    :param datasets: A map from the dataset names in the specification to files containing the datasets.
+    :param parameters: A map from the parameter names in the specification to the values to be used in verification.
+
+    :returns: The verification cache.
+
+    :raises SolverNotFoundError: If the solver cannot be found.
+    :raises SolverNotSupportedError: If the solver does not report its name and version, as solvers that implement the VNN-LIB 2 solver interface do.
+    :raises VehicleUserError: If the specification cannot be compiled.
+    :raises UnsupportedNetworkError: If a network is neither a network of the backend's library nor a file that the backend can load.
+    :raises UnknownNetworkShapeError: If a network must be converted to ONNX, but the shapes of its inputs are not known.
+    :raises OutputFolderNotAVerificationCacheError: If a network must be converted to ONNX, but `cache` is a folder that contains other files.
+    """
+    return _verify.compile_queries(
+        specification,
+        cache,
+        solver,
+        backend,
+        networks,
+        datasets,
+        parameters,
+    )
+
 
 ###################
 ## Verify method ##
@@ -51,114 +130,52 @@ __all__ = [
 
 
 def verify(
-    specification: str | Path,
-    solver: str | Path,
+    cache: VerificationCache,
     *,
-    properties: Optional[Iterable[DeclarationName]] = None,
-    networks: Optional[Mapping[DeclarationName, str | Path]] = None,
-    datasets: Optional[Mapping[DeclarationName, str | Path]] = None,
-    parameters: Optional[Mapping[DeclarationName, Any]] = None,
-    cache: Optional[str | Path] = None,
+    solver: str | Path,
     timeout: Optional[int] = None,
     solver_args: Sequence[str] = (),
-) -> Generator[ProgressEvent, None, None]:
+) -> Run:
     """
-    Check whether properties in a Vehicle specification hold, producing
-    progress events as verification proceeds.
+    Check whether the properties in a verification cache hold.
 
-    The specification is compiled to VNN-LIB queries, which are passed to the
+    The cache is compiled, in the format that the solver accepts, by
+    `compile_queries`, or by `vehicle compile queries`, in which case it is
+    opened with `VerificationCache.open`. Its queries are passed to the
     solver one at a time. The solver must implement the VNN-LIB 2 solver
     interface, i.e. report its name and version when run as `<solver> --name`
     and `<solver> --version`, and be run as
     `<solver> verify <query> --network <name>=<file> ... [--timeout <seconds>]`.
 
     The Marabou solver, recognised by having `Marabou` in the name of its
-    executable, is also supported, but is deprecated. Its queries are compiled
-    to Marabou's own query format instead.
+    executable, is also supported, but is deprecated.
 
-    The events, and the guarantees on their order, are described in
+    Each witness or counterexample found by the solver is checked by
+    evaluating the property at it, with the ONNX files of the networks that
+    the cache was compiled with, using the ONNX reference backend. If it does
+    not satisfy the property then the query is reported as an error, a
+    `QueryError` whose failure is `WitnessRejected`, and the property is left
+    undecided.
+
+    The result of verifying each property is recorded in the cache.
+
+    Verification starts when the run that is returned is iterated over,
+    synchronously or asynchronously, and produces progress events as it
+    proceeds. The events, and the guarantees on their order, are described in
     `vehicle_lang.common.progress`. A property is `Inconclusive` if the solver
     reported that it could not decide one of the queries needed to decide it.
+    Cancelling the run kills the solver if it is running.
 
-    The problems that prevent verification from starting, e.g. a solver that
-    cannot be found or a specification that cannot be compiled, are raised
-    when iteration starts, before any event is produced.
-
-    Closing the iterator before it is exhausted cancels verification, killing
-    the solver if it is running.
-
-    :param specification: The path to the Vehicle specification file to verify, or to a folder of queries compiled by `vehicle compile queries` in the format that the solver accepts, in which case `properties`, `networks`, `datasets`, `parameters` and `cache` are not used.
+    :param cache: The verification cache.
     :param solver: The path to the solver executable, or the name of the executable on the system path.
-    :param properties: The names of the properties in the specification to verify, defaults to all declarations.
-    :param networks: A map from the network names in the specification to files containing the networks.
-    :param datasets: A map from the dataset names in the specification to files containing the datasets.
-    :param parameters: A map from the parameter names in the specification to the values to be used in verification.
-    :param cache: The folder in which to store the compiled queries and the verification results, defaults to a temporary folder that is deleted afterwards.
     :param timeout: The maximum time in seconds that the solver may spend on each query, defaults to no limit.
     :param solver_args: Extra arguments to pass to the solver, after the standard ones.
 
-    :returns: An iterator over the progress events.
+    :returns: The run of the verification.
 
-    :raises SolverNotFoundError: If the solver cannot be found.
-    :raises SolverNotSupportedError: If the solver does not report its name and version, as solvers that implement the VNN-LIB 2 solver interface do.
-    :raises InvalidSpecificationError: If the specification is neither a `.vcl` file nor a folder of compiled queries.
-    :raises VehicleUserError: If the specification cannot be compiled.
-    :raises VerificationCacheError: If the compiled queries cannot be read.
-    :raises ResourceIntegrityError: If the specification, networks or datasets have been moved or altered since the queries were compiled.
+    :raises SolverNotFoundError: When iteration starts, if the solver cannot be found.
+    :raises SolverNotSupportedError: When iteration starts, if the solver does not report its name and version, as solvers that implement the VNN-LIB 2 solver interface do.
+    :raises VerificationCacheError: When iteration starts, if the cache cannot be read.
+    :raises ResourceIntegrityError: When iteration starts, if the specification, networks or datasets have been moved or altered since the queries were compiled.
     """
-    verification = prepare_verification(
-        specification,
-        solver,
-        properties,
-        networks,
-        datasets,
-        parameters,
-        cache,
-        timeout,
-        solver_args,
-    )
-    with verification:
-        yield from verification.events
-
-
-async def verify_async(
-    specification: str | Path,
-    solver: str | Path,
-    *,
-    properties: Optional[Iterable[DeclarationName]] = None,
-    networks: Optional[Mapping[DeclarationName, str | Path]] = None,
-    datasets: Optional[Mapping[DeclarationName, str | Path]] = None,
-    parameters: Optional[Mapping[DeclarationName, Any]] = None,
-    cache: Optional[str | Path] = None,
-    timeout: Optional[int] = None,
-    solver_args: Sequence[str] = (),
-) -> AsyncGenerator[ProgressEvent, None]:
-    """
-    Check whether properties in a Vehicle specification hold, producing
-    progress events as verification proceeds, without blocking the event loop.
-
-    The parameters, guarantees and errors are as for `verify`.
-
-    Cancelling the task that is iterating, or closing the iterator before it is
-    exhausted, cancels verification, killing the solver if it is running.
-    """
-    verification = await asyncio.to_thread(
-        prepare_verification,
-        specification,
-        solver,
-        properties,
-        networks,
-        datasets,
-        parameters,
-        cache,
-        timeout,
-        solver_args,
-    )
-    with verification:
-        while True:
-            # The events are produced in another thread, as producing one
-            # waits for the solver.
-            event = await asyncio.to_thread(next, verification.events, None)
-            if event is None:
-                break
-            yield event
+    return Run(partial(prepare_verification, cache, solver, timeout, solver_args))

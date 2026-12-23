@@ -13,7 +13,7 @@ import Data.List (partition)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
-import Data.Maybe (isJust, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Proxy (Proxy (..))
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -114,6 +114,7 @@ data NetworkSummary = NetworkSummary
     name :: Text,
     typeText :: Text,
     networkType :: NetworkType DimsSummary,
+    batchDimensions :: Int,
     status :: ResourceStatus
   }
   deriving stock (Generic)
@@ -373,7 +374,7 @@ searchDecl :: (MonadList m) => Decl Builtin -> m ()
 searchDecl decl = do
   case decl of
     DefPostulate {} -> return ()
-    DefNetwork (DefNetworkInfo p ident _ _ typ) -> addNetwork p ident typ
+    DefNetwork (DefNetworkInfo p ident batchDims _ typ) -> addNetwork p ident (fromMaybe 0 batchDims) typ
     DefDataset (DefDatasetInfo p ident typ) -> addDataset p ident (Unforced emptyBoundEnv typ)
     DefParameter (DefParameterInfo p ident sort typ) -> addParameter p ident (Unforced emptyBoundEnv typ) sort
     DefFunction (DefFunctionInfo p ident sort _ typ body)
@@ -410,8 +411,8 @@ addType p ident typ body = do
           }
   modifySummary $ \s -> s {types = summary : types s}
 
-addNetwork :: (MonadList m) => Provenance -> Identifier -> Type Builtin -> m ()
-addNetwork p ident typ = do
+addNetwork :: (MonadList m) => Provenance -> Identifier -> Int -> Type Builtin -> m ()
+addNetwork p ident batchDims typ = do
   structuredType <- summariseNetworkType typ
   status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident
   let summary =
@@ -420,6 +421,7 @@ addNetwork p ident typ = do
             name = nameOf ident,
             typeText = entityTypeText (Unforced emptyBoundEnv typ),
             networkType = structuredType,
+            batchDimensions = batchDims,
             status = status
           }
   modifySummary $ \s -> s {networks = summary : networks s}

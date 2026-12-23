@@ -23,7 +23,8 @@
           6,
           1,
           6,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -44,7 +45,8 @@
           10,
           1,
           10,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -65,7 +67,8 @@
           20,
           1,
           20,
-          6
+          6,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -92,7 +95,8 @@
                 24,
                 1,
                 24,
-                9
+                9,
+                "spec.vcl"
               ]
             },
             "problem": "Mismatch in the type of parameter 'badLabel'.\nExpected something of type 'Index 4' but was provided the value '7'.",
@@ -106,7 +110,8 @@
           24,
           1,
           24,
-          9
+          9,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -131,7 +136,8 @@
           29,
           1,
           29,
-          11
+          11,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -163,7 +169,8 @@
                 41,
                 1,
                 41,
-                8
+                8,
+                "spec.vcl"
               ]
             },
             "problem": "The value '1.5abc' provided for parameter 'epsilon' could not be parsed as a 'Rat'. Expected a number, e.g. '-1.5', '2e-3' or '8/255'.",
@@ -177,7 +184,8 @@
           41,
           1,
           41,
-          8
+          8,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -198,7 +206,8 @@
           45,
           1,
           45,
-          5
+          5,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -219,7 +228,8 @@
           49,
           1,
           49,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -242,7 +252,8 @@
           15,
           1,
           15,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "networkType": {
@@ -289,7 +300,8 @@
           }
         }
       },
-      "name": "f"
+      "name": "f",
+      "batchDimensions": 0
     }
   ],
   "logics": [
@@ -338,7 +350,8 @@
           33,
           1,
           33,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "name": "d",
@@ -372,7 +385,8 @@
                 37,
                 1,
                 37,
-                2
+                2,
+                "spec.vcl"
               ]
             },
             "problem": "Mismatch in the size of the first dimension of dataset 'e'.\nAccording to the specification it should be '5' but was actually found to be '4' when reading 'dataset-nat-4.idx'.",
@@ -386,7 +400,8 @@
           37,
           1,
           37,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "name": "e",

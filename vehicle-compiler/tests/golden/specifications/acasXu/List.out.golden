@@ -25,7 +25,8 @@
           21,
           6,
           21,
-          17
+          17,
+          "spec.vcl"
         ]
       },
       "name": "InputVector"
@@ -54,7 +55,8 @@
           41,
           6,
           41,
-          18
+          18,
+          "spec.vcl"
         ]
       },
       "name": "OutputVector"
@@ -83,7 +85,8 @@
           74,
           6,
           74,
-          29
+          29,
+          "spec.vcl"
         ]
       },
       "name": "UnnormalisedInputVector"
@@ -100,7 +103,8 @@
           134,
           1,
           134,
-          10
+          10,
+          "spec.vcl"
         ]
       },
       "name": "property1",
@@ -118,7 +122,8 @@
           147,
           1,
           147,
-          10
+          10,
+          "spec.vcl"
         ]
       },
       "name": "property2",
@@ -136,7 +141,8 @@
           172,
           1,
           172,
-          10
+          10,
+          "spec.vcl"
         ]
       },
       "name": "property3",
@@ -154,7 +160,8 @@
           193,
           1,
           193,
-          10
+          10,
+          "spec.vcl"
         ]
       },
       "name": "property4",
@@ -172,7 +179,8 @@
           215,
           1,
           215,
-          10
+          10,
+          "spec.vcl"
         ]
       },
       "name": "property5",
@@ -190,7 +198,8 @@
           236,
           1,
           236,
-          10
+          10,
+          "spec.vcl"
         ]
       },
       "name": "property6",
@@ -208,7 +217,8 @@
           257,
           1,
           257,
-          10
+          10,
+          "spec.vcl"
         ]
       },
       "name": "property7",
@@ -226,7 +236,8 @@
           279,
           1,
           279,
-          10
+          10,
+          "spec.vcl"
         ]
       },
       "name": "property8",
@@ -244,7 +255,8 @@
           301,
           1,
           301,
-          10
+          10,
+          "spec.vcl"
         ]
       },
       "name": "property9",
@@ -262,7 +274,8 @@
           322,
           1,
           322,
-          11
+          11,
+          "spec.vcl"
         ]
       },
       "name": "property10",
@@ -286,7 +299,8 @@
           59,
           1,
           59,
-          7
+          7,
+          "spec.vcl"
         ]
       },
       "networkType": {
@@ -328,7 +342,8 @@
           }
         }
       },
-      "name": "acasXu"
+      "name": "acasXu",
+      "batchDimensions": 0
     }
   ],
   "logics": [

@@ -1,23 +1,25 @@
+from collections import defaultdict
 from pathlib import Path
 from typing import (
     Any,
-    Iterable,
     List,
     Mapping,
-    MutableMapping,
 )
 
+from ..backend import OptimisationBackend
 from ..backend.abstract import (
     PythonTranslation,
+    Resources,
     format_parameter_value,
     loss_compile_options,
 )
-from ..backend.abstract._translation import py_identifier
-from ..common._cache import read_search_index, read_search_program, read_search_tree
+from ..backend.abstract._builtins import Tensor
+from ..backend.abstract._samplers import ABCSampler
+from ..common._cache import SearchCache
 from ..common._interrupts import keep_interrupt_handler
-from ..common.compiler._haskell.error import VehicleUserError
 from ..common.compiler._haskell.program import (
     Binder,
+    Declaration,
     DefAbstract,
     DefFunction,
     Expression,
@@ -30,7 +32,6 @@ from ..common.compiler._haskell.verification import (
     SearchCacheIndex,
     multi_property_leaves,
 )
-from ..common.compiler._utils import merge_parameters
 from ..common.compiler.bindings import session
 from ..common.compiler.typing import (
     DeclarationName,
@@ -39,6 +40,7 @@ from ..common.compiler.typing import (
 from ._execute import (
     CompiledSearch,
     CompiledSearchVariable,
+    SearchExecution,
 )
 
 
@@ -47,7 +49,6 @@ def compile_search_into_cache(
     cache: Path,
     *,
     logic: DifferentiableLogic,
-    declarations: Iterable[DeclarationName],
 ) -> None:
     """
     Compiles a specification for searching into a cache. The values of the
@@ -56,17 +57,51 @@ def compile_search_into_cache(
 
     :raises VehicleUserError: if the specification cannot be compiled.
     """
-    args = loss_compile_options(specification, declarations, logic, parameters={})
+    args = loss_compile_options(specification, logic, parameters={})
     with keep_interrupt_handler():
         session.execute_command(
             ["--json", "compile", "search", *args, "--cache", str(cache)]
         )
 
 
+def prepare_search(
+    cache: SearchCache,
+    backend: OptimisationBackend[Tensor],
+    samplers: Mapping[str, ABCSampler[Any, Tensor]] | None,
+    networks: Mapping[DeclarationName, Any] | None,
+    datasets: Mapping[DeclarationName, Any] | None,
+    parameters: Mapping[DeclarationName, Any] | None,
+    num_restarts: int,
+) -> SearchExecution:
+    """
+    Reads the specification compiled for searching from the cache, and
+    prepares to search it, raising any errors. The parameters are as for
+    `vehicle_lang.searching.search`.
+
+    :raises VerificationCacheError: if the cache cannot be read.
+    :raises ValueError: if a value is given for a parameter whose value was
+        inlined when the specification was compiled, and is different.
+    """
+    compiled_search = read_compiled_search(
+        cache,
+        networks=networks,
+        datasets=datasets,
+        parameters=parameters,
+        translator=backend._translation(),
+    )
+
+    search_samplers: Mapping[str, ABCSampler[Any, Tensor]]
+    if samplers is None:
+        search_samplers = defaultdict(backend._default_search_sampler)
+    else:
+        search_samplers = samplers
+
+    return SearchExecution(compiled_search, cache, search_samplers, num_restarts)
+
+
 def read_compiled_search(
-    cache: Path,
+    cache: SearchCache,
     *,
-    logic: DifferentiableLogic,
     networks: Mapping[DeclarationName, Any] | None = None,
     datasets: Mapping[DeclarationName, Any] | None = None,
     parameters: Mapping[DeclarationName, Any] | None = None,
@@ -77,7 +112,8 @@ def read_compiled_search(
     its functions to the backend's library.
 
     :raises VerificationCacheError: if the cache cannot be read.
-    :raises ValueError: if the cache was compiled with a different logic.
+    :raises ValueError: if a value is given for a parameter whose value was
+        inlined when the specification was compiled, and is different.
     """
     if networks is None:
         networks = {}
@@ -86,34 +122,23 @@ def read_compiled_search(
     if parameters is None:
         parameters = {}
 
-    index = read_search_index(cache)
-    _check_logic(cache, index, logic)
-    # The values of the parameters of the logic were inlined, whereas the
-    # values of the other parameters are added to the declaration context, so
-    # that their values do not need to be numbers. They must not contradict
-    # each other.
-    merge_parameters(logic, parameters)
-    program = read_search_program(cache)
+    index = cache.read_index()
+    _check_inlined_parameters(cache, index, parameters)
+    program = cache.read_program()
     properties = [
         (name, multi_property_leaves(tree)) for name, tree in index.properties
     ]
     trees = {
-        address: read_search_tree(cache, address).booleanExpression
+        address: cache.read_tree(address).booleanExpression
         for _, addresses in properties
         for address in addresses
     }
     specification = index.resourcesIntegrityInfo.specificationSummary.filePath
 
     # The context that the generated code is run in, which is shared by the
-    # loss functions and the bounds of the variables.
+    # loss functions and the bounds of the variables, which may refer to the
+    # resources defined by the program.
     declaration_context: dict[str, Any] = {}
-    _add_resources_to_context(
-        program,
-        declaration_context=declaration_context,
-        networks=networks,
-        datasets=datasets,
-        parameters=parameters,
-    )
 
     variables_by_declaration, functions_program = _split_root_searches(program)
 
@@ -122,6 +147,7 @@ def read_compiled_search(
         program=functions_program,
         samplers={},
         declaration_context=declaration_context,
+        resources=Resources(networks, datasets, parameters),
     )
 
     variables = _compile_search_variables(
@@ -139,31 +165,30 @@ def read_compiled_search(
     )
 
 
-def _check_logic(
-    cache: Path, index: SearchCacheIndex, logic: DifferentiableLogic
+def _check_inlined_parameters(
+    cache: SearchCache,
+    index: SearchCacheIndex,
+    parameters: Mapping[DeclarationName, Any],
 ) -> None:
     """
-    Checks that the cache was compiled with the logic, including the values of
-    its parameters, as they were inlined into the compiled functions.
+    Checks that the values given for the parameters do not contradict those
+    that were inlined when the specification was compiled, i.e. those of the
+    parameters of the logic. The values of the other parameters are added to
+    the declaration context, so that they do not need to be numbers.
 
-    :raises ValueError: if it was not.
+    :raises ValueError: if they do.
     """
-    name = logic._vehicle_option_name()
-    if index.logic != name:
-        raise ValueError(
-            f"The cache '{cache}' was compiled for search with the logic "
-            f"{index.logic}, not {name}. Pass that logic to `search`, or "
-            "compile the specification into the cache again."
-        )
-    recorded = index.resourcesIntegrityInfo.parameterSummaries
-    for parameter, value in logic._vehicle_parameters().items():
-        formatted = format_parameter_value(parameter, value)
-        if recorded.get(parameter) != formatted:
+    inlined = index.resourcesIntegrityInfo.parameterSummaries
+    for name, value in parameters.items():
+        if name not in inlined:
+            continue
+        formatted = format_parameter_value(name, value)
+        if formatted != inlined[name]:
             raise ValueError(
-                f"The cache '{cache}' was compiled for search with the value "
-                f"{recorded.get(parameter)!r} for the parameter {parameter!r} "
-                f"of the logic, not {formatted!r}. Compile the specification "
-                "into the cache again."
+                f"The value {formatted!r} was given for the parameter {name!r}, "
+                f"but the cache '{cache.folder}' was compiled for search with "
+                f"the value {inlined[name]!r}, which was inlined. Compile the "
+                "specification into the cache again with the new value."
             )
 
 
@@ -199,40 +224,6 @@ def _compile_search_variables(
     }
 
 
-def _add_resources_to_context(
-    program: Main,
-    declaration_context: MutableMapping[str, Any],
-    networks: Mapping[DeclarationName, Any],
-    datasets: Mapping[DeclarationName, Any],
-    parameters: Mapping[DeclarationName, Any],
-) -> None:
-    """
-    Adds the values of the networks, datasets and parameters declared in the
-    program to the declaration context.
-
-    :raises VehicleUserError: if no value was provided for one of them.
-    """
-    # The values of each sort of resource, and how to provide a missing one.
-    resources = {
-        "Network": (networks, "provide it via `networks`"),
-        "Dataset": (datasets, "provide it via `datasets`"),
-        "Parameter": (
-            parameters,
-            "provide it via `parameters`, or when creating the logic if it is one of the logic's parameters",
-        ),
-    }
-    for decl in program.declarations:
-        if isinstance(decl, DefAbstract) and decl.sort in resources:
-            values, fix = resources[decl.sort]
-            if decl.name not in values:
-                raise VehicleUserError(
-                    provenance=None,
-                    problem=f"No value was provided for the {decl.sort.lower()} '{decl.name}', which is required when searching",
-                    fix=fix,
-                )
-            declaration_context[py_identifier(decl.name)] = values[decl.name]
-
-
 def _split_root_searches(
     program: Main,
 ) -> tuple[dict[str, List[SearchVariable]], Main]:
@@ -240,12 +231,15 @@ def _split_root_searches(
     Splits the search at the root of each function declaration into its
     variables and a function of them, so that the declaration can be evaluated
     at the values of its variables. Returns the variables of each declaration,
-    keyed by its name, and the program of the functions.
+    keyed by its name, and the program of the functions and the declarations
+    of the resources that they use.
     """
     variables_by_declaration = {}
-    functions = []
+    declarations: List[Declaration] = []
     for decl in program.declarations:
-        if isinstance(decl, DefFunction):
+        if isinstance(decl, DefAbstract):
+            declarations.append(decl)
+        elif isinstance(decl, DefFunction):
             variables, body = _split_root_search(decl)
             variables_by_declaration[decl.name] = variables
             function = DefFunction(
@@ -254,8 +248,8 @@ def _split_root_searches(
                 type=decl.type,
                 body=_lambda([v.binder for v in variables], body),
             )
-            functions.append(function)
-    return variables_by_declaration, Main(functions)
+            declarations.append(function)
+    return variables_by_declaration, Main(declarations)
 
 
 def _split_root_search(

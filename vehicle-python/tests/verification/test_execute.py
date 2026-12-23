@@ -9,10 +9,9 @@ from typing import List, Optional
 
 import pytest
 from vehicle_lang.common._cache import (
-    CacheBackend,
     PropertyStatus,
+    VerificationCache,
     property_status,
-    read_property_result,
 )
 from vehicle_lang.common._integrity import AlteredResourcesError
 from vehicle_lang.common.compiler._haskell.data import DenseTensor
@@ -46,7 +45,7 @@ from vehicle_lang.verification._solver import (
 
 from ..helpers.compile import MULTIPROPERTY_SPEC, compile_specification
 from ..helpers.progress import check_event_order
-from ..helpers.solvers import FakeSolver
+from ..helpers.solvers import AcceptingChecker, FakeSolver
 from ..helpers.verification import (
     P0,
     P1,
@@ -83,13 +82,15 @@ c = (forall x . 0 < x < 1 => f x <= 1) and (exists x . 0 < x < 1 and f x >= 3)
 
 
 def _run(cache: Path, solver: FakeSolver) -> List[ProgressEvent]:
-    events = list(execute_verification(cache, solver))
+    events = list(
+        execute_verification(VerificationCache.open(cache), solver, AcceptingChecker())
+    )
     check_event_order(events)
     return events
 
 
 def _result(cache: Path, address: PropertyAddress) -> Optional[PropertyStatus]:
-    return read_property_result(cache, address, CacheBackend.VERIFICATION)
+    return VerificationCache.open(cache).read_result(address)
 
 
 C = PropertyAddress("c", ())
@@ -105,7 +106,7 @@ def test_events(tmp_path: Path) -> None:
     assert solver.queries == ["p-0/query1.txt", "p-0/query2.txt", "p-1/query1.txt"]
     assert _result(cache, P0) is PropertyStatus.VERIFIED
     assert _result(cache, P1) is PropertyStatus.VERIFIED
-    assert validate(cache)
+    assert validate(VerificationCache.open(cache))
 
 
 def test_unsatisfiable_query_set(tmp_path: Path) -> None:
@@ -348,5 +349,7 @@ def test_resources_checked_before_verification(tmp_path: Path) -> None:
         network.write(b"altered")
     solver = FakeSolver({})
     with pytest.raises(AlteredResourcesError):
-        execute_verification(compiled.cache, solver)
+        execute_verification(
+            VerificationCache.open(compiled.cache), solver, AcceptingChecker()
+        )
     assert solver.queries == []

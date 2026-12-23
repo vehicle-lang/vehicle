@@ -104,6 +104,7 @@ class NetworkSummary:
     name: str
     typeText: str
     networkType: NetworkType[DimsSummary]
+    batchDimensions: int
     status: ResourceStatus
 
 

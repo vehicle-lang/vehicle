@@ -18,16 +18,12 @@ def _network(x: Any) -> Any:
 @pytest.mark.parametrize("strict", [True, False])  # type: ignore[untyped-decorator]
 def test_const_bool_tensor(framework: Framework, strict: bool) -> None:
     # `constMask` is a boolean `const` tensor, used as the condition of a `where`.
-    losses = load_loss_functions(
-        SPEC, backend=framework.backend(), declarations=["constant"]
-    )
+    losses = load_loss_functions(SPEC, backend=framework.backend())
     loss: Callable[..., Any] = losses["constant"]
     assert float(loss(strict, _network)) >= 0.0
 
 
 def test_literal_bool_tensor(framework: Framework) -> None:
     # `literalMask` is a boolean tensor literal, used as the condition of a `where`.
-    losses = load_loss_functions(
-        SPEC, backend=framework.backend(), declarations=["literal"]
-    )
+    losses = load_loss_functions(SPEC, backend=framework.backend())
     assert float(losses["literal"](_network)) >= 0.0

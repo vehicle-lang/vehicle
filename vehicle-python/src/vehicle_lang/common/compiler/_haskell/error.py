@@ -23,6 +23,7 @@ class VehicleUserError(VehicleError):
     fix: Optional[str]
 
     def __str__(self) -> str:
-        location = f" at {self.provenance}" if self.provenance else ""
-        fix_suggestion = f" Suggested fix: {self.fix}" if self.fix else ""
-        return f"Error{location}: {self.problem}.{fix_suggestion}"
+        """The error, written as it is by Vehicle when it is not run with `--json`."""
+        location = f" in {self.provenance}" if self.provenance else ""
+        fix = f"\nFix: {self.fix}" if self.fix else ""
+        return f"Error{location}: {self.problem}{fix}"

@@ -28,12 +28,6 @@ f : Pair -> Pair
 @network(batchDims=1)
 g : Image -> Point
 
-@parameter(infer=True)
-n : Nat
-
-@dataset
-points : Vector Pair n
-
 lower : Pair
 lower = { a = -1, b = -1 }
 
@@ -71,8 +65,3 @@ tensorFields = forall x . imageLower <= x <= imageUpper =>
 nestedInPlainRecord : Bool
 nestedInPlainRecord = forall r . lower <= r.point <= upper and 0 <= r.weight <= 1 =>
   r.weight * (f r.point).a >= 0
-
--- A dataset of `@tensor` records.
-@property
-dataset : Bool
-dataset = forall i . (f (points ! i)).a >= (points ! i).b

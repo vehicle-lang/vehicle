@@ -3,7 +3,7 @@
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Mapping, Optional
+from typing import Mapping
 
 from vehicle_lang.verification._verify import compile_queries_raising_errors
 from vehicle_lang.verification._vnnlib import VNNLibSolver
@@ -24,14 +24,12 @@ def compile_queries(
     specification: Path,
     cache: Path,
     networks: Mapping[str, Path],
-    declarations: Optional[Iterable[str]] = None,
 ) -> Path:
     """Compiles the specification to VNN-LIB queries in a verification cache."""
     compile_queries_raising_errors(
         specification,
         cache,
         VNNLibSolver.query_format,
-        declarations,
         networks,
         datasets={},
         parameters={},

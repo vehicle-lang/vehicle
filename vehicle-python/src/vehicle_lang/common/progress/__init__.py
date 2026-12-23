@@ -1,6 +1,7 @@
 """
-The progress events produced by `vehicle_lang.verification.verify` and
-`vehicle_lang.searching.search`, and the results and evidence that they carry.
+The progress events produced by the runs of `vehicle_lang.verification.verify`
+and `vehicle_lang.searching.search`, and the results and evidence that they
+carry.
 
 Both functions decide the properties of a specification, and report their
 progress in the same way, so that the same code can consume either. Each
@@ -20,6 +21,12 @@ It is guaranteed that:
     - Every event has a `timestamp`, the time at which it happened, as given by `time.time()`.
     - Higher-level property events (RunStart, MultiPropertyStart, PropertyStart) always start before lower-level property events, and finish after lower-level property events. For example, if a PropertyStart event for property P occurs between a MultiPropertyStart event for property P and its corresponding MultiPropertyFinish event, then the corresponding PropertyFinish event for property P also occurs between the same MultiPropertyStart and MultiPropertyFinish events.
 Other than that, the order is not guaranteed, and in particular, events from different properties may be interleaved in any order.
+
+If the run is cancelled then the events end wherever it was cancelled, so the
+run, and any multi-properties, properties and queries that had started, have
+no events that finish them.
+
+New kinds of event may be added in future, so code that consumes the events should ignore the events that it does not recognise.
 
 The result of a property, in its PropertyFinish event, is `Verified` if it was
 shown to be true, `Falsified` if it was shown to be false, and `Inconclusive`
@@ -56,6 +63,7 @@ from ._evidence import NoWitnessFound as NoWitnessFound
 from ._evidence import PropertyResult as PropertyResult
 from ._evidence import Verified as Verified
 from ._evidence import WitnessFound as WitnessFound
+from ._run import Run as Run
 from ._values import QuantifiedVariableAssignment as QuantifiedVariableAssignment
 from ._values import RecordValue as RecordValue
 from ._values import WitnessValue as WitnessValue
@@ -63,6 +71,8 @@ from ._values import WitnessValue as WitnessValue
 __all__ = [
     "PropertyAddress",
     "QueryAddress",
+    # Runs
+    "Run",
     # Events
     "ProgressEvent",
     "RunStart",

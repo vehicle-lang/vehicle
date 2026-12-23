@@ -4,7 +4,7 @@ import ast as py
 import keyword
 import re
 from abc import ABCMeta
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from fractions import Fraction
 from functools import reduce
 from pathlib import Path
@@ -15,7 +15,9 @@ import black
 
 from ...common._utils import VEHICLE_PATH
 from ...common.compiler._haskell import program as vcl
+from ...common.compiler._haskell.error import VehicleUserError
 from ...common.compiler._haskell.provenance import MISSING
+from ...common.compiler.typing import DeclarationName
 from ._builtins import AnyBuiltins, Tensor
 from ._samplers import ABCSampler
 
@@ -40,6 +42,44 @@ class EraseType(Exception):
 
 
 @dataclass(frozen=True)
+class Resources:
+    """
+    The values of the networks, datasets and parameters of a specification,
+    keyed by their names, which are given to the declarations of them
+    (`DefAbstract`) in a compiled program.
+    """
+
+    networks: Mapping[DeclarationName, Any] = field(default_factory=dict)
+    datasets: Mapping[DeclarationName, Any] = field(default_factory=dict)
+    parameters: Mapping[DeclarationName, Any] = field(default_factory=dict)
+
+    def value(self, declaration: vcl.DefAbstract) -> Any:
+        """
+        The value of the resource that the declaration declares.
+
+        :raises VehicleUserError: if no value was provided for it.
+        """
+        values, argument = {
+            "Network": (self.networks, "networks"),
+            "Dataset": (self.datasets, "datasets"),
+            "Parameter": (self.parameters, "parameters"),
+        }.get(declaration.sort, ({}, None))
+        if declaration.name in values:
+            return values[declaration.name]
+        raise VehicleUserError(
+            provenance=None,
+            problem=f"No value was provided for the {declaration.sort.lower()} "
+            f"'{declaration.name}'",
+            fix=f"provide it via `{argument}`" if argument else None,
+        )
+
+
+# The name of the dictionary, in the context of the generated code, of the
+# values of the resources of the program.
+RESOURCES_NAME = "__vehicle_resources__"
+
+
+@dataclass(frozen=True)
 class PythonTranslation(metaclass=ABCMeta):
     builtins: AnyBuiltins
     module_header: Sequence[py.stmt] = field(default_factory=tuple)
@@ -60,18 +100,30 @@ class PythonTranslation(metaclass=ABCMeta):
         path: str | Path,
         declaration_context: dict[str, Any],
         samplers: Mapping[str, ABCSampler[Any, Tensor]],
+        resources: Resources = Resources(),
     ) -> dict[str, Any]:
         """
         Compile and run a program, returning the value of each of its
         declarations, keyed by their names in the specification.
 
         The generated code is run in `declaration_context`, which is modified.
+        Each resource declared in the program is given its value in
+        `resources`, and is then also defined in `declaration_context`.
+
+        :raises VehicleUserError: if no value was provided for one of the
+            resources declared in the program.
         """
-        py_ast = self.translate_program(program)
         assert isinstance(program, vcl.Main)
+        resource_values = {
+            declaration.name: resources.value(declaration)
+            for declaration in program.declarations
+            if isinstance(declaration, vcl.DefAbstract)
+        }
+        py_ast = self.translate_program(program)
         try:
             declaration_context["__vehicle__"] = self.builtins
             declaration_context["__vehicle_user_samplers__"] = samplers
+            declaration_context[RESOURCES_NAME] = resource_values
 
             # Write out the source code for debugging purposes (might make this optional in future if it harms performance)
             source_str = py.unparse(py_ast)
@@ -128,8 +180,10 @@ class PythonTranslation(metaclass=ABCMeta):
                 #       to translate finite rationals, and 'math' for 'inf'.
                 *(
                     py.Import(
-                        names=[py.alias(name=module, asname=None, **asdict(MISSING))],
-                        **asdict(MISSING),
+                        names=[
+                            py.alias(name=module, asname=None, **MISSING.ast_location())
+                        ],
+                        **MISSING.ast_location(),
                     )
                     for module in ("fractions", "math")
                 ),
@@ -150,6 +204,8 @@ class PythonTranslation(metaclass=ABCMeta):
         match declaration:
             case vcl.DefFunction():
                 return self.translate_DefFunction(declaration)
+            case vcl.DefAbstract():
+                return self.translate_DefAbstract(declaration)
             case _:
                 raise NotImplementedError(type(declaration).__name__)
 
@@ -157,7 +213,7 @@ class PythonTranslation(metaclass=ABCMeta):
         return py.arg(
             arg=py_identifier(binder.name),
             annotation=None,
-            **asdict(binder.provenance),
+            **binder.provenance.ast_location(),
         )
 
     def translate_expression(self, expression: vcl.Expression) -> py.expr:
@@ -278,11 +334,11 @@ class PythonTranslation(metaclass=ABCMeta):
                 body=[
                     py.Return(
                         value=self.translate_expression(body.body),
-                        **asdict(MISSING),
+                        **MISSING.ast_location(),
                     )
                 ],
                 decorator_list=[],
-                **asdict(MISSING),
+                **MISSING.ast_location(),
             )
         else:
             return py.Assign(
@@ -290,12 +346,29 @@ class PythonTranslation(metaclass=ABCMeta):
                     py.Name(
                         id=py_identifier(declaration.name),
                         ctx=py.Store(),
-                        **asdict(MISSING),
+                        **MISSING.ast_location(),
                     )
                 ],
                 value=self.translate_expression(declaration.body),
-                **asdict(MISSING),
+                **MISSING.ast_location(),
             )
+
+    def translate_DefAbstract(self, declaration: vcl.DefAbstract) -> py.stmt:
+        """A resource, whose value is looked up in the values of the resources."""
+        return py.Assign(
+            targets=[
+                py.Name(
+                    id=py_identifier(declaration.name),
+                    ctx=py.Store(),
+                    **MISSING.ast_location(),
+                )
+            ],
+            value=py_subscript(
+                py_name(RESOURCES_NAME),
+                py.Constant(value=declaration.name, **MISSING.ast_location()),
+            ),
+            **MISSING.ast_location(),
+        )
 
     def translate_Var(self, expression: vcl.Var) -> py.expr:
         return py_app(
@@ -307,7 +380,7 @@ class PythonTranslation(metaclass=ABCMeta):
         return py.Lambda(
             args=py_binder(*map(self.translate_binder, expression.binders)),
             body=self.translate_expression(expression.body),
-            **asdict(MISSING),
+            **MISSING.ast_location(),
         )
 
     def translate_Pi(self, expression: vcl.Pi) -> py.expr:
@@ -318,7 +391,7 @@ class PythonTranslation(metaclass=ABCMeta):
             py.Lambda(
                 args=py_binder(self.translate_binder(expression.binder)),
                 body=self.translate_expression(expression.body),
-                **asdict(MISSING),
+                **MISSING.ast_location(),
             ),
             self.translate_expression(expression.bound),
         )
@@ -330,10 +403,10 @@ class PythonTranslation(metaclass=ABCMeta):
         keys: list[py.expr | None] = []
         values: list[py.expr] = []
         for field_name, field_value in fields:
-            keys.append(py.Constant(value=field_name, **asdict(MISSING)))
+            keys.append(py.Constant(value=field_name, **MISSING.ast_location()))
             values.append(self.translate_expression(field_value))
 
-        result = py.Dict(keys=keys, values=values, **asdict(MISSING))
+        result = py.Dict(keys=keys, values=values, **MISSING.ast_location())
         return result
 
     def translate_RecordAcc(self, expression: vcl.RecordAcc) -> py.expr:
@@ -341,9 +414,9 @@ class PythonTranslation(metaclass=ABCMeta):
         return py_app(
             py.Subscript(
                 value=self.translate_expression(expression.record),
-                slice=py.Constant(value=expression.field, **asdict(MISSING)),
+                slice=py.Constant(value=expression.field, **MISSING.ast_location()),
                 ctx=py.Load(),
-                **asdict(MISSING),
+                **MISSING.ast_location(),
             ),
             *map(self.translate_expression, expression.arguments),
         )
@@ -378,7 +451,7 @@ class PythonTranslation(metaclass=ABCMeta):
     def translate_BoolCompareIndex(self, expression: vcl.BoolCompareIndex) -> py.expr:
         return py_app(
             py_builtin("BoolCompareIndex"),
-            py.Constant(value=expression.op, **asdict(MISSING)),
+            py.Constant(value=expression.op, **MISSING.ast_location()),
             self.translate_expression(expression.x),
             self.translate_expression(expression.y),
         )
@@ -386,7 +459,7 @@ class PythonTranslation(metaclass=ABCMeta):
     def translate_BoolCompareNat(self, expression: vcl.BoolCompareNat) -> py.expr:
         return py_app(
             py_builtin("BoolCompareNat"),
-            py.Constant(value=expression.op, **asdict(MISSING)),
+            py.Constant(value=expression.op, **MISSING.ast_location()),
             self.translate_expression(expression.x),
             self.translate_expression(expression.y),
         )
@@ -396,7 +469,7 @@ class PythonTranslation(metaclass=ABCMeta):
     ) -> py.expr:
         return py_app(
             py_builtin("BoolCompareRatTensor"),
-            py.Constant(value=expression.op, **asdict(MISSING)),
+            py.Constant(value=expression.op, **MISSING.ast_location()),
             self.translate_expression(expression.p_dims),
             self.translate_expression(expression.r_dims),
             self.translate_expression(expression.x),
@@ -539,7 +612,7 @@ class PythonTranslation(metaclass=ABCMeta):
             sampler_call = py_app(
                 py_subscript(
                     py_qualified_name("__vehicle_user_samplers__"),
-                    py.Constant(value=variable.binder.name, **asdict(MISSING)),
+                    py.Constant(value=variable.binder.name, **MISSING.ast_location()),
                 ),
                 self.translate_expression(variable.dims),
                 self.translate_expression(variable.lower_bound),
@@ -547,7 +620,7 @@ class PythonTranslation(metaclass=ABCMeta):
                 py.Lambda(
                     args=py_binder(self.translate_binder(variable.binder)),
                     body=result,
-                    **asdict(MISSING),
+                    **MISSING.ast_location(),
                 ),
             )
             result = py_app(py_builtin("ReduceMinRatTensor"), sampler_call)
@@ -564,11 +637,11 @@ class PythonTranslation(metaclass=ABCMeta):
 
     def translate_Dimension(self, expression: vcl.Dimension) -> py.expr:
         """Translate Dimension to constant."""
-        return py.Constant(value=expression.value, **asdict(MISSING))
+        return py.Constant(value=expression.value, **MISSING.ast_location())
 
     def translate_DimensionIndex(self, expression: vcl.DimensionIndex) -> py.expr:
         """Translate DimensionIndex to constant."""
-        return py.Constant(value=expression.i, **asdict(MISSING))
+        return py.Constant(value=expression.i, **MISSING.ast_location())
 
     def translate_IndexTensor(self, expression: vcl.IndexTensor) -> py.expr:
         """Translate IndexTensor to tensor creation."""
@@ -623,7 +696,7 @@ class PythonTranslation(metaclass=ABCMeta):
         return py.List(
             elts=[self.translate_expression(x) for x in expression.elements],
             ctx=py.Load(),
-            **asdict(MISSING),
+            **MISSING.ast_location(),
         )
 
     def translate_AtVector(self, expression: vcl.AtVector) -> py.expr:
@@ -658,7 +731,7 @@ class PythonTranslation(metaclass=ABCMeta):
                 py.Starred(
                     value=self.translate_expression(rest),
                     ctx=py.Load(),
-                    **asdict(MISSING),
+                    **MISSING.ast_location(),
                 )
             )
         return py_tuple(elements)
@@ -717,7 +790,7 @@ def py_name(name: vcl.Name) -> py.Name:
     return py.Name(
         id=py_identifier(name),
         ctx=py.Load(),
-        **asdict(MISSING),
+        **MISSING.ast_location(),
     )
 
 
@@ -727,7 +800,9 @@ def py_qualified_name(*parts: vcl.Name) -> py.expr:
         raise ValueError("A qualified name should have at least one part.")
 
     def py_attribute(value: py.expr, attr: str) -> py.expr:
-        return py.Attribute(value=value, attr=attr, ctx=py.Load(), **asdict(MISSING))
+        return py.Attribute(
+            value=value, attr=attr, ctx=py.Load(), **MISSING.ast_location()
+        )
 
     initial: py.expr = py_name(parts[0])
     return reduce(py_attribute, parts[1:], initial)
@@ -753,7 +828,9 @@ def py_builtin(builtin: str) -> py.expr:
 
 def py_subscript(value: py.expr, slice: py.expr) -> py.expr:
     """Make a subscript expression."""
-    return py.Subscript(value=value, slice=slice, ctx=py.Load(), **asdict(MISSING))
+    return py.Subscript(
+        value=value, slice=slice, ctx=py.Load(), **MISSING.ast_location()
+    )
 
 
 def py_app(function: py.expr, *arguments: py.expr) -> py.expr:
@@ -765,7 +842,7 @@ def py_app(function: py.expr, *arguments: py.expr) -> py.expr:
         func=function,
         args=list(arguments),
         keywords=[],
-        **asdict(MISSING),
+        **MISSING.ast_location(),
     )
 
 
@@ -774,11 +851,11 @@ def py_fraction(value: Fraction) -> py.expr:
         py_qualified_name("fractions", "Fraction"),
         py.Constant(
             value=value.numerator,
-            **asdict(MISSING),
+            **MISSING.ast_location(),
         ),
         py.Constant(
             value=value.denominator,
-            **asdict(MISSING),
+            **MISSING.ast_location(),
         ),
     )
 
@@ -793,7 +870,7 @@ def py_extended_fraction(value: vcl.ExtendedFraction) -> py.expr:
             return py.UnaryOp(
                 op=py.USub(),
                 operand=py_qualified_name("math", "inf"),
-                **asdict(MISSING),
+                **MISSING.ast_location(),
             )
         case _:
             raise ValueError(f"Unknown extended rational type: {type(value)}")
@@ -807,7 +884,7 @@ def py_scalar(value: vcl.DType) -> py.expr:
         case _:
             return py.Constant(
                 value=value,
-                **asdict(MISSING),
+                **MISSING.ast_location(),
             )
 
 
@@ -816,13 +893,13 @@ def py_tuple(elements: list[py.expr]) -> py.expr:
     return py.Tuple(
         elts=list(elements),
         ctx=py.Load(),
-        **asdict(MISSING),
+        **MISSING.ast_location(),
     )
 
 
 def py_element_type(element_type: vcl.TensorElementType) -> py.expr:
     """Make a tensor element type, passed to the builtins that create tensors."""
-    return py.Constant(value=element_type, **asdict(MISSING))
+    return py.Constant(value=element_type, **MISSING.ast_location())
 
 
 def py_tensor(
@@ -836,7 +913,10 @@ def py_tensor(
                 py_element_type(element_type),
                 py_tuple([py_scalar(val) for val in tensor.values]),
                 py_tuple(
-                    [py.Constant(value=dim, **asdict(MISSING)) for dim in tensor.shape]
+                    [
+                        py.Constant(value=dim, **MISSING.ast_location())
+                        for dim in tensor.shape
+                    ]
                 ),
             )
         case vcl.ConstantTensor():
@@ -845,7 +925,10 @@ def py_tensor(
                 py_element_type(element_type),
                 py_scalar(tensor.value),
                 py_tuple(
-                    [py.Constant(value=dim, **asdict(MISSING)) for dim in tensor.shape]
+                    [
+                        py.Constant(value=dim, **MISSING.ast_location())
+                        for dim in tensor.shape
+                    ]
                 ),
             )
         case _:

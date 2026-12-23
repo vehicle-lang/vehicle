@@ -12,7 +12,8 @@
           11,
           1,
           11,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "name": "p",
@@ -36,7 +37,8 @@
           5,
           1,
           5,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "parameterType": {
@@ -59,7 +61,8 @@
                 8,
                 1,
                 8,
-                2
+                2,
+                "spec.vcl"
               ]
             },
             "problem": "The type of @parameter 'i':\n  Index n\nis not supported as the size 'n' for the Index type is not a constant.",
@@ -73,7 +76,8 @@
           8,
           1,
           8,
-          2
+          2,
+          "spec.vcl"
         ]
       },
       "parameterType": {

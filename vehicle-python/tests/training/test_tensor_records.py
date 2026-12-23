@@ -6,21 +6,24 @@ shape [2], and those of type `Image` are tensors of shape [2, 2]. The networks
 are also given a batch dimension, as they are declared to have one.
 """
 
+from pathlib import Path
 from typing import Any, Callable, Dict, Tuple
 
 import pytest
 import vehicle_lang.common as vcl
 from vehicle_lang.common.progress import Falsified
-from vehicle_lang.searching import search
 from vehicle_lang.training import load_loss_functions
 
 from ..helpers.frameworks import Flatten, Framework, Linear
 from ..helpers.paths import DATA_PATH
 from ..helpers.progress import counterexample_values, property_results
+from ..helpers.searching import compile_and_search
 
 SPEC_PATH = DATA_PATH / "test_tensor_records.vcl"
+# The specification of a dataset of `@tensor` records, which cannot be searched.
+DATASET_SPEC_PATH = DATA_PATH / "test_tensor_records_dataset.vcl"
 
-# The properties in the specification.
+# The properties in the specifications.
 PROPERTIES = [
     "networkIO",
     "literalAndProjection",
@@ -57,7 +60,7 @@ def loss_arguments(
 SAMPLED_VARIABLES = ["x", "r.point", "r.weight"]
 
 
-def _load(framework: Framework) -> Dict[str, Any]:
+def _load(framework: Framework, specification: Path = SPEC_PATH) -> Dict[str, Any]:
     # These tests only check the values and gradients of the losses, not how
     # good the search is, so use a cheap sampler. The variables of the record
     # in `nestedInPlainRecord` are sampled in nested loops, which with the
@@ -65,7 +68,7 @@ def _load(framework: Framework) -> Dict[str, Any]:
     # over multiple variables at once.
     sampler = framework.default_sampler(num_samples=2, num_steps=1)
     return load_loss_functions(
-        SPEC_PATH,
+        specification,
         backend=framework.backend(),
         logic=vcl.DL2DifferentiableLogic(),
         samplers={name: sampler for name in SAMPLED_VARIABLES},
@@ -74,7 +77,8 @@ def _load(framework: Framework) -> Dict[str, Any]:
 
 @pytest.mark.parametrize("property_name", PROPERTIES)  # type: ignore[untyped-decorator]
 def test_tensor_records_training(framework: Framework, property_name: str) -> None:
-    declarations = _load(framework)
+    specification = DATASET_SPEC_PATH if property_name == "dataset" else SPEC_PATH
+    declarations = _load(framework, specification)
     framework.seed(0)
     pair_model = framework.network(Linear.random(2, 2))
     image_model = framework.network(Flatten(), Linear.random(4, 2))
@@ -104,7 +108,7 @@ def test_tensor_records_training(framework: Framework, property_name: str) -> No
 
 def test_tensor_records_dataset_value(framework: Framework) -> None:
     """The fields of a `@tensor` record in a dataset are the rows of its tensor."""
-    declarations = _load(framework)
+    declarations = _load(framework, DATASET_SPEC_PATH)
     points = tuple(framework.tensor(point) for point in POINTS)
 
     # `dataset` states `(f p).a >= p.b` for every point `p`, which holds for the
@@ -121,25 +125,28 @@ def test_tensor_records_dataset_value(framework: Framework) -> None:
     assert framework.to_python(loss) > 0
 
 
-def test_tensor_records_search(framework: Framework) -> None:
+def test_tensor_records_search(framework: Framework, tmp_path: Path) -> None:
     # Sums the rows of an `Image`.
     image_network = framework.network(
         Flatten(), Linear([[1.0, 0.0, 1.0, 0.0], [0.0, 1.0, 0.0, 1.0]])
     )
 
-    events = search(
+    events = compile_and_search(
         SPEC_PATH,
+        tmp_path / "cache",
         backend=framework.backend(),
         logic=vcl.DL2DifferentiableLogic(),
-        # Search cannot yet be used for properties that quantify over the
-        # indices of a dataset.
-        declarations=["networkIO", "nestedInPlainRecord"],
         networks={"f": framework.network(SWAP), "g": image_network},
         num_restarts=3,
     )
     results = property_results(list(events))
 
-    assert set(results) == {"networkIO", "nestedInPlainRecord"}
+    assert set(results) == {
+        "networkIO",
+        "literalAndProjection",
+        "tensorFields",
+        "nestedInPlainRecord",
+    }
 
     # `networkIO` states `x.b >= x.a` for the swapping network, so any
     # counter-example found must violate it. The variable `x` is a `@tensor`

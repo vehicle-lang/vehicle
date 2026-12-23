@@ -12,7 +12,8 @@
           5,
           1,
           5,
-          11
+          11,
+          "spec.vcl"
         ]
       },
       "name": "staysInBox",
@@ -30,7 +31,8 @@
           9,
           1,
           9,
-          18
+          18,
+          "spec.vcl"
         ]
       },
       "name": "clampedStaysInBox",
@@ -54,7 +56,8 @@
           4,
           1,
           4,
-          2
+          2,
+          "Utils.vcl"
         ]
       },
       "networkType": {
@@ -86,7 +89,8 @@
           }
         }
       },
-      "name": "f"
+      "name": "f",
+      "batchDimensions": 0
     }
   ],
   "logics": [

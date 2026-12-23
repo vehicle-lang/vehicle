@@ -28,9 +28,7 @@ def _negate(x: Any) -> Any:
     [("rank2", 42.0), ("rank0", 12.0), ("boolean", 21.0)],
 )
 def test_map_tensor(framework: Framework, declaration: str, violation: float) -> None:
-    losses = load_loss_functions(
-        SPEC, backend=framework.backend(), declarations=[declaration]
-    )
+    losses = load_loss_functions(SPEC, backend=framework.backend())
     loss = losses[declaration]
     assert float(loss(_identity)) == pytest.approx(0.0)
     assert float(loss(_negate)) == pytest.approx(violation)

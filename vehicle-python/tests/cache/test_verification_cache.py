@@ -11,18 +11,12 @@ from typing import List, Set
 
 import pytest
 from vehicle_lang.common._cache import (
+    Cache,
     CacheBackend,
+    SearchCache,
+    VerificationCache,
     VerificationCacheError,
-    property_folder,
-    property_plan_path,
-    property_result_path,
-    query_path,
-    read_cache_index,
-    read_property_plan,
     read_property_plan_file,
-    read_witness_predicates,
-    search_tree_path,
-    witness_predicates_path,
 )
 from vehicle_lang.common._integrity import (
     AlteredResourcesError,
@@ -53,6 +47,7 @@ from vehicle_lang.common.compiler._haskell.verification import (
     QueryAddress,
     QuerySetPlan,
     ReconstructTensorVariable,
+    ResourcesIntegrityInfo,
     SingleProperty,
     SolveEquality,
     SolveInequalities,
@@ -229,9 +224,8 @@ def test_decode_golden_record_plan() -> None:
 
 
 def test_decode_golden_cache_index() -> None:
-    index = read_cache_index(
-        HASKELL_GOLDEN_TESTS_PATH / "specifications/andGate/Marabou.queries"
-    )
+    golden = HASKELL_GOLDEN_TESTS_PATH / "specifications/andGate/Marabou.queries"
+    index = VerificationCache.open(golden).read_index()
     resources = index.resourcesIntegrityInfo
     assert resources.specificationSummary.filePath == "spec.vcl"
     assert [r.name for r in resources.networkSummaries] == ["andGate"]
@@ -248,22 +242,33 @@ def test_dense_tensor_values() -> None:
     assert tensor_values(DenseTensor((2,), values)) == values
 
 
-def test_file_names() -> None:
-    cache = Path("cache")
+def test_file_names(tmp_path: Path) -> None:
+    cache = Cache(tmp_path)
+    assert cache.index_path(CacheBackend.VERIFICATION) == (
+        cache.folder / ".vcl-cache-index"
+    )
+    assert cache.index_path(CacheBackend.SEARCH) == cache.folder / ".vcl-search-index"
+    # The handles can only be opened once the cache has been compiled.
+    assert cache.verification() is None and cache.search() is None
+    for backend in CacheBackend:
+        cache.index_path(backend).touch()
+    verification, search = VerificationCache(cache), SearchCache(cache)
     address = PropertyAddress("p", (1, 0))
     assert str(address) == "p!0!1"
-    folder = cache / "p-0-1"
-    assert property_folder(cache, address) == folder
-    assert property_plan_path(cache, address) == folder / "plan.vcl-plan"
-    verification = CacheBackend.VERIFICATION
-    assert property_result_path(cache, address, verification) == (
-        folder / "verification.vcl-result"
+    folder = cache.folder / "p-0-1"
+    assert cache.property_folder(address) == folder
+    assert cache.networks_folder == cache.folder / ".vcl-networks"
+    assert verification.index_path == cache.folder / ".vcl-cache-index"
+    assert verification.plan_path(address) == folder / "plan.vcl-plan"
+    assert verification.result_path(address) == folder / "verification.vcl-result"
+    assert verification.query_path(QueryAddress(3, address)) == folder / "query3.txt"
+    assert verification.witness_predicates_path == (
+        cache.folder / ".vcl-witness-predicates"
     )
-    search = CacheBackend.SEARCH
-    assert property_result_path(cache, address, search) == folder / "search.vcl-result"
-    assert search_tree_path(cache, address) == folder / "search.vcl-search"
-    assert query_path(cache, QueryAddress(3, address)) == folder / "query3.txt"
-    assert witness_predicates_path(cache) == cache / ".vcl-witness-predicates"
+    assert search.index_path == cache.folder / ".vcl-search-index"
+    assert search.result_path(address) == folder / "search.vcl-result"
+    assert search.tree_path(address) == folder / "search.vcl-search"
+    assert search.program_path == cache.folder / ".vcl-search-program"
 
 
 def test_read_compiled_cache(tmp_path: Path) -> None:
@@ -273,8 +278,9 @@ def test_read_compiled_cache(tmp_path: Path) -> None:
     those used by Vehicle.
     """
     compiled = _compile(tmp_path)
-    spec, onnx, cache = compiled.specification, compiled.network, compiled.cache
-    index = read_cache_index(cache)
+    spec, onnx = compiled.specification, compiled.network
+    verification = VerificationCache.open(compiled.cache)
+    index = verification.read_index()
 
     resources = index.resourcesIntegrityInfo
     assert resources.specificationSummary.filePath == str(spec)
@@ -288,27 +294,31 @@ def test_read_compiled_cache(tmp_path: Path) -> None:
     addresses = multi_property_leaves(tree)
     assert addresses == [P0, P1]
 
-    witness_predicates = read_witness_predicates(cache)
+    witness_predicates = verification.read_witness_predicates()
     assert isinstance(witness_predicates, Main)
     functions = {
         d.name for d in witness_predicates.declarations if isinstance(d, DefFunction)
     }
 
     for address in addresses:
-        plan = read_property_plan(cache, address)
+        plan = verification.read_plan(address)
         assert isinstance(plan, NonTrivial)
         for query in query_plans(plan.value):
             assert query.queryAddress.property == address
-            assert query_path(cache, query.queryAddress).is_file()
+            assert verification.query_path(query.queryAddress).is_file()
         # The witness predicate of every query set is in the witness predicates.
         for query_set in _query_sets(plan.value):
             assert query_set.witnessPredicate in functions
 
 
+def _resources(cache: Path) -> ResourcesIntegrityInfo:
+    return VerificationCache.open(cache).read_index().resourcesIntegrityInfo
+
+
 def test_hashes_match_vehicle(tmp_path: Path) -> None:
     compiled = _compile(tmp_path)
-    spec, onnx, cache = compiled.specification, compiled.network, compiled.cache
-    resources = read_cache_index(cache).resourcesIntegrityInfo
+    spec, onnx = compiled.specification, compiled.network
+    resources = _resources(compiled.cache)
     assert resources.specificationSummary.fileHash == hash_file(spec)
     assert resources.networkSummaries[0].fileHash == hash_file(onnx)
     check_resources_integrity(resources)
@@ -320,7 +330,7 @@ def test_altered_resource(tmp_path: Path) -> None:
     with open(onnx, "ab") as file:
         file.write(b"altered")
     with pytest.raises(AlteredResourcesError) as info:
-        check_resources_integrity(read_cache_index(cache).resourcesIntegrityInfo)
+        check_resources_integrity(_resources(cache))
     assert [r.name for r in info.value.resources] == ["f"]
     assert "have been altered" in str(info.value)
 
@@ -332,15 +342,21 @@ def test_missing_resources_take_precedence(tmp_path: Path) -> None:
         file.write("\n")
     os.remove(onnx)
     with pytest.raises(MissingResourcesError) as info:
-        check_resources_integrity(read_cache_index(cache).resourcesIntegrityInfo)
+        check_resources_integrity(_resources(cache))
     [resource] = info.value.resources
     assert (resource.name, Path(resource.filePath)) == ("f", onnx)
     assert "cannot be found" in str(info.value)
 
 
 def test_missing_cache_index(tmp_path: Path) -> None:
-    with pytest.raises(VerificationCacheError, match="vcl-cache-index"):
-        read_cache_index(tmp_path)
+    with pytest.raises(
+        VerificationCacheError, match="vcl-cache-index.*compile_queries"
+    ):
+        VerificationCache.open(tmp_path)
+    with pytest.raises(
+        VerificationCacheError, match="vcl-search-index.*compile_search"
+    ):
+        SearchCache.open(tmp_path)
 
 
 def test_invalid_json(tmp_path: Path) -> None:

@@ -14,7 +14,9 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import pytest
+from vehicle_lang.backend.onnx.reference import ONNXReferenceBackend
 from vehicle_lang.verification import (
+    compile_queries,
     verify,
 )
 from vehicle_lang.verification._marabou import (
@@ -31,7 +33,8 @@ from vehicle_lang.verification._solver import (
 )
 from vehicle_lang.verification._verify import make_solver
 
-from ..helpers.compile import FAKE_NETWORK, MULTIPROPERTY_SPEC
+from ..helpers.compile import MULTIPROPERTY_SPEC
+from ..helpers.networks import HALF_NETWORK
 from ..helpers.solvers import meta_network, query_name
 from ..helpers.verification import multiproperty_events
 
@@ -236,14 +239,15 @@ def test_verify_specification(marabou: FakeMarabou, tmp_path: Path) -> None:
         }
     )
     with pytest.warns(FutureWarning):
-        events = list(
-            verify(
-                MULTIPROPERTY_SPEC,
-                marabou.executable,
-                networks={"f": FAKE_NETWORK},
-                cache=tmp_path / "cache",
-            )
+        cache = compile_queries(
+            MULTIPROPERTY_SPEC,
+            tmp_path / "cache",
+            solver=marabou.executable,
+            backend=ONNXReferenceBackend(),
+            networks={"f": HALF_NETWORK},
         )
+    with pytest.warns(FutureWarning):
+        events = list(verify(cache, solver=marabou.executable))
     # Marabou names the variables of the network differently.
     assignment = {"x0": Fraction(1, 2), "y0": Fraction(1, 4)}
     assert events == multiproperty_events(assignment)

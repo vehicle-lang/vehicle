@@ -32,7 +32,7 @@ from vehicle_lang.common.compiler.bindings import session
 def compile_search(specification: Path) -> Program:
     """Compiles a specification for search, printing the program."""
     options = loss_compile_options(
-        specification, (), vcl_common.DL2DifferentiableLogic(), parameters={}
+        specification, vcl_common.DL2DifferentiableLogic(), parameters={}
     )
     out = session.execute_command(["--json", "compile", "search", *options])
     assert out is not None

@@ -11,10 +11,10 @@ model, as a user would pass to Vehicle.
 import random
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Callable, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import pytest
-from vehicle_lang.backend import OptimisationBackend
+from vehicle_lang.backend import OptimisationBackend, OptimisationBackendName
 
 ################################################################################
 # Networks
@@ -75,8 +75,9 @@ class Optimiser(ABC):
 
 
 class Framework(ABC):
-    # The name of the framework, which identifies the tests run with it.
-    name: str
+    # The name of the framework's backend, which also identifies the tests run
+    # with the framework.
+    name: OptimisationBackendName
 
     # The base class of the samplers of the framework.
     Sampler: type
@@ -344,7 +345,7 @@ class _TensorFlowAdam(Optimiser):
 
 
 # The frameworks, with the marks of the tests that use them, by name.
-FRAMEWORKS = {
+FRAMEWORKS: Dict[str, Tuple[Callable[[], Framework], pytest.MarkDecorator]] = {
     "pytorch": (PyTorch, pytest.mark.requires_torch),
     "tensorflow": (TensorFlow, pytest.mark.requires_tensorflow),
 }

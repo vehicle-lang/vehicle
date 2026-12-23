@@ -13,6 +13,7 @@ module Vehicle.Verify.Cache
     cacheIndexFileName,
     witnessPredicatesFileName,
     searchProgramFileName,
+    networksFolderName,
     propertyFolder,
     propertyPlanFileName,
     queryFileName,
@@ -66,6 +67,16 @@ searchProgramFileName cache = cache </> searchProgramFile
 
 searchProgramFile :: FilePath
 searchProgramFile = ".vcl-search-program"
+
+-- | The folder of the networks that were converted to ONNX in order to be
+-- verified, e.g. from PyTorch models passed to the Python bindings. It is
+-- written by the Python bindings before the specification is compiled, as the
+-- queries refer to the networks in it, and so no backend owns it.
+networksFolderName :: FilePath -> FilePath
+networksFolderName cache = cache </> networksFolder
+
+networksFolder :: FilePath
+networksFolder = ".vcl-networks"
 
 -- | The files in the root of the cache that the backend owns.
 backendRootFiles :: CacheBackend -> [FilePath]
@@ -134,8 +145,8 @@ ownsPropertyFile backend file =
 -- contains a cache then the files that the backend owns are deleted, as
 -- otherwise the results of an earlier run would be left in it and could be
 -- mistaken for those of the new output, but the files of the other backend
--- are kept. To avoid deleting the user's files, any other non-empty folder is
--- rejected.
+-- are kept. To avoid deleting the user's files, any other folder that
+-- contains anything but the folder of converted networks is rejected.
 prepareCacheFolder :: (MonadIO m, MonadBackend m) => CacheBackend -> FilePath -> m ()
 prepareCacheFolder backend cache = do
   exists <- liftIO $ doesPathExist cache
@@ -143,7 +154,7 @@ prepareCacheFolder backend cache = do
     isDirectory <- liftIO $ doesDirectoryExist cache
     unless isDirectory $ throwError [OutputFolderNotAVerificationCache cache]
     isCache <- liftIO $ or <$> traverse (doesFileExist . (`cacheIndexFileName` cache)) ([minBound .. maxBound] :: [CacheBackend])
-    isEmpty <- liftIO $ null <$> listDirectory cache
+    isEmpty <- liftIO $ all (== networksFolder) <$> listDirectory cache
     if isCache
       then liftIO $ removeBackendFiles backend cache
       else unless isEmpty $ throwError [OutputFolderNotAVerificationCache cache]
@@ -154,7 +165,7 @@ prepareCacheFolder backend cache = do
 -- refers to the results of an earlier run.
 removeBackendFiles :: CacheBackend -> FilePath -> IO ()
 removeBackendFiles backend cache = do
-  entries <- listDirectory cache
+  entries <- filter (/= networksFolder) <$> listDirectory cache
   folders <- filterM doesDirectoryExist (fmap (cache </>) entries)
   for_ folders $ \folder -> do
     files <- listDirectory folder

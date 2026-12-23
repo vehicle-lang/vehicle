@@ -29,7 +29,6 @@ def _loss(framework: Framework, logic: Any, property_name: str) -> float:
         backend=framework.backend(),
         logic=logic,
         samplers={"x": sampler},
-        declarations=[property_name],
     )
     return float(framework.to_python(declarations[property_name](lambda x: x)))
 

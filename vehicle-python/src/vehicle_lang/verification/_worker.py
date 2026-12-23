@@ -180,6 +180,10 @@ class SolverProcess:
             **kwargs,
         )
 
+    def command(self, query_file: Path, meta_network: MetaNetwork) -> Tuple[str, ...]:
+        """The command run to verify a query."""
+        return self.solver.command(query_file, meta_network)
+
     def verify(
         self,
         query_file: Path,

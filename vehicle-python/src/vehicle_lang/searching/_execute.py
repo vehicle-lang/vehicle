@@ -12,6 +12,7 @@ set is never shown to be unsatisfiable.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 from typing import (
     Any,
     Callable,
@@ -32,6 +33,7 @@ from typing_extensions import override
 from ..backend.abstract._builtins import Tensor
 from ..backend.abstract._samplers import ABCSampler
 from ..backend.abstract._translation import py_identifier
+from ..common._cache import SearchCache, property_status
 from ..common.compiler._haskell.data import (
     DisjunctAll,
 )
@@ -44,6 +46,7 @@ from ..common.compiler._haskell.program import (
 from ..common.compiler._haskell.verification import PropertyAddress, QueryAddress
 from ..common.progress import (
     ProgressEvent,
+    PropertyResult,
     QuantifiedVariableAssignment,
     QueryFinish,
     QuerySatisfied,
@@ -58,9 +61,9 @@ from ..common.progress._evaluate import (
     QuerySetOutcome,
     QuerySetSatisfied,
     QuerySetUndecided,
-    ResultRecorder,
     evaluate_run,
 )
+from ..common.progress._run import Execution
 from ..common.progress._values import ReconstructionError, witness_value
 
 
@@ -94,30 +97,57 @@ class CompiledSearch(Generic[Tensor]):
     variables: dict[str, List[CompiledSearchVariable[Tensor]]]
 
 
-def execute_search(
-    compiled_search: CompiledSearch[Tensor],
-    samplers: Mapping[str, ABCSampler[Any, Tensor]],
-    num_restarts: int,
-    record_result: ResultRecorder[Tensor],
-) -> Iterator[ProgressEvent]:
+class SearchExecution(Execution):
     """
-    Searches for a counterexample or witness for each property in the
-    specification.
+    The execution of a search for a counterexample or witness for each
+    property in a specification, which records the result of each individual
+    property in the cache.
 
-    Args:
-        compiled_search: The specification compiled for searching
-        samplers: A dictionary of Sampler objects for each variable to optimise
-        num_restarts: The number of times to search for a witness of each query before giving up
-        record_result: Called with the result of each individual property
-    Returns:
-        The progress events, as described in `vehicle_lang.common.progress`.
+    It cannot be interrupted while it is searching for a witness of a query,
+    so a cancelled run of it stops at its next event.
     """
-    return evaluate_run(
-        compiled_search.properties,
-        compiled_search.trees.__getitem__,
-        _QuerySetSearcher(compiled_search, samplers, num_restarts),
-        record_result,
-    )
+
+    def __init__(
+        self,
+        compiled_search: CompiledSearch[Tensor],
+        cache: SearchCache,
+        samplers: Mapping[str, ABCSampler[Any, Tensor]],
+        num_restarts: int,
+    ) -> None:
+        """
+        :param compiled_search: the specification compiled for searching.
+        :param cache: the cache that it was compiled into.
+        :param samplers: the samplers to use for each variable to optimise.
+        :param num_restarts: the number of times to search for a witness of
+            each query before giving up.
+        """
+        self._events = evaluate_run(
+            compiled_search.properties,
+            compiled_search.trees.__getitem__,
+            _QuerySetSearcher(compiled_search, samplers, num_restarts),
+            partial(_record_result, cache),
+        )
+
+    @override
+    def events(self) -> Iterator[ProgressEvent]:
+        return self._events
+
+    @override
+    def interrupt(self) -> None:
+        pass
+
+    @override
+    def close(self) -> None:
+        pass
+
+
+def _record_result(
+    cache: SearchCache,
+    address: PropertyAddress,
+    result: Optional[PropertyResult[Any]],
+) -> None:
+    """Records the result of a property in the cache."""
+    cache.write_result(address, property_status(result))
 
 
 @dataclass(frozen=True)

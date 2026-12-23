@@ -1,16 +1,17 @@
 """Test that specifications using (non-`@tensor`) records can be used for training and search."""
 
+from pathlib import Path
 from typing import Any, List
 
 import pytest
 import vehicle_lang.common as vcl
 from vehicle_lang.common.progress import Falsified
-from vehicle_lang.searching import search
 from vehicle_lang.training import load_loss_functions
 
 from ..helpers.frameworks import Framework, Linear
 from ..helpers.paths import DATA_PATH
 from ..helpers.progress import counterexample_values, property_results
+from ..helpers.searching import compile_and_search
 
 SPEC_PATH = DATA_PATH / "test_records.vcl"
 
@@ -55,12 +56,13 @@ def test_records_training(
         assert gradient is not None, f"No gradient flows for {property_name}"
 
 
-def test_records_search(framework: Framework) -> None:
+def test_records_search(framework: Framework, tmp_path: Path) -> None:
     # A network that swaps its inputs.
     model = framework.network(Linear([[0.0, 1.0], [1.0, 0.0]]))
 
-    events = search(
+    events = compile_and_search(
         SPEC_PATH,
+        tmp_path / "cache",
         backend=framework.backend(),
         logic=vcl.DL2DifferentiableLogic(),
         networks={"f": model},
