@@ -1,0 +1,1 @@
+Error in file 'spec.vcl' at Line 4, Columns 35-36: the value '2' is too big to be used as an index of size '2'.
