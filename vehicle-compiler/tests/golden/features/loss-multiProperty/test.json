@@ -6,7 +6,7 @@
       "spec.vcl"
     ],
     "ignore": {
-      "lines": ".*libraries/std/.*"
+      "lines": ".*libraries[/\\\\]+std[/\\\\]+.*"
     }
   },
   {
