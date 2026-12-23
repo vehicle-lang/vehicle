@@ -18,13 +18,13 @@ public section
 namespace Vehicle.ONNX
 
 /-- A type representing an ONNX model. -/
-axiom ONNXModel : Type
+axiom ONNXModel (ins outs : List (List ℕ)) : Type
 
 /-- Return the ONNX model for a given file path. -/
-axiom static_readONNXFile (path : System.FilePath) : ONNXModel
+axiom static_readONNXFile (ins outs : List (List ℕ)) (path : System.FilePath) : ONNXModel ins outs
 
 /-- Convert an ONNX model to a function from Holors to Holors. -/
-axiom ONNXModel.toFun (model : ONNXModel) (α : Type*) (ds_in ds_out : List ℕ) :
-    Holor α ds_in → Holor α ds_out
+axiom ONNXModel.toFun {i o : List ℕ} (model : ONNXModel [i] [o]) (α : Type*) [Inhabited α] :
+    Holor α i → Holor α o
 
 end Vehicle.ONNX
