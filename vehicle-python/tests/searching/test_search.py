@@ -21,11 +21,20 @@ from vehicle_lang.common.progress import (
     QueryAddress,
     QueryFinish,
     QuerySatisfied,
+    QuerySkipped,
     QueryStart,
     QueryUndecided,
+    SkipReason,
     Verified,
 )
-from vehicle_lang.searching import _execute
+from vehicle_lang.searching import (
+    InvalidSelectorError,
+    Selector,
+    _execute,
+    compile_search,
+    search,
+)
+from vehicle_lang.validation import PropertyStatus
 
 from ..helpers.frameworks import Framework, Linear, ReLU
 from ..helpers.paths import DATA_PATH
@@ -329,6 +338,45 @@ def test_search_foreach(framework: Framework, tmp_path: Path) -> None:
     assert results[second] == Inconclusive(
         (NoWitnessFound((QueryAddress(1, second),), ("x",)),)
     )
+
+
+def test_search_select(framework: Framework, tmp_path: Path) -> None:
+    """Tests searching only some of the properties and queries."""
+    framework.seed(0)
+    specification = tmp_path / "spec.vcl"
+    specification.write_text(UNDECIDED_SPEC)
+    cache = compile_search(
+        specification, tmp_path / "cache", logic=VehicleDifferentiableLogic()
+    )
+    conjunction = PropertyAddress("conjunction", ())
+    holds = PropertyAddress("holds", ())
+    first, second = QueryAddress(1, conjunction), QueryAddress(2, conjunction)
+
+    def run(select: List[Selector]) -> List[ProgressEvent]:
+        run = search(
+            cache,
+            backend=framework.backend(),
+            networks={"f": lambda x: x},
+            select=select,
+        )
+        return list(run)
+
+    # The second query has a counterexample, but the first does not.
+    events = run([second])
+    results = property_results(events)
+    assert list(results) == ["conjunction"]
+    assert isinstance(results["conjunction"], Falsified)
+    assert QuerySkipped(first, SkipReason.NOT_SELECTED) in events
+    expected = {holds: None, conjunction: PropertyStatus.FALSIFIED}
+    assert cache.read_results() == expected
+    # An inconclusive search of some of the queries keeps the earlier result.
+    assert isinstance(property_results(run([first]))["conjunction"], Inconclusive)
+    assert cache.read_results() == expected
+    with pytest.raises(InvalidSelectorError, match="'conjunction' are 1 to 2"):
+        run(["conjunction:3"])
+    # Raised by the call, rather than when iteration starts.
+    with pytest.raises(InvalidSelectorError, match="expected the name"):
+        search(cache, backend=framework.backend(), select=["p["])
 
 
 def test_search_unbounded_variable(framework: Framework, tmp_path: Path) -> None:

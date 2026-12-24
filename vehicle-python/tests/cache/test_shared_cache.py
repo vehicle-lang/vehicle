@@ -26,8 +26,8 @@ from ..helpers.compile import compile_specification
 from ..helpers.frameworks import Framework
 from ..helpers.solvers import AcceptingChecker, FakeSolver
 
-# With the identity as `f`, search finds a witness for `p!0`, but not for
-# `p!1`, as none exists.
+# With the identity as `f`, search finds a witness for `p[0]`, but not for
+# `p[1]`, as none exists.
 SPEC = """\
 @network
 f : Tensor Real [1] -> Tensor Real [1]

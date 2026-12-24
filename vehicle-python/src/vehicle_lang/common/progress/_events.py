@@ -8,6 +8,7 @@ import sys
 import time
 from abc import ABCMeta
 from dataclasses import dataclass, field
+from enum import Enum
 from fractions import Fraction
 from typing import Dict, Generic, Optional, Tuple, Union
 
@@ -119,7 +120,7 @@ class MultiPropertyFinish(ProgressEvent):
 @dataclass
 class PropertyStart(ProgressEvent):
     property_address: PropertyAddress
-    # The number of queries in the property. Each of them is either run, and
+    # The number of queries in the property, whether or not they are selected. Each of them is either run, and
     # has a `QueryStart` event, or skipped, and has a `QuerySkipped` event,
     # unless one of them fails, ending the property with a `QueryError` event.
     total_queries: int
@@ -143,14 +144,23 @@ class QueryStart(ProgressEvent):
     query_address: QueryAddress
 
 
+class SkipReason(Enum):
+    """Why a query was not run."""
+
+    # The result of its property was decided without it, e.g. because an
+    # earlier query in a conjunction was false.
+    NOT_NEEDED = "not needed"
+    # It was not selected by the `select` argument of `verify` or `search`,
+    # whether or not it was needed, so it may leave its property undecided.
+    NOT_SELECTED = "not selected"
+
+
 @dataclass
 class QuerySkipped(ProgressEvent):
-    """
-    The query was not run, as the result of its property was decided without
-    it, e.g. because an earlier query in a conjunction was false.
-    """
+    """The query was not run."""
 
     query_address: QueryAddress
+    reason: SkipReason
 
 
 @dataclass

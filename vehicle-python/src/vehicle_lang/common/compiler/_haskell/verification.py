@@ -49,6 +49,16 @@ from .resource import NetworkType, TensorRepresentation
 # Addresses
 
 
+def format_property(name: str, indices: Tuple[int, ...]) -> str:
+    """
+    A property, or an element of one, as it is shown to the user, e.g. `p` or
+    `p[0,1]`, given its indices from the outermost to the innermost.
+    """
+    if not indices:
+        return name
+    return f"{name}[{','.join(map(str, indices))}]"
+
+
 @haskell
 @dataclass(frozen=True)
 class PropertyAddress:
@@ -63,9 +73,8 @@ class PropertyAddress:
     propertyIndices: Tuple[int, ...]
 
     def __str__(self) -> str:
-        return "!".join(
-            [self.propertyName, *(str(i) for i in reversed(self.propertyIndices))]
-        )
+        """The address as a selector for `verify` and `search`, e.g. `p[0,1]`."""
+        return format_property(self.propertyName, tuple(reversed(self.propertyIndices)))
 
 
 @haskell

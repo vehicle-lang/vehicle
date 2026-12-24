@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import (
     Any,
     Mapping,
+    Sequence,
 )
 
 from ..backend import OptimisationBackend
@@ -15,6 +16,7 @@ from ..common._cache import (
     VerificationCacheError,
 )
 from ..common._cancellation import Cancellation
+from ..common._selection import InvalidSelectorError, Selector, parse_selectors
 from ..common.compiler.typing import (
     DeclarationName,
     DifferentiableLogic,
@@ -27,6 +29,8 @@ __all__ = [
     "compile_search",
     "search",
     "SearchCache",
+    "Selector",
+    "InvalidSelectorError",
     "VerificationCacheError",
 ]
 
@@ -87,6 +91,7 @@ def search(
     datasets: Mapping[DeclarationName, Any] | None = None,
     parameters: Mapping[DeclarationName, Any] | None = None,
     num_restarts: int = 1,
+    select: Sequence[Selector] | None = None,
 ) -> Run:
     """
     Gradient-based search for counterexamples to, or witnesses of, the
@@ -126,6 +131,13 @@ def search(
         their values. The parameters of the logic need not be given, as their
         values were inlined when the specification was compiled.
     :param num_restarts: The number of times to search for a witness of each query before giving up.
+    :param select: The properties and queries to search, defaults to all of them.
+        Each is the name of a property, e.g. `"p"`, an element of one, e.g.
+        `"p[3]"`, or a single query, e.g. `"p[3]:2"`, or is a `PropertyAddress`
+        or `QueryAddress` from an event. The queries that are not selected are
+        undecided, so a property may be `Inconclusive` if only some of its
+        queries are selected, in which case its recorded result is unchanged.
+        The queries of `verify` are numbered differently.
 
     :returns: The run of the search.
     :raises ValueError: If `num_restarts` is less than 1, or, when iteration
@@ -133,9 +145,11 @@ def search(
         when the specification was compiled, and is different.
     :raises VerificationCacheError: When iteration starts, if the cache cannot
         be read.
+    :raises InvalidSelectorError: If a selector is not of the right form, or, when iteration starts, if it selects a property or query that does not exist.
     """
     if num_restarts < 1:
         raise ValueError(f"num_restarts must be at least 1, not {num_restarts}")
+    selectors = parse_selectors(select)
     return Run(
         # Preparing is quick, so there is nothing to cancel.
         lambda _cancellation: prepare_search(
@@ -146,5 +160,6 @@ def search(
             datasets,
             parameters,
             num_restarts,
+            selectors,
         )
     )

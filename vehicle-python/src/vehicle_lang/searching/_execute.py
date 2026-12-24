@@ -34,6 +34,7 @@ from ..backend.abstract._builtins import Tensor
 from ..backend.abstract._samplers import ABCSampler
 from ..backend.abstract._translation import py_identifier
 from ..common._cache import SearchCache, property_status
+from ..common._selection import SelectedProperty, SelectorPattern
 from ..common.compiler._haskell.data import (
     DisjunctAll,
 )
@@ -50,7 +51,6 @@ from ..common.progress import (
     QuantifiedVariableAssignment,
     QueryFinish,
     QuerySatisfied,
-    QuerySkipped,
     QueryStart,
     QueryUndecided,
     WitnessValue,
@@ -62,6 +62,7 @@ from ..common.progress._evaluate import (
     QuerySetSatisfied,
     QuerySetUndecided,
     evaluate_run,
+    skip_query,
 )
 from ..common.progress._run import Execution
 from ..common.progress._values import ReconstructionError, witness_value
@@ -113,6 +114,7 @@ class SearchExecution(Execution):
         cache: SearchCache,
         samplers: Mapping[str, ABCSampler[Any, Tensor]],
         num_restarts: int,
+        selectors: Optional[Sequence[SelectorPattern]],
     ) -> None:
         """
         :param compiled_search: the specification compiled for searching.
@@ -120,9 +122,14 @@ class SearchExecution(Execution):
         :param samplers: the samplers to use for each variable to optimise.
         :param num_restarts: the number of times to search for a witness of
             each query before giving up.
+        :param selectors: which properties and queries to search, or `None` to
+            search them all.
+        :raises InvalidSelectorError: if a selector selects a property or query
+            that does not exist.
         """
         self._events = evaluate_run(
             compiled_search.properties,
+            selectors,
             compiled_search.trees.__getitem__,
             _QuerySetSearcher(compiled_search, samplers, num_restarts),
             partial(_record_result, cache),
@@ -162,10 +169,13 @@ class _QuerySetSearcher(QuerySetDecider[DisjunctAll[SearchQuery], Tensor]):
 
     @override
     def decide(
-        self, query_set: DisjunctAll[SearchQuery]
+        self, query_set: DisjunctAll[SearchQuery], selected: SelectedProperty
     ) -> Generator[ProgressEvent, None, QuerySetOutcome[Tensor]]:
         queries = query_set.unDisjunctAll
         for index, query in enumerate(queries):
+            if not selected.includes(query.searchQueryAddress):
+                yield skip_query(selected, query.searchQueryAddress)
+                continue
             yield QueryStart(query.searchQueryAddress)
             witness = self._find_witness(query.searchQueryName)
             if witness is None:
@@ -173,7 +183,7 @@ class _QuerySetSearcher(QuerySetDecider[DisjunctAll[SearchQuery], Tensor]):
                 continue
             yield QueryFinish(query.searchQueryAddress, QuerySatisfied())
             for skipped in queries[index + 1 :]:
-                yield QuerySkipped(skipped.searchQueryAddress)
+                yield skip_query(selected, skipped.searchQueryAddress)
             return QuerySetSatisfied(
                 query.searchQueryAddress, self._witness_variables(query, witness)
             )

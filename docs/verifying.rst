@@ -119,6 +119,11 @@ for the ``verify`` command when ``specification`` is a ``.vcl`` file.
     The location to write out the verification cache that provides a permanent record
     of the results of the verification. See the sections below for more detail.
 
+.. option:: --select
+
+    A property, element of a property, or query to verify, e.g. ``'robust[3]'``. Can be used multiple times.
+    If not provided then everything is verified. See :ref:`selecting`.
+
 .. option:: --no-sat-print
 
     Prevents Vehicle from printing witnesses and counter-examples found during verification.
@@ -233,6 +238,48 @@ They raise a ``ValueError`` if the property is not a single quantifier of that k
     :members: cancel, cancelled
 
 .. automodule:: vehicle_lang.common.progress
+
+.. _selecting:
+
+Selecting what to verify
+------------------------
+
+By default every property in the specification is verified.
+To run only some of them, use the :code:`--select` option, which can be given multiple times, or the ``select`` argument in Python, which is a list.
+Each selector is one of:
+
+- ``robust`` - every element of the property ``robust``;
+- ``robust[3]`` - the element of ``robust`` at index 3, or every element under it if ``robust`` has more than one dimension;
+- ``robust[3,1]`` - a single element of ``robust`` if it has two dimensions;
+- ``robust[3]:2`` - query 2 of ``robust[3]``, i.e. that in the file ``robust-3/query2.txt`` of the verification cache.
+
+.. code-block:: bash
+
+  vehicle verify \
+    --specification my/project/robustness-cache \
+    --solver Marabou \
+    --select 'robust[3]' \
+    --select 'robust[7]:2'
+
+Many shells treat square brackets specially, so put selectors that contain them in quotes.
+
+In Python, the address in a progress event can also be used as a selector, e.g. to run a query that failed again with a longer timeout:
+
+.. code-block:: python
+
+  failed = [e.query_address for e in verify(cache, solver="Marabou", timeout=10)
+            if isinstance(e, vcl.QueryError)]
+  for event in verify(cache, solver="Marabou", timeout=600, select=failed):
+     print(event)
+
+Queries that are not selected are treated as undecided.
+Therefore a single query may show that a ``forall`` is false, by finding a counterexample, but the ``forall`` is only shown to be true if all of its queries are run together.
+If a property is left undecided when only some of its queries are selected, then the result recorded for it in the cache by an earlier run is kept.
+
+The results of properties that are not selected are also kept, so a cache can be verified in several runs.
+However, compiling the specification clears its results, which happens each time that ``vehicle verify`` is given a ``.vcl`` file, or that ``Specification.verify`` is used.
+To verify a specification in several runs, compile it once to a verification cache, and verify the cache.
+The whole specification is always compiled, so it is only reported as verified by ``vehicle validate`` once every property has been.
 
 Advanced verification
 ---------------------
@@ -377,6 +424,10 @@ The full list of available command line arguments are as follows:
     See description above for ``verify`` mode.
 
 .. option:: --timeout
+
+    See description above for ``verify`` mode.
+
+.. option:: --select
 
     See description above for ``verify`` mode.
 

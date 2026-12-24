@@ -19,6 +19,7 @@ from typing_extensions import override
 from ..backend import Backend
 from ..common._cache import Cache, VerificationCache
 from ..common._cancellation import Cancellation
+from ..common._selection import SelectorPattern
 from ..common.compiler.bindings import session
 from ..common.compiler.typing import DeclarationName
 from ..common.progress import ProgressEvent
@@ -99,6 +100,7 @@ class Verification(Execution):
         cache: VerificationCache,
         solver: Solver,
         networks: Mapping[DeclarationName, Any],
+        selectors: Optional[Sequence[SelectorPattern]],
         cancellation: Cancellation,
     ) -> None:
         """
@@ -106,14 +108,18 @@ class Verification(Execution):
         :param solver: the solver to verify with.
         :param networks: the ONNX networks, loaded with the ONNX backend, with
             which the witnesses found by the solver are checked.
+        :param selectors: which properties and queries to verify, or `None` to
+            verify them all.
         :param cancellation: cancels the run, killing the solver.
         :raises VerificationCacheError: if the cache cannot be read.
         :raises ResourceIntegrityError: if any of the resources used to
             compile the cache have been moved or altered.
+        :raises InvalidSelectorError: if a selector selects a property or query
+            that does not exist.
         """
         self._process = SolverProcess(solver, cancellation)
         self._events = execute_verification(
-            cache, self._process, WitnessChecker(cache, networks)
+            cache, self._process, WitnessChecker(cache, networks), selectors
         )
 
     @override
@@ -173,15 +179,18 @@ def prepare_verification(
     solver: str | Path,
     timeout: Optional[int],
     solver_args: Sequence[str],
+    selectors: Optional[Sequence[SelectorPattern]],
     cancellation: Cancellation,
 ) -> Verification:
     """
     Finds the solver and prepares to verify the cache, raising any errors. The
-    parameters are as for `vehicle_lang.verification.verify`.
+    parameters are as for `vehicle_lang.verification.verify`, except that the
+    selectors have been parsed.
     """
     return Verification(
         cache,
         make_solver(solver, timeout, solver_args),
         load_cached_networks(cache),
+        selectors,
         cancellation,
     )

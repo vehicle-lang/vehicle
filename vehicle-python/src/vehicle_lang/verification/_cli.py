@@ -10,7 +10,7 @@ import sys
 import tempfile
 import warnings
 from contextlib import ExitStack, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 from typing import (
@@ -19,6 +19,7 @@ from typing import (
     Iterator,
     Optional,
     Sequence,
+    Set,
     Union,
 )
 
@@ -48,9 +49,12 @@ from ..common.progress import (
     ProgressEvent,
     PropertyFinish,
     PropertyStart,
+    QueryAddress,
     QueryError,
     QueryFinish,
+    QuerySkipped,
     RunStart,
+    SkipReason,
     Verified,
     WitnessFound,
     WitnessValue,
@@ -103,6 +107,7 @@ def main(args: Sequence[str]) -> int:
             solver=options.solver,
             timeout=options.timeout,
             solver_args=solver_args,
+            select=options.select,
         )
         try:
             with run:
@@ -204,6 +209,8 @@ class _PropertyProgress:
     # The number of queries in the property, if progress is being shown.
     queries: Optional[int]
     queries_run: int = 0
+    # The queries that were not run because they were not selected.
+    not_selected: Set[QueryAddress] = field(default_factory=set)
 
 
 _Evidence: TypeAlias = Union[
@@ -257,6 +264,9 @@ class TextReporter:
             progress = self._current()
             progress.queries_run += 1
             self._show_progress()
+        elif isinstance(event, QuerySkipped):
+            if event.reason is SkipReason.NOT_SELECTED:
+                self._current().not_selected.add(event.query_address)
         elif isinstance(event, QueryError):
             failure = event.failure
             if isinstance(failure, SolverTimedOut):
@@ -305,12 +315,13 @@ class TextReporter:
             assert isinstance(result, Inconclusive)
             status = "unknown"
         evidence: Sequence[_Evidence] = result.evidence
+        not_selected = self._current().not_selected
         if not evidence:
             self._result(status, "trivial")
             return
         if len(evidence) == 1:
             [only] = evidence
-            self._result(status, self._description(only))
+            self._result(status, self._description(only, not_selected))
             self._values(only)
             return
         # Each witness or counterexample is shown separately, but the proofs that
@@ -324,7 +335,7 @@ class TextReporter:
         self._result(status, summary)
         proofs: Dict[str, int] = {}
         for item in evidence:
-            description = self._description(item)
+            description = self._description(item, not_selected)
             if isinstance(item, (WitnessFound, CounterexampleFound)):
                 self._write(f"    {description}\n")
                 self._values(item)
@@ -334,11 +345,15 @@ class TextReporter:
             suffix = f" for {count} sub-properties" if count > 1 else ""
             self._write(f"    {description}{suffix}\n")
 
-    def _description(self, evidence: _Evidence) -> str:
+    def _description(self, evidence: _Evidence, not_selected: Set[QueryAddress]) -> str:
         if isinstance(evidence, NoCounterexampleExists):
             return f"{self.solver_name} proved no counterexample exists"
         if isinstance(evidence, NoWitnessExists):
             return f"{self.solver_name} proved no witness exists"
+        if isinstance(
+            evidence, (NoCounterexampleFound, NoWitnessFound)
+        ) and not not_selected.isdisjoint(evidence.queries):
+            return "not all queries were run"
         if isinstance(evidence, NoCounterexampleFound):
             return (
                 f"{self.solver_name} could not decide whether a counterexample exists"

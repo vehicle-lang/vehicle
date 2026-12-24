@@ -43,6 +43,8 @@ example, a network can be verified after each epoch of training.
 ``search`` and ``verify`` return a ``Run``, which compiles the specification and
 starts when it is iterated over, and produces progress events as it proceeds
 (see :doc:`verifying`).
+Both take a ``select`` argument to run only some of the properties or queries, e.g.
+``select=["robust[3]"]`` (see :ref:`selecting`).
 
 The cache is the folder in which the specification is compiled, and the results
 of searching and verifying it are kept.

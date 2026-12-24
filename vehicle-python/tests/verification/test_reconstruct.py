@@ -66,12 +66,12 @@ def test_counterexample(tmp_path: Path) -> None:
     events = list(
         execute_verification(VerificationCache.open(cache), solver, AcceptingChecker())
     )
-    # The query of `p!1` is negated, so the values are a counterexample.
+    # The query of `p[1]` is negated, so the values are a counterexample.
     assert PropertyFinish(P1, Falsified((counterexample(1, P1),))) in events
     # The query's event has the solver's assignment to the query variables.
     assignment = {"f_X": Fraction(1, 2), "f_Y": Fraction(2)}
     assert QueryFinish(QueryAddress(1, P1), QuerySatisfied(assignment)) in events
-    # The query of `p!0` is not, so the values show that `p!0` holds.
+    # The query of `p[0]` is not, so the values show that `p[0]` holds.
     assert PropertyFinish(P0, Verified((witness(1, P0),))) in events
 
 

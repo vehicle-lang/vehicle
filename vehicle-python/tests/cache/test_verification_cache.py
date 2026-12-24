@@ -254,7 +254,7 @@ def test_file_names(tmp_path: Path) -> None:
         cache.index_path(backend).touch()
     verification, search = VerificationCache(cache), SearchCache(cache)
     address = PropertyAddress("p", (1, 0))
-    assert str(address) == "p!0!1"
+    assert str(address) == "p[0,1]"
     folder = cache.folder / "p-0-1"
     assert cache.property_folder(address) == folder
     assert cache.networks_folder == cache.folder / ".vcl-networks"

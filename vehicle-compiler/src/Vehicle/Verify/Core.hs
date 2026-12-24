@@ -67,9 +67,12 @@ data PropertyAddress = PropertyAddress
 instance ToJSON PropertyAddress where
   toJSON = genericToJSON jsonOptions
 
+-- | Written as in the selectors parsed by @vehicle_lang/common/_selection.py@,
+-- e.g. @p[0,1]@.
 instance Pretty PropertyAddress where
-  pretty (PropertyAddress name indices) =
-    concatWith (\a b -> a <> "!" <> b) (pretty name : fmap pretty (reverse indices))
+  pretty (PropertyAddress name indices) = case reverse indices of
+    [] -> pretty name
+    outermostFirst -> pretty name <> brackets (concatWith (\a b -> a <> "," <> b) (fmap pretty outermostFirst))
 
 -- | The prefix used for all names generated for the property, e.g. the folder
 -- in the verification cache that holds its files.
@@ -95,7 +98,7 @@ instance ToJSON QueryAddress where
   toJSON = genericToJSON jsonOptions
 
 instance Pretty QueryAddress where
-  pretty (QueryAddress property queryID) = pretty property <+> brackets (pretty queryID)
+  pretty (QueryAddress property queryID) = pretty property <> ":" <> pretty queryID
 
 --------------------------------------------------------------------------------
 -- Queries

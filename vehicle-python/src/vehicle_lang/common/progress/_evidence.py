@@ -94,7 +94,8 @@ class NoCounterexampleFound:
     """
     A `forall` is undecided, as no counterexample was found, but neither was it
     shown that none exists, e.g. because the solver could not decide one of the
-    queries, or because `search` never shows that none exists.
+    queries, because one of them was not selected to be run, or because
+    `search` never shows that none exists.
     """
 
     # The queries, none of which were found to be satisfiable.
@@ -108,7 +109,8 @@ class NoWitnessFound:
     """
     An `exists` is undecided, as no witness was found, but neither was it shown
     that none exists, e.g. because the solver could not decide one of the
-    queries, or because `search` never shows that none exists.
+    queries, because one of them was not selected to be run, or because
+    `search` never shows that none exists.
     """
 
     # The queries, none of which were found to be satisfiable.

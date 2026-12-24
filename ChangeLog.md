@@ -235,13 +235,17 @@ The cache may be the same as the one used for verification, in which case the ou
 
 * As with verification, the `search` function takes a training backend (currently either PyTorch or Tensorflow). This means that search is now available for TensorFlow in `vehicle_lang.loss.tensorflow`.
 
+* `search` now accepts a `select` argument, which gives the properties and queries to search, as for `verify` (see below).
+
 * The `search` function now gives a clear error if no value is provided for a network, dataset or parameter, rather than a `KeyError`.
 
 #### Python verify API
 
 * **Breaking:** `vehicle_lang.verification.verify` now verifies a verification cache, rather than a specification. A specification is first compiled to a cache with the new `compile_queries`, which takes the `networks`, `datasets`, `parameters` and `backend` that `verify` used to, and the solver whose query format to compile to, and returns the cache, a `VerificationCache`.
 
-* **Breaking:** The `properties` argument of `verify` has been removed, and `backend` must now be given. `verify` now takes only the cache, the solver, `timeout` and `solver_args`.
+* **Breaking:** The `properties` argument of `verify` has been replaced by `select`, and `backend` must now be given to `compile_queries`. `verify` now takes only the cache, the solver, `timeout`, `solver_args` and `select`.
+
+* The new `select` argument of `verify`, also available for `Specification.verify` and `Specification.search`, gives the properties and queries to run. Each is a property (`"p"`), an element of one (`"p[3]"`) or a single query (`"p[3]:2"`).
 
 * **Breaking:** The progress events from verification have been reworked to provide much more detailed information:
   - Every progress event now has a `timestamp`, the time at which it happened as given by `time.time()`, so that the time spent on a property or query can be measured from its start and finish events.
@@ -251,7 +255,7 @@ The cache may be the same as the one used for verification, in which case the ou
   - A query that the solver reports it cannot decide (`unknown`) is now reported as a `QueryFinish` event with a `QueryUndecided` result, rather than as a `QueryError`, and the remaining queries are still run, as they may decide the property.
   - `QueryFinish` events now carry a `result`, which is `QuerySatisfied` (with the solver's raw satisfying assignment to the variables of the query, if any), `QueryUnsatisfiable` or `QueryUndecided`, in place of the `satisfied` field.
   - `QueryError` events now carry a structured `failure`, rather than only an error message.
-  - New `QuerySkipped` event, which is reported for each query that is not run because the result of its property was decided without it.
+  - New `QuerySkipped` event, which is reported for each query that is not run, with a `reason`: either the result of its property was decided without it (`SkipReason.NOT_NEEDED`), or it was not selected (`SkipReason.NOT_SELECTED`).
 
 #### Python validate API
 
@@ -283,6 +287,8 @@ The cache may be the same as the one used for verification, in which case the ou
 * Vim syntax files are now available under `tools/vim`.
 
 ### Command-line interface
+
+* `vehicle verify` now accepts a `--select` option, which gives a property (`p`), element of a property (`'p[3]'`) or query (`'p[3]:2'`) to verify, and can be given multiple times. If it is not given then everything is verified.
 
 * **Breaking:** the short form of `--version` is now `-V` rather than `-v`, as `-v` clashed with the `--solver` option of `vehicle verify`.
 

@@ -40,11 +40,11 @@ ONNX = ONNXReferenceBackend()
 
 BATCHED_MULTIPLE_INPUTS_NETWORK = DATA_PATH / "test_batched_multiple_inputs_network.vcl"
 
-# Rules under which the solver finds the counterexample `x = 0.5` to `p!1`,
+# Rules under which the solver finds the counterexample `x = 0.5` to `p[1]`,
 # i.e. `f 0.5 > 1`, which is not a counterexample for `HALF_NETWORK`, as
-# `f 0.5 = 0.25`. The rules cannot tell the first query of `p!1` apart from
-# that of `p!0`, which is also given `x = 0.5`, but that is a witness for
-# `p!0`, as `f 0.5 >= 0`.
+# `f 0.5 = 0.25`. The rules cannot tell the first query of `p[1]` apart from
+# that of `p[0]`, which is also given `x = 0.5`, but that is a witness for
+# `p[0]`, as `f 0.5 >= 0`.
 WRONG_COUNTEREXAMPLE: List[Dict[str, Any]] = [
     {
         "match": "query1.txt",
@@ -99,7 +99,7 @@ def test_wrong_witness_rejected(test_solver: TestSolver, tmp_path: Path) -> None
     events = _compile_and_verify(
         test_solver, MULTIPROPERTY_SPEC, cache, networks={"f": HALF_NETWORK}
     )
-    # `p!1` is left undecided, and the error takes the place of its result.
+    # `p[1]` is left undecided, and the error takes the place of its result.
     errors = _query_errors(events)
     assert set(errors) == {str(P1)}
     failure = errors[str(P1)].failure
@@ -107,7 +107,7 @@ def test_wrong_witness_rejected(test_solver: TestSolver, tmp_path: Path) -> None
     assert [name for name, _ in failure.values] == ["x"]
     assert "x = 1/2" in str(failure)
     assert command_line((test_solver.executable, "verify")) in str(failure)
-    assert _finished(events) == ["p!0"]
+    assert _finished(events) == ["p[0]"]
     assert not validate(VerificationCache.open(cache))
 
 
@@ -122,9 +122,9 @@ def test_wrong_witness_cli(
     ]
     assert main(args) == 0
     out, err = capsys.readouterr()
-    assert "p!1: unknown - the witness found by vnnlibTestSolver was rejected\n" in out
+    assert "p[1]: unknown - the witness found by vnnlibTestSolver was rejected\n" in out
     assert err.startswith(
-        "Error: While verifying query 1 of property 'p!1': The solver said that "
+        "Error: While verifying query 1 of property 'p[1]': The solver said that "
         "the query is satisfiable, but the values that it found are not a witness"
     )
 
@@ -137,17 +137,17 @@ def test_onnx_model(test_solver: TestSolver, tmp_path: Path) -> None:
     events = _compile_and_verify(
         test_solver, MULTIPROPERTY_SPEC, cache, networks=networks
     )
-    assert _finished(events) == ["p!0", "p!1"]
+    assert _finished(events) == ["p[0]", "p[1]"]
     assert (cache / ".vcl-networks" / "f.onnx").is_file()
     assert validate(VerificationCache.open(cache))
     # The cache refers to the converted network, so can be verified again.
     events = list(verify(VerificationCache.open(cache), solver=test_solver.executable))
-    assert _finished(events) == ["p!0", "p!1"]
+    assert _finished(events) == ["p[0]", "p[1]"]
     # And it can be recompiled to, keeping the converted networks.
     events = _compile_and_verify(
         test_solver, MULTIPROPERTY_SPEC, cache, networks=networks
     )
-    assert _finished(events) == ["p!0", "p!1"]
+    assert _finished(events) == ["p[0]", "p[1]"]
     assert validate(VerificationCache.open(cache))
 
 

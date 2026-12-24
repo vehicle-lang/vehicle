@@ -7,6 +7,7 @@ from typing import Tuple
 from ..backend import BACKEND_NAMES
 from ..common._cache import SPECIFICATION_FILE_EXTENSION
 from ..common._cli import VehicleArgumentParser
+from ..common._selection import InvalidSelectorError, parse_selector
 from ..common.compiler.bindings import session
 
 
@@ -29,6 +30,15 @@ def _positive(argument: str) -> int:
     if value <= 0:
         raise argparse.ArgumentTypeError(f"'{argument}' is not a positive integer")
     return value
+
+
+def _selector(argument: str) -> str:
+    """Checks the form of a selector, so that errors are reported before compiling."""
+    try:
+        parse_selector(argument)
+    except InvalidSelectorError as e:
+        raise argparse.ArgumentTypeError(str(e)) from e
+    return argument
 
 
 _REPEATED = "Can be provided multiple times."
@@ -143,6 +153,19 @@ def parser() -> argparse.ArgumentParser:
         help=(
             "The maximum time in seconds that the solver may spend on each "
             "query. If not provided then there is no limit."
+        ),
+    )
+    parser.add_argument(
+        "--select",
+        metavar="SELECTOR",
+        type=_selector,
+        action="append",
+        help=(
+            "Only verify the given property (e.g. 'p'), element of a property "
+            "(e.g. 'p[3]') or query of a property (e.g. 'p[3]:2'). The whole "
+            "specification is still compiled. Quote it if it contains "
+            f"brackets, as some shells treat them specially. {_REPEATED} If not provided then "
+            "everything is verified."
         ),
     )
     parser.add_argument(
