@@ -48,6 +48,10 @@ outputRepresentation = fmap (first (const ())) . networkOutputType . networkType
 
 type QueryText = Text
 
+-- | A variable used in a query.
+-- In a one-to-one correspondence with `NetworkIOElementVariable`
+type QueryVariable = Name
+
 --------------------------------------------------------------------------------
 -- Property addresses
 

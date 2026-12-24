@@ -1,15 +1,11 @@
-Usage: vehicle compile queries (-f|--format FORMAT) (-s|--specification FILE) 
-                               [-e|--declaration NAME] [-n|--network NAME:FILE] 
-                               [-d|--dataset NAME:FILE] 
+Usage: vehicle compile queries (-s|--specification FILE) [-e|--declaration NAME]
+                               [-n|--network NAME:FILE] [-d|--dataset NAME:FILE]
                                [-p|--parameter NAME:VALUE] 
                                [-c|--cache DIRECTORY]
 
   Compile a specification to VNN-LIB queries for a solver.
 
 Available options:
-  -f,--format FORMAT       The query format to export to. Supported options: 
-                             * MarabouQueries
-                             * VNNLibQueries
   -s,--specification FILE  The .vcl file containing the specification.
   -e,--declaration NAME    Declarations in the specification to include during
                            compilation. Can be provided multiple times. If not

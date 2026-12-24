@@ -102,8 +102,7 @@ isabelleOutputFormat =
   ExternalOutputFormat
     { formatName = "Isabelle",
       formatVersion = Just $ makeVersion [2024],
-      commentStyle = Block "(*" "*)",
-      emptyLines = True
+      commentStyle = Block "(*" "*)"
     }
 
 -- | Collect dependencies from a 'Code' document by discarding precedence

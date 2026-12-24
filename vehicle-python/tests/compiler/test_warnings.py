@@ -19,7 +19,6 @@ def compile_trivial_queries(output: Path, *extra_args: str) -> None:
             "compile",
             "queries",
             f"--specification={TRIVIAL_SPEC}",
-            "--format=MarabouQueries",
             f"--cache={output}",
             f"--network=f:{FAKE_NETWORK}",
         ]

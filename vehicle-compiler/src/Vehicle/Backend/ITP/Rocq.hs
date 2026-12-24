@@ -95,8 +95,7 @@ rocqOutputFormat =
   ExternalOutputFormat
     { formatName = "Rocq",
       formatVersion = Just $ makeVersion [9, 0, 0],
-      commentStyle = Block "(*" "*)",
-      emptyLines = True
+      commentStyle = Block "(*" "*)"
     }
 
 --------------------------------------------------------------------------------

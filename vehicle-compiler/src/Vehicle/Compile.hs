@@ -45,7 +45,6 @@ import Vehicle.Data.Code.JSON (convertToJSONProg)
 import Vehicle.Prelude.Logging
 import Vehicle.TypeCheck (TypeCheckOptions (..), runCompileMonad, typeCheckUserProg)
 import Vehicle.Verify.Cache (CacheBackend (..), prepareCacheFolder)
-import Vehicle.Verify.QueryFormat
 import Vehicle.Verify.Specification (SearchCacheIndex (..))
 import Vehicle.Verify.Specification.IO (writeSearchCacheIndex, writeSearchProgram, writeSearchTree)
 
@@ -80,8 +79,7 @@ data SearchOptions = SearchOptions
   deriving stock (Show, Eq)
 
 data QueryOptions = QueryOptions
-  { queryFormatID :: QueryFormatID,
-    specification :: FilePath,
+  { specification :: FilePath,
     declarationsToCompile :: DeclarationNames,
     networkLocations :: NetworkLocations,
     datasetLocations :: DatasetLocations,
@@ -134,7 +132,7 @@ compile loggingSettings outputAsJSON options = do
     case options of
       TrainTarget trainOptions -> compileToTrainingLoss roots trainOptions prog outputAsJSON
       SearchTarget searchOptions -> compileToSearch roots searchOptions prog outputAsJSON
-      QueryTarget queryOptions -> compileToQueryFormat queryOptions prog
+      QueryTarget queryOptions -> compileToVNNLIB queryOptions prog
       ITPTarget itpOptions -> compileToITP roots itpOptions prog
 
 -- | The declarations that the backend refers to by name, which are therefore
@@ -223,16 +221,15 @@ compileToSearch roots SearchOptions {..} typedProg outputAsJSON = do
       let addresses = [(name, fmap address tree) | (name, tree) <- properties]
       writeSearchCacheIndex folder (SearchCacheIndex integrity (nameOf differentiableLogicID) addresses)
 
-compileToQueryFormat ::
+compileToVNNLIB ::
   (MonadBackend m, MonadStdIO m) =>
   QueryOptions ->
   Prog Builtin ->
   m ()
-compileToQueryFormat QueryOptions {..} typedProg = do
+compileToVNNLIB QueryOptions {..} typedProg = do
   logCompilerPass Solver $ do
-    let solver = queryFormats queryFormatID
     let resources = Resources specification networkLocations datasetLocations parameterValues
-    compileToQueries solver typedProg resources cache
+    compileToQueries typedProg resources cache
 
 compileToITP ::
   (MonadBackend m, MonadStdIO m) =>

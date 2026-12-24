@@ -3,7 +3,7 @@ module Vehicle.Backend.Solver.QueryCompilation.InputBoundsCheck
   )
 where
 
-import Control.Monad (forM, when)
+import Control.Monad (forM)
 import Control.Monad.Except (MonadError (..))
 import Control.Monad.Reader (MonadReader (..), ReaderT (..))
 import Data.Coerce (coerce)
@@ -32,10 +32,7 @@ import Vehicle.Data.Tensor (RatTensor, TensorShape, at, isTensorOfAll, mapTensor
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Bound.Context.Tensor.Class (MonadReadableTensorBoundContext, getCompleteNamedCtx, lookupParentTensorVariable)
 import Vehicle.Data.Variable.Bound.Level
-import Vehicle.Prelude.Warning (CompileWarning (..))
 import Vehicle.Verify.Core (NetworkContextInfo (..))
-import Vehicle.Verify.QueryFormat.Core (QueryFormatID (..))
-import Vehicle.Verify.QueryFormat.Interface (QueryFormat (..))
 
 --------------------------------------------------------------------------------
 -- Interface
@@ -360,14 +357,7 @@ checkAllBoundsPresent allPartialbounds assertions = do
       let networkNames = Set.fromList (inputNetworkName <$> Map.elems inputVariableMapping)
       throwError [UnboundedNetworkInputVariables propertyProvenance nameCtx networkNames (i :| is)]
 
-  -- If Marabou, then warn if all inputs are constant.
-  -- See https://github.com/NeuralNetworkVerification/Marabou/issues/670
   let domains = fmap valueBounds boundedVariables
-  let formatID = queryFormatID queryFormat
-  when (queryFormatID queryFormat == MarabouQueries && all isEquality domains) $
-    logWarning $
-      AllConstantNetworkInputVars formatID propertyAddress
-
   let boundsUnsatisfiable = not (all isSatisfiable domains)
   if boundsUnsatisfiable
     then return $ Trivial False

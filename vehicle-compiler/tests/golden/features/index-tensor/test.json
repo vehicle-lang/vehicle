@@ -11,10 +11,10 @@
     "produces": ["DL2Loss.vcl"]
   },
   {
-    "name": "Marabou",
-    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries --cache Marabou.queries/ --network f:fake.onnx --dataset labels:labels.idx",
+    "name": "VNNLib",
+    "run": "vehicle compile queries -s spec.vcl --cache VNNLib.queries/ --network f:fake.onnx --dataset labels:labels.idx",
     "needs": ["spec.vcl", "fake.onnx", "labels.idx"],
-    "produces": ["Marabou.queries/*/*.txt", "Marabou.queries/*/plan.vcl-plan"],
+    "produces": ["VNNLib.queries/*/*.txt", "VNNLib.queries/*/plan.vcl-plan"],
     "ignore": {
       "lines": ".*\"fileHash\".*"
     },

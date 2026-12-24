@@ -8,7 +8,7 @@
   },
   {
     "name": "VNNLIB",
-    "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries -n f:fake.onnx -p r:0.5 --cache VNNLIB.queries/",
+    "run": "vehicle compile queries -s spec.vcl -n f:fake.onnx -p r:0.5 --cache VNNLIB.queries/",
     "needs": [
       "spec.vcl",
       "fake.onnx"

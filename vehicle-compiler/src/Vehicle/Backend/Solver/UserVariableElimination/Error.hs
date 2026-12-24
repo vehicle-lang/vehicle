@@ -16,39 +16,36 @@ import Vehicle.Data.Builtin.Linearity.Type ()
 import Vehicle.Data.Builtin.Polarity
 import Vehicle.Data.Builtin.Polarity.Type ()
 import Vehicle.Data.Builtin.Standard
-import Vehicle.Verify.QueryFormat.Core (QueryFormatID)
 
 diagnoseNonLinearity ::
   forall m.
   (MonadLogger m, MonadIO m) =>
-  QueryFormatID ->
   Prog Builtin ->
   DeclProvenance ->
   m (NonEmpty BackendError)
-diagnoseNonLinearity queryFormat prog propertyProv@(propertyIdentifier, _) = do
+diagnoseNonLinearity prog propertyProv@(propertyIdentifier, _) = do
   errorOrOrigin <- diagnoseSpecIncompatiblility prog propertyIdentifier linearityTypeCheck
   let origin = case errorOrOrigin of
         Left err -> DiagnosisFailed err
         Right originType -> case originType of
           Builtin _ (Linearity (NonLinear source)) -> Diagnosed source
           _ -> unexpectedOriginType propertyIdentifier
-  return [UnsupportedNonLinearConstraint queryFormat propertyProv origin]
+  return [UnsupportedNonLinearConstraint propertyProv origin]
 
 diagnoseAlternatingQuantifiers ::
   forall m.
   (MonadLogger m, MonadIO m) =>
-  QueryFormatID ->
   Prog Builtin ->
   DeclProvenance ->
   m (NonEmpty BackendError)
-diagnoseAlternatingQuantifiers queryFormat prog propertyProv@(propertyIdentifier, _) = do
+diagnoseAlternatingQuantifiers prog propertyProv@(propertyIdentifier, _) = do
   errorOrOrigin <- diagnoseSpecIncompatiblility prog propertyIdentifier polarityTypeCheck
   let origin = case errorOrOrigin of
         Left err -> DiagnosisFailed err
         Right originType -> case originType of
           Builtin _ (Polarity (MixedSequential q p pp2)) -> Diagnosed (q, p, pp2)
           _ -> unexpectedOriginType propertyIdentifier
-  return [UnsupportedAlternatingQuantifiers queryFormat propertyProv origin]
+  return [UnsupportedAlternatingQuantifiers propertyProv origin]
 
 diagnoseSpecIncompatiblility ::
   (MonadLogger m) =>

@@ -180,7 +180,6 @@ library
     Vehicle.Prelude.Warning
     Vehicle.Resource
     Vehicle.TypeCheck
-    Vehicle.Verify.QueryFormat
 
   other-modules:
     Paths_vehicle
@@ -354,10 +353,8 @@ library
     Vehicle.Prelude.WriterCPS
     Vehicle.Verify.Cache
     Vehicle.Verify.Core
-    Vehicle.Verify.QueryFormat.Core
-    Vehicle.Verify.QueryFormat.Interface
-    Vehicle.Verify.QueryFormat.Marabou
-    Vehicle.Verify.QueryFormat.VNNLIB
+    Vehicle.Verify.Query
+    Vehicle.Verify.Query.VNNLIB
     Vehicle.Verify.Specification
     Vehicle.Verify.Specification.IO
     Vehicle.Verify.Specification.IO.Read

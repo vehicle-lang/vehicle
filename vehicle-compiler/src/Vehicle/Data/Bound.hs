@@ -308,10 +308,3 @@ data Domain expr = Domain
 isSatisfiable :: Domain RatTensor -> Bool
 isSatisfiable (Domain LowerBound {..} UpperBound {..}) =
   allTensor id $ zipWithTensor (<=) lowerBoundValue upperBoundValue
-
-isEquality :: Domain RatTensor -> Bool
-isEquality (Domain LowerBound {..} UpperBound {..}) = do
-  let relation = combineInequalityRelations lowerBoundRel upperBoundRel
-  case relation of
-    Strict -> False
-    NonStrict -> allTensor id $ zipWithTensor (==) lowerBoundValue upperBoundValue

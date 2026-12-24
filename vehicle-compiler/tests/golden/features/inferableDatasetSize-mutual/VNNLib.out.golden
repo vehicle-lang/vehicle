@@ -1,0 +1,72 @@
+
+
+p!0 [1]
+(vnnlib-version <2.0>)
+
+; Networks
+(declare-network f
+  (declare-input f_X real [3])
+  (declare-output f_Y real [6])
+)
+
+; Assertions
+(assert (<= f_Y[0] 0.0))
+
+; Input bounds
+(assert (and (<= 0.0 f_X[0]) (<= f_X[0] 1.0)))
+(assert (and (<= 0.0 f_X[1]) (<= f_X[1] 1.0)))
+(assert (and (<= 0.0 f_X[2]) (<= f_X[2] 1.0)))
+
+
+p!1 [1]
+(vnnlib-version <2.0>)
+
+; Networks
+(declare-network f
+  (declare-input f_X real [3])
+  (declare-output f_Y real [6])
+)
+
+; Assertions
+(assert (<= f_Y[0] 0.0))
+
+; Input bounds
+(assert (and (<= 0.0 f_X[0]) (<= f_X[0] 1.0)))
+(assert (and (<= 0.0 f_X[1]) (<= f_X[1] 1.0)))
+(assert (and (<= 0.0 f_X[2]) (<= f_X[2] 1.0)))
+
+
+p!2 [1]
+(vnnlib-version <2.0>)
+
+; Networks
+(declare-network f
+  (declare-input f_X real [3])
+  (declare-output f_Y real [6])
+)
+
+; Assertions
+(assert (<= f_Y[0] 0.0))
+
+; Input bounds
+(assert (and (<= 0.0 f_X[0]) (<= f_X[0] 1.0)))
+(assert (and (<= 0.0 f_X[1]) (<= f_X[1] 1.0)))
+(assert (and (<= 0.0 f_X[2]) (<= f_X[2] 1.0)))
+
+
+p!3 [1]
+(vnnlib-version <2.0>)
+
+; Networks
+(declare-network f
+  (declare-input f_X real [3])
+  (declare-output f_Y real [6])
+)
+
+; Assertions
+(assert (<= f_Y[0] 0.0))
+
+; Input bounds
+(assert (and (<= 0.0 f_X[0]) (<= f_X[0] 1.0)))
+(assert (and (<= 0.0 f_X[1]) (<= f_X[1] 1.0)))
+(assert (and (<= 0.0 f_X[2]) (<= f_X[2] 1.0)))

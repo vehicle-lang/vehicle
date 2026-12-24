@@ -1,5 +1,5 @@
 {
-  "name": "Marabou",
-  "run": "vehicle compile queries -s missingDataset.vcl -f MarabouQueries -d trainingDataset:non-existent.idx",
+  "name": "VNNLib",
+  "run": "vehicle compile queries -s missingDataset.vcl -d trainingDataset:non-existent.idx",
   "needs": ["missingDataset.vcl"]
 }

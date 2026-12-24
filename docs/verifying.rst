@@ -309,7 +309,6 @@ A verification cache can be generated without running a solver by using the
 .. code-block:: bash
 
   vehicle compile queries \
-    --format VNNLibQueries \
     --cache my/project/robustness-cache \
     --specification my/project/mnist-robustness.vcl \
     --network classify:my/project/mnist.onnx \
@@ -320,12 +319,6 @@ A verification cache can be generated without running a solver by using the
 The ``--cache`` argument determines where the verification cache will be written to.
 
 The full list of relevant command line options is:
-
-.. option:: --format, -f
-
-    The query format. There are currently two query formats supported:
-    ``MarabouQueries`` and ``VNNLibQueries``. Only ``VNNLibQueries`` can be
-    verified by ``vehicle verify``, whichever solver is used.
 
 .. option:: --cache, -c
 
@@ -357,7 +350,7 @@ the original ``.vcl`` file, e.g.
     --specification my/project/robustness-cache \
     --solver Marabou
 
-The queries in the cache must be in the ``VNNLibQueries`` format, whichever solver is used.
+The queries in the cache are in the VNN-LIB format, whichever solver is used.
 For Marabou, each query is translated to Marabou's own format when it is verified, and
 the translation is written next to it, e.g. to ``query1.marabou.txt`` for ``query1.txt``.
 The results of the verification are written back into the cache.

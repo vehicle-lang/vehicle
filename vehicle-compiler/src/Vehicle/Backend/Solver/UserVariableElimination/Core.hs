@@ -35,15 +35,13 @@ import Vehicle.Data.Variable.Bound.Context.Tensor
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Data.Variable.Free.Context.Class (MonadFreeContext)
 import Vehicle.Verify.Core
-import Vehicle.Verify.QueryFormat.Interface (QueryFormat)
 import Vehicle.Verify.Specification
 
 --------------------------------------------------------------------------------
 -- Reader state
 
 data PropertyMetaData = PropertyMetaData
-  { queryFormat :: QueryFormat,
-    networkCtx :: NetworkContext,
+  { networkCtx :: NetworkContext,
     propertyProvenance :: DeclProvenance,
     propertyAddress :: PropertyAddress,
     outputLocation :: Maybe FilePath

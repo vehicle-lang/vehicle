@@ -6,7 +6,7 @@ The partial verification of the system was first described in the seminal
 [Reluplex paper](https://arxiv.org/abs/1702.01135).
 This example demonstrates how the entire specification, consisting of all
 10 properties, can be written in a single file.
-Unlike the equivalent low-level Marabou queries, the specification is written at a high-level and is understandable by a non-expert.
+Unlike the equivalent low-level VNN-LIB queries, the specification is written at a high-level and is understandable by a non-expert.
 
 ## Input files
 
@@ -32,4 +32,4 @@ properties apply to other network components
 
 The outputs of the above Vehicle commands can be found in the test suite:
 
-- [Automatically generated Marabou queries](https://github.com/vehicle-lang/vehicle/tree/dev/vehicle-compiler/tests/golden/specifications/acasXu/Marabou.queries)
+- [Automatically generated VNN-LIB queries](https://github.com/vehicle-lang/vehicle/tree/dev/vehicle-compiler/tests/golden/specifications/acasXu/VNNLib.queries)

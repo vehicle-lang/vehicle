@@ -37,8 +37,8 @@ import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Bound.Context.Tensor.Class
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Verify.Core
-import Vehicle.Verify.QueryFormat.Core
-import Vehicle.Verify.QueryFormat.Interface
+import Vehicle.Verify.Query
+import Vehicle.Verify.Query.VNNLIB (compileQuery, compileQueryVariable)
 import Vehicle.Verify.Specification (CompilationStep (..), PartitionPlan (..), QueryPlan (..), ReconstructionDepth (AllDimensions))
 import Vehicle.Verify.Specification.IO (writeVerificationQuery)
 
@@ -82,7 +82,7 @@ compilePartitionToQuery metaNetworkApps querySteps (BoundedAssertions bounds ass
 
   logCompilerSection2 MaxDetail ("compiling query" <+> pretty queryID) $ do
     -- Create the substitution from network variables to query variables
-    (variableSubstitution, queryVariableMapping) <- compileQueryVariables (compileVariable queryFormat) metaNetworkApps
+    (variableSubstitution, queryVariableMapping) <- compileQueryVariables metaNetworkApps
 
     -- Construct the meta-data object
     let metaNetwork = makeMetaNetwork networkCtx metaNetworkApps
@@ -94,13 +94,12 @@ compilePartitionToQuery metaNetworkApps querySteps (BoundedAssertions bounds ass
     queryAssertions <- substAssertions nameCtx variableSubstitution assertions
 
     -- Actually compile to the query to the format
-    let queryVariables = Map.keys queryVariableMapping
-    queryText <- compileQuery queryFormat queryAddress metaNetwork queryVariables queryBounds queryAssertions
+    let queryText = compileQuery metaNetwork queryBounds queryAssertions
 
     -- Write out the query to disk
     case outputLocation of
       Nothing -> programOutput $ line <> line <> pretty queryAddress <> line <> pretty queryText
-      Just folder -> writeVerificationQuery queryFormat folder (queryAddress, queryText)
+      Just folder -> writeVerificationQuery folder (queryAddress, queryText)
 
     return queryPlan
 
@@ -198,10 +197,9 @@ data IndexingState = IndexingState
 compileQueryVariables ::
   forall m.
   (MonadBackend m, MonadQueryCompilation m) =>
-  CompileQueryVariable ->
   NetworkApplications ->
   m (Map NetworkIOElementVariable QueryVariable, Map QueryVariable NetworkIOElementVariable)
-compileQueryVariables compileVariable metaNetworkApps = do
+compileQueryVariables metaNetworkApps = do
   -- Compute the set of new input and output variables
   let initialState = IndexingState mempty mempty
   indexingState <- foldlM compileNetworkApplicationsVariables initialState (Map.toList metaNetworkApps)
@@ -216,17 +214,16 @@ compileQueryVariables compileVariable metaNetworkApps = do
       (Name, NonEmpty NetworkApplicationInfo) ->
       m IndexingState
     compileNetworkApplicationsVariables state (networkName, applications) = do
-      let compileApp = compileNetworkApplicationVariables networkName (length applications)
+      let compileApp = compileNetworkApplicationVariables networkName
       foldlM compileApp state (zip [1 ..] $ NonEmpty.toList applications)
 
     compileNetworkApplicationVariables ::
       Name ->
-      Int ->
       IndexingState ->
       (Int, NetworkApplicationInfo) ->
       m IndexingState
-    compileNetworkApplicationVariables networkName totalAppsWithName IndexingState {..} (appIndex, NetworkApplicationInfo {..}) = do
-      let compileVars io vars = concat <$> traverse (compileTensorVariables networkName (appIndex, totalAppsWithName) io) vars
+    compileNetworkApplicationVariables networkName IndexingState {..} (appIndex, NetworkApplicationInfo {..}) = do
+      let compileVars io vars = concat <$> traverse (compileTensorVariables networkName appIndex io) vars
       inputChildVars <- compileVars Input (fmap toTensorVar <$> modalityComponents inputVariables)
       outputChildVars <- compileVars Output (fmap toTensorVar <$> modalityComponents outputVariables)
       return $
@@ -237,35 +234,34 @@ compileQueryVariables compileVariable metaNetworkApps = do
 
     compileTensorVariables ::
       Name ->
-      (Int, Int) ->
+      Int ->
       InputOrOutput ->
       (Maybe Name, TensorVariable) ->
       m [(QueryVariable, NetworkIOElementVariable)]
     compileTensorVariables networkName appIndex inputOrOutput (fieldName, var) = do
       nestedVar <- lookupNestedTensorVariable var
-      let compileVar = compileQueryVariable networkName appIndex inputOrOutput fieldName (shapeOf nestedVar)
+      let compileVar = compileElementVariable networkName appIndex inputOrOutput fieldName (shapeOf nestedVar)
       traverse compileVar (elementVariablesOf nestedVar)
 
-    compileQueryVariable ::
+    compileElementVariable ::
       Name ->
-      (Int, Int) ->
+      Int ->
       InputOrOutput ->
       Maybe Name ->
       TensorShape ->
       (NetworkIOElementVariable, TensorIndices) ->
       m (QueryVariable, NetworkIOElementVariable)
-    compileQueryVariable networkName (appIndex, totalAppsWithName) io fieldName parentShape (var, indices) = do
+    compileElementVariable networkName appIndex io fieldName parentShape (var, indices) = do
       let queryInfo =
             QueryVariableInfo
               { networkName = networkName,
                 inputOrOutput = io,
                 ioFieldName = fieldName,
-                numberOfNetworkApps = totalAppsWithName,
                 networkAppIndex = appIndex,
                 parentVariableShape = parentShape,
                 parentVariableIndices = indices
               }
-      return (compileVariable queryInfo, var)
+      return (compileQueryVariable queryInfo, var)
 
 --------------------------------------------------------------------------------
 -- Step 6: compiling query variables

@@ -69,8 +69,6 @@ def compile_queries_raising_errors(
         "--json",
         "compile",
         "queries",
-        "--format",
-        "VNNLibQueries",
         "--specification",
         str(specification),
         "--cache",

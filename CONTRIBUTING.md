@@ -311,7 +311,6 @@ Compiler
       TypeCheck:      OK (2.33s)
       List:           OK (1.95s)
       VNNLib:         OK (2.71s)
-      Marabou:        OK (2.32s)
       Agda:           OK (2.52s)
       Rocq:           OK (2.61s)
       Isabelle:       OK (2.80s)
@@ -319,7 +318,7 @@ Compiler
       DL2Loss:        OK (1.25s)
       Search:         OK (0.89s)
 
-All 10 tests passed (3.21s)
+All 9 tests passed (3.21s)
 Test suite golden-tests: PASS
 ```
 
@@ -371,10 +370,10 @@ The tests live in `vehicle-compiler/tests/golden/`, sorted into the categories `
     "needs": ["spec.vcl"]
   },
   {
-    "name": "Marabou",
-    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries --cache Marabou.queries/ --network controller:controller.onnx",
+    "name": "VNNLib",
+    "run": "vehicle compile queries -s spec.vcl --cache VNNLib.queries/ --network controller:controller.onnx",
     "needs": ["spec.vcl", "controller.onnx"],
-    "produces": ["Marabou.queries/*.txt", "Marabou.queries/*.vcl-plan"],
+    "produces": ["VNNLib.queries/*.txt", "VNNLib.queries/*.vcl-plan"],
     "ignore": {
       "lines": ".*\"fileHash\".*"
     },
@@ -440,7 +439,7 @@ The Agda and Rocq libraries check the proofs in files generated with a verificat
   "name": "unverified cache",
   "file": "AgdaCache.agda",
   "cache": {
-    "folder": "Marabou.queries",
+    "folder": "VNNLib.queries",
     "validate-output": "ValidateUnverified.out"
   },
   "expect": "failure",

@@ -6,10 +6,10 @@
     "enabled": false
   },
   {
-    "name": "Marabou",
-    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries --cache Marabou.queries/",
+    "name": "VNNLib",
+    "run": "vehicle compile queries -s spec.vcl --cache VNNLib.queries/",
     "needs": ["spec.vcl"],
-    "produces": ["Marabou.queries/*/*.txt", "Marabou.queries/positive/plan.vcl-plan"],
+    "produces": ["VNNLib.queries/*/*.txt", "VNNLib.queries/positive/plan.vcl-plan"],
     "ignore":
     {
       "lines": ".*\"fileHash\".*"

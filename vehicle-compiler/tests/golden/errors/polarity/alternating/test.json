@@ -1,7 +1,7 @@
 [
   {
-    "name": "Marabou",
-    "run": "vehicle compile queries -s alternating.vcl -f MarabouQueries --network f:fake.onnx",
+    "name": "VNNLib",
+    "run": "vehicle compile queries -s alternating.vcl --network f:fake.onnx",
     "needs": ["alternating.vcl", "fake.onnx"]
   },
   {

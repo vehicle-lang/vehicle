@@ -6,7 +6,7 @@
   },
   {
     "name": "VNNLib",
-    "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries --cache VNNLib.queries/ -n f:fake.onnx -n g:fake.onnx -n h:fake.onnx",
+    "run": "vehicle compile queries -s spec.vcl --cache VNNLib.queries/ -n f:fake.onnx -n g:fake.onnx -n h:fake.onnx",
     "needs": ["spec.vcl", "fake.onnx"],
     "produces": ["VNNLib.queries/*/*.txt", "VNNLib.queries/*/plan.vcl-plan"],
     "ignore": {

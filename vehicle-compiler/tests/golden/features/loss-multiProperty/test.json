@@ -11,7 +11,7 @@
   },
   {
     "name": "SharedCache",
-    "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries -n f:fake.onnx --cache Shared.cache/ && vehicle compile search -s spec.vcl -l DL2Loss --cache Shared.cache/",
+    "run": "vehicle compile queries -s spec.vcl -n f:fake.onnx --cache Shared.cache/ && vehicle compile search -s spec.vcl -l DL2Loss --cache Shared.cache/",
     "needs": [
       "spec.vcl",
       "fake.onnx"
