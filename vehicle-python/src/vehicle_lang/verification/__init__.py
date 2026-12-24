@@ -16,6 +16,9 @@ from ..common._cancellation import Cancellation
 from ..common._integrity import AlteredResourcesError as AlteredResourcesError
 from ..common._integrity import MissingResourcesError as MissingResourcesError
 from ..common._integrity import ResourceIntegrityError as ResourceIntegrityError
+from ..common._selection import InvalidSelectorError as InvalidSelectorError
+from ..common._selection import Selector as Selector
+from ..common._selection import parse_selectors
 from ..common.compiler.typing import DeclarationName
 from ..common.progress import Run
 from . import _verify
@@ -39,6 +42,8 @@ __all__ = [
     "compile_queries",
     "verify",
     "VerificationCache",
+    "Selector",
+    "InvalidSelectorError",
     "SolverAssignmentInvalid",
     "SolverFailed",
     "SolverFailureKind",
@@ -138,6 +143,7 @@ def verify(
     solver: str | Path,
     timeout: Optional[int] = None,
     solver_args: Sequence[str] = (),
+    select: Optional[Sequence[Selector]] = None,
 ) -> Run:
     """
     Check whether the properties in a verification cache hold.
@@ -173,6 +179,13 @@ def verify(
     :param solver: The path to the solver executable, or the name of the executable on the system path.
     :param timeout: The maximum time in seconds that the solver may spend on each query, defaults to no limit.
     :param solver_args: Extra arguments to pass to the solver, after the standard ones.
+    :param select: The properties and queries to verify, defaults to all of them.
+        Each is the name of a property, e.g. `"p"`, an element of one, e.g.
+        `"p[3]"`, or a single query, e.g. `"p[3]:2"`, or is a `PropertyAddress`
+        or `QueryAddress` from an event. The queries that are not selected are
+        undecided, so a property may be `Inconclusive` if only some of its
+        queries are selected, in which case its recorded result is unchanged.
+        The queries of `search` are numbered differently.
 
     :returns: The run of the verification.
 
@@ -180,5 +193,15 @@ def verify(
     :raises SolverNotSupportedError: When iteration starts, if the solver does not report its name and version, as solvers that implement the VNN-LIB 2 solver interface do.
     :raises VerificationCacheError: When iteration starts, if the cache cannot be read.
     :raises ResourceIntegrityError: When iteration starts, if the specification, networks or datasets have been moved or altered since the queries were compiled.
+    :raises InvalidSelectorError: If a selector is not of the right form, or, when iteration starts, if it selects a property or query that does not exist.
     """
-    return Run(partial(prepare_verification, cache, solver, timeout, solver_args))
+    return Run(
+        partial(
+            prepare_verification,
+            cache,
+            solver,
+            timeout,
+            solver_args,
+            parse_selectors(select),
+        )
+    )

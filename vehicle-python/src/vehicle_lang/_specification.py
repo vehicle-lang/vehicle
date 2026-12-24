@@ -24,6 +24,7 @@ from .backend import (
 from .backend.abstract._samplers import ABCSampler
 from .common._cache import Cache
 from .common._cancellation import Cancellation
+from .common._selection import Selector, parse_selectors
 from .common._utils import VEHICLE_PATH
 from .common.compiler.error import VehicleError
 from .common.compiler.typing import (
@@ -173,6 +174,7 @@ class Specification(Generic[_Name]):
         datasets: Optional[Mapping[DeclarationName, Any]] = None,
         parameters: Optional[Mapping[DeclarationName, Any]] = None,
         num_restarts: int = 1,
+        select: Optional[Sequence[Selector]] = None,
     ) -> Run:
         """
         Searches for counterexamples to, and witnesses of, the properties of
@@ -188,16 +190,23 @@ class Specification(Generic[_Name]):
         :param datasets: A map from the dataset names in the specification to the datasets.
         :param parameters: A map from the parameter names in the specification to their values.
         :param num_restarts: The number of times to search for a witness of each query before giving up.
+        :param select: The properties and queries to search, as for
+            `vehicle_lang.searching.search`. The whole specification is still
+            compiled, which clears the results of earlier searches.
 
         :returns: The run of the search.
         :raises TypeError: If the backend cannot optimise.
         :raises ValueError: If `num_restarts` is less than 1.
+        :raises InvalidSelectorError: If a selector is not of the right form,
+            or, when iteration starts, if it selects a property or query that
+            does not exist.
         :raises VehicleUserError: When iteration starts, if the specification
             cannot be compiled.
         """
         backend = _optimisation_backend(self._backend, "search")
         if num_restarts < 1:
             raise ValueError(f"num_restarts must be at least 1, not {num_restarts}")
+        selectors = parse_selectors(select)
 
         def start(cancellation: Cancellation) -> Execution:
             folder = Cache(self._cache)
@@ -212,6 +221,7 @@ class Specification(Generic[_Name]):
                 datasets,
                 parameters,
                 num_restarts,
+                selectors,
             )
 
         return Run(start)
@@ -228,6 +238,7 @@ class Specification(Generic[_Name]):
         parameters: Optional[Mapping[DeclarationName, Any]] = None,
         timeout: Optional[int] = None,
         solver_args: Sequence[str] = (),
+        select: Optional[Sequence[Selector]] = None,
     ) -> Run:
         """
         Verifies the properties of the specification with a solver, as
@@ -245,12 +256,21 @@ class Specification(Generic[_Name]):
         :param parameters: A map from the parameter names in the specification to their values.
         :param timeout: The time limit for each query, in seconds.
         :param solver_args: Extra arguments to pass to the solver.
+        :param select: The properties and queries to verify, as for
+            `vehicle_lang.verification.verify`. The whole specification is
+            still compiled, which clears the results of earlier runs, so use
+            the functions of `vehicle_lang.verification` to verify it in
+            several runs.
 
         :returns: The run of the verification.
         :raises VehicleError: When iteration starts, if the specification
             cannot be compiled, or the solver cannot be found, as for
             `vehicle_lang.verification.compile_queries`.
+        :raises InvalidSelectorError: If a selector is not of the right form,
+            or, when iteration starts, if it selects a property or query that
+            does not exist.
         """
+        selectors = parse_selectors(select)
 
         def start(cancellation: Cancellation) -> Execution:
             cache = _verify.compile_queries(
@@ -264,7 +284,7 @@ class Specification(Generic[_Name]):
                 cancellation,
             )
             return _verify.prepare_verification(
-                cache, solver, timeout, solver_args, cancellation
+                cache, solver, timeout, solver_args, selectors, cancellation
             )
 
         return Run(start)

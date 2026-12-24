@@ -14,7 +14,11 @@ from vehicle_lang.common.progress import PropertyAddress
 from vehicle_lang.exporting import ITP
 from vehicle_lang.searching import SearchCache
 from vehicle_lang.validation import PropertyStatus, validate
-from vehicle_lang.verification import SolverNotFoundError, VerificationCache
+from vehicle_lang.verification import (
+    InvalidSelectorError,
+    SolverNotFoundError,
+    VerificationCache,
+)
 
 from ..helpers.compile import MULTIPROPERTY_SPEC
 from ..helpers.frameworks import Framework
@@ -36,8 +40,8 @@ bounded : Bool
 bounded = forall x . 0 <= x <= 1 => f x <= 1
 """
 
-# A specification that search finds a witness for `p!0` of, with the identity
-# as `f`, but not for `p!1`, as none exists.
+# A specification that search finds a witness for `p[0]` of, with the identity
+# as `f`, but not for `p[1]`, as none exists.
 SEARCH_SPEC = """\
 @network
 f : Tensor Real [1] -> Tensor Real [1]
@@ -128,6 +132,25 @@ def test_verify(test_solver: TestSolver, tmp_path: Path) -> None:
     assert validate(cache)
 
 
+def test_verify_select(test_solver: TestSolver, tmp_path: Path) -> None:
+    test_solver.configure(RULES)
+    spec = _onnx(tmp_path / "cache")
+    solver = test_solver.executable
+    list(spec.verify(solver=solver, networks=NETWORKS, select=["p[1]"]))
+    # The whole specification is compiled, so it is not yet verified.
+    cache = VerificationCache.open(spec.cache)
+    assert cache.read_results() == {P0: None, P1: PropertyStatus.VERIFIED}
+    with pytest.raises(SpecificationNotVerifiedError):
+        spec.export(ITP.Agda)
+
+
+def test_select_malformed(tmp_path: Path) -> None:
+    # Raised by the call, before the specification is compiled.
+    with pytest.raises(InvalidSelectorError):
+        _onnx(tmp_path / "cache").verify(solver="solver", select=["p["])
+    assert not (tmp_path / "cache").exists()
+
+
 def test_verify_and_export(test_solver: TestSolver, tmp_path: Path) -> None:
     test_solver.configure([{"match": "*", "result": "unsat"}])
     spec = _bounded(tmp_path)
@@ -139,7 +162,7 @@ def test_verify_and_export(test_solver: TestSolver, tmp_path: Path) -> None:
 
 
 def test_export_falsified(test_solver: TestSolver, tmp_path: Path) -> None:
-    # No witness exists for `p!0`, so it is falsified.
+    # No witness exists for `p[0]`, so it is falsified.
     test_solver.configure([{"match": "*", "result": "unsat"}])
     spec = _onnx(tmp_path / "cache")
     list(spec.verify(solver=test_solver.executable, networks=NETWORKS))
@@ -182,6 +205,17 @@ def test_search(framework: Framework, tmp_path: Path) -> None:
     assert SearchCache.open(spec.cache).read_results() == {
         PropertyAddress("p", (0,)): PropertyStatus.VERIFIED,
         PropertyAddress("p", (1,)): PropertyStatus.INCONCLUSIVE,
+    }
+
+
+def test_search_select(framework: Framework, tmp_path: Path) -> None:
+    file = tmp_path / "spec.vcl"
+    file.write_text(SEARCH_SPEC)
+    spec = Specification(file, backend=framework.name, cache=tmp_path / "cache")
+    list(spec.search(networks={"f": lambda x: x}, select=["p[0]"]))
+    assert SearchCache.open(spec.cache).read_results() == {
+        PropertyAddress("p", (0,)): PropertyStatus.VERIFIED,
+        PropertyAddress("p", (1,)): None,
     }
 
 

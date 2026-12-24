@@ -4,6 +4,8 @@ from typing import (
     Any,
     List,
     Mapping,
+    Optional,
+    Sequence,
 )
 
 from ..backend import OptimisationBackend
@@ -17,6 +19,7 @@ from ..backend.abstract._builtins import Tensor
 from ..backend.abstract._samplers import ABCSampler
 from ..common._cache import Cache, SearchCache
 from ..common._cancellation import Cancellation
+from ..common._selection import SelectorPattern
 from ..common.compiler._haskell.program import (
     Binder,
     Declaration,
@@ -75,15 +78,18 @@ def prepare_search(
     datasets: Mapping[DeclarationName, Any] | None,
     parameters: Mapping[DeclarationName, Any] | None,
     num_restarts: int,
+    selectors: Optional[Sequence[SelectorPattern]],
 ) -> SearchExecution:
     """
     Reads the specification compiled for searching from the cache, and
     prepares to search it, raising any errors. The parameters are as for
-    `vehicle_lang.searching.search`.
+    `vehicle_lang.searching.search`, except that the selectors have been parsed.
 
     :raises VerificationCacheError: if the cache cannot be read.
     :raises ValueError: if a value is given for a parameter whose value was
         inlined when the specification was compiled, and is different.
+    :raises InvalidSelectorError: if a selector selects a property or query that
+        does not exist.
     """
     compiled_search = read_compiled_search(
         cache,
@@ -99,7 +105,9 @@ def prepare_search(
     else:
         search_samplers = samplers
 
-    return SearchExecution(compiled_search, cache, search_samplers, num_restarts)
+    return SearchExecution(
+        compiled_search, cache, search_samplers, num_restarts, selectors
+    )
 
 
 def read_compiled_search(

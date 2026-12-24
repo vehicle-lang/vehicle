@@ -59,9 +59,9 @@ SLOW: List[Dict[str, Any]] = [{"match": "*", "result": "unsat", "delay_seconds":
             RULES,
             [],
             "Verifying properties:\n"
-            "  p!0: verified - vnnlibTestSolver found a witness\n"
+            "  p[0]: verified - vnnlibTestSolver found a witness\n"
             "      x: 0.5\n"
-            "  p!1: verified - vnnlibTestSolver proved no counterexample exists\n"
+            "  p[1]: verified - vnnlibTestSolver proved no counterexample exists\n"
             "  p: 2 verified\n",
             "",
             id="verified",
@@ -70,8 +70,8 @@ SLOW: List[Dict[str, Any]] = [{"match": "*", "result": "unsat", "delay_seconds":
             RULES,
             ["--no-sat-print"],
             "Verifying properties:\n"
-            "  p!0: verified - vnnlibTestSolver found a witness\n"
-            "  p!1: verified - vnnlibTestSolver proved no counterexample exists\n"
+            "  p[0]: verified - vnnlibTestSolver found a witness\n"
+            "  p[1]: verified - vnnlibTestSolver proved no counterexample exists\n"
             "  p: 2 verified\n",
             "",
             id="no-sat-print",
@@ -81,8 +81,8 @@ SLOW: List[Dict[str, Any]] = [{"match": "*", "result": "unsat", "delay_seconds":
             SLOW,
             ["--timeout", "1"],
             "Verifying properties:\n"
-            "  p!0: unknown - vnnlibTestSolver timed out\n"
-            "  p!1: unknown - vnnlibTestSolver timed out\n"
+            "  p[0]: unknown - vnnlibTestSolver timed out\n"
+            "  p[1]: unknown - vnnlibTestSolver timed out\n"
             "  p: 2 unknown\n",
             "",
             id="timeout",
@@ -92,8 +92,8 @@ SLOW: List[Dict[str, Any]] = [{"match": "*", "result": "unsat", "delay_seconds":
             SLOW,
             ["--solver-args", "--timeout 1"],
             "Verifying properties:\n"
-            "  p!0: unknown - vnnlibTestSolver timed out\n"
-            "  p!1: unknown - vnnlibTestSolver timed out\n"
+            "  p[0]: unknown - vnnlibTestSolver timed out\n"
+            "  p[1]: unknown - vnnlibTestSolver timed out\n"
             "  p: 2 unknown\n",
             "",
             id="solver-args",
@@ -110,10 +110,10 @@ SLOW: List[Dict[str, Any]] = [{"match": "*", "result": "unsat", "delay_seconds":
             ],
             [],
             "Verifying properties:\n"
-            "  p!0: unknown - vnnlibTestSolver errored\n"
-            "  p!1: unknown - vnnlibTestSolver errored\n"
+            "  p[0]: unknown - vnnlibTestSolver errored\n"
+            "  p[1]: unknown - vnnlibTestSolver errored\n"
             "  p: 2 unknown\n",
-            "Error: While verifying query 1 of property 'p!0': "
+            "Error: While verifying query 1 of property 'p[0]': "
             "The solver failed with exit code 2.\n\n"
             "Its output was:\n\n  out of cheese\n",
             id="solver-error",
@@ -181,8 +181,8 @@ def test_unknown(test_solver: TestSolver, capsys: pytest.CaptureFixture[str]) ->
     assert exit_code == 0
     assert out == (
         "Verifying properties:\n"
-        "  p!0: unknown - vnnlibTestSolver could not decide whether a witness exists\n"
-        "  p!1: unknown - vnnlibTestSolver could not decide whether a counterexample exists\n"
+        "  p[0]: unknown - vnnlibTestSolver could not decide whether a witness exists\n"
+        "  p[1]: unknown - vnnlibTestSolver could not decide whether a counterexample exists\n"
         "  p: 2 unknown\n"
     )
     assert err == ""
@@ -379,3 +379,37 @@ def test_interrupt(test_solver: TestSolver) -> None:
     _, err = process.communicate(timeout=10)
     assert process.returncode == 130, err
     assert running_solvers() == []
+
+
+################################################################################
+# Selecting what to verify
+
+
+def test_select(capsys: pytest.CaptureFixture[str], test_solver: TestSolver) -> None:
+    test_solver.configure([{"match": "*", "result": "unsat"}])
+    args = _args(test_solver, "--select", "p[1]", "--select", "p[0]:1")
+    exit_code, out, err = _run(capsys, args)
+    assert (exit_code, err) == (0, "")
+    assert out == (
+        "Verifying properties:\n"
+        "  p[0]: unknown - not all queries were run\n"
+        "  p[1]: verified - vnnlibTestSolver proved no counterexample exists\n"
+        "  p: 1 verified, 1 unknown\n"
+    )
+
+
+def test_select_missing(
+    capsys: pytest.CaptureFixture[str], test_solver: TestSolver
+) -> None:
+    exit_code, out, err = _run(capsys, _args(test_solver, "--select", "p[2]"))
+    assert (exit_code, out) == (1, "")
+    assert "The selector 'p[2]' is not valid" in err
+
+
+def test_select_malformed(
+    capsys: pytest.CaptureFixture[str], test_solver: TestSolver
+) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        main(_args(test_solver, "--select", "p["))
+    assert exit_info.value.code == 1
+    assert "The selector 'p[' is not valid" in capsys.readouterr().err

@@ -29,7 +29,7 @@ from ..helpers.verification import P0, P1, record_result
 
 
 def _compile(tmp_path: Path) -> CompiledSpecification:
-    """Compiles a specification with two properties, `p!0` and `p!1`."""
+    """Compiles a specification with two properties, `p[0]` and `p[1]`."""
     return compile_specification(tmp_path, MULTIPROPERTY_SPEC.read_text())
 
 

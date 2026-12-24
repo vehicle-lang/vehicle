@@ -14,8 +14,8 @@ from .paths import DATA_PATH
 # compiling queries.
 FAKE_NETWORK = DATA_PATH / "fake.onnx"
 
-# A specification with a network `f` and two properties, `p!0`, which holds if
-# the first of its two queries is satisfiable, and `p!1`, which holds if its
+# A specification with a network `f` and two properties, `p[0]`, which holds if
+# the first of its two queries is satisfiable, and `p[1]`, which holds if its
 # only query is not.
 MULTIPROPERTY_SPEC = DATA_PATH / "test_multiproperty.vcl"
 

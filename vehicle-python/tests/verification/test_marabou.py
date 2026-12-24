@@ -228,8 +228,8 @@ def test_multiple_network_applications(marabou: FakeMarabou, query: Path) -> Non
 
 
 def test_verify_specification(marabou: FakeMarabou, tmp_path: Path) -> None:
-    # As in `test_verify`, `p!0` holds if its second query is satisfiable,
-    # and `p!1` holds if its only query is not.
+    # As in `test_verify`, `p[0]` holds if its second query is satisfiable,
+    # and `p[1]` holds if its only query is not.
     marabou.answer(
         {
             "p-0/query2.txt": {

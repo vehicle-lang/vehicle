@@ -29,6 +29,7 @@ from typing_extensions import TypeAlias, override
 
 from ..common._cache import VerificationCache, property_status
 from ..common._integrity import check_resources_integrity
+from ..common._selection import SelectedProperty, SelectorPattern
 from ..common.compiler._haskell.data import DenseTensor
 from ..common.compiler._haskell.verification import (
     MetaNetwork,
@@ -48,7 +49,6 @@ from ..common.progress import (
     QueryFailure,
     QueryFinish,
     QuerySatisfied,
-    QuerySkipped,
     QueryStart,
     QueryUndecided,
     QueryUnsatisfiable,
@@ -61,6 +61,7 @@ from ..common.progress._evaluate import (
     QuerySetUndecided,
     QuerySetUnsatisfiable,
     evaluate_run,
+    skip_query,
 )
 from ._reconstruct import reconstruct_tensors, variable_assignments
 from ._solver import QueryResult, Satisfiable, Unknown, Unsatisfiable
@@ -100,24 +101,31 @@ class WitnessCheck(Protocol):
 
 
 def execute_verification(
-    cache: VerificationCache, solver: QuerySolver, checker: WitnessCheck
+    cache: VerificationCache,
+    solver: QuerySolver,
+    checker: WitnessCheck,
+    selectors: Optional[Sequence[SelectorPattern]] = None,
 ) -> Iterator[ProgressEvent]:
     """
-    Verifies all the properties in a verification cache, checking each witness
-    found by the solver with the checker.
+    Verifies the selected properties in a verification cache, or all of them if
+    the selectors are `None`, checking each witness found by the solver with
+    the checker.
 
-    The cache index is read and the resources used to compile the cache are
-    checked before any event is produced, so problems with them are raised
+    The cache index is read, the resources used to compile the cache are
+    checked and the selection is resolved before any event is produced, so problems with them are raised
     directly.
 
     :raises VerificationCacheError: if the cache cannot be read.
     :raises ResourceIntegrityError: if any of the resources used to compile the
         cache have been moved or altered.
+    :raises InvalidSelectorError: if a selector selects a property or query that
+        does not exist.
     """
     index = cache.read_index()
     check_resources_integrity(index.resourcesIntegrityInfo)
     return evaluate_run(
         [(name, multi_property_leaves(tree)) for name, tree in index.properties],
+        selectors,
         cache.read_plan,
         _QuerySetVerifier(cache, solver, checker),
         partial(_write_property_result, cache),
@@ -149,7 +157,7 @@ class _QuerySetVerifier(QuerySetDecider[QuerySetPlan, DenseTensor]):
 
     @override
     def decide(
-        self, query_set: QuerySetPlan
+        self, query_set: QuerySetPlan, selected: SelectedProperty
     ) -> Generator[ProgressEvent, None, QuerySetOutcome[DenseTensor]]:
         # The query set is satisfiable if any of the queries in any of its
         # partitions are, so stop at the first satisfiable query.
@@ -160,10 +168,14 @@ class _QuerySetVerifier(QuerySetDecider[QuerySetPlan, DenseTensor]):
         ]
         undecided = False
         for index, (partition, query) in enumerate(queries):
+            if not selected.includes(query.queryAddress):
+                yield skip_query(selected, query.queryAddress)
+                undecided = True
+                continue
             result = yield from self._verify_query(query_set, partition, query)
             if isinstance(result, _Witness):
                 for _, skipped in queries[index + 1 :]:
-                    yield QuerySkipped(skipped.queryAddress)
+                    yield skip_query(selected, skipped.queryAddress)
                 variables = variable_assignments(result.tensors)
                 return QuerySetSatisfied(query.queryAddress, variables)
             undecided = undecided or isinstance(result, Unknown)

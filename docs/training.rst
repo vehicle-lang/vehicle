@@ -228,6 +228,10 @@ was found, in which case the values of the quantified variables are tensors of t
 backend's library.
 Otherwise it is ``Inconclusive``, as the search is not exhaustive.
 
+To search only some of the properties or queries, pass ``select``, e.g. ``select=["robust[3]"]``,
+as for ``verify`` (see :ref:`selecting`). The queries of ``search`` are numbered separately from
+those of ``verify``, so a query of one cannot be selected by its number in the other.
+
 Each query is searched up to ``num_restarts`` times, each time from a different random
 starting point, until a counter-example or witness is found.
 
