@@ -36,23 +36,21 @@ def test_error_survives_context_manager(error: Exception) -> None:
             raise error
 
 
-# `Session.check_output` runs the compiler inside `temporary_files`, so an error raised there has to
-# survive the manager to reach the caller. Closing the session frees the Haskell RTS for the rest of
-# the process, so this runs in a subprocess.
+# Closing the session frees the Haskell RTS for the rest of the process, so this runs in a subprocess.
 _CLOSED_SESSION = """
 from vehicle_lang.common.compiler.bindings import session
 
 session.open()
 session.close()
 try:
-    session.check_output(["--version"])
+    session.check_call(["--version"])
 except BaseException as error:
     print(type(error).__qualname__)
 """
 
 
 @pytest.mark.slow  # type: ignore[untyped-decorator]
-def test_session_error_survives_temporary_files() -> None:
+def test_closed_session() -> None:
     result = subprocess.run(
         [sys.executable, "-c", _CLOSED_SESSION],
         capture_output=True,

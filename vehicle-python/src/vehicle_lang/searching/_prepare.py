@@ -15,8 +15,8 @@ from ..backend.abstract import (
 )
 from ..backend.abstract._builtins import Tensor
 from ..backend.abstract._samplers import ABCSampler
-from ..common._cache import SearchCache
-from ..common._interrupts import keep_interrupt_handler
+from ..common._cache import Cache, SearchCache
+from ..common._cancellation import Cancellation
 from ..common.compiler._haskell.program import (
     Binder,
     Declaration,
@@ -46,9 +46,10 @@ from ._execute import (
 
 def compile_search_into_cache(
     specification: str | Path,
-    cache: Path,
+    cache: Cache,
     *,
     logic: DifferentiableLogic,
+    cancellation: Cancellation,
 ) -> None:
     """
     Compiles a specification for searching into a cache. The values of the
@@ -56,11 +57,13 @@ def compile_search_into_cache(
     parameters are only provided when the search is run.
 
     :raises VehicleUserError: if the specification cannot be compiled.
+    :raises Cancelled: if compiling is cancelled.
     """
     args = loss_compile_options(specification, logic, parameters={})
-    with keep_interrupt_handler():
+    with cache.compiling(cancellation):
         session.execute_command(
-            ["--json", "compile", "search", *args, "--cache", str(cache)]
+            ["--json", "compile", "search", *args, "--cache", str(cache.folder)],
+            cancellation,
         )
 
 

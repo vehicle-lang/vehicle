@@ -1,12 +1,10 @@
 import atexit
-import io
-from contextlib import AbstractContextManager, redirect_stderr, redirect_stdout
+from contextlib import AbstractContextManager
 from types import TracebackType
 from typing import ClassVar, Optional, Sequence, Type
 
 from typing_extensions import Self
 
-from ..._utils import temporary_files
 from .._binding import _unsafe_vehicle_free, _unsafe_vehicle_init, _unsafe_vehicle_main
 from .error import VehicleSessionClosed, VehicleSessionUsed
 
@@ -20,7 +18,9 @@ class SessionContextManager(AbstractContextManager["Session"]):
 class Session(SessionContextManager):
     """
     The Session class enforces that the Haskell RTS is only initialised once,
-    even when multiple calls to Vehicle are made.
+    even when multiple calls to Vehicle are made in this process, i.e. by the
+    command-line interface. The other functions of the bindings run Vehicle in a
+    new process, using `check_output`.
 
     This is needed as initialising the Haskell RTS multiple times is unsafe,
     see: https://gitlab.haskell.org/ghc/ghc/-/issues/13693
@@ -61,26 +61,6 @@ class Session(SessionContextManager):
             return _unsafe_vehicle_main(args)
         else:
             raise VehicleSessionClosed()
-
-    def check_output(
-        self,
-        args: Sequence[str],
-    ) -> tuple[int, Optional[str], Optional[str], Optional[str]]:
-        with redirect_stdout(io.StringIO()) as out:
-            with redirect_stderr(io.StringIO()) as err:
-                with temporary_files("log", prefix="vehicle") as (log,):
-                    exitCode = self.check_call(
-                        [
-                            f"--redirect-logs={log}",
-                            *args,
-                        ]
-                    )
-                    return (
-                        exitCode,
-                        out.getvalue() or None,
-                        err.getvalue() or None,
-                        log.read_text(),
-                    )
 
     def close(self) -> None:
         if not self.closed:

@@ -43,6 +43,12 @@ data CacheBackend
 --------------------------------------------------------------------------------
 -- Files in the root of the cache
 
+-- | An empty file that marks the folder as a cache. It is written before any
+-- other file, so that a cache can be recompiled even if the compiler was
+-- killed, e.g. as compiling was cancelled, before it wrote the index.
+cacheMarkerFileName :: FilePath -> FilePath
+cacheMarkerFileName cache = cache </> ".vcl-cache"
+
 -- | The index of the backend's output: the properties, and the resources used
 -- to compile them.
 cacheIndexFileName :: CacheBackend -> FilePath -> FilePath
@@ -78,7 +84,8 @@ networksFolderName cache = cache </> networksFolder
 networksFolder :: FilePath
 networksFolder = ".vcl-networks"
 
--- | The files in the root of the cache that the backend owns.
+-- | The files in the root of the cache that the backend owns, starting with
+-- the index.
 backendRootFiles :: CacheBackend -> [FilePath]
 backendRootFiles backend =
   cacheIndexFile backend : case backend of
@@ -153,18 +160,24 @@ prepareCacheFolder backend cache = do
   when exists $ do
     isDirectory <- liftIO $ doesDirectoryExist cache
     unless isDirectory $ throwError [OutputFolderNotAVerificationCache cache]
-    isCache <- liftIO $ or <$> traverse (doesFileExist . (`cacheIndexFileName` cache)) ([minBound .. maxBound] :: [CacheBackend])
+    -- Caches compiled by earlier versions have an index but no marker.
+    let indexFiles = fmap (`cacheIndexFileName` cache) ([minBound .. maxBound] :: [CacheBackend])
+    isCache <- liftIO $ or <$> traverse doesFileExist (cacheMarkerFileName cache : indexFiles)
     isEmpty <- liftIO $ all (== networksFolder) <$> listDirectory cache
-    if isCache
-      then liftIO $ removeBackendFiles backend cache
-      else unless isEmpty $ throwError [OutputFolderNotAVerificationCache cache]
-  liftIO $ createDirectoryIfMissing True cache
+    unless (isCache || isEmpty) $ throwError [OutputFolderNotAVerificationCache cache]
+  liftIO $ do
+    createDirectoryIfMissing True cache
+    writeFile (cacheMarkerFileName cache) ""
+    removeBackendFiles backend cache
 
--- | Deletes the files that the backend owns. The results are deleted before
--- the index, so that an interrupted deletion never leaves an index that
--- refers to the results of an earlier run.
+-- | Deletes the files that the backend owns. The index is deleted first, so
+-- that an interrupted deletion never leaves an index that refers to files that
+-- have been deleted. The files that it does leave are deleted when the cache
+-- is next compiled.
 removeBackendFiles :: CacheBackend -> FilePath -> IO ()
 removeBackendFiles backend cache = do
+  for_ (backendRootFiles backend) $ \file ->
+    removeFileIfExists (cache </> file)
   entries <- filter (/= networksFolder) <$> listDirectory cache
   folders <- filterM doesDirectoryExist (fmap (cache </>) entries)
   for_ folders $ \folder -> do
@@ -173,5 +186,3 @@ removeBackendFiles backend cache = do
       removeFileIfExists (folder </> file)
     remaining <- listDirectory folder
     when (null remaining) $ removeDirectory folder
-  for_ (backendRootFiles backend) $ \file ->
-    removeFileIfExists (cache </> file)

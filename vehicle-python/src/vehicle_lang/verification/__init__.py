@@ -12,6 +12,7 @@ from typing import (
 from ..backend import Backend
 from ..common._cache import VerificationCache as VerificationCache
 from ..common._cache import VerificationCacheError as VerificationCacheError
+from ..common._cancellation import Cancellation
 from ..common._integrity import AlteredResourcesError as AlteredResourcesError
 from ..common._integrity import MissingResourcesError as MissingResourcesError
 from ..common._integrity import ResourceIntegrityError as ResourceIntegrityError
@@ -70,6 +71,7 @@ def compile_queries(
     networks: Optional[Mapping[DeclarationName, Any]] = None,
     datasets: Optional[Mapping[DeclarationName, str | Path]] = None,
     parameters: Optional[Mapping[DeclarationName, Any]] = None,
+    cancellation: Optional[Cancellation] = None,
 ) -> VerificationCache:
     """
     Compile a Vehicle specification to queries in a verification cache, ready
@@ -94,8 +96,6 @@ def compile_queries(
     of the cache, which for PyTorch and TensorFlow networks requires the
     `onnxscript` and `tf2onnx` packages respectively.
 
-    Compiling blocks until it is finished, and cannot be cancelled.
-
     :param specification: The path to the Vehicle specification file to compile.
     :param cache: The folder in which to store the compiled queries, which must either not exist, be empty, or already contain a cache.
     :param solver: The path to the solver executable that the cache is to be verified with, or the name of the executable on the system path.
@@ -103,6 +103,7 @@ def compile_queries(
     :param networks: A map from the network names in the specification to the networks, or to files containing them.
     :param datasets: A map from the dataset names in the specification to files containing the datasets.
     :param parameters: A map from the parameter names in the specification to the values to be used in verification.
+    :param cancellation: Stops compiling when its `cancel` method is called from another thread, after which the cache must be compiled again before it is used. If a network is being converted to ONNX, then compiling only stops once that is done.
 
     :returns: The verification cache.
 
@@ -112,6 +113,7 @@ def compile_queries(
     :raises UnsupportedNetworkError: If a network is neither a network of the backend's library nor a file that the backend can load.
     :raises UnknownNetworkShapeError: If a network must be converted to ONNX, but the shapes of its inputs are not known.
     :raises OutputFolderNotAVerificationCacheError: If a network must be converted to ONNX, but `cache` is a folder that contains other files.
+    :raises Cancelled: If compiling is cancelled.
     """
     return _verify.compile_queries(
         specification,
@@ -121,6 +123,7 @@ def compile_queries(
         networks,
         datasets,
         parameters,
+        cancellation or Cancellation(),
     )
 
 

@@ -1,12 +1,18 @@
 %module binding
 %{
+#include "Rts.h"
 #include "VehiclePythonBinding_stub.h"
 
 HsInt32 _unsafe_vehicle_main(HsInt32 argc, HsPtr argv);
 
 void _unsafe_vehicle_init(int argc, char **argv)
 {
-  hs_init(&argc, &argv);
+  /* The Haskell runtime must not replace the handler for SIGINT, as its own
+   * handler shuts down the Haskell scheduler, after which the command that is
+   * running never returns. */
+  RtsConfig config = defaultRtsConfig;
+  config.rts_opts = "--install-signal-handlers=no";
+  hs_init_ghc(&argc, &argv, config);
 }
 
 void _unsafe_vehicle_free()

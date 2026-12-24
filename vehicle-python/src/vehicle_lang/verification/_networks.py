@@ -19,7 +19,8 @@ from typing import Any, Dict, List, Mapping, Sequence, Tuple
 
 from ..backend import Backend
 from ..backend.onnx.reference import ONNXReferenceBackend
-from ..common._cache import Cache, CacheBackend, VerificationCache
+from ..common._cache import Cache, VerificationCache
+from ..common._cancellation import Cancellation
 from ..common._integrity import check_resources_integrity
 from ..common.compiler._haskell.data import TensorShape
 from ..common.compiler._haskell.resource import (
@@ -112,6 +113,7 @@ def resolve_networks(
     datasets: Mapping[DeclarationName, str | Path],
     parameters: Mapping[DeclarationName, Any],
     cache: Cache,
+    cancellation: Cancellation,
 ) -> Dict[DeclarationName, Path]:
     """
     The ONNX file of each network given for a specification, keyed by its name,
@@ -126,6 +128,7 @@ def resolve_networks(
     :raises OutputFolderNotAVerificationCacheError: if a network must be
         converted, but the folder contains files other than a verification
         cache.
+    :raises Cancelled: if compiling is cancelled.
     """
     onnx_extensions = ONNXReferenceBackend()._network_file_extensions()
     extensions = list(
@@ -154,8 +157,9 @@ def resolve_networks(
 
     if to_convert:
         folder = _prepare_networks_folder(cache)
-        shapes = _input_shapes(specification, files, datasets, parameters)
+        shapes = _input_shapes(specification, files, datasets, parameters, cancellation)
         for name, network in to_convert:
+            cancellation.raise_if_cancelled()
             if name not in shapes:
                 raise UnknownNetworkShapeError(name, backend._library_name())
             file = folder / f"{name}.onnx"
@@ -194,8 +198,7 @@ def _prepare_networks_folder(cache: Cache) -> Path:
     folder = cache.networks_folder
     if cache.folder.exists():
         others = [entry for entry in cache.folder.iterdir() if entry != folder]
-        is_cache = any(cache.is_compiled(backend) for backend in CacheBackend)
-        if not cache.folder.is_dir() or (others and not is_cache):
+        if not cache.folder.is_dir() or (others and not cache.is_cache()):
             raise OutputFolderNotAVerificationCacheError(cache.folder)
     if folder.exists():
         shutil.rmtree(folder)
@@ -208,6 +211,7 @@ def _input_shapes(
     onnx_files: Mapping[DeclarationName, Path],
     datasets: Mapping[DeclarationName, str | Path],
     parameters: Mapping[DeclarationName, Any],
+    cancellation: Cancellation,
 ) -> Dict[DeclarationName, Sequence[TensorShape]]:
     """
     The shapes of the inputs of each network whose shapes are known from the
@@ -215,7 +219,11 @@ def _input_shapes(
     batch dimensions, each of which has size 1.
     """
     summary = list_entities(
-        specification, networks=onnx_files, datasets=datasets, parameters=parameters
+        specification,
+        networks=onnx_files,
+        datasets=datasets,
+        parameters=parameters,
+        cancellation=cancellation,
     )
     shapes: Dict[DeclarationName, Sequence[TensorShape]] = {}
     for network in summary.networks:

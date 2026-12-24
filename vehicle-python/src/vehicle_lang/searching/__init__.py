@@ -1,6 +1,5 @@
 """Searching for counter-examples and witnesses to the properties of specifications."""
 
-from functools import partial
 from pathlib import Path
 from typing import (
     Any,
@@ -15,6 +14,7 @@ from ..common._cache import (
     SearchCache,
     VerificationCacheError,
 )
+from ..common._cancellation import Cancellation
 from ..common.compiler.typing import (
     DeclarationName,
     DifferentiableLogic,
@@ -40,6 +40,7 @@ def compile_search(
     cache: str | Path,
     *,
     logic: DifferentiableLogic = DL2DifferentiableLogic(),
+    cancellation: Cancellation | None = None,
 ) -> SearchCache:
     """
     Compile a Vehicle specification for search in a cache, ready to be searched
@@ -51,19 +52,24 @@ def compile_search(
     also contain the output of compiling the specification for verification,
     which is kept.
 
-    Compiling blocks until it is finished, and cannot be cancelled.
-
     :param specification: The path to the Vehicle specification file to compile.
     :param cache: The folder in which to store the compiled specification,
         which must either not exist, be empty, or already contain a cache.
     :param logic: The differentiable logic used to compute the losses that are minimised.
+    :param cancellation: Stops compiling when its `cancel` method is called from another thread, after which the cache must be compiled again before it is used.
 
     :returns: The compiled specification.
 
     :raises VehicleUserError: If the specification cannot be compiled.
+    :raises Cancelled: If compiling is cancelled.
     """
     folder = Cache(Path(cache))
-    compile_search_into_cache(specification, folder.folder, logic=logic)
+    compile_search_into_cache(
+        specification,
+        folder,
+        logic=logic,
+        cancellation=cancellation or Cancellation(),
+    )
     return SearchCache(folder)
 
 
@@ -131,8 +137,8 @@ def search(
     if num_restarts < 1:
         raise ValueError(f"num_restarts must be at least 1, not {num_restarts}")
     return Run(
-        partial(
-            prepare_search,
+        # Preparing is quick, so there is nothing to cancel.
+        lambda _cancellation: prepare_search(
             cache,
             backend,
             samplers,

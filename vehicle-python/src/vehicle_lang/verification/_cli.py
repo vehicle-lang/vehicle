@@ -64,6 +64,9 @@ from ._verify import make_solver
 ################################################################################
 # Running the command
 
+# The exit code if interrupted by the user, e.g. by Ctrl+C.
+_INTERRUPTED = 130
+
 
 def main(args: Sequence[str]) -> int:
     """
@@ -86,6 +89,8 @@ def main(args: Sequence[str]) -> int:
             # before compiling, and its name is used in the report.
             solver = make_solver(options.solver, options.timeout, solver_args)
             cache = _verification_cache(options, stack)
+        except KeyboardInterrupt:
+            return _INTERRUPTED
         except ModuleNotFoundError as e:
             # The library of the backend is not installed.
             return _fatal(str(e))
@@ -104,8 +109,7 @@ def main(args: Sequence[str]) -> int:
                 for event in run:
                     reporter.report(event)
         except KeyboardInterrupt:
-            # Interrupted by the user, e.g. by Ctrl+C.
-            return 130
+            return _INTERRUPTED
         except VehicleError as e:
             # E.g. the resources used to compile the cache have been altered.
             return _fatal(str(e))

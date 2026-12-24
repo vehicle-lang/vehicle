@@ -9,6 +9,7 @@ from abc import ABC, abstractmethod
 from types import TracebackType
 from typing import AsyncIterator, Callable, Generator, Iterator, Optional, Type
 
+from .._cancellation import Cancellation, Cancelled
 from ._events import ProgressEvent
 
 
@@ -17,23 +18,15 @@ class Execution(ABC):
     The work done by a run once it has started, e.g. a solver that is
     deciding the queries in a verification cache.
 
-    Its events are only ever requested by one thread at a time, but
-    `interrupt` may be called from any thread, including while an event is
-    being produced.
+    Its events are only ever requested by one thread at a time. If the
+    `Cancellation` that it was started with is cancelled, which may be while
+    an event is being produced, then the event should be produced or fail soon,
+    after which any events or exceptions are ignored.
     """
 
     @abstractmethod
     def events(self) -> Iterator[ProgressEvent]:
         """The progress events of the run, which is called once."""
-
-    @abstractmethod
-    def interrupt(self) -> None:
-        """
-        Interrupts any work that is in progress, e.g. by killing the solver,
-        so that the event being produced, if any, is produced or fails soon.
-        After this is called, the events that are produced, and any exception
-        that producing them raises, are ignored.
-        """
 
     @abstractmethod
     def close(self) -> None:
@@ -55,6 +48,8 @@ class Run:
     with `async for event in run`. The problems that prevent the run from
     starting, e.g. a solver that cannot be found, are raised when iteration
     starts, before any event is produced. A run can only be iterated over once.
+    The work done before the first event, e.g. compiling a specification, can
+    also be cancelled.
 
     A run can be cancelled by calling `cancel`, from any thread, after which
     iteration ends without producing any more events, and so without a
@@ -72,22 +67,22 @@ class Run:
                 ...
     """
 
-    def __init__(self, start: Callable[[], Execution]) -> None:
+    def __init__(self, start: Callable[[Cancellation], Execution]) -> None:
         """
         :param start: starts the run, raising the problems that prevent it from
             starting. It is called once, when iteration starts, and may be
-            called in a thread other than the one that created the run.
+            called in a thread other than the one that created the run. It is
+            given the cancellation of the run.
         """
-        self._start: Optional[Callable[[], Execution]] = start
-        self._execution: Optional[Execution] = None
-        self._cancelled = False
+        self._start: Optional[Callable[[Cancellation], Execution]] = start
+        self._cancellation = Cancellation()
         self._finished = False
         self._lock = threading.Lock()
 
     @property
     def cancelled(self) -> bool:
         """Whether the run has been cancelled."""
-        return self._cancelled
+        return self._cancellation.cancelled
 
     def cancel(self) -> None:
         """
@@ -98,12 +93,8 @@ class Run:
         for that event is done.
         """
         with self._lock:
-            if self._finished or self._cancelled:
-                return
-            self._cancelled = True
-            execution = self._execution
-        if execution is not None:
-            execution.interrupt()
+            if not self._finished:
+                self._cancellation.cancel()
 
     def __enter__(self) -> "Run":
         return self
@@ -130,7 +121,12 @@ class Run:
         self._end(execution)
 
     async def __aiter__(self) -> AsyncIterator[ProgressEvent]:
-        execution = await asyncio.to_thread(self._begin)
+        try:
+            execution = await asyncio.to_thread(self._begin)
+        except asyncio.CancelledError:
+            # The thread that is starting the run closes its execution.
+            self.cancel()
+            raise
         if execution is None:
             return
         events = execution.events()
@@ -156,15 +152,14 @@ class Run:
             start, self._start = self._start, None
             if start is None:
                 raise RuntimeError("A run can only be iterated over once.")
-            if self._cancelled:
-                return None
-        execution = start()
-        with self._lock:
-            self._execution = execution
-            cancelled = self._cancelled
-        if cancelled:
+        if self.cancelled:
+            return None
+        try:
+            execution = start(self._cancellation)
+        except Cancelled:
+            return None
+        if self.cancelled:
             # Cancelled while starting.
-            execution.interrupt()
             execution.close()
             return None
         return execution
@@ -175,18 +170,18 @@ class Run:
         cancelled, in which case any exception raised by the cancelled
         execution is ignored.
         """
-        if self._cancelled:
+        if self.cancelled:
             return None
         try:
             event = next(events, None)
         except Exception:
-            if self._cancelled:
+            if self.cancelled:
                 return None
             raise
-        return None if self._cancelled else event
+        return None if self.cancelled else event
 
     def _end(self, execution: Execution) -> None:
         """Closes the execution, once its events are no longer being produced."""
         with self._lock:
-            self._finished = not self._cancelled
+            self._finished = not self.cancelled
         execution.close()

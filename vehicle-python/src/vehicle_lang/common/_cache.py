@@ -12,12 +12,26 @@ the Haskell implementation.
 """
 
 import json
+import threading
 from abc import ABC, abstractmethod
+from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Any, ClassVar, Dict, Generic, Optional, Self, Type, TypeVar
+from typing import (
+    Any,
+    ClassVar,
+    Dict,
+    Generic,
+    Iterator,
+    Optional,
+    Self,
+    Type,
+    TypeVar,
+)
+from weakref import WeakValueDictionary
 
+from ._cancellation import Cancellation
 from .compiler._haskell.decode import DecodeError, JsonValue, decode
 from .compiler._haskell.program import BooleanTree, Main, Program
 from .compiler._haskell.verification import (
@@ -34,6 +48,7 @@ from .progress import Falsified, Inconclusive, PropertyResult, Verified
 
 _T = TypeVar("_T")
 
+CACHE_MARKER_FILE_NAME = ".vcl-cache"
 CACHE_INDEX_FILE_NAME = ".vcl-cache-index"
 SEARCH_INDEX_FILE_NAME = ".vcl-search-index"
 WITNESS_PREDICATES_FILE_NAME = ".vcl-witness-predicates"
@@ -153,6 +168,20 @@ def property_status(result: Optional[PropertyResult[Any]]) -> PropertyStatus:
 # Caches
 
 
+# The lock held while compiling into each folder, which is kept as long as it
+# is in use.
+_COMPILE_LOCKS: "WeakValueDictionary[Path, threading.Lock]" = WeakValueDictionary()
+_COMPILE_LOCKS_LOCK = threading.Lock()
+
+# How often to check for cancellation while waiting for a lock, in seconds.
+_LOCK_POLL_INTERVAL = 0.05
+
+
+def _compile_lock(folder: Path) -> threading.Lock:
+    with _COMPILE_LOCKS_LOCK:
+        return _COMPILE_LOCKS.setdefault(folder.resolve(), threading.Lock())
+
+
 @dataclass(frozen=True)
 class Cache:
     """
@@ -163,6 +192,31 @@ class Cache:
     """
 
     folder: Path
+
+    def is_cache(self) -> bool:
+        """
+        Whether the folder is a cache, although compiling into it may not have
+        finished. Caches compiled by earlier versions have no marker.
+        """
+        return (self.folder / CACHE_MARKER_FILE_NAME).is_file() or any(
+            self.is_compiled(backend) for backend in CacheBackend
+        )
+
+    @contextmanager
+    def compiling(self, cancellation: Cancellation) -> Iterator[None]:
+        """
+        Ensures that nothing else in this process is compiling into the folder
+        in the context, by waiting until it is finished.
+
+        :raises Cancelled: if cancelled while waiting.
+        """
+        lock = _compile_lock(self.folder)
+        while not lock.acquire(timeout=_LOCK_POLL_INTERVAL):
+            cancellation.raise_if_cancelled()
+        try:
+            yield
+        finally:
+            lock.release()
 
     def index_path(self, backend: CacheBackend) -> Path:
         """The location of the index of a backend's output."""

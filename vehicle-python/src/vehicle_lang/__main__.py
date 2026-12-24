@@ -1,3 +1,4 @@
+import signal
 import sys
 from typing import Optional, Sequence
 
@@ -40,6 +41,9 @@ def main() -> None:
             from vehicle_lang.validation._cli import main as validate_main
 
             exit(validate_main(rest))
+    # Ctrl+C stops this process immediately, as Python would only raise
+    # `KeyboardInterrupt` once the Haskell compiler had finished.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
     exit(vehicle_lang.common.compiler.bindings.session.check_call(args))
 
 

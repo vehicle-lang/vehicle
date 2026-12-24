@@ -133,10 +133,6 @@ class SearchExecution(Execution):
         return self._events
 
     @override
-    def interrupt(self) -> None:
-        pass
-
-    @override
     def close(self) -> None:
         pass
 

@@ -23,6 +23,7 @@ from .backend import (
 )
 from .backend.abstract._samplers import ABCSampler
 from .common._cache import Cache
+from .common._cancellation import Cancellation
 from .common._utils import VEHICLE_PATH
 from .common.compiler.error import VehicleError
 from .common.compiler.typing import (
@@ -198,9 +199,11 @@ class Specification(Generic[_Name]):
         if num_restarts < 1:
             raise ValueError(f"num_restarts must be at least 1, not {num_restarts}")
 
-        def start() -> Execution:
+        def start(cancellation: Cancellation) -> Execution:
             folder = Cache(self._cache)
-            compile_search_into_cache(self._path, folder.folder, logic=logic)
+            compile_search_into_cache(
+                self._path, folder, logic=logic, cancellation=cancellation
+            )
             return prepare_search(
                 SearchCache(folder),
                 backend,
@@ -249,7 +252,7 @@ class Specification(Generic[_Name]):
             `vehicle_lang.verification.compile_queries`.
         """
 
-        def start() -> Execution:
+        def start(cancellation: Cancellation) -> Execution:
             cache = _verify.compile_queries(
                 self._path,
                 self._cache,
@@ -258,8 +261,11 @@ class Specification(Generic[_Name]):
                 networks,
                 datasets,
                 parameters,
+                cancellation,
             )
-            return _verify.prepare_verification(cache, solver, timeout, solver_args)
+            return _verify.prepare_verification(
+                cache, solver, timeout, solver_args, cancellation
+            )
 
         return Run(start)
 
