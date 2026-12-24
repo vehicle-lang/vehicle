@@ -26,10 +26,11 @@ from ..common.progress import ProgressEvent
 from ..common.progress._run import Execution
 from ._check import WitnessChecker
 from ._execute import execute_verification
-from ._marabou import MarabouSolver, is_marabou
 from ._networks import load_cached_networks, resolve_networks
 from ._solver import Solver, locate_solver
-from ._vnnlib import VNNLibSolver
+from ._solver.marabou import MarabouSolver, is_marabou
+from ._solver.vibecheck import VibecheckSolver, is_vibecheck
+from ._solver.vnnlib import VNNLibSolver
 from ._worker import SolverProcess
 
 
@@ -48,7 +49,10 @@ def make_solver(
     executable = locate_solver(solver)
     if is_marabou(executable):
         return MarabouSolver.create(executable, timeout, solver_args)
-    return VNNLibSolver.create(executable, timeout, solver_args)
+    vnnlib_solver = VNNLibSolver.create(executable, timeout, solver_args)
+    if is_vibecheck(vnnlib_solver):
+        return VibecheckSolver.from_vnnlib(vnnlib_solver)
+    return vnnlib_solver
 
 
 def compile_queries_raising_errors(

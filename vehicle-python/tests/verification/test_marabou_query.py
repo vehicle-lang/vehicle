@@ -8,7 +8,7 @@ can be removed with it.
 from pathlib import Path
 
 import pytest
-from vehicle_lang.verification._marabou_query import (
+from vehicle_lang.verification._solver.marabou._query import (
     MarabouQuery,
     QueryNotTranslatable,
     translate_query,

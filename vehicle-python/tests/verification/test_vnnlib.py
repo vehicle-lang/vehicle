@@ -18,7 +18,7 @@ from vehicle_lang.verification._solver import (
     Unknown,
     Unsatisfiable,
 )
-from vehicle_lang.verification._vnnlib import (
+from vehicle_lang.verification._solver.vnnlib import (
     SolverNotSupportedError,
     VNNLibSolver,
     network_arguments,

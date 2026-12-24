@@ -21,17 +21,17 @@ from vehicle_lang.verification import (
     compile_queries,
     verify,
 )
-from vehicle_lang.verification._marabou import (
-    MarabouSolver,
-    is_marabou,
-    parse_marabou_output,
-)
 from vehicle_lang.verification._solver import (
     Satisfiable,
     SolverAssignmentInvalid,
     SolverFailed,
     SolverTimedOut,
     Unsatisfiable,
+)
+from vehicle_lang.verification._solver.marabou import (
+    MarabouSolver,
+    is_marabou,
+    parse_marabou_output,
 )
 from vehicle_lang.verification._verify import make_solver
 from vehicle_lang.verification._worker import SolverProcess
