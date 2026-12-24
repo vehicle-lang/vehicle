@@ -1,6 +1,6 @@
 
 
-testProperty [1]
+testProperty:1
 (vnnlib-version <2.0>)
 
 ; Networks
@@ -21,7 +21,7 @@ testProperty [1]
 (assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
 
 
-testProperty [2]
+testProperty:2
 (vnnlib-version <2.0>)
 
 ; Networks
@@ -42,7 +42,7 @@ testProperty [2]
 (assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
 
 
-testProperty [3]
+testProperty:3
 (vnnlib-version <2.0>)
 
 ; Networks
@@ -63,7 +63,7 @@ testProperty [3]
 (assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
 
 
-testProperty [4]
+testProperty:4
 (vnnlib-version <2.0>)
 
 ; Networks
@@ -84,7 +84,7 @@ testProperty [4]
 (assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
 
 
-testProperty [5]
+testProperty:5
 (vnnlib-version <2.0>)
 
 ; Networks
@@ -105,7 +105,7 @@ testProperty [5]
 (assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
 
 
-testProperty [6]
+testProperty:6
 (vnnlib-version <2.0>)
 
 ; Networks
@@ -126,7 +126,7 @@ testProperty [6]
 (assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
 
 
-testProperty [7]
+testProperty:7
 (vnnlib-version <2.0>)
 
 ; Networks
@@ -147,7 +147,7 @@ testProperty [7]
 (assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
 
 
-testProperty [8]
+testProperty:8
 (vnnlib-version <2.0>)
 
 ; Networks

@@ -1,6 +1,6 @@
 
 
-p [1]
+p:1
 (vnnlib-version <2.0>)
 
 ; Networks
@@ -18,7 +18,7 @@ p [1]
 (assert (and (<= 0.0 f_X[2]) (<= f_X[2] 1.0)))
 
 
-q [1]
+q:1
 (vnnlib-version <2.0>)
 
 ; Networks

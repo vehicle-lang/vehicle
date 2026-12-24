@@ -1,6 +1,6 @@
 
 
-p!0 [1]
+p[0]:1
 (vnnlib-version <2.0>)
 
 ; Networks
@@ -18,7 +18,7 @@ p!0 [1]
 (assert (and (<= 0.0 f_X[2]) (<= f_X[2] 1.0)))
 
 
-p!1 [1]
+p[1]:1
 (vnnlib-version <2.0>)
 
 ; Networks
@@ -36,7 +36,7 @@ p!1 [1]
 (assert (and (<= 0.0 f_X[2]) (<= f_X[2] 1.0)))
 
 
-p!2 [1]
+p[2]:1
 (vnnlib-version <2.0>)
 
 ; Networks
@@ -54,7 +54,7 @@ p!2 [1]
 (assert (and (<= 0.0 f_X[2]) (<= f_X[2] 1.0)))
 
 
-p!3 [1]
+p[3]:1
 (vnnlib-version <2.0>)
 
 ; Networks
@@ -72,7 +72,7 @@ p!3 [1]
 (assert (and (<= 0.0 f_X[2]) (<= f_X[2] 1.0)))
 
 
-q [1]
+q:1
 (vnnlib-version <2.0>)
 
 ; Networks
@@ -90,7 +90,7 @@ q [1]
 (assert (and (<= 0.0 g_X[2]) (<= g_X[2] 1.0)))
 
 
-q [2]
+q:2
 (vnnlib-version <2.0>)
 
 ; Networks

@@ -1,6 +1,6 @@
 
 
-p [1]
+p:1
 (vnnlib-version <2.0>)
 
 ; Networks
