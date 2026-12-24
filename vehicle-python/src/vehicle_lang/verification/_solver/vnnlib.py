@@ -6,14 +6,23 @@ using `vnnlib.solver.Solver`, and interprets their responses.
 import itertools
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Collection, Dict, List, Optional, Sequence, Tuple
+from typing import (
+    Collection,
+    Dict,
+    Iterable,
+    List,
+    NamedTuple,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 import vnnlib.solver
 
-from ..common.compiler._haskell.verification import MetaNetwork
-from ..common.compiler.error import VehicleError
-from ..common.progress import QueryVariableAssignment
-from ._solver import (
+from ...common.compiler._haskell.verification import MetaNetwork
+from ...common.compiler.error import VehicleError
+from ...common.progress import QueryVariableAssignment
+from . import (
     QueryResult,
     Satisfiable,
     Solver,
@@ -98,11 +107,27 @@ def element_names(tensor: str, shape: Sequence[int]) -> List[str]:
     return [element_name(tensor, index) for index in indices]
 
 
-def _flatten_assignment(
-    assignments: List[vnnlib.solver.TensorAssignment], command: Tuple[str, ...]
-) -> QueryVariableAssignment:
-    result: QueryVariableAssignment = {}
-    for tensor in assignments:
+class TensorValues(NamedTuple):
+    """The values that a solver gave to a tensor, as text in row-major order."""
+
+    name: str
+    shape: Sequence[int]
+    values: List[str]
+
+
+def satisfiable(
+    tensors: Iterable[TensorValues],
+    variables: Collection[str],
+    command: Tuple[str, ...],
+) -> Satisfiable:
+    """
+    The result for a query that the solver satisfied with the tensors given.
+
+    :raises SolverAssignmentInvalid: if the values of the tensors are not
+        valid, or do not include all of the variables.
+    """
+    assignment: QueryVariableAssignment = {}
+    for tensor in tensors:
         names = element_names(tensor.name, tensor.shape)
         if len(names) != len(tensor.values):
             raise SolverAssignmentInvalid(
@@ -111,8 +136,9 @@ def _flatten_assignment(
                 f"of shape {list(tensor.shape)}",
             )
         for name, text in zip(names, tensor.values):
-            result[name] = parse_value(name, text, command)
-    return result
+            assignment[name] = parse_value(name, text, command)
+    check_assignment_complete(assignment, variables, command)
+    return Satisfiable(assignment)
 
 
 @dataclass(frozen=True)
@@ -179,6 +205,8 @@ class VNNLibSolver(Solver):
         if response.assignments is None:
             raise SolverAssignmentInvalid(command, "is missing")
 
-        assignment = _flatten_assignment(response.assignments, command)
-        check_assignment_complete(assignment, variables, command)
-        return Satisfiable(assignment)
+        tensors = [
+            TensorValues(tensor.name, tensor.shape, tensor.values)
+            for tensor in response.assignments
+        ]
+        return satisfiable(tensors, variables, command)

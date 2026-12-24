@@ -34,8 +34,8 @@ from ._solver import SolverFailed as SolverFailed
 from ._solver import SolverFailureKind as SolverFailureKind
 from ._solver import SolverNotFoundError as SolverNotFoundError
 from ._solver import SolverTimedOut as SolverTimedOut
+from ._solver.vnnlib import SolverNotSupportedError as SolverNotSupportedError
 from ._verify import make_solver, prepare_verification
-from ._vnnlib import SolverNotSupportedError as SolverNotSupportedError
 from ._worker import WorkerCrashed as WorkerCrashed
 
 __all__ = [

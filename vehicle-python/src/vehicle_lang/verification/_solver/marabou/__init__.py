@@ -3,8 +3,7 @@ Runs queries through the Marabou solver, which predates the VNN-LIB 2 solver
 interface, by first translating them to Marabou's own query format.
 
 Support for Marabou is deprecated, and is kept apart so that it can be removed
-by deleting this module, `_marabou_query`, their tests, and the use of this
-module in `_verify.make_solver`.
+by deleting this package, its tests, and the use of it in `_verify.make_solver`.
 """
 
 import subprocess
@@ -13,10 +12,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Collection, List, Optional, Sequence, Tuple
 
-from ..common.compiler._haskell.verification import MetaNetwork
-from ..common.progress import QueryVariableAssignment
-from ._marabou_query import QueryNotTranslatable, translate_query
-from ._solver import (
+from ....common.compiler._haskell.verification import MetaNetwork
+from ....common.progress import QueryVariableAssignment
+from .. import (
     QueryResult,
     Satisfiable,
     Solver,
@@ -26,6 +24,7 @@ from ._solver import (
     check_assignment_complete,
     parse_value,
 )
+from ._query import QueryNotTranslatable, translate_query
 
 
 def is_marabou(executable: str) -> bool:

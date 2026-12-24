@@ -20,9 +20,9 @@ from typing import (
 
 from typing_extensions import TypeAlias
 
-from ..common.compiler._haskell.verification import MetaNetwork
-from ..common.compiler.error import VehicleError
-from ..common.progress import QueryFailure, QueryVariableAssignment
+from ...common.compiler._haskell.verification import MetaNetwork
+from ...common.compiler.error import VehicleError
+from ...common.progress import QueryFailure, QueryVariableAssignment
 
 
 @dataclass(frozen=True)

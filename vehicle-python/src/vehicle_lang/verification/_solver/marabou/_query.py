@@ -6,8 +6,8 @@ network with one input and one output, whose elements are the variables
 `x0, x1, ...` and `y0, y1, ...`, and is a conjunction of non-strict linear
 constraints with one on each line, e.g. `+x0 -2.0y1 <= 0.5`.
 
-Support for Marabou is deprecated, and this is only used by `_marabou`, with
-which it can be removed.
+Support for Marabou is deprecated, and this is only used by the solver in
+the enclosing package, with which it can be removed.
 """
 
 from dataclasses import dataclass
@@ -18,8 +18,8 @@ from typing import Dict, Iterator, Mapping, Sequence, Tuple
 
 import vnnlib.query as vnnlib
 
-from ..common.compiler.error import VehicleError
-from ._vnnlib import element_name, element_names
+from ....common.compiler.error import VehicleError
+from ..vnnlib import element_name, element_names
 
 ################################################################################
 # Errors

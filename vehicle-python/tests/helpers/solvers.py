@@ -43,7 +43,7 @@ from vehicle_lang.common.compiler._haskell.verification import (
 )
 from vehicle_lang.common.progress import QueryFailure
 from vehicle_lang.verification._solver import QueryResult, Satisfiable
-from vehicle_lang.verification._vnnlib import VNNLibSolver
+from vehicle_lang.verification._solver.vnnlib import VNNLibSolver
 
 from .compile import FAKE_NETWORK
 
@@ -81,14 +81,18 @@ class TestSolver:
     executable: str
     config: Path
 
-    def configure(self, rules: List[Dict[str, Any]]) -> None:
+    def configure(
+        self, rules: List[Dict[str, Any]], name: str = "vnnlibTestSolver"
+    ) -> None:
         """
         Sets the rules, each a dictionary with the keys of a `[[rules]]` entry,
         e.g. `{"match": "query1.txt", "result": "unsat"}`. As the rules
         only see the name of the file, not its folder, they cannot tell apart
         queries with the same number in different properties.
+
+        The solver reports that it is called `name`.
         """
-        lines = ["[solver]", 'name = "vnnlibTestSolver"', 'version = "1.0.0"']
+        lines = ["[solver]", f"name = {_toml_value(name)}", 'version = "1.0.0"']
         for rule in rules:
             lines.extend(["", "[[rules]]"])
             lines.extend(f"{key} = {_toml_value(v)}" for key, v in rule.items())
