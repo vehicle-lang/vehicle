@@ -66,7 +66,6 @@ def _compile_and_verify(
     compiled = compile_queries(
         specification,
         cache,
-        solver=test_solver.executable,
         backend=backend,
         **kwargs,
     )
@@ -376,7 +375,6 @@ def test_keras_file(test_solver: TestSolver, tmp_path: Path) -> None:
 
 
 def _compile(
-    test_solver: TestSolver,
     specification: Path,
     cache: Path,
     backend: Backend[Any] = ONNX,
@@ -385,41 +383,34 @@ def _compile(
     compile_queries(
         specification,
         cache,
-        solver=test_solver.executable,
         backend=backend,
         **kwargs,
     )
 
 
-def test_unsupported_network_file(test_solver: TestSolver, tmp_path: Path) -> None:
+def test_unsupported_network_file(tmp_path: Path) -> None:
     network = tmp_path / "network.txt"
     network.write_text("")
     with pytest.raises(UnsupportedNetworkError, match="network.txt"):
-        _compile(
-            test_solver, MULTIPROPERTY_SPEC, tmp_path / "cache", networks={"f": network}
-        )
+        _compile(MULTIPROPERTY_SPEC, tmp_path / "cache", networks={"f": network})
 
 
-def test_unsupported_network_object(test_solver: TestSolver, tmp_path: Path) -> None:
+def test_unsupported_network_object(tmp_path: Path) -> None:
     with pytest.raises(UnsupportedNetworkError, match="of type 'dict'"):
-        _compile(
-            test_solver, MULTIPROPERTY_SPEC, tmp_path / "cache", networks={"f": {}}
-        )
+        _compile(MULTIPROPERTY_SPEC, tmp_path / "cache", networks={"f": {}})
 
 
 @pytest.mark.requires_torch  # type: ignore[untyped-decorator]
-def test_network_of_another_library(test_solver: TestSolver, tmp_path: Path) -> None:
+def test_network_of_another_library(tmp_path: Path) -> None:
     networks = {"f": _pytorch_network()}
     with pytest.raises(
         UnsupportedNetworkError, match="is not a network of the ONNX library"
     ):
-        _compile(test_solver, MULTIPROPERTY_SPEC, tmp_path / "cache", networks=networks)
+        _compile(MULTIPROPERTY_SPEC, tmp_path / "cache", networks=networks)
 
 
 @pytest.mark.requires_torch  # type: ignore[untyped-decorator]
-def test_network_file_of_another_library(
-    test_solver: TestSolver, tmp_path: Path
-) -> None:
+def test_network_file_of_another_library(tmp_path: Path) -> None:
     network = tmp_path / "network.keras"
     network.write_text("")
     with pytest.raises(
@@ -427,7 +418,6 @@ def test_network_file_of_another_library(
         match="accepts files with the extensions '.onnx', '.pt2'",
     ):
         _compile(
-            test_solver,
             MULTIPROPERTY_SPEC,
             tmp_path / "cache",
             backend=_pytorch_backend(),
@@ -436,13 +426,10 @@ def test_network_file_of_another_library(
 
 
 @pytest.mark.requires_torch  # type: ignore[untyped-decorator]
-def test_onnx_file_with_another_backend(
-    test_solver: TestSolver, tmp_path: Path
-) -> None:
+def test_onnx_file_with_another_backend(tmp_path: Path) -> None:
     # ONNX files are given to the solver as they are, whatever the backend.
     cache = tmp_path / "cache"
     _compile(
-        test_solver,
         MULTIPROPERTY_SPEC,
         cache,
         backend=_pytorch_backend(),
@@ -457,7 +444,7 @@ def test_unknown_backend_cli(capsys: pytest.CaptureFixture[str]) -> None:
     assert "invalid choice: 'jax'" in capsys.readouterr().err
 
 
-def test_unknown_network_shape(test_solver: TestSolver, tmp_path: Path) -> None:
+def test_unknown_network_shape(tmp_path: Path) -> None:
     spec = tmp_path / "spec.vcl"
     spec.write_text(
         "@parameter\nn : Nat\n\n@network\nf : Tensor Real [n] -> Tensor Real [1]\n\n"
@@ -465,18 +452,16 @@ def test_unknown_network_shape(test_solver: TestSolver, tmp_path: Path) -> None:
     )
     networks = {"f": onnx.load(HALF_NETWORK)}
     with pytest.raises(UnknownNetworkShapeError, match="'f'"):
-        _compile(test_solver, spec, tmp_path / "cache", networks=networks)
+        _compile(spec, tmp_path / "cache", networks=networks)
 
 
-def test_converted_networks_need_a_cache_folder(
-    test_solver: TestSolver, tmp_path: Path
-) -> None:
+def test_converted_networks_need_a_cache_folder(tmp_path: Path) -> None:
     folder = tmp_path / "folder"
     folder.mkdir()
     (folder / "file.txt").write_text("")
     networks = {"f": onnx.load(HALF_NETWORK)}
     with pytest.raises(OutputFolderNotAVerificationCacheError):
-        _compile(test_solver, MULTIPROPERTY_SPEC, folder, networks=networks)
+        _compile(MULTIPROPERTY_SPEC, folder, networks=networks)
     # Nothing is written to the folder.
     assert [p.name for p in folder.iterdir()] == ["file.txt"]
 

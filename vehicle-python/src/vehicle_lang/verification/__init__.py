@@ -1,6 +1,5 @@
 """Verifying the properties of specifications."""
 
-from functools import partial
 from pathlib import Path
 from typing import (
     Any,
@@ -18,6 +17,7 @@ from ..common._integrity import MissingResourcesError as MissingResourcesError
 from ..common._integrity import ResourceIntegrityError as ResourceIntegrityError
 from ..common.compiler.typing import DeclarationName
 from ..common.progress import Run
+from ..common.progress._run import Execution
 from . import _verify
 from ._check import WitnessNotCheckable as WitnessNotCheckable
 from ._check import WitnessRejected as WitnessRejected
@@ -31,7 +31,7 @@ from ._solver import SolverFailed as SolverFailed
 from ._solver import SolverFailureKind as SolverFailureKind
 from ._solver import SolverNotFoundError as SolverNotFoundError
 from ._solver import SolverTimedOut as SolverTimedOut
-from ._verify import prepare_verification
+from ._verify import make_solver, prepare_verification
 from ._vnnlib import SolverNotSupportedError as SolverNotSupportedError
 from ._worker import WorkerCrashed as WorkerCrashed
 
@@ -66,7 +66,6 @@ def compile_queries(
     specification: str | Path,
     cache: str | Path,
     *,
-    solver: str | Path,
     backend: Backend[Any],
     networks: Optional[Mapping[DeclarationName, Any]] = None,
     datasets: Optional[Mapping[DeclarationName, str | Path]] = None,
@@ -74,14 +73,9 @@ def compile_queries(
     cancellation: Optional[Cancellation] = None,
 ) -> VerificationCache:
     """
-    Compile a Vehicle specification to queries in a verification cache, ready
+    Compile a Vehicle specification to VNN-LIB queries in a verification cache, ready
     to be verified by `verify`.
 
-    The queries are compiled to the format that the solver accepts, which is
-    VNN-LIB, unless the solver is Marabou, recognised by having `Marabou` in
-    the name of its executable, in which case it is Marabou's own query
-    format. Support for Marabou is deprecated. The cache must be verified with
-    a solver that accepts the same format.
 
     The networks belong to the library of the backend that is given, and each
     may be given either as a network of that library, or as the path to a file
@@ -98,7 +92,6 @@ def compile_queries(
 
     :param specification: The path to the Vehicle specification file to compile.
     :param cache: The folder in which to store the compiled queries, which must either not exist, be empty, or already contain a cache.
-    :param solver: The path to the solver executable that the cache is to be verified with, or the name of the executable on the system path.
     :param backend: The backend of the library that the networks belong to.
     :param networks: A map from the network names in the specification to the networks, or to files containing them.
     :param datasets: A map from the dataset names in the specification to files containing the datasets.
@@ -107,8 +100,6 @@ def compile_queries(
 
     :returns: The verification cache.
 
-    :raises SolverNotFoundError: If the solver cannot be found.
-    :raises SolverNotSupportedError: If the solver does not report its name and version, as solvers that implement the VNN-LIB 2 solver interface do.
     :raises VehicleUserError: If the specification cannot be compiled.
     :raises UnsupportedNetworkError: If a network is neither a network of the backend's library nor a file that the backend can load.
     :raises UnknownNetworkShapeError: If a network must be converted to ONNX, but the shapes of its inputs are not known.
@@ -118,7 +109,6 @@ def compile_queries(
     return _verify.compile_queries(
         specification,
         cache,
-        solver,
         backend,
         networks,
         datasets,
@@ -142,17 +132,15 @@ def verify(
     """
     Check whether the properties in a verification cache hold.
 
-    The cache is compiled, in the format that the solver accepts, by
-    `compile_queries`, or by `vehicle compile queries`, in which case it is
-    opened with `VerificationCache.open`. Its queries are passed to the
-    solver one at a time. The solver must implement the VNN-LIB 2 solver
-    interface, i.e. report its name and version when run as `<solver> --name`
+    The cache is compiled by `compile_queries`, or by `vehicle compile
+    queries`, in which case it is opened with `VerificationCache.open`. Its
+    queries are passed to the solver one at a time. The solver must implement
+    the VNN-LIB 2 solver interface, i.e. report its name and version when run as `<solver> --name`
     and `<solver> --version`, and be run as
     `<solver> verify <query> --network <name>=<file> ... [--timeout <seconds>]`.
 
     The Marabou solver, recognised by having `Marabou` in the name of its
     executable, is also supported, but is deprecated.
-
     Each witness or counterexample found by the solver is checked by
     evaluating the property at it, with the ONNX files of the networks that
     the cache was compiled with, using the ONNX reference backend. If it does
@@ -181,4 +169,10 @@ def verify(
     :raises VerificationCacheError: When iteration starts, if the cache cannot be read.
     :raises ResourceIntegrityError: When iteration starts, if the specification, networks or datasets have been moved or altered since the queries were compiled.
     """
-    return Run(partial(prepare_verification, cache, solver, timeout, solver_args))
+
+    def start(cancellation: Cancellation) -> Execution:
+        return prepare_verification(
+            cache, make_solver(solver, timeout, solver_args), cancellation
+        )
+
+    return Run(start)

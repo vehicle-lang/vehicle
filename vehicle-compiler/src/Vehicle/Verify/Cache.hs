@@ -27,7 +27,7 @@ import Control.Monad.Except (MonadError (..))
 import Control.Monad.IO.Class (MonadIO (..))
 import Data.Char (isDigit)
 import Data.Foldable (for_)
-import Data.List (isPrefixOf, isSuffixOf)
+import Data.List (isPrefixOf, isSuffixOf, stripPrefix)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, removeDirectory)
 import System.FilePath ((<.>), (</>))
 import Vehicle.Compile.Error (BackendError (..), MonadBackend)
@@ -117,11 +117,17 @@ queryFilePrefix = "query"
 queryFileExtension :: FilePath
 queryFileExtension = "txt"
 
+-- | Whether the file is a query, e.g. `query1.txt`, or the translation of one
+-- to the format of a particular solver, e.g. `query1.marabou.txt`, which is
+-- written by the Python bindings when the query is verified.
 isQueryFile :: FilePath -> Bool
-isQueryFile file =
-  queryFilePrefix `isPrefixOf` file
-    && ("." <> queryFileExtension) `isSuffixOf` file
-    && all isDigit (drop (length queryFilePrefix) (take (length file - length queryFileExtension - 1) file))
+isQueryFile file = case stripPrefix queryFilePrefix file of
+  Nothing -> False
+  Just queryIDAndExtensions -> do
+    let (queryID, extensions) = span isDigit queryIDAndExtensions
+    not (null queryID)
+      && "." `isPrefixOf` extensions
+      && ("." <> queryFileExtension) `isSuffixOf` extensions
 
 -- | The boolean structure of the property, whose query sets are searched.
 searchTreeFileName :: FilePath -> PropertyAddress -> FilePath

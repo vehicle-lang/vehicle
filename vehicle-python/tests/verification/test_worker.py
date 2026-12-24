@@ -11,7 +11,7 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar, Collection, Optional, Tuple
+from typing import Collection, Optional, Tuple
 
 import pytest
 from vehicle_lang.common._cancellation import Cancellation, Cancelled
@@ -124,8 +124,6 @@ Path(__file__).with_name("environment.json").write_text(json.dumps(environment))
 
 @dataclass(frozen=True)
 class EnvironmentSolver(Solver):
-    query_format: ClassVar[str] = "VNNLib"
-
     def command(self, query_file: Path, meta_network: MetaNetwork) -> Tuple[str, ...]:
         return (sys.executable, self.executable, str(query_file))
 

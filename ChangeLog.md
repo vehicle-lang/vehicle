@@ -243,7 +243,7 @@ The cache may be the same as the one used for verification, in which case the ou
 
 #### Python verify API
 
-* **Breaking:** `vehicle_lang.verification.verify` now verifies a verification cache, rather than a specification. A specification is first compiled to a cache with the new `compile_queries`, which takes the `networks`, `datasets`, `parameters` and `backend` that `verify` used to, and the solver whose query format to compile to, and returns the cache, a `VerificationCache`.
+* **Breaking:** `vehicle_lang.verification.verify` now verifies a verification cache, rather than a specification. A specification is first compiled to a cache with the new `compile_queries`, which takes the `networks`, `datasets`, `parameters` and `backend` that `verify` used to, and returns the cache, a `VerificationCache`.
 
 * **Breaking:** The `properties` argument of `verify` has been removed, and `backend` must now be given. `verify` now takes only the cache, the solver, `timeout` and `solver_args`.
 

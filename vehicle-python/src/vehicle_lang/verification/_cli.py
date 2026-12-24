@@ -147,7 +147,6 @@ def _verification_cache(
     return compile_queries(
         path,
         folder,
-        solver=options.solver,
         backend=load_backend(options.backend),
         networks=dict(options.network),
         datasets=dict(options.dataset),
