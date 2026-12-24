@@ -23,7 +23,6 @@ marabouQueryFormat :: QueryFormat
 marabouQueryFormat =
   QueryFormat
     { queryFormatID = MarabouQueries,
-      supportsStrictInequalities = False,
       supportsMultipleNetworks = False,
       supportsMultiModalNetworks = False,
       queryOutputFormat = outputFormat,

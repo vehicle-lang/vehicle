@@ -152,6 +152,10 @@ In the definition of `advises` in the MNIST robustness example, `forall j . j !=
 
 * **Soundness:** Fixed a bug where compiling a specification into an existing verification cache left the results of the previous verification in it, so `vehicle validate` could report the new properties as verified before they had been. The files of the previous compilation, and its results, are now deleted before the new ones are written. To avoid deleting other files, compiling into a non-empty folder that is not a verification cache is now an error.
 
+* **Soundness:** Fixed a bug where `!=` between tensors was compiled incorrectly for Marabou, e.g. for `forall x . f x == [1, 2]` the solver only searched for counter-examples in which every element of `f x` was at most, or every element was at least, the corresponding element of `[1, 2]`. Properties could therefore be incorrectly reported as verified.
+
+* Specifications containing `!=` between real numbers or tensors can now be compiled to VNNLIB queries. Previously this was an error.
+
 * Networks with multiple inputs and/or outputs are now supported when compiling to VNNLIB queries. Note that Marabou queries do not support such networks, and an error is now reported if Marabou is used.
 
 * The values of inferable parameters can now be inferred from the sizes of the inputs and outputs of a network, which are read from its ONNX file, e.g.

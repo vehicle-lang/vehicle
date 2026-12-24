@@ -630,17 +630,6 @@ backendErrorDetails = \case
               <+> pretty opProv
               <+> "involves"
               <> prettyLinearityProvenance lhs "exponent of the power"
-  UnsupportedInequality queryFormat (identifier, p) ->
-    VehicleUserError
-      { provenance = Just p,
-        problem =
-          "After compilation, property"
-            <+> prettyIdentName identifier
-            <+> "contains a `!=` which is not current supported by the"
-            <+> pretty queryFormat
-            <> ". ",
-        fix = Just (implementationLimitation (Just 74))
-      }
   UnimplementedFeature p feature ->
     VehicleUserError
       { provenance = Just p,
