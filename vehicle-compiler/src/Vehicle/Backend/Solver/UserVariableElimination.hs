@@ -49,7 +49,7 @@ import Vehicle.Data.Tensor (TensorShape, shapeOf)
 import Vehicle.Data.Variable.Bound.Context.Name (getNameContext, prettyFriendlyInCtx)
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Verify.Core
-import Vehicle.Verify.QueryFormat (QueryFormat (..), QueryFormatID, supportsStrictInequalities)
+import Vehicle.Verify.QueryFormat (QueryFormat (..), QueryFormatID)
 import Prelude hiding (Applicative (..))
 
 eliminateExists ::
@@ -180,7 +180,9 @@ purifyAndCompileAssertion ::
   m CompiledBoolExpr
 purifyAndCompileAssertion value op args
   | op == Ne =
-      -- We can't use non-equalities so just eliminate it
+      -- Queries cannot contain `!=`, so eliminate it
+      -- TODO: can we remove this special case and just handle
+      -- it below?
       compileBoolExpr =<< eliminateNotEqualRatTensor args
   | otherwise =
       logCompilerSection2 MaxDetail "assertion compilation" $ do
@@ -408,19 +410,25 @@ mkNetworkInputEquality inputVar rep value = do
 --------------------------------------------------------------------------------
 -- Elimination operations
 
+-- | Converts `xs != ys` to an equivalent expression without `!=` over scalars.
+-- Tensors are not equal if *any* of their elements differ, so unlike the other
+-- comparisons, `!=` must be split into its elements before it is converted to
+-- inequalities, e.g. `xs < ys` only holds if *all* the elements are less.
 eliminateNotEqualRatTensor ::
   (MonadQueryStructure m) =>
   TensorComparisonArgs (Thunk Builtin) ->
   m (Thunk Builtin)
 eliminateNotEqualRatTensor args = do
-  PropertyMetaData {..} <- ask
-  if supportsStrictInequalities queryFormat
-    then throwError [UnsupportedInequality (queryFormatID queryFormat) propertyProvenance]
-    else do
-      let leq = Forced $ mkExpr accessCompareRatTensor (Le, args)
-      let geq = Forced $ mkExpr accessCompareRatTensor (Ge, args)
-      return $ Forced $ mkExpr accessOrTensor $ TensorOp2Args (tensorPointwiseDims args) leq geq
+  dims <- simplifyDims $ tensorReduceDims args
+  case dims of
+    IDimNil -> do
+      let lt = Forced $ mkExpr accessCompareRatTensor (Lt, args)
+      let gt = Forced $ mkExpr accessCompareRatTensor (Gt, args)
+      return $ Forced $ mkExpr accessOrTensor $ TensorOp2Args (tensorPointwiseDims args) lt gt
+    _ -> eliminateTensorAssertion Ne args
 
+-- | Splits a comparison between tensors into comparisons between their
+-- elements along the first dimension.
 eliminateTensorAssertion ::
   forall m.
   (MonadQueryStructure m) =>
@@ -447,8 +455,16 @@ eliminateTensorAssertion op (TensorComparisonArgs _pDims rDims xs ys) = do
                 toComparison (op, TensorOp2Args ds xsi ysi)
           stackElements <- traverse mkStackElement [0 .. (n - 1)] :: m [Thunk Builtin]
           let stackExpr = Forced $ mkExpr accessStackTensor (StackTensorArgs (Forced IBoolType) d d0Arg stackElements)
-          let result = Forced $ mkExpr accessReduceAnd (TensorReductionArgs (Forced $ mkDims [n]) stackExpr)
-          return result
+          let reductionArgs = TensorReductionArgs (Forced $ mkDims [n]) stackExpr
+          let reduceAll = mkExpr accessReduceAnd reductionArgs
+          let reduceAny = mkExpr accessReduceOr reductionArgs
+          return $ Forced $ case op of
+            Eq -> reduceAll
+            Ne -> reduceAny
+            Le -> reduceAll
+            Lt -> reduceAll
+            Ge -> reduceAll
+            Gt -> reduceAll
         _ -> developerError ("unexpected dimension" <+> prettyVerbose d)
     _ -> developerError ("unexpected dimensions" <+> prettyVerbose rDims)
 

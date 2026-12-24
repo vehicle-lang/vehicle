@@ -19,7 +19,6 @@ vnnlibQueryFormat :: QueryFormat
 vnnlibQueryFormat =
   QueryFormat
     { queryFormatID = VNNLibQueries,
-      supportsStrictInequalities = True,
       supportsMultipleNetworks = True,
       supportsMultiModalNetworks = True,
       compileVariable = compileVNNLibVar,

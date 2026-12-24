@@ -60,7 +60,6 @@ type CompileQuery =
 data QueryFormat = QueryFormat
   { queryFormatID :: QueryFormatID,
     queryOutputFormat :: ExternalOutputFormat,
-    supportsStrictInequalities :: Bool,
     supportsMultipleNetworks :: Bool,
     -- | Whether the format supports networks with multiple inputs or outputs.
     supportsMultiModalNetworks :: Bool,
