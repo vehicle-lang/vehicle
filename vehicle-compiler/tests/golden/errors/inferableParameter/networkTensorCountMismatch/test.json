@@ -1,6 +1,6 @@
 {
-  "name": "Marabou",
-  "run": "vehicle compile queries -s networkTensorCountMismatch.vcl -f MarabouQueries -n f:network.onnx",
+  "name": "VNNLib",
+  "run": "vehicle compile queries -s networkTensorCountMismatch.vcl -n f:network.onnx",
   "needs": [
     "networkTensorCountMismatch.vcl",
     "network.onnx"

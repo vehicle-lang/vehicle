@@ -115,9 +115,7 @@ prependfileHeader doc format = case format of
 
     header
       <> line
-      -- Marabou query format doesn't current support empty lines.
-      -- See https://github.com/NeuralNetworkVerification/Marabou/issues/625
-      <> (if emptyLines then line else "")
+      <> line
       <> doc
 
 writeResultToFile ::

@@ -40,7 +40,6 @@ import Vehicle.Data.Variable.Bound.Context.Name.Core
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Resource (ResourcesIntegrityInfo)
 import Vehicle.Verify.Core
-import Vehicle.Verify.QueryFormat.Core
 
 --------------------------------------------------------------------------------
 -- User variable

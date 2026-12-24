@@ -1,18 +1,18 @@
 {
-  "name": "Marabou",
-  "run": "vehicle compile queries -f MarabouQueries -s spec.vcl -n f:network.onnx --cache Marabou.queries/",
+  "name": "VNNLib",
+  "run": "vehicle compile queries -s spec.vcl -n f:network.onnx --cache VNNLib.queries/",
   "needs": [
     "spec.vcl",
     "network.onnx"
   ],
   "produces": [
-    "Marabou.queries/original/plan.vcl-plan",
-    "Marabou.queries/variable/plan.vcl-plan",
-    "Marabou.queries/variable/query1.txt",
-    "Marabou.queries/literal/plan.vcl-plan",
-    "Marabou.queries/literal/query1.txt",
-    "Marabou.queries/comparison/plan.vcl-plan",
-    "Marabou.queries/comparison/query1.txt"
+    "VNNLib.queries/original/plan.vcl-plan",
+    "VNNLib.queries/variable/plan.vcl-plan",
+    "VNNLib.queries/variable/query1.txt",
+    "VNNLib.queries/literal/plan.vcl-plan",
+    "VNNLib.queries/literal/query1.txt",
+    "VNNLib.queries/comparison/plan.vcl-plan",
+    "VNNLib.queries/comparison/query1.txt"
   ],
   "sizeOnly": ".vcl-plan"
 }

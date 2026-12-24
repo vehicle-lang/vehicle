@@ -1,7 +1,7 @@
 [
   {
     "name": "VNNLib",
-    "run": "vehicle compile queries -s spec2.vcl -f VNNLibQueries --cache VNNLib.queries/ --network classifier:fake.onnx --parameter epsilon:0.1",
+    "run": "vehicle compile queries -s spec2.vcl --cache VNNLib.queries/ --network classifier:fake.onnx --parameter epsilon:0.1",
     "needs": ["spec2.vcl", "fake.onnx"],
     "produces": ["VNNLib.queries/robust*/plan.vcl-plan"],
     "ignore": {

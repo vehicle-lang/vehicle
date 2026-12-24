@@ -37,7 +37,6 @@ import Vehicle.Prelude
   )
 import Vehicle.Prelude.Logging
 import Vehicle.TypeCheck (TypeCheckOptions (..))
-import Vehicle.Verify.QueryFormat
 
 --------------------------------------------------------------------------------
 -- Options objects
@@ -285,22 +284,12 @@ compileQueryDescription =
 compileQueryParser :: Parser QueryOptions
 compileQueryParser =
   QueryOptions
-    <$> queryFormatParser
-    <*> specificationParser
+    <$> specificationParser
     <*> declarationParser
     <*> networkParser
     <*> datasetParser
     <*> parameterParser
     <*> outputCacheParser "If not provided then the queries are printed instead."
-
-queryFormatParser :: Parser QueryFormatID
-queryFormatParser =
-  option auto $
-    long "format"
-      <> short 'f'
-      <> metavar "FORMAT"
-      <> completeWith allSolversFormats
-      <> helpDoc (Just ("The query format to export to." <+> supportedOptions allSolversFormats))
 
 --------------------------------------------------------------------------------
 -- Compile ITP mode
@@ -385,9 +374,6 @@ repeatedParameterHelp = "Can be provided multiple times."
 
 allITPs :: [String]
 allITPs = map show (enumerate @InteractiveTheoremProverID)
-
-allSolversFormats :: [String]
-allSolversFormats = map show (enumerate @QueryFormatID)
 
 allBuiltinDifferentiableLogics :: [String]
 allBuiltinDifferentiableLogics = map show (enumerate @BuiltinDifferentiableLogicID)

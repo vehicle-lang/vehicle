@@ -254,6 +254,5 @@ data CommentStyle
 data ExternalOutputFormat = ExternalOutputFormat
   { formatName :: forall a. Doc a,
     formatVersion :: Maybe Version,
-    commentStyle :: CommentStyle,
-    emptyLines :: Bool
+    commentStyle :: CommentStyle
   }

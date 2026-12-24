@@ -1,19 +1,21 @@
 """
 Runs queries through the Marabou solver, which predates the VNN-LIB 2 solver
-interface.
+interface, by first translating them to Marabou's own query format.
 
 Support for Marabou is deprecated, and is kept apart so that it can be removed
-by deleting this module, its tests, and its use in `_verify.make_solver`.
+by deleting this module, `_marabou_query`, their tests, and the use of this
+module in `_verify.make_solver`.
 """
 
 import subprocess
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar, Collection, List, Optional, Sequence, Tuple
+from typing import Collection, List, Optional, Sequence, Tuple
 
 from ..common.compiler._haskell.verification import MetaNetwork
 from ..common.progress import QueryVariableAssignment
+from ._marabou_query import QueryNotTranslatable, translate_query
 from ._solver import (
     QueryResult,
     Satisfiable,
@@ -31,11 +33,21 @@ def is_marabou(executable: str) -> bool:
     return "Marabou" in Path(executable).name
 
 
+def translated_query_path(query_file: Path) -> Path:
+    """
+    The file that the translation of a query is written to, which is kept next
+    to the query so that the command run can be reproduced. It is deleted with
+    the query, see `isQueryFile` in `Vehicle.Verify.Cache`.
+    """
+    return query_file.with_suffix(".marabou.txt")
+
+
 @dataclass(frozen=True)
 class MarabouSolver(Solver):
-    """The Marabou solver, run as `Marabou <network> <query>`."""
-
-    query_format: ClassVar[str] = "MarabouQueries"
+    """
+    The Marabou solver, run as `Marabou <network> <query>`, where the query is
+    the translation of the VNN-LIB query to Marabou's format.
+    """
 
     @staticmethod
     def create(
@@ -56,7 +68,7 @@ class MarabouSolver(Solver):
 
     def command(self, query_file: Path, meta_network: MetaNetwork) -> Tuple[str, ...]:
         networks = [info.networkFilepath for _, info, _ in meta_network]
-        command = [self.executable, *networks, str(query_file)]
+        command = [self.executable, *networks, str(translated_query_path(query_file))]
         if self.timeout is not None:
             command.extend(["--timeout", str(self.timeout)])
         command.extend(self.solver_args)
@@ -69,18 +81,22 @@ class MarabouSolver(Solver):
         variables: Collection[str],
     ) -> QueryResult:
         command = self.command(query_file, meta_network)
-        applications = sum(applications for _, _, applications in meta_network)
-        if applications != 1:
-            # Queries in Marabou's format cannot apply more than one network,
-            # so this is only reached for queries in another format.
-            raise SolverFailed(
-                command,
-                kind="other",
-                reason=(
-                    f"the query applies networks {applications} times, but "
-                    "Marabou only supports queries that apply a network once"
-                ),
+        try:
+            query = translate_query(query_file)
+        except QueryNotTranslatable as e:
+            raise SolverFailed(command, kind="other", reason=str(e)) from e
+        translated_query_path(query_file).write_text(query.text, encoding="utf-8")
+        if query.inputs_constant:
+            warnings.warn(
+                "In some of the queries all the network inputs are fixed to be "
+                "constants. There is a known bug in Marabou that it sometimes "
+                "erroneously returns 'unsat' for such queries, so the results "
+                "of verification may be incorrect. See "
+                "https://github.com/NeuralNetworkVerification/Marabou/issues/670 "
+                "for details.",
+                stacklevel=2,
             )
+
         try:
             completed = subprocess.run(
                 command, stdin=subprocess.DEVNULL, capture_output=True, text=True
@@ -108,9 +124,15 @@ class MarabouSolver(Solver):
             )
 
         result = parse_marabou_output(completed.stdout, command)
-        if isinstance(result, Satisfiable):
-            check_assignment_complete(result.assignment, variables, command)
-        return result
+        if not isinstance(result, Satisfiable):
+            return result
+        # Report the assignment in terms of the variables of the original query.
+        assignment = {
+            query.variables.get(name, name): value
+            for name, value in result.assignment.items()
+        }
+        check_assignment_complete(assignment, variables, command)
+        return Satisfiable(assignment)
 
 
 def parse_marabou_output(output: str, command: Tuple[str, ...]) -> QueryResult:

@@ -34,5 +34,5 @@ CorrectOutput x1 x2 = let y = andGate (stack (x1 ∷ᵥ x2 ∷ᵥ []ᵥ)) ! # 0 
 abstract
   andGateCorrect : ∀ x1 → ∀ x2 → ValidInput x1 × ValidInput x2 → CorrectOutput x1 x2
   andGateCorrect = checkSpecification record
-    { cache = "/tmp/AgdaCache-c2fa1c1a3f80bc6b/Marabou.queries"
+    { cache = "/tmp/AgdaCache-c2fa1c1a3f80bc6b/VNNLib.queries"
     }

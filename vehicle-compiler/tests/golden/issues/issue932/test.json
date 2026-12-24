@@ -1,13 +1,13 @@
 {
-  "name": "Marabou",
-  "run": "vehicle compile queries -f MarabouQueries -s spec.vcl -n classifier:baseline.onnx --cache Marabou.queries/",
+  "name": "VNNLib",
+  "run": "vehicle compile queries -s spec.vcl -n classifier:baseline.onnx --cache VNNLib.queries/",
   "needs": [
     "spec.vcl",
     "baseline.onnx"
   ],
   "produces": [
-    "Marabou.queries/oppositeFaces/plan.vcl-plan",
-    "Marabou.queries/oppositeFaces/query1.txt"
+    "VNNLib.queries/oppositeFaces/plan.vcl-plan",
+    "VNNLib.queries/oppositeFaces/query1.txt"
   ],
   "sizeOnly": ".vcl-plan"
 }

@@ -49,7 +49,6 @@ import Vehicle.Data.Tensor (TensorShape, shapeOf)
 import Vehicle.Data.Variable.Bound.Context.Name (getNameContext, prettyFriendlyInCtx)
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Verify.Core
-import Vehicle.Verify.QueryFormat (QueryFormat (..), QueryFormatID)
 import Prelude hiding (Applicative (..))
 
 eliminateExists ::
@@ -523,11 +522,11 @@ networkEqualitiesToPartition = go mempty
 -- can be located by re-analysing the original program.
 throwUndiagnosed ::
   (MonadPropertyStructure m, MonadError (NonEmpty BackendError) m) =>
-  (QueryFormatID -> DeclProvenance -> Diagnosis a -> BackendError) ->
+  (DeclProvenance -> Diagnosis a -> BackendError) ->
   m b
 throwUndiagnosed mkError = do
   PropertyMetaData {..} <- ask
-  throwError [mkError (queryFormatID queryFormat) propertyProvenance Undiagnosed]
+  throwError [mkError propertyProvenance Undiagnosed]
 
 showEntry :: (MonadQueryStructure m) => Thunk Builtin -> m ()
 showEntry v = do

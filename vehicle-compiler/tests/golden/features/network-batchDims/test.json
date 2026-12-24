@@ -1,7 +1,7 @@
 [
   {
-    "name": "Marabou",
-    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -n f:network.onnx -n g:record.onnx",
+    "name": "VNNLib",
+    "run": "vehicle compile queries -s spec.vcl -n f:network.onnx -n g:record.onnx",
     "needs": ["spec.vcl", "network.onnx", "record.onnx"]
   },
   {

@@ -1,6 +1,6 @@
 {
-  "name": "Marabou",
-  "run": "vehicle compile queries -s networkSizeNotFixed.vcl -f MarabouQueries -n f:network.onnx",
+  "name": "VNNLib",
+  "run": "vehicle compile queries -s networkSizeNotFixed.vcl -n f:network.onnx",
   "needs": [
     "networkSizeNotFixed.vcl",
     "network.onnx"

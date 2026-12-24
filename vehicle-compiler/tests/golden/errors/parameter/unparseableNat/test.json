@@ -1,5 +1,5 @@
 {
-  "name": "Marabou",
-  "run": "vehicle compile queries -s unparseableNat.vcl -f MarabouQueries -p n:~",
+  "name": "VNNLib",
+  "run": "vehicle compile queries -s unparseableNat.vcl -p n:~",
   "needs": ["unparseableNat.vcl"]
 }

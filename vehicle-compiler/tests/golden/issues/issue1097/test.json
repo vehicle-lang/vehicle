@@ -1,6 +1,6 @@
 {
-  "name": "Marabou",
-  "run": "vehicle compile queries -s spec.vcl -f MarabouQueries -n iris:fake.onnx",
+  "name": "VNNLib",
+  "run": "vehicle compile queries -s spec.vcl -n iris:fake.onnx",
   "needs": [
     "spec.vcl",
     "fake.onnx"

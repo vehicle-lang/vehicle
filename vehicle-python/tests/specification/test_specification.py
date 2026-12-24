@@ -179,11 +179,12 @@ def test_export_as_assumptions(tmp_path: Path) -> None:
 
 
 def test_verify_errors_raised_when_iterated(tmp_path: Path) -> None:
-    run = _onnx(tmp_path / "cache").verify(
-        solver=tmp_path / "missing", networks=NETWORKS
-    )
+    cache = tmp_path / "cache"
+    run = _onnx(cache).verify(solver=tmp_path / "missing", networks=NETWORKS)
     with pytest.raises(SolverNotFoundError):
         list(run)
+    # The solver is found before the specification is compiled.
+    assert not cache.exists()
 
 
 ################################################################################

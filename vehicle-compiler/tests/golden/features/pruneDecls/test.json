@@ -5,10 +5,10 @@
     "needs": ["spec.vcl"]
   },
   {
-    "name": "Marabou",
-    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries --cache Marabou.queries --network g:fake.onnx -e p2",
+    "name": "VNNLib",
+    "run": "vehicle compile queries -s spec.vcl --cache VNNLib.queries --network g:fake.onnx -e p2",
     "needs": ["spec.vcl", "fake.onnx"],
-    "produces": ["Marabou.queries/*/*.txt", "Marabou.queries/p2/plan.vcl-plan"],
+    "produces": ["VNNLib.queries/*/*.txt", "VNNLib.queries/p2/plan.vcl-plan"],
     "ignore": {
       "lines": ".*\"fileHash\".*"
     },

@@ -54,15 +54,13 @@ def make_solver(
 def compile_queries_raising_errors(
     specification: Path,
     cache: Path,
-    query_format: str,
     networks: Mapping[DeclarationName, Path],
     datasets: Mapping[DeclarationName, str | Path],
     parameters: Mapping[DeclarationName, Any],
     cancellation: Optional[Cancellation] = None,
 ) -> None:
     """
-    Compiles a specification to queries in the given format, e.g. `VNNLibQueries`, in a
-    verification cache, given the file of each network. Vehicle's output is
+    Compiles a specification to VNN-LIB queries in a verification cache, given the file of each network. Vehicle's output is
     captured, with its warnings printed to stderr and its errors raised.
 
     :raises VehicleUserError: if the specification cannot be compiled.
@@ -72,8 +70,6 @@ def compile_queries_raising_errors(
         "--json",
         "compile",
         "queries",
-        "--format",
-        query_format,
         "--specification",
         str(specification),
         "--cache",
@@ -135,7 +131,6 @@ class Verification(Execution):
 def compile_queries(
     specification: str | Path,
     cache: str | Path,
-    solver: str | Path,
     backend: Backend[Any],
     networks: Optional[Mapping[DeclarationName, Any]],
     datasets: Optional[Mapping[DeclarationName, str | Path]],
@@ -143,12 +138,10 @@ def compile_queries(
     cancellation: Cancellation,
 ) -> VerificationCache:
     """
-    Finds the solver and compiles the specification to queries in the format
-    that it accepts, converting the networks that are not ONNX files to ONNX
-    in the cache, and raising any errors. The parameters are as for
+    Compiles the specification to queries, converting the networks that are not
+    ONNX files to ONNX in the cache, and raising any errors. The parameters are as for
     `vehicle_lang.verification.compile_queries`.
     """
-    query_format = make_solver(solver).query_format
     folder = Cache(Path(cache))
     datasets = datasets or {}
     parameters = parameters or {}
@@ -165,7 +158,6 @@ def compile_queries(
         compile_queries_raising_errors(
             Path(specification),
             folder.folder,
-            query_format,
             files,
             datasets,
             parameters,
@@ -176,21 +168,14 @@ def compile_queries(
 
 def prepare_verification(
     cache: VerificationCache,
-    solver: str | Path,
-    timeout: Optional[int],
-    solver_args: Sequence[str],
+    solver: Solver,
     selectors: Optional[Sequence[SelectorPattern]],
     cancellation: Cancellation,
 ) -> Verification:
     """
-    Finds the solver and prepares to verify the cache, raising any errors. The
-    parameters are as for `vehicle_lang.verification.verify`, except that the
-    selectors have been parsed.
+    Prepares to verify the selected parts of the cache with the solver, raising
+    any errors.
     """
     return Verification(
-        cache,
-        make_solver(solver, timeout, solver_args),
-        load_cached_networks(cache),
-        selectors,
-        cancellation,
+        cache, solver, load_cached_networks(cache), selectors, cancellation
     )

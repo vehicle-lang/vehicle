@@ -58,7 +58,7 @@ import Vehicle.Data.Variable.Bound.Context.Name.Core
 import Vehicle.Data.Variable.Bound.Level
 import Vehicle.Syntax.External.Print as External (printTree)
 import Vehicle.Syntax.Internal.Print as Internal (printTree)
-import Vehicle.Verify.QueryFormat.Interface (QueryAssertion (..))
+import Vehicle.Verify.Query (QueryAssertion (..))
 import Vehicle.Verify.Specification (CompilationStep (..), QuerySet (..))
 
 --------------------------------------------------------------------------------

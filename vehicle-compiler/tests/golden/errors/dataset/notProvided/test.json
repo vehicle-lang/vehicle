@@ -1,5 +1,5 @@
 {
-  "name": "Marabou",
-  "run": "vehicle compile queries -s notProvided.vcl -f MarabouQueries",
+  "name": "VNNLib",
+  "run": "vehicle compile queries -s notProvided.vcl",
   "needs": ["notProvided.vcl"]
 }

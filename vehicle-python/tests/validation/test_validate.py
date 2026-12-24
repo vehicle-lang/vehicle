@@ -195,7 +195,7 @@ ANDGATE = HASKELL_GOLDEN_TESTS_PATH / "specifications" / "andGate"
 @pytest.mark.parametrize(
     "golden, cache",
     [
-        ("ValidateVerified", "Marabou.queries"),
+        ("ValidateVerified", "VNNLib.queries"),
         ("ValidateUnverified", "Unverified.queries"),
     ],
 )  # type: ignore[untyped-decorator]

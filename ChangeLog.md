@@ -146,6 +146,8 @@ In the definition of `advises` in the MNIST robustness example, `forall j . j !=
 
 * **Breaking:** The command-line command `vehicle compile queries` now takes the folder of the verification cache to write to with `--cache` (or `-c`), rather than with `--output`, as for `vehicle verify`.
 
+* **Breaking:** The command-line command `vehicle compile queries` no longer has the `--format` option, as specifications are now always compiled to VNNLIB queries. Queries are translated to Marabou's own format when they are verified with Marabou.
+
 * **Soundness:** Fixed a bug where a query was sometimes passed to the solver even though the bounds on some of its network input elements were inconsistent (e.g. `0 <= x <= 1 and x >= 31`). Such queries are now correctly detected as unsatisfiable without calling the solver. Previously, Marabou could incorrectly return a witness or counter-example for them.
 
 * **Soundness:** Fixed a bug where the negation of a comparison between tensors inside a `forall .. in` or `exists .. in` was compiled incorrectly, e.g. for `forall x . forall i in xs . f x <= [1, 2]` the solver only searched for counter-examples that violated the comparison for every element of the tensor, rather than for any element. Properties could therefore be incorrectly reported as verified.
@@ -156,7 +158,7 @@ In the definition of `advises` in the MNIST robustness example, `forall j . j !=
 
 * Specifications containing `!=` between real numbers or tensors can now be compiled to VNNLIB queries. Previously this was an error.
 
-* Networks with multiple inputs and/or outputs are now supported when compiling to VNNLIB queries. Note that Marabou queries do not support such networks, and an error is now reported if Marabou is used.
+* Networks with multiple inputs and/or outputs are now supported when compiling to VNNLIB queries. Note that Marabou does not support such networks, and an error is now reported if it is used.
 
 * The values of inferable parameters can now be inferred from the sizes of the inputs and outputs of a network, which are read from its ONNX file, e.g.
 ```
@@ -245,7 +247,7 @@ The cache may be the same as the one used for verification, in which case the ou
 
 #### Python verify API
 
-* **Breaking:** `vehicle_lang.verification.verify` now verifies a verification cache, rather than a specification. A specification is first compiled to a cache with the new `compile_queries`, which takes the `networks`, `datasets`, `parameters` and `backend` that `verify` used to, and the solver whose query format to compile to, and returns the cache, a `VerificationCache`.
+* **Breaking:** `vehicle_lang.verification.verify` now verifies a verification cache, rather than a specification. A specification is first compiled to a cache with the new `compile_queries`, which takes the `networks`, `datasets`, `parameters` and `backend` that `verify` used to, and returns the cache, a `VerificationCache`.
 
 * **Breaking:** The `properties` argument of `verify` has been replaced by `select`, and `backend` must now be given to `compile_queries`. `verify` now takes only the cache, the solver, `timeout`, `solver_args` and `select`.
 

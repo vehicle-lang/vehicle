@@ -149,13 +149,12 @@ Verifying from Python takes two steps. ``vehicle_lang.verification.compile_queri
      specification="spec.vcl",
      cache="spec-cache",
      networks={"controller": "controller.onnx"},
-     solver="Marabou",
      backend=ONNXReferenceBackend(),
   )
   for event in verify(cache, solver="Marabou"):
      print(event)
 
-The queries are compiled to the format that the solver accepts, so the cache must be verified with a solver that accepts the same format.
+The same cache can be verified with any of the supported solvers.
 A cache that has already been compiled, e.g. by ``vehicle compile queries``, can be opened with ``VerificationCache.open("spec-cache")``, which raises a ``VerificationCacheError`` if the folder has not been compiled for verification.
 All keyword arguments map directly to the CLI flags documented above.
 ``verify`` returns a ``vehicle_lang.common.progress.Run``, which starts verifying when it is iterated over, and yields the progress events as verification proceeds.
@@ -179,7 +178,6 @@ Each network in ``networks`` may be given either as the path to an ONNX file, wh
      cache="spec-cache",
      backend=PyTorchBackend(),
      networks={"controller": controller},
-     solver="Marabou",
   )
 
 .. _checking-witnesses:
@@ -290,7 +288,7 @@ a specification some time after having initially called ``verify``:
   1. The verification could be part of an automated test suite in a continuous
   integration framework.
 
-  2. The specification could have been exported to an interactive theorem prover
+  1. The specification could have been exported to an interactive theorem prover
   whose workflow consists of regularly rechecking the validity of proofs.
 
 Unfortunately, depending on the size of the network and the complexity of the
@@ -358,7 +356,6 @@ A verification cache can be generated without running a solver by using the
 .. code-block:: bash
 
   vehicle compile queries \
-    --format MarabouQueries \
     --cache my/project/robustness-cache \
     --specification my/project/mnist-robustness.vcl \
     --network classify:my/project/mnist.onnx \
@@ -369,11 +366,6 @@ A verification cache can be generated without running a solver by using the
 The ``--cache`` argument determines where the verification cache will be written to.
 
 The full list of relevant command line options is:
-
-.. option:: --format, -f
-
-    The query format. There are currently two query formats supported:
-    ``MarabouQueries`` and ``VNNLibQueries``.
 
 .. option:: --cache, -c
 
@@ -405,8 +397,9 @@ the original ``.vcl`` file, e.g.
     --specification my/project/robustness-cache \
     --solver Marabou
 
-The queries in the cache must be in the format that the solver accepts, i.e. ``VNNLibQueries``
-for a solver that implements the VNN-LIB 2 solver interface, and ``MarabouQueries`` for Marabou.
+The queries in the cache are in the VNN-LIB format, whichever solver is used.
+For Marabou, each query is translated to Marabou's own format when it is verified, and
+the translation is written next to it, e.g. to ``query1.marabou.txt`` for ``query1.txt``.
 The results of the verification are written back into the cache.
 
 The full list of available command line arguments are as follows:

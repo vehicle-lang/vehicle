@@ -3,12 +3,9 @@ module Vehicle.Backend.Solver.QueryCompilation.MetaNetworkCalculation
   )
 where
 
-import Control.Monad (forM, forM_, unless, when)
-import Control.Monad.Except (MonadError (..))
-import Control.Monad.Reader (MonadReader (..))
+import Control.Monad (forM)
 import Control.Monad.Trans.Writer.CPS (runWriterT)
 import Control.Monad.Writer.Class (MonadWriter (..))
-import Data.Bifunctor (Bifunctor (..))
 import Data.Coerce (Coercible, coerce)
 import Data.Containers.ListUtils (nubOrd)
 import Data.DisjointSet (DisjointSet)
@@ -26,10 +23,8 @@ import Data.Set qualified as Set
 import Vehicle.Backend.Solver.QueryCompilation.Core (MonadQueryCompilation, getNetworkApplications)
 import Vehicle.Backend.Solver.UserVariableElimination.Core
 import Vehicle.Compile.Constants.Rational
-import Vehicle.Compile.Error
-import Vehicle.Compile.ExpandResources.Core (lookupNetworkInfo)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Resource (NetworkType (..), isMultiModal, zipModalities)
+import Vehicle.Compile.Resource (zipModalities)
 import Vehicle.Data.Assertion
 import Vehicle.Data.Code.BooleanExpr
 import Vehicle.Data.Code.LinearExpr
@@ -38,8 +33,6 @@ import Vehicle.Data.Tensor as Tensor hiding (toList)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Bound.Context.Tensor.Class
 import Vehicle.Data.Variable.Bound.Level
-import Vehicle.Verify.Core (NetworkContextInfo (..))
-import Vehicle.Verify.QueryFormat (QueryFormat (..))
 import Vehicle.Verify.Specification (CompilationStep (..))
 
 calculateMetaNetworkApplications ::
@@ -52,7 +45,6 @@ calculateMetaNetworkApplications assertions = do
     Trivial b -> return $ Trivial b
     NonTrivial newAssertions -> do
       networkApps <- calculateMetaNetworkApps newAssertions
-      checkIfMetaNetworkSupported networkApps
       return $ NonTrivial (networkApps, newAssertions, compilationSteps)
 
 --------------------------------------------------------------------------------
@@ -363,29 +355,3 @@ prettyEquality ::
 prettyEquality ctx (a, b) = do
   let prettyVar v = pretty $ lookupLvInBoundCtx (coerce v) ctx
   prettyVar a <+> "==" <+> either prettyVar pretty b
-
---------------------------------------------------------------------------------
--- Compatability
-
--- | Check if the query format supports the current meta-network configuration
-checkIfMetaNetworkSupported ::
-  (MonadQueryCompilation m) =>
-  NetworkApplications ->
-  m ()
-checkIfMetaNetworkSupported metaNetworkApps = do
-  (PropertyMetaData {..}, _) <- ask
-  unless (supportsMultiModalNetworks queryFormat) $ do
-    forM_ (Map.keys metaNetworkApps) $ \name -> do
-      let NetworkType inputType outputType = networkType $ lookupNetworkInfo name networkCtx
-      when (isMultiModal inputType || isMultiModal outputType) $
-        throwError [UnsupportedMultiModalNetwork (queryFormatID queryFormat) propertyProvenance name]
-
-  unless (supportsMultipleNetworks queryFormat) $ do
-    case toListOfApplications metaNetworkApps of
-      [] -> developerError "was not expecting an empty list of meta-network applications"
-      [_app] -> return ()
-      apps -> do
-        let formatID = queryFormatID queryFormat
-        let appsWithValues = fmap (second inputValue) apps
-        nameCtx <- getCompleteNamedCtx
-        throwError [UnsupportedMultipleNetworkApplications formatID propertyProvenance nameCtx appsWithValues]

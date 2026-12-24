@@ -2,7 +2,6 @@ module Vehicle.Compile.Print.Error
   ( FormattableError (..),
     prettyCompileErrors,
     logCompileErrors,
-    multipleNetworkErrorMessages,
     errorInSubsystemMessage,
   )
 where
@@ -47,7 +46,6 @@ import Vehicle.Data.Tensor (TensorShape)
 import Vehicle.Data.Variable.Bound.Context.Name
 import Vehicle.Data.Variable.Bound.Level.Core (dbIndexToLevel)
 import Vehicle.Data.Variable.Free.Context (FreeContextT, runFreshFreeContextT)
-import Vehicle.Verify.QueryFormat.Core (QueryFormatID (..))
 
 --------------------------------------------------------------------------------
 -- User errors
@@ -560,7 +558,7 @@ backendErrorDetails = \case
               <+> quotePretty (nameOf binder)
               <+> "are known at compile time."
       }
-  UnsupportedAlternatingQuantifiers queryFormat (ident, p) cause ->
+  UnsupportedAlternatingQuantifiers (ident, p) cause ->
     VehicleUserError
       { provenance = Just p,
         problem =
@@ -571,9 +569,7 @@ backendErrorDetails = \case
             <+> quotePretty Forall
             <+> "and"
             <+> quotePretty Exists
-            <+> "quantifiers which is not supported by the"
-            <+> pretty queryFormat
-            <> "."
+            <+> "quantifiers which is not supported by the VNN-LIB format."
             <> line
             <> causeDoc,
         fix = Just "try simplifying the specification to avoid the alternating quantifiers."
@@ -587,16 +583,14 @@ backendErrorDetails = \case
           "In particular:"
             <> line
             <> indent 2 (prettyPolarityProvenance pq q pp)
-  UnsupportedNonLinearConstraint queryFormat (ident, p) cause ->
+  UnsupportedNonLinearConstraint (ident, p) cause ->
     VehicleUserError
       { provenance = Just p,
         problem =
           "The property"
             <+> prettyIdentName ident
             <+> "contains"
-            <+> "a non-linear constraint which is not supported by the"
-            <+> pretty queryFormat
-            <> "."
+            <+> "a non-linear constraint which is not supported by the VNN-LIB format."
             <> line
             <> causeDoc,
         fix =
@@ -703,28 +697,6 @@ backendErrorDetails = \case
             <+> quotePretty ident
             <> ".",
         fix = Nothing
-      }
-  UnsupportedMultipleNetworkApplications queryFormat (_, p) ctx apps ->
-    VehicleUserError
-      { provenance = Just p,
-        problem = multipleNetworkErrorMessages (pretty queryFormat) ctx apps,
-        fix = Just "this is on our road map to fix with VNNLib 2.0, but please open an issue on the Issue tracker with your use-case."
-      }
-  UnsupportedMultiModalNetwork queryFormat (ident, p) networkName ->
-    VehicleUserError
-      { provenance = Just p,
-        problem =
-          "Cannot compile property"
-            <+> quotePretty (nameOf ident)
-            <+> "to"
-            <+> pretty queryFormat
-            <+> "because it uses the network"
-            <+> quotePretty networkName
-            <+> "which has multiple inputs or outputs (i.e. its input or output type is a record"
-            <+> "that is not annotated with @tensor), and"
-            <+> pretty queryFormat
-            <+> "does not support such networks.",
-        fix = Just $ "use a verifier that accepts queries in the" <+> pretty VNNLibQueries <+> "format."
       }
   UnboundedNetworkInputVariables (ident, p) ctx networks unboundedInputs ->
     VehicleUserError
@@ -1488,18 +1460,6 @@ prettyCount n object = pretty n <+> object <> (if n == 1 then "" else "s")
 -- | Unlike the instance for lists, never splits the shape over several lines.
 prettyONNXShape :: ONNXShape -> Doc a
 prettyONNXShape shape = brackets $ hcat $ punctuate ", " $ fmap pretty shape
-
-multipleNetworkErrorMessages :: Doc a -> CompleteNamedBoundCtx -> [(Name, IOModality (Thunk Builtin))] -> Doc a
-multipleNetworkErrorMessages solver ctx networkNames = do
-  let prettyApp (n, v) = pretty n <+> prettyFriendly (WithContext (networkArgValue v) ctx)
-  "The"
-    <+> solver
-    <+> "currently doesn't support properties that involve"
-    <+> "multiple network applications."
-    <> line
-    <> "This property involves the following network applications:"
-    <> line
-    <> indent 2 (vsep $ fmap prettyApp networkNames)
 
 --------------------------------------------------------------------------------
 -- Unbounded network inputs

@@ -25,7 +25,7 @@ import Vehicle.Compile.Prelude
 import Vehicle.Data.Code.JSON (JProg)
 import Vehicle.Verify.Cache
 import Vehicle.Verify.Core
-import Vehicle.Verify.QueryFormat
+import Vehicle.Verify.Query.VNNLIB (vnnlibOutputFormat)
 import Vehicle.Verify.Specification
 
 --------------------------------------------------------------------------------
@@ -141,11 +141,9 @@ writeJSONFile description file value = do
 
 writeVerificationQuery ::
   (MonadLogger m, MonadIO m, MonadStdIO m) =>
-  QueryFormat ->
   FilePath ->
   (QueryAddress, QueryText) ->
   m ()
-writeVerificationQuery queryFormat verificationCache (queryAddress, queryText) = do
-  let queryOutputForm = queryOutputFormat queryFormat
+writeVerificationQuery verificationCache (queryAddress, queryText) = do
   let queryFilePath = queryFileName verificationCache queryAddress
-  writeResultToFile (Just queryOutputForm) (Just queryFilePath) (pretty queryText)
+  writeResultToFile (Just vnnlibOutputFormat) (Just queryFilePath) (pretty queryText)

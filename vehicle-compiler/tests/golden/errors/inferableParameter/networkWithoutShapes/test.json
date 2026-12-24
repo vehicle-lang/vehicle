@@ -1,6 +1,6 @@
 {
-  "name": "Marabou",
-  "run": "vehicle compile queries -s networkWithoutShapes.vcl -f MarabouQueries -n f:fake.onnx",
+  "name": "VNNLib",
+  "run": "vehicle compile queries -s networkWithoutShapes.vcl -n f:fake.onnx",
   "needs": [
     "networkWithoutShapes.vcl",
     "fake.onnx"

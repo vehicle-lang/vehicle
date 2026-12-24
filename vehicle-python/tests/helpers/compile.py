@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Mapping
 
 from vehicle_lang.verification._verify import compile_queries_raising_errors
-from vehicle_lang.verification._vnnlib import VNNLibSolver
 
 from .paths import DATA_PATH
 
@@ -29,7 +28,6 @@ def compile_queries(
     compile_queries_raising_errors(
         specification,
         cache,
-        VNNLibSolver.query_format,
         networks,
         datasets={},
         parameters={},

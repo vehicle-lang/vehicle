@@ -1,7 +1,7 @@
 [
   {
-    "name": "MarabouQueries",
-    "run": "vehicle compile queries --format MarabouQueries --specification spec.vcl --network classifier:fake.onnx",
+    "name": "VNNLib",
+    "run": "vehicle compile queries --specification spec.vcl --network classifier:fake.onnx",
     "needs": ["spec.vcl", "fake.onnx"]
   }
 ]

@@ -1,0 +1,168 @@
+
+
+testProperty:1
+(vnnlib-version <2.0>)
+
+; Networks
+(declare-network iris
+  (declare-input iris_X real [4])
+  (declare-output iris_Y real [3])
+)
+
+; Assertions
+(assert (<= (+ iris_Y[0] (- iris_Y[1])) 0.0))
+(assert (<= (+ (- iris_Y[0]) iris_Y[1]) 0.0))
+(assert (<= (+ (- iris_Y[0]) iris_Y[2]) 0.0))
+
+; Input bounds
+(assert (and (<= 4.0 iris_X[0]) (<= iris_X[0] 8.0)))
+(assert (and (<= 1.5 iris_X[1]) (<= iris_X[1] 5.0)))
+(assert (and (<= 0.5 iris_X[2]) (<= iris_X[2] 7.0)))
+(assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
+
+
+testProperty:2
+(vnnlib-version <2.0>)
+
+; Networks
+(declare-network iris
+  (declare-input iris_X real [4])
+  (declare-output iris_Y real [3])
+)
+
+; Assertions
+(assert (<= (+ iris_Y[0] (- iris_Y[1])) 0.0))
+(assert (<= (+ (- iris_Y[0]) iris_Y[1]) 0.0))
+(assert (<= (+ (- iris_Y[1]) iris_Y[2]) 0.0))
+
+; Input bounds
+(assert (and (<= 4.0 iris_X[0]) (<= iris_X[0] 8.0)))
+(assert (and (<= 1.5 iris_X[1]) (<= iris_X[1] 5.0)))
+(assert (and (<= 0.5 iris_X[2]) (<= iris_X[2] 7.0)))
+(assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
+
+
+testProperty:3
+(vnnlib-version <2.0>)
+
+; Networks
+(declare-network iris
+  (declare-input iris_X real [4])
+  (declare-output iris_Y real [3])
+)
+
+; Assertions
+(assert (<= (+ iris_Y[0] (- iris_Y[1])) 0.0))
+(assert (<= (+ (- iris_Y[0]) iris_Y[2]) 0.0))
+(assert (<= (+ iris_Y[1] (- iris_Y[2])) 0.0))
+
+; Input bounds
+(assert (and (<= 4.0 iris_X[0]) (<= iris_X[0] 8.0)))
+(assert (and (<= 1.5 iris_X[1]) (<= iris_X[1] 5.0)))
+(assert (and (<= 0.5 iris_X[2]) (<= iris_X[2] 7.0)))
+(assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
+
+
+testProperty:4
+(vnnlib-version <2.0>)
+
+; Networks
+(declare-network iris
+  (declare-input iris_X real [4])
+  (declare-output iris_Y real [3])
+)
+
+; Assertions
+(assert (<= (+ iris_Y[0] (- iris_Y[1])) 0.0))
+(assert (<= (+ iris_Y[1] (- iris_Y[2])) 0.0))
+(assert (<= (+ (- iris_Y[1]) iris_Y[2]) 0.0))
+
+; Input bounds
+(assert (and (<= 4.0 iris_X[0]) (<= iris_X[0] 8.0)))
+(assert (and (<= 1.5 iris_X[1]) (<= iris_X[1] 5.0)))
+(assert (and (<= 0.5 iris_X[2]) (<= iris_X[2] 7.0)))
+(assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
+
+
+testProperty:5
+(vnnlib-version <2.0>)
+
+; Networks
+(declare-network iris
+  (declare-input iris_X real [4])
+  (declare-output iris_Y real [3])
+)
+
+; Assertions
+(assert (<= (+ (- iris_Y[0]) iris_Y[1]) 0.0))
+(assert (<= (+ iris_Y[0] (- iris_Y[2])) 0.0))
+(assert (<= (+ (- iris_Y[0]) iris_Y[2]) 0.0))
+
+; Input bounds
+(assert (and (<= 4.0 iris_X[0]) (<= iris_X[0] 8.0)))
+(assert (and (<= 1.5 iris_X[1]) (<= iris_X[1] 5.0)))
+(assert (and (<= 0.5 iris_X[2]) (<= iris_X[2] 7.0)))
+(assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
+
+
+testProperty:6
+(vnnlib-version <2.0>)
+
+; Networks
+(declare-network iris
+  (declare-input iris_X real [4])
+  (declare-output iris_Y real [3])
+)
+
+; Assertions
+(assert (<= (+ (- iris_Y[0]) iris_Y[1]) 0.0))
+(assert (<= (+ iris_Y[0] (- iris_Y[2])) 0.0))
+(assert (<= (+ (- iris_Y[1]) iris_Y[2]) 0.0))
+
+; Input bounds
+(assert (and (<= 4.0 iris_X[0]) (<= iris_X[0] 8.0)))
+(assert (and (<= 1.5 iris_X[1]) (<= iris_X[1] 5.0)))
+(assert (and (<= 0.5 iris_X[2]) (<= iris_X[2] 7.0)))
+(assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
+
+
+testProperty:7
+(vnnlib-version <2.0>)
+
+; Networks
+(declare-network iris
+  (declare-input iris_X real [4])
+  (declare-output iris_Y real [3])
+)
+
+; Assertions
+(assert (<= (+ iris_Y[0] (- iris_Y[2])) 0.0))
+(assert (<= (+ (- iris_Y[0]) iris_Y[2]) 0.0))
+(assert (<= (+ iris_Y[1] (- iris_Y[2])) 0.0))
+
+; Input bounds
+(assert (and (<= 4.0 iris_X[0]) (<= iris_X[0] 8.0)))
+(assert (and (<= 1.5 iris_X[1]) (<= iris_X[1] 5.0)))
+(assert (and (<= 0.5 iris_X[2]) (<= iris_X[2] 7.0)))
+(assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
+
+
+testProperty:8
+(vnnlib-version <2.0>)
+
+; Networks
+(declare-network iris
+  (declare-input iris_X real [4])
+  (declare-output iris_Y real [3])
+)
+
+; Assertions
+(assert (<= (+ iris_Y[0] (- iris_Y[2])) 0.0))
+(assert (<= (+ iris_Y[1] (- iris_Y[2])) 0.0))
+(assert (<= (+ (- iris_Y[1]) iris_Y[2]) 0.0))
+
+; Input bounds
+(assert (and (<= 4.0 iris_X[0]) (<= iris_X[0] 8.0)))
+(assert (and (<= 1.5 iris_X[1]) (<= iris_X[1] 5.0)))
+(assert (and (<= 0.5 iris_X[2]) (<= iris_X[2] 7.0)))
+(assert (and (<= 0.01 iris_X[3]) (<= iris_X[3] 3.0)))
