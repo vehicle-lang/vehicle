@@ -40,7 +40,9 @@ from vehicle_lang.common.progress import (
 from ..helpers.compile import FAKE_NETWORK, compile_queries
 from ..helpers.paths import DATA_PATH, HASKELL_GOLDEN_TESTS_PATH
 
-GOLDEN_SPEC_FILES = (HASKELL_GOLDEN_TESTS_PATH / "specifications").glob("*/*.vcl")
+GOLDEN_SPEC_FILES = sorted(
+    (HASKELL_GOLDEN_TESTS_PATH / "specifications").glob("*/*.vcl")
+)
 
 
 @pytest.mark.parametrize("spec_path", GOLDEN_SPEC_FILES)  # type: ignore[untyped-decorator]

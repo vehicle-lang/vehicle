@@ -28,6 +28,7 @@ from ..helpers.paths import DATA_PATH
 from ..helpers.running import (
     assert_soon,
     make_compiler_endless,
+    make_compiler_wait,
     record_compiler_processes,
 )
 from ..helpers.solvers import TestSolver
@@ -43,29 +44,31 @@ def _files(folder: Path) -> List[Path]:
 # Threads
 
 
-def test_other_threads_run_during_command() -> None:
+def test_other_threads_run_during_command(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """
     The main thread runs while the compiler does, and what it prints is not
     captured.
     """
-    printed = 0
+    make_compiler_wait(monkeypatch, tmp_path)
+    processes = record_compiler_processes(monkeypatch)
+    # The compiler only finishes once the main thread has created this file.
+    printed = tmp_path / "printed"
     with (
         redirect_stdout(io.StringIO()) as out,
         redirect_stderr(io.StringIO()) as err,
         ThreadPoolExecutor(max_workers=1) as executor,
     ):
-        future = executor.submit(session.check_output, ["--version"])
-        while not future.done():
-            print("out")
-            print("err", file=sys.stderr)
-            printed += 1
-            time.sleep(0.001)
-        code, version, error, _ = future.result()
-    assert (code, error) == (0, None)
-    assert version is not None and "out" not in version
-    assert printed > 5
-    assert out.getvalue() == "out\n" * printed
-    assert err.getvalue() == "err\n" * printed
+        future = executor.submit(session.check_output, [str(printed), "compiled"])
+        processes.wait_for(1)
+        print("out")
+        print("err", file=sys.stderr)
+        printed.touch()
+        code, output, error, _ = future.result()
+    assert (code, output, error) == (0, "compiled\n", None)
+    assert out.getvalue() == "out\n"
+    assert err.getvalue() == "err\n"
 
 
 def test_unicode_output(tmp_path: Path) -> None:

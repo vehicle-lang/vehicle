@@ -301,8 +301,6 @@ data BackendError
   | QuantifierWithNoGradients Provenance (Binder Builtin)
   | -- ITP backend errors
     UnimplementedFeature Provenance (Doc Void)
-  | -- Other
-    UnsupportedInequality QueryFormatID DeclProvenance
   deriving stock (Show)
 
 -- | The result of attempting to locate the original source of an error that
