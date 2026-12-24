@@ -8,7 +8,7 @@ from vehicle_lang.common.compiler.typecheck import typecheck
 
 from ..helpers.paths import HASKELL_GOLDEN_TESTS_PATH
 
-GOLDEN_SPECS = (HASKELL_GOLDEN_TESTS_PATH / "errors" / "typing").glob("*/*.vcl")
+GOLDEN_SPECS = sorted((HASKELL_GOLDEN_TESTS_PATH / "errors" / "typing").glob("*/*.vcl"))
 
 
 @pytest.mark.parametrize(

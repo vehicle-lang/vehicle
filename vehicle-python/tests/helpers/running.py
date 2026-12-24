@@ -46,11 +46,39 @@ def record_compiler_processes(monkeypatch: pytest.MonkeyPatch) -> CompilerProces
 _ENDLESS_COMMAND = "import time\nwhile True: time.sleep(1)\n"
 
 
+# A program that prints its second argument once the file given by its first
+# exists, or fails if that takes too long.
+_WAITING_COMMAND = """
+import os, sys, time
+_, _, file, output = sys.argv
+deadline = time.monotonic() + 20
+while not os.path.exists(file):
+    if time.monotonic() > deadline:
+        sys.exit("the file was not created")
+    time.sleep(0.005)
+print(output)
+"""
+
+
+def _replace_compiler(
+    monkeypatch: pytest.MonkeyPatch, folder: Path, program: str
+) -> None:
+    file = folder / "replacement_compiler.py"
+    file.write_text(program, encoding="utf-8")
+    monkeypatch.setattr(_command, "__file__", str(file))
+
+
 def make_compiler_endless(monkeypatch: pytest.MonkeyPatch, folder: Path) -> None:
     """Replaces the compiler by one that never finishes."""
-    file = folder / "endless.py"
-    file.write_text(_ENDLESS_COMMAND, encoding="utf-8")
-    monkeypatch.setattr(_command, "__file__", str(file))
+    _replace_compiler(monkeypatch, folder, _ENDLESS_COMMAND)
+
+
+def make_compiler_wait(monkeypatch: pytest.MonkeyPatch, folder: Path) -> None:
+    """
+    Replaces the compiler by one that takes a file and some text as arguments,
+    and prints the text once the file exists.
+    """
+    _replace_compiler(monkeypatch, folder, _WAITING_COMMAND)
 
 
 def assert_soon(condition: Callable[[], bool]) -> None:
