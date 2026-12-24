@@ -6,7 +6,7 @@ using `vnnlib.solver.Solver`, and interprets their responses.
 import itertools
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar, Collection, Dict, List, Optional, Sequence, Tuple
+from typing import Collection, Dict, List, Optional, Sequence, Tuple
 
 import vnnlib.solver
 
@@ -84,22 +84,33 @@ def network_arguments(meta_network: MetaNetwork) -> Dict[str, str]:
     return networks
 
 
+def element_name(tensor: str, index: Sequence[int]) -> str:
+    """
+    The name of an element of a tensor in a query, e.g. `f_X[0, 1]`, or `f_X`
+    if the tensor is a scalar, as in the plan's `queryVariableMapping`.
+    """
+    return f"{tensor}[{', '.join(map(str, index))}]" if index else tensor
+
+
+def element_names(tensor: str, shape: Sequence[int]) -> List[str]:
+    """The names of the elements of a tensor in a query, in row-major order."""
+    indices = itertools.product(*(range(d) for d in shape))
+    return [element_name(tensor, index) for index in indices]
+
+
 def _flatten_assignment(
     assignments: List[vnnlib.solver.TensorAssignment], command: Tuple[str, ...]
 ) -> QueryVariableAssignment:
     result: QueryVariableAssignment = {}
     for tensor in assignments:
-        indices = list(itertools.product(*(range(d) for d in tensor.shape)))
-        if len(indices) != len(tensor.values):
+        names = element_names(tensor.name, tensor.shape)
+        if len(names) != len(tensor.values):
             raise SolverAssignmentInvalid(
                 command,
                 f"has {len(tensor.values)} values for the variable {tensor.name} "
                 f"of shape {list(tensor.shape)}",
             )
-        for index, text in zip(indices, tensor.values):
-            name = (
-                f"{tensor.name}[{', '.join(map(str, index))}]" if index else tensor.name
-            )
+        for name, text in zip(names, tensor.values):
             result[name] = parse_value(name, text, command)
     return result
 
@@ -107,8 +118,6 @@ def _flatten_assignment(
 @dataclass(frozen=True)
 class VNNLibSolver(Solver):
     """A solver that implements the VNN-LIB 2 solver interface."""
-
-    query_format: ClassVar[str] = "VNNLibQueries"
 
     @staticmethod
     def create(

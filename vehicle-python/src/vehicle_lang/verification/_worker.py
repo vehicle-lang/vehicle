@@ -16,6 +16,7 @@ import pickle
 import subprocess
 import sys
 import threading
+import warnings
 from dataclasses import dataclass, fields
 from pathlib import Path
 from types import TracebackType
@@ -55,8 +56,14 @@ class _Request:
     variables: Tuple[str, ...]
 
 
-# Either `("result", QueryResult)` or `("failure", name, fields)`.
-_Response = Tuple[Any, ...]
+@dataclass(frozen=True)
+class _Response:
+    # Either `("result", QueryResult)` or `("failure", name, fields)`.
+    outcome: Tuple[Any, ...]
+    # The warnings raised while running the solver, which are raised again in
+    # the process that started the worker, so that they are handled as its
+    # other warnings are.
+    warnings: Tuple[Warning, ...]
 
 
 @dataclass
@@ -77,6 +84,14 @@ class WorkerCrashed(QueryFailure):
 
 
 def _handle(request: _Request) -> _Response:
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        outcome = _outcome(request)
+    raised = tuple(w.message for w in caught if isinstance(w.message, Warning))
+    return _Response(outcome, raised)
+
+
+def _outcome(request: _Request) -> Tuple[Any, ...]:
     try:
         result = request.solver.verify(
             request.query_file, request.meta_network, request.variables
@@ -211,10 +226,12 @@ class SolverProcess:
                 self.solver.command(query_file, meta_network), exit_code
             ) from None
 
-        if response[0] == "result":
-            result: QueryResult = response[1]
+        for warning in response.warnings:
+            warnings.warn(warning, stacklevel=2)
+        if response.outcome[0] == "result":
+            result: QueryResult = response.outcome[1]
             return result
-        _, name, values = response
+        _, name, values = response.outcome
         raise _FAILURES[name](**values)
 
     def close(self) -> None:

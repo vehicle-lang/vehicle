@@ -123,7 +123,7 @@ def test_cancel_compile_search(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 
 
 def test_cancel_compile_queries(
-    test_solver: TestSolver, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     make_compiler_endless(monkeypatch, tmp_path)
     processes = record_compiler_processes(monkeypatch)
@@ -133,7 +133,6 @@ def test_cancel_compile_queries(
             compile_queries,
             SPEC,
             tmp_path / "cache",
-            solver=test_solver.executable,
             backend=ONNXReferenceBackend(),
             networks={"controller": FAKE_NETWORK},
             cancellation=cancellation,

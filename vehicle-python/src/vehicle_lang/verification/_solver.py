@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 from typing import (
-    ClassVar,
     Collection,
     FrozenSet,
     Literal,
@@ -155,10 +154,6 @@ class Solver(ABC):
     # Extra arguments, passed to the solver after the standard ones.
     solver_args: Tuple[str, ...] = ()
 
-    # The format of the queries that the solver accepts, as passed to
-    # `vehicle compile queries --format`.
-    query_format: ClassVar[str]
-
     @abstractmethod
     def command(self, query_file: Path, meta_network: MetaNetwork) -> Tuple[str, ...]:
         """The command run to verify a query."""
@@ -173,7 +168,7 @@ class Solver(ABC):
         """
         Asks the solver whether the query is satisfiable.
 
-        :param query_file: the file containing the query.
+        :param query_file: the file containing the query, in the VNN-LIB format.
         :param meta_network: the networks used in the query.
         :param variables: the variables that a satisfying assignment must give
             values for.

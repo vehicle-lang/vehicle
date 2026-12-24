@@ -265,7 +265,8 @@ class Specification(Generic[_Name]):
         :returns: The run of the verification.
         :raises VehicleError: When iteration starts, if the specification
             cannot be compiled, or the solver cannot be found, as for
-            `vehicle_lang.verification.compile_queries`.
+            `vehicle_lang.verification.compile_queries` and
+            `vehicle_lang.verification.verify`.
         :raises InvalidSelectorError: If a selector is not of the right form,
             or, when iteration starts, if it selects a property or query that
             does not exist.
@@ -273,10 +274,12 @@ class Specification(Generic[_Name]):
         selectors = parse_selectors(select)
 
         def start(cancellation: Cancellation) -> Execution:
+            # The solver is found first, so that a missing solver is reported
+            # before compiling.
+            found = _verify.make_solver(solver, timeout, solver_args)
             cache = _verify.compile_queries(
                 self._path,
                 self._cache,
-                solver,
                 self._backend,
                 networks,
                 datasets,
@@ -284,7 +287,7 @@ class Specification(Generic[_Name]):
                 cancellation,
             )
             return _verify.prepare_verification(
-                cache, solver, timeout, solver_args, selectors, cancellation
+                cache, found, selectors, cancellation
             )
 
         return Run(start)

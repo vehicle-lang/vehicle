@@ -48,11 +48,10 @@ ONNX = ONNXReferenceBackend()
 EVENTS = multiproperty_events({"f_X": Fraction(1, 2), "f_Y": Fraction(1, 4)})
 
 
-def _compile(test_solver: TestSolver, tmp_path: Path) -> VerificationCache:
+def _compile(tmp_path: Path) -> VerificationCache:
     return compile_queries(
         MULTIPROPERTY_SPEC,
         tmp_path / "cache",
-        solver=test_solver.executable,
         backend=ONNX,
         networks=NETWORKS,
     )
@@ -64,7 +63,6 @@ def test_verify(test_solver: TestSolver, tmp_path: Path) -> None:
     compiled = compile_queries(
         MULTIPROPERTY_SPEC,
         cache,
-        solver=test_solver.executable,
         backend=ONNX,
         networks=NETWORKS,
     )
@@ -77,7 +75,7 @@ def test_verify(test_solver: TestSolver, tmp_path: Path) -> None:
 
 def test_verify_async(test_solver: TestSolver, tmp_path: Path) -> None:
     test_solver.configure(RULES)
-    cache = _compile(test_solver, tmp_path)
+    cache = _compile(tmp_path)
 
     async def collect() -> List[ProgressEvent]:
         run = verify(cache, solver=test_solver.executable)
@@ -90,7 +88,7 @@ def test_verify_in_threads(test_solver: TestSolver, tmp_path: Path) -> None:
     """Both steps can be run in a thread other than the main one."""
     test_solver.configure(RULES)
     with ThreadPoolExecutor(max_workers=1) as executor:
-        cache = executor.submit(_compile, test_solver, tmp_path).result()
+        cache = executor.submit(_compile, tmp_path).result()
         events = executor.submit(
             lambda: list(verify(cache, solver=test_solver.executable))
         ).result()
@@ -113,7 +111,6 @@ def test_solver_found_on_path(
     cache = compile_queries(
         MULTIPROPERTY_SPEC,
         tmp_path / "cache",
-        solver="vnnlibTestSolver",
         backend=ONNX,
         networks=NETWORKS,
     )
@@ -122,7 +119,7 @@ def test_solver_found_on_path(
 
 def test_timeout(test_solver: TestSolver, tmp_path: Path) -> None:
     test_solver.configure([{"match": "*", "result": "unsat", "delay_seconds": 2}])
-    cache = _compile(test_solver, tmp_path)
+    cache = _compile(tmp_path)
     events = list(verify(cache, solver=test_solver.executable, timeout=1))
     errors = [e for e in events if isinstance(e, QueryError)]
     assert [e.query_address for e in errors] == [
@@ -135,7 +132,7 @@ def test_timeout(test_solver: TestSolver, tmp_path: Path) -> None:
 
 def test_solver_args(test_solver: TestSolver, tmp_path: Path) -> None:
     test_solver.configure([{"match": "*", "result": "unsat", "delay_seconds": 2}])
-    cache = _compile(test_solver, tmp_path)
+    cache = _compile(tmp_path)
     # The extra arguments come after the standard ones, so here they give a
     # timeout that `vnnlibTestSolver` understands.
     events = list(
@@ -147,12 +144,10 @@ def test_solver_args(test_solver: TestSolver, tmp_path: Path) -> None:
 
 
 def test_solver_not_supported(test_solver: TestSolver, tmp_path: Path) -> None:
-    cache = _compile(test_solver, tmp_path)
+    cache = _compile(tmp_path)
     # Like a solver that does not implement the VNN-LIB 2 solver interface,
     # `vnnlibTestSolver` cannot give its name without its `[solver]` table.
     test_solver.config.write_text("", encoding="utf-8")
-    with pytest.raises(SolverNotSupportedError, match="--name"):
-        _compile(test_solver, tmp_path)
     with pytest.raises(SolverNotSupportedError, match="--name"):
         list(verify(cache, solver=test_solver.executable))
 
@@ -161,7 +156,7 @@ def test_solver_error(test_solver: TestSolver, tmp_path: Path) -> None:
     test_solver.configure(
         [{"match": "*", "result": "unsat", "exit_code": 2, "stderr": "out of cheese"}]
     )
-    cache = _compile(test_solver, tmp_path)
+    cache = _compile(tmp_path)
     events = list(verify(cache, solver=test_solver.executable))
     error = next(e for e in events if isinstance(e, QueryError))
     assert isinstance(error.failure, SolverFailed)
@@ -172,17 +167,9 @@ def test_solver_error(test_solver: TestSolver, tmp_path: Path) -> None:
     assert "out of cheese" in error.error_message
 
 
-def test_solver_not_found(test_solver: TestSolver, tmp_path: Path) -> None:
+def test_solver_not_found(tmp_path: Path) -> None:
     missing = tmp_path / "missing-solver"
-    with pytest.raises(SolverNotFoundError, match="Could not locate the solver"):
-        compile_queries(
-            MULTIPROPERTY_SPEC,
-            tmp_path / "cache",
-            solver=missing,
-            backend=ONNX,
-            networks=NETWORKS,
-        )
-    cache = _compile(test_solver, tmp_path)
+    cache = _compile(tmp_path)
     with pytest.raises(SolverNotFoundError, match="Could not locate the solver"):
         list(verify(cache, solver=missing))
 
@@ -194,20 +181,19 @@ def test_not_a_verification_cache(tmp_path: Path) -> None:
         VerificationCache.open(tmp_path)
 
 
-def test_compile_error(test_solver: TestSolver, tmp_path: Path) -> None:
+def test_compile_error(tmp_path: Path) -> None:
     spec = DATA_PATH / "test_quadratic_input.vcl"
     with pytest.raises(VehicleUserError, match="non-linear"):
         compile_queries(
             spec,
             tmp_path / "cache",
-            solver=test_solver.executable,
             backend=ONNX,
             networks={"f": HALF_NETWORK},
         )
 
 
-def test_errors_raised_before_events(test_solver: TestSolver, tmp_path: Path) -> None:
-    cache = _compile(test_solver, tmp_path)
+def test_errors_raised_before_events(tmp_path: Path) -> None:
+    cache = _compile(tmp_path)
     run = verify(cache, solver=tmp_path / "missing-solver")
     with pytest.raises(SolverNotFoundError):
         next(iter(run))
@@ -221,9 +207,7 @@ def _assert_no_solvers_running() -> None:
 @pytest.mark.slow  # type: ignore[untyped-decorator]
 def test_close_iterator_cancels(test_solver: TestSolver, tmp_path: Path) -> None:
     test_solver.configure(SLOW_RULES)
-    stream = iter(
-        verify(_compile(test_solver, tmp_path), solver=test_solver.executable)
-    )
+    stream = iter(verify(_compile(tmp_path), solver=test_solver.executable))
     for event in stream:
         if isinstance(event, QueryStart):
             break
@@ -236,7 +220,7 @@ def test_close_iterator_cancels(test_solver: TestSolver, tmp_path: Path) -> None
 @pytest.mark.slow  # type: ignore[untyped-decorator]
 def test_cancel_task(test_solver: TestSolver, tmp_path: Path) -> None:
     test_solver.configure(SLOW_RULES)
-    cache = _compile(test_solver, tmp_path)
+    cache = _compile(tmp_path)
     events: List[ProgressEvent] = []
 
     async def consume() -> None:
@@ -270,7 +254,7 @@ def test_cancel_task(test_solver: TestSolver, tmp_path: Path) -> None:
 @pytest.mark.slow  # type: ignore[untyped-decorator]
 def test_leave_with_block_cancels(test_solver: TestSolver, tmp_path: Path) -> None:
     test_solver.configure(SLOW_RULES)
-    cache = _compile(test_solver, tmp_path)
+    cache = _compile(tmp_path)
     with verify(cache, solver=test_solver.executable) as run:
         for event in run:
             if isinstance(event, QueryStart):
@@ -282,7 +266,7 @@ def test_leave_with_block_cancels(test_solver: TestSolver, tmp_path: Path) -> No
 @pytest.mark.slow  # type: ignore[untyped-decorator]
 def test_cancel_from_another_thread(test_solver: TestSolver, tmp_path: Path) -> None:
     test_solver.configure(SLOW_RULES)
-    cache = _compile(test_solver, tmp_path)
+    cache = _compile(tmp_path)
     run = verify(cache, solver=test_solver.executable)
     events: List[ProgressEvent] = []
     with ThreadPoolExecutor(max_workers=1) as executor:
@@ -303,14 +287,14 @@ def test_cancel_from_another_thread(test_solver: TestSolver, tmp_path: Path) -> 
 
 
 def test_cancel_before_start(test_solver: TestSolver, tmp_path: Path) -> None:
-    run = verify(_compile(test_solver, tmp_path), solver=test_solver.executable)
+    run = verify(_compile(tmp_path), solver=test_solver.executable)
     run.cancel()
     assert list(run) == []
 
 
 def test_finished_run_is_not_cancelled(test_solver: TestSolver, tmp_path: Path) -> None:
     test_solver.configure(RULES)
-    cache = _compile(test_solver, tmp_path)
+    cache = _compile(tmp_path)
     with verify(cache, solver=test_solver.executable) as run:
         assert list(run) == EVENTS
     assert not run.cancelled
@@ -318,7 +302,7 @@ def test_finished_run_is_not_cancelled(test_solver: TestSolver, tmp_path: Path) 
 
 def test_run_iterated_once(test_solver: TestSolver, tmp_path: Path) -> None:
     test_solver.configure(RULES)
-    run = verify(_compile(test_solver, tmp_path), solver=test_solver.executable)
+    run = verify(_compile(tmp_path), solver=test_solver.executable)
     list(run)
     with pytest.raises(RuntimeError, match="once"):
         list(run)
