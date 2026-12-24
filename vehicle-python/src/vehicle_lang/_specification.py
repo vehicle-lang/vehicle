@@ -286,9 +286,7 @@ class Specification(Generic[_Name]):
                 parameters,
                 cancellation,
             )
-            return _verify.prepare_verification(
-                cache, found, selectors, cancellation
-            )
+            return _verify.prepare_verification(cache, found, selectors, cancellation)
 
         return Run(start)
 
