@@ -21,15 +21,15 @@
     ]
   },
   {
-    "name": "Marabou",
-    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries --cache Marabou.queries/ --network f:fake.onnx",
+    "name": "VNNLib",
+    "run": "vehicle compile queries -s spec.vcl --cache VNNLib.queries/ --network f:fake.onnx",
     "needs": [
       "spec.vcl",
       "fake.onnx"
     ],
     "produces": [
-      "Marabou.queries/*/*.txt",
-      "Marabou.queries/*/plan.vcl-plan"
+      "VNNLib.queries/*/*.txt",
+      "VNNLib.queries/*/plan.vcl-plan"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"
@@ -71,15 +71,15 @@
     ]
   },
   {
-    "name": "Marabou-recordField",
-    "run": "vehicle compile queries -s recordField.vcl -f MarabouQueries --cache Marabou-recordField.queries/ --network f:fake.onnx",
+    "name": "VNNLib-recordField",
+    "run": "vehicle compile queries -s recordField.vcl --cache VNNLib-recordField.queries/ --network f:fake.onnx",
     "needs": [
       "recordField.vcl",
       "fake.onnx"
     ],
     "produces": [
-      "Marabou-recordField.queries/*/*.txt",
-      "Marabou-recordField.queries/*/plan.vcl-plan"
+      "VNNLib-recordField.queries/*/*.txt",
+      "VNNLib-recordField.queries/*/plan.vcl-plan"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"

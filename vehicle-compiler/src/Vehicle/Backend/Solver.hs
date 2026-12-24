@@ -49,7 +49,6 @@ import Vehicle.Data.Variable.Free.Context
 import Vehicle.Prelude.Warning (CompileWarning (..))
 import Vehicle.Verify.Cache (CacheBackend (..), prepareCacheFolder)
 import Vehicle.Verify.Core
-import Vehicle.Verify.QueryFormat
 import Vehicle.Verify.Specification
 import Vehicle.Verify.Specification.IO
 
@@ -61,12 +60,11 @@ import Vehicle.Verify.Specification.IO
 -- otherwise storing all the queries can result in an out-of-memory errors.
 compileToQueries ::
   (MonadStdIO m, MonadBackend m) =>
-  QueryFormat ->
   Prog Builtin ->
   Resources ->
   Maybe FilePath ->
   m ()
-compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
+compileToQueries typedProg resources maybeVerificationFolder = do
   -- Expand out the external resources in the specification (datasets, networks etc.)
   expandedResources@ExpandedResourcesResult {..} <- expandResources resources typedProg
 
@@ -88,7 +86,6 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
   let settings =
         CompilationSettings
           { originalProg = typedProg,
-            queryFormat = queryFormat,
             networkCtx = networkContext,
             outputLocation = maybeVerificationFolder
           }
@@ -118,7 +115,6 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
 
 data CompilationSettings = CompilationSettings
   { originalProg :: Prog Builtin,
-    queryFormat :: QueryFormat,
     networkCtx :: NetworkContext,
     outputLocation :: Maybe FilePath
   }
@@ -380,10 +376,9 @@ handlePropertyCompileError ::
   NonEmpty BackendError ->
   m a
 handlePropertyCompileError CompilationSettings {..} declProv err = do
-  let formatID = queryFormatID queryFormat
   throwError =<< case err of
-    UnsupportedNonLinearConstraint _ _ Undiagnosed :| [] -> diagnoseNonLinearity formatID originalProg declProv
-    UnsupportedAlternatingQuantifiers _ _ Undiagnosed :| [] -> diagnoseAlternatingQuantifiers formatID originalProg declProv
+    UnsupportedNonLinearConstraint _ Undiagnosed :| [] -> diagnoseNonLinearity originalProg declProv
+    UnsupportedAlternatingQuantifiers _ Undiagnosed :| [] -> diagnoseAlternatingQuantifiers originalProg declProv
     _ -> return err
 
 showTopLevelEntry :: (MonadLogger m) => Thunk Builtin -> m ()

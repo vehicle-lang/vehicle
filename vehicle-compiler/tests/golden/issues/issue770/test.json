@@ -1,5 +1,5 @@
 {
-  "name": "MarabouQueries",
+  "name": "VNNLib",
   "run": "vehicle typecheck -s spec.vcl",
   "needs": [
     "spec.vcl"

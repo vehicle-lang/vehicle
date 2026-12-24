@@ -1,0 +1,285 @@
+{
+  "tag": "PropertyVerificationPlan",
+  "propertyPlan": {
+    "tag": "NonTrivial",
+    "contents": {
+      "tag": "Query",
+      "contents": {
+        "tag": "QuerySet",
+        "querySet": {
+          "witnessPredicate": "property#witness0",
+          "tag": "QuerySetPlan",
+          "querySetVariables": {
+            "vehicleVariableCtx": [
+              "classifier₀[output]!1",
+              "classifier₀[output]!0",
+              "classifier₀[output]",
+              "classifier₀[input]!29",
+              "classifier₀[input]!28",
+              "classifier₀[input]!27",
+              "classifier₀[input]!26",
+              "classifier₀[input]!25",
+              "classifier₀[input]!24",
+              "classifier₀[input]!23",
+              "classifier₀[input]!22",
+              "classifier₀[input]!21",
+              "classifier₀[input]!20",
+              "classifier₀[input]!19",
+              "classifier₀[input]!18",
+              "classifier₀[input]!17",
+              "classifier₀[input]!16",
+              "classifier₀[input]!15",
+              "classifier₀[input]!14",
+              "classifier₀[input]!13",
+              "classifier₀[input]!12",
+              "classifier₀[input]!11",
+              "classifier₀[input]!10",
+              "classifier₀[input]!9",
+              "classifier₀[input]!8",
+              "classifier₀[input]!7",
+              "classifier₀[input]!6",
+              "classifier₀[input]!5",
+              "classifier₀[input]!4",
+              "classifier₀[input]!3",
+              "classifier₀[input]!2",
+              "classifier₀[input]!1",
+              "classifier₀[input]!0",
+              "classifier₀[input]",
+              "x!29",
+              "x!28",
+              "x!27",
+              "x!26",
+              "x!25",
+              "x!24",
+              "x!23",
+              "x!22",
+              "x!21",
+              "x!20",
+              "x!19",
+              "x!18",
+              "x!17",
+              "x!16",
+              "x!15",
+              "x!14",
+              "x!13",
+              "x!12",
+              "x!11",
+              "x!10",
+              "x!9",
+              "x!8",
+              "x!7",
+              "x!6",
+              "x!5",
+              "x!4",
+              "x!3",
+              "x!2",
+              "x!1",
+              "x!0",
+              "x"
+            ],
+            "userVariables": [
+              [
+                0,
+                {
+                  "userVariableType": "Tensor Real [30]",
+                  "userVariableRep": {
+                    "tag": "PlainTensor",
+                    "contents": [
+                      [],
+                      [
+                        30
+                      ]
+                    ]
+                  },
+                  "tag": "UserVariableInfo"
+                }
+              ]
+            ],
+            "tag": "QuerySetVariables"
+          },
+          "partitions": {
+            "unDisjunctAll": [
+              {
+                "tag": "PartitionPlan",
+                "partitionSteps": [
+                  {
+                    "tag": "SolveEquality",
+                    "contents": [
+                      {
+                        "tag": "NestedSliceVariable",
+                        "nestedTensorRep": {
+                          "tag": "PlainTensor",
+                          "contents": [
+                            [],
+                            [
+                              30
+                            ]
+                          ]
+                        },
+                        "nestedStartingVariable": 0
+                      },
+                      {
+                        "tag": "Sparse",
+                        "constantValue": {
+                          "tag": "ConstantTensor",
+                          "contents": [
+                            [
+                              30
+                            ],
+                            {
+                              "numerator": 0,
+                              "denominator": 1
+                            }
+                          ]
+                        },
+                        "coefficients": [
+                          [
+                            31,
+                            {
+                              "numerator": 1,
+                              "denominator": 1
+                            }
+                          ]
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "partitionQueries": {
+                  "unDisjunctAll": [
+                    {
+                      "tag": "QueryPlan",
+                      "queryVariableMapping": {
+                        "classifier_Y[1]": 64,
+                        "classifier_Y[0]": 63,
+                        "classifier_X[9]": 41,
+                        "classifier_X[8]": 40,
+                        "classifier_X[7]": 39,
+                        "classifier_X[6]": 38,
+                        "classifier_X[5]": 37,
+                        "classifier_X[4]": 36,
+                        "classifier_X[3]": 35,
+                        "classifier_X[2]": 34,
+                        "classifier_X[29]": 61,
+                        "classifier_X[28]": 60,
+                        "classifier_X[27]": 59,
+                        "classifier_X[26]": 58,
+                        "classifier_X[25]": 57,
+                        "classifier_X[24]": 56,
+                        "classifier_X[23]": 55,
+                        "classifier_X[22]": 54,
+                        "classifier_X[21]": 53,
+                        "classifier_X[20]": 52,
+                        "classifier_X[1]": 33,
+                        "classifier_X[19]": 51,
+                        "classifier_X[18]": 50,
+                        "classifier_X[17]": 49,
+                        "classifier_X[16]": 48,
+                        "classifier_X[15]": 47,
+                        "classifier_X[14]": 46,
+                        "classifier_X[13]": 45,
+                        "classifier_X[12]": 44,
+                        "classifier_X[11]": 43,
+                        "classifier_X[10]": 42,
+                        "classifier_X[0]": 32
+                      },
+                      "querySteps": [
+                        {
+                          "tag": "ReconstructTensorVariable",
+                          "contents": [
+                            {
+                              "tag": "NestedSliceVariable",
+                              "nestedTensorRep": {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
+                                    30
+                                  ]
+                                ]
+                              },
+                              "nestedStartingVariable": 31
+                            },
+                            "AllDimensions"
+                          ]
+                        },
+                        {
+                          "tag": "ReconstructTensorVariable",
+                          "contents": [
+                            {
+                              "tag": "NestedSliceVariable",
+                              "nestedTensorRep": {
+                                "tag": "PlainTensor",
+                                "contents": [
+                                  [],
+                                  [
+                                    2
+                                  ]
+                                ]
+                              },
+                              "nestedStartingVariable": 62
+                            },
+                            "AllDimensions"
+                          ]
+                        }
+                      ],
+                      "queryAddress": {
+                        "tag": "QueryAddress",
+                        "queryID": 1,
+                        "property": {
+                          "tag": "PropertyAddress",
+                          "propertyName": "property",
+                          "propertyIndices": []
+                        }
+                      },
+                      "metaNetwork": [
+                        [
+                          "classifier",
+                          {
+                            "tag": "NetworkContextInfo",
+                            "networkType": {
+                              "tag": "NetworkType",
+                              "networkOutputType": {
+                                "tag": "UniModal",
+                                "contents": {
+                                  "tag": "PlainTensor",
+                                  "contents": [
+                                    [],
+                                    [
+                                      2
+                                    ]
+                                  ]
+                                }
+                              },
+                              "networkInputType": {
+                                "tag": "UniModal",
+                                "contents": {
+                                  "tag": "PlainTensor",
+                                  "contents": [
+                                    [],
+                                    [
+                                      30
+                                    ]
+                                  ]
+                                }
+                              }
+                            },
+                            "networkFilepath": "adv.onnx"
+                          },
+                          1
+                        ]
+                      ]
+                    }
+                  ],
+                  "tag": "DisjunctAll"
+                }
+              }
+            ],
+            "tag": "DisjunctAll"
+          }
+        },
+        "negated": true
+      }
+    }
+  }
+}

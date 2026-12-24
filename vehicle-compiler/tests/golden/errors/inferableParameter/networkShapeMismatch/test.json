@@ -1,6 +1,6 @@
 {
-  "name": "Marabou",
-  "run": "vehicle compile queries -s networkShapeMismatch.vcl -f MarabouQueries -n f:network.onnx",
+  "name": "VNNLib",
+  "run": "vehicle compile queries -s networkShapeMismatch.vcl -n f:network.onnx",
   "needs": [
     "networkShapeMismatch.vcl",
     "network.onnx"

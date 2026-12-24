@@ -1,5 +1,5 @@
 {
-  "name": "Marabou",
-  "run": "vehicle compile queries -s quantifiedVectorNat.vcl -f MarabouQueries",
+  "name": "VNNLib",
+  "run": "vehicle compile queries -s quantifiedVectorNat.vcl",
   "needs": ["quantifiedVectorNat.vcl"]
 }

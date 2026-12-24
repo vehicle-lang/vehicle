@@ -108,8 +108,7 @@ imandraOutputFormat =
   ExternalOutputFormat
     { formatName = "Imandra",
       formatVersion = Nothing,
-      commentStyle = Block "(*" "*)",
-      emptyLines = True
+      commentStyle = Block "(*" "*)"
     }
 
 -- | Collect dependencies from a 'Code' document by discarding precedence

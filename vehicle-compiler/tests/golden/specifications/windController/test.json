@@ -15,7 +15,7 @@
   },
   {
     "name": "VNNLib",
-    "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries --cache VNNLib.queries/ --network controller:controller.onnx",
+    "run": "vehicle compile queries -s spec.vcl --cache VNNLib.queries/ --network controller:controller.onnx",
     "needs": [
       "spec.vcl",
       "controller.onnx"
@@ -23,22 +23,6 @@
     "produces": [
       "VNNLib.queries/*/*.txt",
       "VNNLib.queries/*/plan.vcl-plan"
-    ],
-    "ignore": {
-      "lines": ".*\"fileHash\".*"
-    },
-    "sizeOnly": ".vcl-plan"
-  },
-  {
-    "name": "Marabou",
-    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries --cache Marabou.queries/ --network controller:controller.onnx",
-    "needs": [
-      "spec.vcl",
-      "controller.onnx"
-    ],
-    "produces": [
-      "Marabou.queries/*/*.txt",
-      "Marabou.queries/*/plan.vcl-plan"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"

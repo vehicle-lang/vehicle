@@ -31,7 +31,7 @@ vehicle verify \
 where the last line tells Vehicle where to write out the result of the verification
 which can then be used by Agda in the next step.
 
-The intermediate Marabou queries can be found in `examples/windController-newStyle/verificationResult`.
+The intermediate queries can be found in `examples/windController-newStyle/verificationResult`.
 
 ## Compiling the specification to an ITP backend
 

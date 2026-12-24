@@ -159,7 +159,7 @@ def test_decode_golden_plan_details() -> None:
     """Checks the decoded values of an example plan in detail."""
     plan = read_property_plan_file(
         HASKELL_GOLDEN_TESTS_PATH
-        / "specifications/andGate/Marabou.queries/andGateCorrect/plan.vcl-plan.golden"
+        / "specifications/andGate/VNNLib.queries/andGateCorrect/plan.vcl-plan.golden"
     )
     assert isinstance(plan, NonTrivial)
     assert isinstance(plan.value, Query)
@@ -183,7 +183,11 @@ def test_decode_golden_plan_details() -> None:
     query = partition.partitionQueries.unDisjunctAll[0]
     address = QueryAddress(1, PropertyAddress("andGateCorrect", ()))
     assert query.queryAddress == address
-    assert query.queryVariableMapping == {"x0": 3, "x1": 4, "y0": 6}
+    assert query.queryVariableMapping == {
+        "andGate_X[0]": 3,
+        "andGate_X[1]": 4,
+        "andGate_Y[0]": 6,
+    }
     assert variables.variable_name(3) == "andGate₀[input]!0"
     [(name, info, applications)] = query.metaNetwork
     assert name == "andGate"
@@ -196,7 +200,7 @@ def test_decode_golden_plan_details() -> None:
 def test_decode_golden_record_plan() -> None:
     plan = read_property_plan_file(
         HASKELL_GOLDEN_TESTS_PATH
-        / "features/tensorLike-quantifier/Marabou.queries/p/plan.vcl-plan.golden"
+        / "features/tensorLike-quantifier/VNNLib.queries/p/plan.vcl-plan.golden"
     )
     assert isinstance(plan, NonTrivial)
     representations = [
@@ -224,7 +228,7 @@ def test_decode_golden_record_plan() -> None:
 
 
 def test_decode_golden_cache_index() -> None:
-    golden = HASKELL_GOLDEN_TESTS_PATH / "specifications/andGate/Marabou.queries"
+    golden = HASKELL_GOLDEN_TESTS_PATH / "specifications/andGate/VNNLib.queries"
     index = VerificationCache.open(golden).read_index()
     resources = index.resourcesIntegrityInfo
     assert resources.specificationSummary.filePath == "spec.vcl"

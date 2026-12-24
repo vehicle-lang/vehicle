@@ -28,12 +28,12 @@
     ]
   },
   {
-    "name": "Marabou",
-    "run": "vehicle compile queries -s spec.vcl -f MarabouQueries --cache Marabou.queries/ --network andGate:fake.onnx",
+    "name": "VNNLib",
+    "run": "vehicle compile queries -s spec.vcl --cache VNNLib.queries/ --network andGate:fake.onnx",
     "needs": ["spec.vcl", "fake.onnx"],
     "produces": [
-      "Marabou.queries/*/*.txt",
-      "Marabou.queries/andGateCorrect/plan.vcl-plan"
+      "VNNLib.queries/*/*.txt",
+      "VNNLib.queries/andGateCorrect/plan.vcl-plan"
     ],
     "ignore": {
       "lines": ".*\"fileHash\".*"
@@ -53,15 +53,15 @@
   },
   {
     "name": "AgdaCache",
-    "run": "vehicle compile itp -s spec.vcl -t Agda -o AgdaCache.agda -c Marabou.queries",
-    "needs": ["spec.vcl", "Marabou.queries/.vcl-cache-index"],
+    "run": "vehicle compile itp -s spec.vcl -t Agda -o AgdaCache.agda -c VNNLib.queries",
+    "needs": ["spec.vcl", "VNNLib.queries/.vcl-cache-index"],
     "produces": ["AgdaCache.agda"],
     "ignore": {"lines": ".*cache = .*"}
   },
   {
     "name": "RocqCache",
-    "run": "vehicle compile itp -s spec.vcl -t Rocq -o RocqCache.v -c Marabou.queries",
-    "needs": ["spec.vcl", "Marabou.queries/.vcl-cache-index"],
+    "run": "vehicle compile itp -s spec.vcl -t Rocq -o RocqCache.v -c VNNLib.queries",
+    "needs": ["spec.vcl", "VNNLib.queries/.vcl-cache-index"],
     "produces": ["RocqCache.v"],
     "ignore": {"lines": ".*vehicle_validate.*"}
   }

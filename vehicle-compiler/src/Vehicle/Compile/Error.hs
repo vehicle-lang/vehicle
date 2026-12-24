@@ -55,7 +55,6 @@ import Vehicle.Data.Code.ForcedValue (ForcedValue, Thunk, UnforcedBinder, Unforc
 import Vehicle.Data.Code.ForcedValue qualified as Forced
 import Vehicle.Data.Tensor (TensorShape)
 import Vehicle.Data.Variable.Bound.Context.Name.Core
-import Vehicle.Verify.QueryFormat.Core
 
 --------------------------------------------------------------------------------
 -- Compilation monads
@@ -281,11 +280,9 @@ data BackendError
   | -- Query backend
     NoPropertiesFound
   | OutputFolderNotAVerificationCache FilePath
-  | UnsupportedAlternatingQuantifiers QueryFormatID DeclProvenance (Diagnosis (Quantifier, Provenance, PolarityProvenance))
+  | UnsupportedAlternatingQuantifiers DeclProvenance (Diagnosis (Quantifier, Provenance, PolarityProvenance))
   | DuplicateQuantifierNames DeclProvenance Name
-  | UnsupportedNonLinearConstraint QueryFormatID DeclProvenance (Diagnosis NonLinearityProof)
-  | UnsupportedMultipleNetworkApplications QueryFormatID DeclProvenance CompleteNamedBoundCtx [(NetworkName, IOModality (Thunk Builtin))]
-  | UnsupportedMultiModalNetwork QueryFormatID DeclProvenance NetworkName
+  | UnsupportedNonLinearConstraint DeclProvenance (Diagnosis NonLinearityProof)
   | VariableSizeTensorQuantification DeclProvenance NamedBoundCtx (UnforcedBinder Builtin) (UnforcedType Builtin)
   | MultiPropertyTraveralError DeclProvenance MultiPropertyTraveralError
   | -- | The set of networks is all the networks applied in the query.

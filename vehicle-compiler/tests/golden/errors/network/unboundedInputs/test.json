@@ -1,6 +1,6 @@
 {
   "name": "VNNLib",
-  "run": "vehicle compile queries -s spec.vcl -f VNNLibQueries -n f:fake.onnx -n g:fake.onnx",
+  "run": "vehicle compile queries -s spec.vcl -n f:fake.onnx -n g:fake.onnx",
   "needs": ["spec.vcl", "fake.onnx"],
   "external": []
 }

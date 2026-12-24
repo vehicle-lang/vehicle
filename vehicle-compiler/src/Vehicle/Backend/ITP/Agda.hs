@@ -86,8 +86,7 @@ agdaOutputFormat =
   ExternalOutputFormat
     { formatName = "Agda",
       formatVersion = Just $ makeVersion [2, 6, 2],
-      commentStyle = Line "--",
-      emptyLines = True
+      commentStyle = Line "--"
     }
 
 --------------------------------------------------------------------------------

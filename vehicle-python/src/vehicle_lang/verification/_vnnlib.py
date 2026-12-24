@@ -74,7 +74,7 @@ def network_arguments(meta_network: MetaNetwork) -> Dict[str, str]:
     the query. A network applied more than once is declared once for each
     application, the first named after the network and the rest suffixed by
     the number of the application, as in `compileNetworkName` in
-    `Vehicle.Verify.QueryFormat.VNNLIB`.
+    `Vehicle.Verify.Query.VNNLIB`.
     """
     networks: Dict[str, str] = {}
     for name, info, applications in meta_network:
