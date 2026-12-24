@@ -18,7 +18,7 @@ from typing_extensions import override
 
 from ..backend import Backend
 from ..common._cache import Cache, VerificationCache
-from ..common._interrupts import keep_interrupt_handler
+from ..common._cancellation import Cancellation
 from ..common.compiler.bindings import session
 from ..common.compiler.typing import DeclarationName
 from ..common.progress import ProgressEvent
@@ -57,6 +57,7 @@ def compile_queries_raising_errors(
     networks: Mapping[DeclarationName, Path],
     datasets: Mapping[DeclarationName, str | Path],
     parameters: Mapping[DeclarationName, Any],
+    cancellation: Optional[Cancellation] = None,
 ) -> None:
     """
     Compiles a specification to queries in the given format, e.g. `VNNLibQueries`, in a
@@ -64,6 +65,7 @@ def compile_queries_raising_errors(
     captured, with its warnings printed to stderr and its errors raised.
 
     :raises VehicleUserError: if the specification cannot be compiled.
+    :raises Cancelled: if compiling is cancelled.
     """
     args: List[str] = [
         "--json",
@@ -82,8 +84,7 @@ def compile_queries_raising_errors(
         args.extend(["--dataset", f"{name}:{dataset}"])
     for name, value in parameters.items():
         args.extend(["--parameter", f"{name}:{value}"])
-    with keep_interrupt_handler():
-        session.execute_command(args)
+    session.execute_command(args, cancellation)
 
 
 class Verification(Execution):
@@ -98,17 +99,19 @@ class Verification(Execution):
         cache: VerificationCache,
         solver: Solver,
         networks: Mapping[DeclarationName, Any],
+        cancellation: Cancellation,
     ) -> None:
         """
         :param cache: the verification cache.
         :param solver: the solver to verify with.
         :param networks: the ONNX networks, loaded with the ONNX backend, with
             which the witnesses found by the solver are checked.
+        :param cancellation: cancels the run, killing the solver.
         :raises VerificationCacheError: if the cache cannot be read.
         :raises ResourceIntegrityError: if any of the resources used to
             compile the cache have been moved or altered.
         """
-        self._process = SolverProcess(solver)
+        self._process = SolverProcess(solver, cancellation)
         self._events = execute_verification(
             cache, self._process, WitnessChecker(cache, networks)
         )
@@ -116,11 +119,6 @@ class Verification(Execution):
     @override
     def events(self) -> Iterator[ProgressEvent]:
         return self._events
-
-    @override
-    def interrupt(self) -> None:
-        """Kills the solver if it is running."""
-        self._process.kill()
 
     @override
     def close(self) -> None:
@@ -136,6 +134,7 @@ def compile_queries(
     networks: Optional[Mapping[DeclarationName, Any]],
     datasets: Optional[Mapping[DeclarationName, str | Path]],
     parameters: Optional[Mapping[DeclarationName, Any]],
+    cancellation: Cancellation,
 ) -> VerificationCache:
     """
     Finds the solver and compiles the specification to queries in the format
@@ -147,17 +146,25 @@ def compile_queries(
     folder = Cache(Path(cache))
     datasets = datasets or {}
     parameters = parameters or {}
-    files = resolve_networks(
-        Path(specification), backend, networks or {}, datasets, parameters, folder
-    )
-    compile_queries_raising_errors(
-        Path(specification),
-        folder.folder,
-        query_format,
-        files,
-        datasets,
-        parameters,
-    )
+    with folder.compiling(cancellation):
+        files = resolve_networks(
+            Path(specification),
+            backend,
+            networks or {},
+            datasets,
+            parameters,
+            folder,
+            cancellation,
+        )
+        compile_queries_raising_errors(
+            Path(specification),
+            folder.folder,
+            query_format,
+            files,
+            datasets,
+            parameters,
+            cancellation,
+        )
     return VerificationCache(folder)
 
 
@@ -166,6 +173,7 @@ def prepare_verification(
     solver: str | Path,
     timeout: Optional[int],
     solver_args: Sequence[str],
+    cancellation: Cancellation,
 ) -> Verification:
     """
     Finds the solver and prepares to verify the cache, raising any errors. The
@@ -175,4 +183,5 @@ def prepare_verification(
         cache,
         make_solver(solver, timeout, solver_args),
         load_cached_networks(cache),
+        cancellation,
     )

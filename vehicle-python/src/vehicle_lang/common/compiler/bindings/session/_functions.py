@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -6,15 +7,20 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator, List, Optional, Sequence
 
+from ...._cancellation import Cancellation
+from ...._process import kill_process_group, start_process
 from ..._haskell.decode import DecodeError, decode
 from ..._haskell.error import VehicleUserError
+from ..._utils import temporary_files
 from ...error import VehicleInternalError
+from .. import _command
 from ._session import Session
 
 
 def check_call(args: Sequence[str]) -> int:
     """
-    Execute a Vehicle command and return its exit code.
+    Execute a Vehicle command in this process, printing its output, and return
+    its exit code. It blocks every thread until the command finishes.
 
     :param args: The command-line arguments to pass to Vehicle.
     :return: The exit code of the Vehicle command.
@@ -24,14 +30,54 @@ def check_call(args: Sequence[str]) -> int:
 
 def check_output(
     args: Sequence[str],
+    cancellation: Optional[Cancellation] = None,
 ) -> tuple[int, Optional[str], Optional[str], Optional[str]]:
     """
-    Execute a Vehicle command and capture its output.
+    Execute a Vehicle command in a new process and capture its output. It may
+    be called from any thread, and does not block the others.
 
     :param args: The command-line arguments to pass to Vehicle.
+    :param cancellation: Cancels the command, by killing the process.
     :return: A tuple of (exit_code, stdout, stderr, log_file_content).
+    :raises Cancelled: If the command is cancelled.
     """
-    return Session().__enter__().check_output(args)
+    cancellation = cancellation or Cancellation()
+    cancellation.raise_if_cancelled()
+    with temporary_files("log", prefix="vehicle") as (log,):
+        # The process does not need any installed packages, so `-S` avoids the
+        # time taken to find them.
+        process = start_process(
+            [
+                sys.executable,
+                *("-S", "-X", "utf8", _command.__file__),
+                f"--redirect-logs={log}",
+                *args,
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            encoding="utf-8",
+        )
+
+        def kill() -> None:
+            if process.returncode is None:
+                kill_process_group(process)
+
+        with process:
+            try:
+                cancellation.register(kill)
+                try:
+                    out, err = process.communicate()
+                finally:
+                    cancellation.unregister(kill)
+            except BaseException:
+                # E.g. cancelled before it was registered, or interrupted by
+                # Ctrl+C, in which case `Popen` does not wait for the process.
+                kill()
+                process.wait()
+                raise
+        cancellation.raise_if_cancelled()
+        return process.returncode, out or None, err or None, log.read_text()
 
 
 @dataclass(frozen=True)
@@ -95,27 +141,32 @@ def global_options(options: GlobalOptions) -> Iterator[None]:
 
 def execute_command(
     args: Sequence[str],
+    cancellation: Optional[Cancellation] = None,
 ) -> Optional[str]:
     """
-    Execute a Vehicle command and return its output.
+    Execute a Vehicle command in a new process and return its output.
 
     Vehicle's logs, including its warnings, are printed to stderr, or written
     to the log file of the `global_options` that are in use.
 
     :param args: The command-line arguments to pass to Vehicle.
+    :param cancellation: Cancels the command.
     :return: The output of the Vehicle command, or None if it failed.
+    :raises Cancelled: If the command is cancelled.
     :raises VehicleInternalError: If the Vehicle command fails to execute.
     :raises VehicleUserError: If the Vehicle command executes but returns a non-zero exit code, indicating a user error in the specification.
     """
     options = _GLOBAL_OPTIONS.get()
-    exit_code, out, err, log = check_output([*options.args(), *args])
+    exit_code, out, err, log = check_output([*options.args(), *args], cancellation)
 
     if log is not None:
         options.write_log(log)
 
     if exit_code != 0:
         if err is None:
-            raise VehicleInternalError("Vehicle command failed with no error message")
+            raise VehicleInternalError(
+                f"Vehicle command failed with no error message (exit code {exit_code})"
+            )
 
         try:
             raise decode(List[VehicleUserError], json.loads(err))[0]

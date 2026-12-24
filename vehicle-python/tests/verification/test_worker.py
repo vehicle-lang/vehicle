@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import ClassVar, Collection, Optional, Tuple
 
 import pytest
+from vehicle_lang.common._cancellation import Cancellation, Cancelled
 from vehicle_lang.common.compiler._haskell.verification import MetaNetwork
 from vehicle_lang.verification._solver import (
     QueryResult,
@@ -23,7 +24,6 @@ from vehicle_lang.verification._solver import (
 )
 from vehicle_lang.verification._worker import (
     SolverProcess,
-    VerificationCancelled,
     WorkerCrashed,
 )
 
@@ -37,7 +37,9 @@ def _worker_pid(process: SolverProcess) -> int:
 
 def test_results_and_failures(test_solver: TestSolver, query: Path) -> None:
     test_solver.configure([{"match": query.name, "result": "unsat"}])
-    with SolverProcess(vnnlib_solver(test_solver.executable)) as process:
+    with SolverProcess(
+        vnnlib_solver(test_solver.executable), Cancellation()
+    ) as process:
         assert process.verify(query, meta_network(), QUERY_VARIABLES) == Unsatisfiable()
         pid = _worker_pid(process)
         # The worker is reused for the next query.
@@ -49,7 +51,9 @@ def test_results_and_failures(test_solver: TestSolver, query: Path) -> None:
 
 def test_worker_restarted(test_solver: TestSolver, query: Path) -> None:
     test_solver.configure([{"match": query.name, "result": "unsat"}])
-    with SolverProcess(vnnlib_solver(test_solver.executable)) as process:
+    with SolverProcess(
+        vnnlib_solver(test_solver.executable), Cancellation()
+    ) as process:
         process.verify(query, meta_network(), QUERY_VARIABLES)
         pid = _worker_pid(process)
         os.kill(pid, signal.SIGKILL if sys.platform != "win32" else signal.SIGTERM)
@@ -65,7 +69,9 @@ def test_worker_crash(test_solver: TestSolver, query: Path) -> None:
     test_solver.configure(
         [{"match": query.name, "result": "unsat", "delay_seconds": 60}]
     )
-    with SolverProcess(vnnlib_solver(test_solver.executable)) as process:
+    with SolverProcess(
+        vnnlib_solver(test_solver.executable), Cancellation()
+    ) as process:
 
         def crash() -> None:
             while process._process is None:
@@ -81,25 +87,26 @@ def test_worker_crash(test_solver: TestSolver, query: Path) -> None:
 
 
 @pytest.mark.slow  # type: ignore[untyped-decorator]
-def test_kill(test_solver: TestSolver, query: Path) -> None:
+def test_cancel(test_solver: TestSolver, query: Path) -> None:
     test_solver.configure(
         [{"match": query.name, "result": "unsat", "delay_seconds": 60}]
     )
-    process = SolverProcess(vnnlib_solver(test_solver.executable))
+    cancellation = Cancellation()
+    process = SolverProcess(vnnlib_solver(test_solver.executable), cancellation)
 
-    def kill() -> None:
+    def cancel() -> None:
         while process._process is None:
             time.sleep(0.05)
         time.sleep(1)
-        process.kill()
+        cancellation.cancel()
 
-    threading.Thread(target=kill).start()
+    threading.Thread(target=cancel).start()
     start = time.monotonic()
-    with pytest.raises(VerificationCancelled):
+    with pytest.raises(Cancelled):
         process.verify(query, meta_network(), QUERY_VARIABLES)
     assert time.monotonic() - start < 10
-    # Once killed, no more queries are run.
-    with pytest.raises(VerificationCancelled):
+    # Once cancelled, no more queries are run.
+    with pytest.raises(Cancelled):
         process.verify(query, meta_network(), QUERY_VARIABLES)
 
 
@@ -146,7 +153,7 @@ def test_solver_environment(
     executable = tmp_path / "solver.py"
     executable.write_text(ENVIRONMENT_SOLVER, encoding="utf-8")
     solver = EnvironmentSolver(str(executable), "EnvironmentSolver", "1.0")
-    with SolverProcess(solver) as process:
+    with SolverProcess(solver, Cancellation()) as process:
         assert process.verify(query, meta_network(), QUERY_VARIABLES) == Unsatisfiable()
     # The solver gets the environment of this process, without the path used
     # by the worker to import `vehicle_lang`.

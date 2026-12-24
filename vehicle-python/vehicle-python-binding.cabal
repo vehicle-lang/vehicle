@@ -41,10 +41,11 @@ foreign-library _binding
   -- Add RTS options for compilation to dynamic library.
   -- 11-11-2025:
   -- These `-with-rtsopts` have no effect and should be manually passed
-  -- in the call to `hs_init_ghc()`.
+  -- in the call to `hs_init_ghc()`, as `binding.i` does for
+  -- `--install-signal-handlers=no`.
   ghc-options:
-    -threaded -with-rtsopts="--install-signal-handlers=no"
-    -with-rtsopts="--install-seh-handlers=no" -with-rtsopts="-V0"
+    -threaded -with-rtsopts="--install-seh-handlers=no"
+    -with-rtsopts="-V0"
 
   -- 01-04-2023:
   -- Standalone builds appear to work with macOS builds of GHC

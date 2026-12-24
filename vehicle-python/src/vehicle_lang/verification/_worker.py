@@ -13,7 +13,6 @@ its standard output, using `pickle`. It is started by `SolverProcess`.
 
 import os
 import pickle
-import signal
 import subprocess
 import sys
 import threading
@@ -22,8 +21,9 @@ from pathlib import Path
 from types import TracebackType
 from typing import IO, Any, Collection, Dict, Optional, Tuple, Type
 
+from ..common._cancellation import Cancellation, Cancelled
+from ..common._process import kill_process_group, start_process
 from ..common.compiler._haskell.verification import MetaNetwork
-from ..common.compiler.error import VehicleError
 from ..common.progress import QueryFailure
 from ._solver import (
     QueryResult,
@@ -70,10 +70,6 @@ class WorkerCrashed(QueryFailure):
             "The process running the solver stopped unexpectedly "
             f"(exit code {self.exit_code}).\n\n" + self._reproducer()
         )
-
-
-class VerificationCancelled(VehicleError):
-    """Raised by a query that was running when verification was cancelled."""
 
 
 ################################################################################
@@ -138,14 +134,16 @@ class SolverProcess:
 
     Use it as a context manager. On leaving the context the worker is stopped,
     or killed together with the solver if the context is left by an exception.
-    `kill` may be called from another thread to cancel a running query.
+    They are also killed if verification is cancelled.
     """
 
-    def __init__(self, solver: Solver) -> None:
+    def __init__(self, solver: Solver, cancellation: Cancellation) -> None:
+        """:raises Cancelled: if verification has already been cancelled."""
         self.solver = solver
         self._process: Optional[subprocess.Popen[bytes]] = None
-        self._killed = False
         self._lock = threading.Lock()
+        self._cancellation = cancellation
+        cancellation.register(self._kill)
 
     def __enter__(self) -> "SolverProcess":
         return self
@@ -159,25 +157,20 @@ class SolverProcess:
         if exc_type is None:
             self.close()
         else:
-            self.kill()
+            self._cancellation.unregister(self._kill)
+            self._kill()
 
     def _start(self) -> "subprocess.Popen[bytes]":
-        kwargs: Dict[str, Any] = {}
-        if sys.platform == "win32":
-            kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
-        else:
-            kwargs["start_new_session"] = True
         # The worker imports `vehicle_lang` from the same place as this
         # process, as it is given this process's `sys.path`. An empty entry,
         # meaning the current folder, is kept, as `os.pathsep.join` and
         # `split` preserve it.
         path = os.pathsep.join(sys.path)
-        return subprocess.Popen(
+        return start_process(
             [sys.executable, "-c", _BOOTSTRAP],
             env={**os.environ, _SYS_PATH: path},
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            **kwargs,
         )
 
     def command(self, query_file: Path, meta_network: MetaNetwork) -> Tuple[str, ...]:
@@ -194,11 +187,10 @@ class SolverProcess:
         Asks the solver whether the query is satisfiable.
 
         :raises QueryFailure: if the solver does not decide the query.
-        :raises VerificationCancelled: if `kill` is called.
+        :raises Cancelled: if verification is cancelled.
         """
         with self._lock:
-            if self._killed:
-                raise VerificationCancelled()
+            self._cancellation.raise_if_cancelled()
             if self._process is None or self._process.poll() is not None:
                 self._process = self._start()
             process = self._process
@@ -210,10 +202,10 @@ class SolverProcess:
             process.stdin.flush()
             response: _Response = pickle.load(process.stdout)
         except (EOFError, OSError, pickle.UnpicklingError):
-            if self._killed:
-                raise VerificationCancelled() from None
+            if self._cancellation.cancelled:
+                raise Cancelled() from None
             # The solver may have outlived the worker.
-            _kill_process_group(process)
+            kill_process_group(process)
             exit_code = process.wait()
             raise WorkerCrashed(
                 self.solver.command(query_file, meta_network), exit_code
@@ -227,6 +219,7 @@ class SolverProcess:
 
     def close(self) -> None:
         """Stops the worker, which must not be running a query."""
+        self._cancellation.unregister(self._kill)
         process = self._process
         if process is None:
             return
@@ -235,33 +228,16 @@ class SolverProcess:
             process.stdin.close()
             process.wait(_EXIT_TIMEOUT)
         except (OSError, subprocess.TimeoutExpired):
-            self.kill()
+            self._kill()
         process.stdout.close()
 
-    def kill(self) -> None:
-        """Kills the worker and the solver, cancelling any running query."""
+    def _kill(self) -> None:
+        """Kills the worker and the solver."""
         with self._lock:
-            self._killed = True
             process = self._process
         # Once the worker has been waited for, its process group ID may be
         # reused, but then its solver has already been killed.
         if process is None or process.returncode is not None:
             return
-        _kill_process_group(process)
+        kill_process_group(process)
         process.wait()
-
-
-def _kill_process_group(process: "subprocess.Popen[bytes]") -> None:
-    if sys.platform == "win32":
-        # Kills the worker and every process it started.
-        subprocess.run(
-            ["taskkill", "/F", "/T", "/PID", str(process.pid)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        process.kill()
-    else:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass

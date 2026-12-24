@@ -108,8 +108,10 @@ compileToQueries queryFormat typedProg resources maybeVerificationFolder = do
     Nothing -> return ()
     Just folder -> do
       let verificationPlan = SpecificationCacheIndex integrityInfo properties
-      writeSpecificationCacheIndex folder verificationPlan
+      -- The index is written last, so that the cache is only complete once
+      -- all of the files that it refers to have been written.
       writeWitnessPredicates folder (witnessPredicatesToJSON witnessPredicates)
+      writeSpecificationCacheIndex folder verificationPlan
 
 --------------------------------------------------------------------------------
 -- Getting properties

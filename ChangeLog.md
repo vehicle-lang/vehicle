@@ -259,6 +259,18 @@ The cache may be the same as the one used for verification, in which case the ou
 
 * **Breaking:** `verify` and `search` now return a `Run` (from `vehicle_lang.common.progress`) that yields the progress events as they happen, rather than returning a list of them all at the end. A run can be iterated over either synchronously, with `for`, or asynchronously, with `async for`, without blocking the event loop. It can be cancelled from any thread with its `cancel` method, which stops the solver, and is also cancelled when iteration ends early, e.g. by leaving a `with` block around it or by cancelling the task that is iterating over it. To get the list of events as before, use `list(verify(...))`.
 
+#### Threads and cancellation
+
+* The Vehicle compiler is now run in a separate process, so it no longer blocks other Python threads. Functions such as `compile_queries` and `compile_search` can therefore be called in another thread, e.g. with `asyncio.to_thread`, without blocking a user interface, and several specifications can be compiled at the same time.
+
+* `compile_queries` and `compile_search` can now be cancelled from another thread, using the new `cancellation` argument, which takes a `vehicle_lang.Cancellation`. They raise `vehicle_lang.Cancelled` if they are cancelled. Anything that other threads print while the compiler is running is no longer captured as if it were the output of the compiler.
+
+* Cancelling a run of `Specification.verify` or `Specification.search` now also stops the specification from being compiled.
+
+* Fixed `Ctrl+C` hanging Python if it was pressed while the compiler was running, and not raising `KeyboardInterrupt` after the compiler had first been run in a thread other than the main one. It now stops the compiler immediately.
+
+* Fixed `Ctrl+C` hanging commands of the `vehicle` executable installed by the Python package, such as `vehicle compile` and `vehicle lsp`.
+
 ## v0.30.0
 
 ### General

@@ -33,7 +33,7 @@ testDirectory = "tests" </> "golden"
 
 options :: [SomeOption]
 options =
-  [ AppendOption $ IgnoreFiles ["*.vclo", "**/*.vclo", "**/.vcl-cache-index", "**/.vcl-search-index", "**/.vcl-witness-predicates"]
+  [ AppendOption $ IgnoreFiles ["*.vclo", "**/*.vclo", "**/.vcl-cache", "**/.vcl-cache-index", "**/.vcl-search-index", "**/.vcl-witness-predicates"]
   ]
 
 main :: IO ()

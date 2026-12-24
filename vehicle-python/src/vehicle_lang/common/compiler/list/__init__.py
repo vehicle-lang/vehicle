@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
+from ..._cancellation import Cancellation
 from .._haskell.data import Identifier
 from .._haskell.decode import decode
 from .._haskell.resource import (
@@ -62,6 +63,7 @@ def list_entities(
     networks: Mapping[DeclarationName, str | Path] | None = None,
     datasets: Mapping[DeclarationName, str | Path] | None = None,
     parameters: Mapping[DeclarationName, Any] | None = None,
+    cancellation: Cancellation | None = None,
 ) -> SpecificationSummary:
     """
     List all networks, datasets, parameters, properties, and differentiable
@@ -81,6 +83,7 @@ def list_entities(
     :param networks: A map from the network names in the specification to files containing the networks.
     :param datasets: A map from the dataset names in the specification to files containing the datasets.
     :param parameters: A map from the parameter names in the specification to their values.
+    :param cancellation: Cancels listing the entities, if given.
     :return: A summary of all entities in the specification.
     """
     args = ["list", "--specification", str(specification), "--json"]
@@ -92,7 +95,7 @@ def list_entities(
         args.extend(["--parameter", f"{name}:{value}"])
 
     # Call Vehicle
-    out = session.execute_command(args)
+    out = session.execute_command(args, cancellation)
     if out is None:
         raise VehicleInternalError("Vehicle did not return any output")
 
