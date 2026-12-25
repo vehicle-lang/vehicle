@@ -461,9 +461,22 @@ data CaseExpressionError
 data RestrictedDecl
   = RestrictedParameter ParameterSort
   | RestrictedProperty
-  | RestrictedNetwork
+  | -- | The type of a single input or output of a network.
+    RestrictedNetwork RestrictedNetworkPort
   | RestrictedDataset
   deriving stock (Show)
+
+-- | An input or output of a network, as declared by the user.
+data RestrictedNetworkPort = RestrictedNetworkPort
+  { declaredPortIO :: InputOrOutput,
+    -- | The name of the port, if the network declares several inputs (or
+    -- outputs). Otherwise it is identified by being the only one.
+    declaredPortName :: Maybe Name
+  }
+  deriving stock (Show)
+
+instance Pretty RestrictedNetworkPort where
+  pretty RestrictedNetworkPort {..} = pretty declaredPortIO <> maybe "" (\name -> " " <> quotePretty name) declaredPortName
 
 data RestrictedRecordField
   = FieldTypeIsAllowed FieldName
@@ -478,5 +491,5 @@ instance Pretty RestrictedDecl where
   pretty = \case
     RestrictedParameter {} -> "parameter"
     RestrictedProperty {} -> "property"
-    RestrictedNetwork {} -> "network"
+    RestrictedNetwork port -> "the" <+> pretty port <+> "of network"
     RestrictedDataset {} -> "dataset"

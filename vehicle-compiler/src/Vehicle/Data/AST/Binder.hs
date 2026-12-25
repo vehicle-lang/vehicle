@@ -185,13 +185,17 @@ mkImplicitBinder :: expr -> Maybe (Provenance, Name) -> GenericBinder expr
 mkImplicitBinder typ name = Binder (mkDefaultBinderDisplayForm name) (Implicit True) Relevant typ
 -}
 
-mkInstanceBinder :: expr -> Maybe (Provenance, Name) -> GenericBinder expr
-mkInstanceBinder typ maybeName = do
+mkInstanceBinder ::
+  expr ->
+  Maybe (Provenance, Name) ->
+  Relevance ->
+  GenericBinder expr
+mkInstanceBinder typ maybeName relevance = do
   let displayForm = case maybeName of
         Just (p, name) -> BinderDisplayForm (NameAndType name p) False
         Nothing -> BinderDisplayForm OnlyType False
 
-  Binder displayForm (Instance True) Relevant typ
+  Binder displayForm (Instance True) relevance typ
 
 --------------------------------------------------------------------------------
 -- Telescope

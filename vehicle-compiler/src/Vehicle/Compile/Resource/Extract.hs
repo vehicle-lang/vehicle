@@ -130,11 +130,11 @@ getNetworkType tensorDimensions info =
   where
     -- The type-checker guarantees that the input and output types of the network
     -- are either a tensor, a tensor of tensor records (including a single
-    -- record), or a record whose fields are such tensors. In the last case, the
-    -- network is multi-modal, with an input (or output) for each field of the
-    -- record in the order in which the fields are declared. The name of a
-    -- tensor record is scoped as a tensor, and so the type is only a free
-    -- variable for a record that is not a tensor record.
+    -- record), or the record generated for several inputs (or outputs), whose
+    -- fields are such tensors. In the last case, the network is multi-modal,
+    -- with an input (or output) for each field of the record in the order in
+    -- which the fields are declared. The name of a tensor record is scoped as
+    -- a tensor, and so the type is only a free variable for a generated record.
     ioType :: InputOrOutput -> UnforcedType Builtin -> m (NetworkIOType dims)
     ioType io tElem = do
       forcedType <- forceThunk tElem

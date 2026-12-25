@@ -31,7 +31,7 @@ import Vehicle.Compile.Type.Generalise
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.Monad.Class
-import Vehicle.Compile.Type.System (AuxiliaryConstraints (..), HasTypeSystem (..), TCM)
+import Vehicle.Compile.Type.System (AdditionalConstraintSystem (..), TCM, TypeSystem (..))
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin (..))
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ModuleInterface
@@ -41,7 +41,7 @@ import Vehicle.Data.Code.ModuleInterface
 
 -- | Type-checks the declarations of a module.
 typeCheckModuleDecls ::
-  (MonadFrontend m, HasTypeSystem builtin) =>
+  (MonadFrontend m, TypeSystem builtin) =>
   InstanceDatabase builtin ->
   ImportedModuleContext builtin ->
   [ScopedDecl Builtin] ->
@@ -92,7 +92,7 @@ typeCheckDecls failedDecls = \case
           Right typedDecl -> do
             -- The auxiliary declarations (e.g. the projection functions of a
             -- record) are checked next, as later declarations may refer to them.
-            let remainingDecls = auxiliaryDeclarations (Proxy @builtin) d <> ds
+            let remainingDecls = generateAdditionalDeclarations (Proxy @builtin) d <> ds
             (checkedDecls, errs) <-
               addTypedDeclToContext typedDecl $
                 typeCheckDecls failedDecls remainingDecls
@@ -208,7 +208,7 @@ typeCheckFunctionDef info@(DefFunctionInfo p ident anns _ typ body) = do
     else do
       checkedDecl1 <-
         if isUserCode ident
-          then case auxiliaryConstraints @builtin of
+          then case additionalConstraintSystem @builtin of
             Just aux -> addAuxiliaryInputOutputConstraints aux substDecl
             Nothing -> return substDecl
           else return substDecl
@@ -299,7 +299,7 @@ recoverDecl action = do
 -- nothing determines the type of `x`).
 defaultArguments ::
   forall builtin m.
-  (MonadLogger m, HasTypeSystem builtin) =>
+  (MonadLogger m, TypeSystem builtin) =>
   -- | The instances of the builtin type-classes.
   InstanceDatabase builtin ->
   -- | The context of the declaration, including the declaration itself.
@@ -399,7 +399,7 @@ solveConstraints proxy = do
             addNewConstraintUsingCoercionDefaults proxy,
           -- Then if that fails try to use default auxiliary instances
           logCompilerSection2 MaxDetail "trying to generate a new constraint using auxiliary instance defaults" $
-            case auxiliaryConstraints @builtin of
+            case additionalConstraintSystem @builtin of
               Just aux -> generateDefaultAuxiliaryConstraint aux
               Nothing -> return False
         ]

@@ -12,6 +12,7 @@ import Data.Bifunctor (Bifunctor (..))
 import Data.Bitraversable (Bitraversable (..))
 import Data.List.NonEmpty qualified as NonEmpty (toList)
 import Data.Maybe (fromMaybe, maybeToList)
+import Data.Set qualified as Set (toList)
 import Data.Text (Text, pack)
 import Vehicle.Compile.Sugar.Binders
 import Vehicle.Compile.Sugar.Core
@@ -494,9 +495,9 @@ delabRecordDecl (V.DefRecordInfo _ ident sort params fields ops) = do
         Nothing -> []
         Just V.AnnTensor -> ["tensor"]
         Just V.AnnTypeClass -> ["typeclass"]
-  let supports = case ops of
+  let supports = case Set.toList ops of
         [] -> []
-        _ -> [mkOption SupportsOption (B.VecLiteral tokSeqOpen [B.Var (delabSymbol (pack (show op))) | op <- ops] tokSeqClose)]
+        ops' -> [mkOption SupportsOption (B.VecLiteral tokSeqOpen [B.Var (delabSymbol (pack (show op))) | op <- ops'] tokSeqClose)]
   return [mkBlock (modifiers <> ["record"]) ident params' (fields' <> supports)]
 
 --------------------------------------------------------------------------------

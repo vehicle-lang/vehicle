@@ -3,4 +3,4 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 
 property p:
   type = (Tensor Real -> Tensor Real -> Tensor Real) -> Vector (Tensor Real) -> Tensor Real
-  definition = \(f : Tensor Real -> Tensor Real -> Tensor Real) (metas : Vector (Tensor Real)) -> DL2Loss.reduceConjunction [4] (foreach {4} (\(i : Index) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] ((let (x2 : Input) = {image = x, meta = atVector metas i} in f (stack{Real} [x2.image]) (stack{Real} [x2.meta]) ! 0) ! 0) 0.0))))
+  definition = \(f : Tensor Real -> Tensor Real -> Tensor Real) (metas : Vector (Tensor Real)) -> DL2Loss.reduceConjunction [4] (foreach {4} (\(i : Index) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] ((let (x2 : f'Input) = {image = x, meta = atVector metas i} in f (stack{Real} [x2.image]) (stack{Real} [x2.meta]) ! 0) ! 0) 0.0))))

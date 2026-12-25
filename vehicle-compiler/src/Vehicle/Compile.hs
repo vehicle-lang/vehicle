@@ -38,7 +38,7 @@ import Vehicle.Compile.FunctionaliseResources (functionaliseResources)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly)
 import Vehicle.Compile.Type.Subsystem
-import Vehicle.Data.Builtin.Decidability.Type ()
+import Vehicle.Data.Builtin.Decidability.TypeSystem ()
 import Vehicle.Data.Builtin.Interface.Print (PrintableBuiltin)
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.JSON (convertToJSONProg)

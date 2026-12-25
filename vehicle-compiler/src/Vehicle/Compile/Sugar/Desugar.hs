@@ -137,21 +137,21 @@ elabNetwork ::
 elabNetwork name NetworkBlock {..} = do
   p <- mkProvenance name
   ident <- elabName name
-  (inputDecls, inputTyp) <- elabPortsType "'Input" (fmap (\input -> (inputName input, inputType input)) networkInputs)
-  (outputDecls, outputTyp) <- elabPortsType "'Output" (fmap (\output -> (outputName output, outputType output)) networkOutputs)
+  (inputDecls, inputTyp) <- elabPortsType Input (fmap (\input -> (inputName input, inputType input)) networkInputs)
+  (outputDecls, outputTyp) <- elabPortsType Output (fmap (\output -> (outputName output, outputType output)) networkOutputs)
   input <- V.NetworkPort <$> elabDeclType inputTyp <*> elabInputCoding networkInputs
   output <- V.uncodedPort <$> elabDeclType outputTyp
   let network = V.DefNetwork (V.DefNetworkInfo p ident networkBatchDimensions [] (input :| []) output)
   return $ inputDecls <> outputDecls <> [network]
   where
-    elabPortsType suffix = \case
+    elabPortsType io = \case
       (_, typ) :| [] -> return ([], typ)
       ports -> do
-        let recordName = tkUpdateText (tkSymbol name <> suffix) name
+        let recordName = tkUpdateText (V.networkPortName (tkSymbol name) io) name
         p <- mkProvenance name
         ident <- elabName recordName
         fields <- traverse elabRecordFieldDef ports
-        let record = V.DefRecord (V.DefRecordInfo p ident Nothing [] (NonEmpty.toList fields) [])
+        let record = V.DefRecord (V.DefRecordInfo p ident Nothing [] (NonEmpty.toList fields) mempty)
         return ([record], B.GeneratedVar (B.GeneratedName (tkLocation recordName, tkSymbol recordName)))
 
 -- | If the network has a single input then its encoding may either be for the

@@ -206,7 +206,7 @@ instantiateArgForNonExplicitBinder boundCtx p (fun, funArgs, funType) binder = d
                     checkedInstanceOpType = funType,
                     checkedInstanceType = binderType
                   }
-      let isAuxiliary = case auxiliaryConstraints @builtin of
+      let isAuxiliary = case additionalConstraintSystem @builtin of
             Just aux -> isAuxiliaryConstraint aux binderType
             Nothing -> False
       createFreshInstanceConstraint isAuxiliary boundCtx (provenanceOf fun) origin (relevanceOf binder) binderType

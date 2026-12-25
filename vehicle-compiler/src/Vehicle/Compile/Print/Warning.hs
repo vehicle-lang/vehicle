@@ -15,6 +15,7 @@ import Vehicle.Compile.Type.Core (RestrictedDecl (..))
 import Vehicle.Data.Tensor (TensorIndices)
 import Vehicle.Prelude
 import Vehicle.Prelude.Warning
+import Vehicle.Resource (ExternalResource (..))
 import Vehicle.Verify.Core
 
 instance Pretty SummarisedCompileWarning where
@@ -48,7 +49,7 @@ instance Pretty SummarisedCompileWarning where
         <+> "consist only of direct bounds, and"
         <+> quotePretty quantifierName
         <+> "is not related to a"
-        <+> pretty RestrictedNetwork
+        <+> pretty Network
         <+> "declaration in any way."
     UnusedPolymorphicDeclarationsSummary names ->
       "The polymorphic"

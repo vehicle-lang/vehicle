@@ -7,6 +7,7 @@ import Data.Hashable (Hashable)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty (toList)
 import Data.Serialize (Serialize)
+import Data.Set (Set)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..), (<+>))
 import Vehicle.Data.AST.Binder
@@ -17,7 +18,7 @@ import Vehicle.Data.AST.Record (GenericRecordFields, traverseRecordFields)
 import Vehicle.Data.AST.Relevance (Relevance (..))
 import Vehicle.Data.AST.Visibility (Visibility (..))
 import Vehicle.Prelude.Error (developerError)
-import Vehicle.Prelude.Misc ()
+import Vehicle.Prelude.Misc (InputOrOutput (..))
 
 --------------------------------------------------------------------------------
 -- Declarations
@@ -232,6 +233,22 @@ data Coding expr
   deriving stock (Show, Functor, Foldable, Traversable, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
+-- | The identifier of the record type that is generated for the inputs (or
+-- outputs) of a network if several are declared. Users cannot write names
+-- containing apostrophes in declarations, so a type with this identifier is
+-- always the generated one.
+networkPortIdentifier :: Identifier -> InputOrOutput -> Identifier
+networkPortIdentifier networkIdent io =
+  Identifier
+    (modulePath networkIdent)
+    (networkPortName (nameOf networkIdent) io)
+
+-- | The name of `networkPortIdentifier`, given the name of the network.
+networkPortName :: Name -> InputOrOutput -> Name
+networkPortName networkName io = case io of
+  Input -> networkName <> "'Input"
+  Output -> networkName <> "'Output"
+
 uncodedPort :: expr -> NetworkPort expr
 uncodedPort typ = NetworkPort {portType = typ, portCoding = Nothing}
 
@@ -421,7 +438,7 @@ data DefRecordInfo expr = DefRecordInfo
     -- | Fields.
     defRecordFields :: GenericRecordFields expr,
     -- | The operations derived for the record.
-    defRecordOperations :: [DerivableRecordOperation]
+    defRecordOperations :: Set DerivableRecordOperation
   }
   deriving stock (Show, Functor, Foldable, Traversable, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)

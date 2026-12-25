@@ -26,6 +26,8 @@ import Data.Either (partitionEithers)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
 import Data.Map qualified as Map
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text, unpack)
 import Data.Text qualified as Text
 import Vehicle.Compile.Error
@@ -72,7 +74,7 @@ data RecordBlock = RecordBlock
   { recordSort :: Maybe DefRecordSort,
     recordParameters :: [B.NameBinder],
     recordFields :: [(B.Name, B.Expr)],
-    recordOperations :: [DerivableRecordOperation]
+    recordOperations :: Set DerivableRecordOperation
   }
 
 -- | Checks that the block is of a known kind and has the entries that it should.
@@ -120,7 +122,7 @@ checkBlock keywords name parameters entries =
       flatEntries <- withoutNestedBlocks header entries
       let recordFields = [(n, e) | B.BlockField n _ e <- flatEntries]
       options <- checkOptions header [SupportsOption] [(n, e) | B.BlockOption n e <- flatEntries]
-      recordOperations <- maybe (return []) readOperations (lookupOption SupportsOption options)
+      recordOperations <- maybe (return mempty) readOperations (lookupOption SupportsOption options)
       return $ RecordDecl $ RecordBlock {recordSort = sort, recordParameters = parameters, ..}
 
     withoutParameters result = case parameters of
@@ -246,19 +248,20 @@ readNatOption (name, value) = case value of
   B.Literal (B.NatLiteral n) -> return $ readNatLiteral n
   _ -> invalidValue name "a natural number, e.g. '1'"
 
-readOperations :: (MonadElab m) => (B.Name, B.Expr) -> m [DerivableRecordOperation]
+readOperations :: (MonadElab m) => (B.Name, B.Expr) -> m (Set DerivableRecordOperation)
 readOperations (name, value) = case value of
-  B.VecLiteral _ operations _ -> traverse readOperation operations
+  B.VecLiteral _ operations _ -> foldM addOperation mempty operations
   _ -> invalid
   where
-    readOperation = \case
+    addOperation found = \case
       B.Var operation -> do
+        p <- mkProvenance operation
         let operationName = unpack $ tkSymbol operation
         case lookupEnumerable show operationName of
-          Just op -> return op
-          Nothing -> do
-            p <- mkProvenance operation
-            throwError $ UnknownSupportsOperation p operationName
+          Nothing -> throwError $ UnknownSupportsOperation p operationName
+          Just op
+            | op `Set.member` found -> throwError $ DuplicateSupportsOperation p op
+            | otherwise -> return $ Set.insert op found
       _ -> invalid
 
     invalid :: (MonadElab m) => m a

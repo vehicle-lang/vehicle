@@ -9,8 +9,8 @@ module Vehicle.Compile.Type.Auxiliary.Enums
   )
 where
 
-import Data.Text qualified as Text
 import Vehicle.Compile.Prelude
+import Vehicle.Compile.Type.Auxiliary.Instances (createInstance)
 import Vehicle.Data.Builtin.Core.StdlibTypeClassOp
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.DSL (dimNil, tDims, tEnumTensor)
@@ -89,7 +89,7 @@ createIsFiniteInstance p enum = do
         [ (stdlibTypeClassOpName ToIndexTC, Builtin p (BuiltinFunction (EnumToIndex enum))),
           (stdlibTypeClassOpName FromIndexTC, Builtin p (BuiltinFunction (EnumFromIndex enum)))
         ]
-  createInstance p enum "IsFinite" instanceType methods
+  createEnumInstance p enum isFiniteIdent [] instanceType methods
 
 createHasEqInstance :: Provenance -> Enumeration -> ScopedDecl Builtin
 createHasEqInstance p enum = do
@@ -102,7 +102,7 @@ createHasEqInstance p enum = do
         let comparison = Builtin p (BuiltinFunction (CompareIndex op))
         let body = normAppList comparison [explicit (toIndex (BoundVar p 1)), explicit (toIndex (BoundVar p 0))]
         (stdlibTypeClassOpName (ComparisonTC op), Lam p lhs (Lam p rhs body))
-  createInstance p enum "HasEq" instanceType [method Eq, method Ne]
+  createEnumInstance p enum hasEqIdent [] instanceType [method Eq, method Ne]
 
 -- | The instance for the tensors of the enum of every shape, rather than only
 -- for the enum itself, so that tensors of the enum can be quantified over.
@@ -112,29 +112,19 @@ createHasQuantifierInstance p enum = do
   let tensorType = fromDSLAt p 1 $ tEnumTensor enum (boundVar 0)
   let instanceType = normAppList (FreeVar p hasQuantifierIdent) [explicit tensorType]
   let method q = (stdlibTypeClassOpName (QuantifierTC q), Builtin p (DerivedFunction (QuantifyFinite q)))
-  createInstanceWithParameters p enum "HasQuantifier" [dimsBinder] instanceType [method Forall, method Exists]
+  createEnumInstance p enum hasQuantifierIdent [dimsBinder] instanceType [method Forall, method Exists]
 
-createInstance :: Provenance -> Enumeration -> Name -> ScopedType Builtin -> [(Name, ScopedExpr Builtin)] -> ScopedDecl Builtin
-createInstance p enum className = createInstanceWithParameters p enum className []
-
--- | An instance with the provided implicit parameters, which the type of the
--- instance and the methods may refer to.
-createInstanceWithParameters ::
+-- | Creates an instance of a type-class for the enum. The type of the instance
+-- and its methods are beneath the provided binders.
+createEnumInstance ::
   Provenance ->
   Enumeration ->
-  Name ->
-  [ScopedBinder Builtin] ->
+  Identifier ->
+  ScopedTelescope Builtin ->
   ScopedType Builtin ->
   [(Name, ScopedExpr Builtin)] ->
   ScopedDecl Builtin
-createInstanceWithParameters p enum className parameters instanceType methods = do
-  let enumIdent = enumIdentifier enum
-  let instanceName = Text.pack "enum" <> nameOf enumIdent <> className
-  let instanceIdent = Identifier (modulePath enumIdent) instanceName
-  let fields = [(FieldName p name, method) | (name, method) <- methods]
-  let body = foldr (Lam p) (Record p instanceType fields) parameters
-  let declType = foldr (Pi p) instanceType parameters
-  DefFunction (DefFunctionInfo p instanceIdent (FunctionDecl (Just (AnnInstance Nothing))) (length parameters) declType body)
+createEnumInstance p enum = createInstance p "enum" (enumIdentifier enum)
 
 -- | The type that the name of the enum stands for, i.e. the type of its
 -- tensors of rank zero, as references to the name are scoped as this type

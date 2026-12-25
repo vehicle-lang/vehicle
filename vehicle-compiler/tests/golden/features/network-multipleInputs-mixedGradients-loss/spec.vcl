@@ -1,14 +1,13 @@
 -- A network with three inputs, which in search mode have different gradients,
 -- so that the gradient of its output is the maximum of three gradients.
 
-record Input:
-  a : Tensor Real [2]
-  b : Tensor Real [2]
-  c : Tensor Real [1]
-
 network f:
-  input x:
-    type = Input
+  input a:
+    type = Tensor Real [2]
+  input b:
+    type = Tensor Real [2]
+  input c:
+    type = Tensor Real [1]
   output y:
     type = Tensor Real [3]
 

@@ -20,6 +20,7 @@ import Data.Aeson.Types (KeyValue ((.=)), Options (..), ToJSON (..), Value, defa
 import Data.Hashable (Hashable (..))
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty
+import Data.Maybe (fromMaybe)
 import Data.Serialize (Serialize)
 import GHC.Generics (Generic (..))
 import Prettyprinter (Pretty (..), squotes, (<+>))
@@ -168,11 +169,17 @@ tkProvenance tk = Provenance (Range start end)
 
 fillInProvenance :: NonEmpty Provenance -> Provenance
 fillInProvenance provenances = do
-  let (starts, ends) = unzipF (fmap getPositions provenances)
+  -- Expressions inserted by the compiler are not in the source file, so ignore
+  -- their positions unless there are no others.
+  let known = fromMaybe provenances $ NonEmpty.nonEmpty $ NonEmpty.filter isKnown provenances
+  let (starts, ends) = unzipF (fmap getPositions known)
   let start = minimum starts
   let end = maximum ends
-  Provenance (Range start end) (file $ NonEmpty.head provenances)
+  Provenance (Range start end) (file $ NonEmpty.head known)
   where
+    isKnown :: Provenance -> Bool
+    isKnown p = file p /= file noProvenance
+
     getPositions :: Provenance -> (Position, Position)
     getPositions (Provenance (Range start end) _) = (start, end)
 

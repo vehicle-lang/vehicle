@@ -9,7 +9,7 @@ import Vehicle.Compile.Type.Meta (MetaSet)
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.Monad.Class
-import Vehicle.Compile.Type.System (HasTypeSystem (..), TCM, solveAuxiliaryInstanceConstraint)
+import Vehicle.Compile.Type.System (TCM, TypeSystem (..), solveAuxiliaryInstanceConstraint)
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin)
 import Vehicle.Data.Code.ForcedValue (ThunkWithMetas)
 import Vehicle.Data.Variable.Bound.Context.Generic (HasBoundCtx (..))
@@ -25,7 +25,7 @@ data AuxiliaryConstraintProgress builtin
 
 -- | Attempts to solve as many type-class constraints as possible.
 runAuxiliarySolver :: forall builtin m. (TCM builtin m) => Proxy builtin -> m ()
-runAuxiliarySolver proxy = case auxiliaryConstraints @builtin of
+runAuxiliarySolver proxy = case additionalConstraintSystem @builtin of
   Nothing -> return ()
   Just aux ->
     logCompilerSection2 MaxDetail "auxiliary solver run" $

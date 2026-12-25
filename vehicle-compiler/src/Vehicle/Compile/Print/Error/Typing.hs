@@ -500,7 +500,7 @@ typeRestrictionError freeCtx ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort
     typeClassExplanation :: Maybe (InstanceFailureExplanation Void)
     typeClassExplanation = case sort of
       Right {} -> Nothing
-      Left {} -> do
+      Left decl -> do
         typeClass <- case failedGoal of
           App (Builtin _ b) _ -> Just (Right b)
           App (FreeVar _ ident') _ -> Just (Left ident')
@@ -508,7 +508,7 @@ typeRestrictionError freeCtx ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort
         explainTypeRestrictionFailure
           TypeRestrictionFailure
             { prettyRestrictionExpr = \e -> prettyFriendly (WithContext e (toNamedBoundCtx (boundContextOf ctx))),
-              restrictedIdent = ident,
+              restrictedDeclDoc = pretty decl <+> prettyIdentName ident,
               -- The type of the declaration is closed.
               restrictedType = normaliseExprIn emptyBoundCtx typ,
               restrictionFailedTypeClass = typeClass,
@@ -565,7 +565,7 @@ typeRestrictionError freeCtx ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort
       RestrictedParameter Inferable -> allowedTypes [pretty NatType]
       RestrictedParameter NonInferable -> allowedTypes (map pretty [BoolType, IndexType, NatType, RatType])
       RestrictedDataset -> allowedTypes ["List A    " <+> datasetElementTypes, "Vector A n" <+> datasetElementTypes]
-      RestrictedNetwork -> line <> supportedNetworkTypes
+      RestrictedNetwork {} -> line <> supportedNetworkTypes
 
     allowedTypes ts =
       " The possible valid types for"

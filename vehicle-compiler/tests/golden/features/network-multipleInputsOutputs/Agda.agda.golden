@@ -20,12 +20,20 @@ record TensorLikeRecord : Set where
 
 open TensorLikeRecord
 
-record R : Set where
+record f'Input : Set where
   field
     a : Tensor ℚ []
     b : Tensor ℚ (4 ∷ [])
     c : TensorLikeRecord
 
-open R
+open f'Input
 
-postulate f : R → R
+record f'Output : Set where
+  field
+    d : Tensor ℚ []
+    e : Tensor ℚ (4 ∷ [])
+    g : TensorLikeRecord
+
+open f'Output
+
+postulate f : f'Input → f'Output

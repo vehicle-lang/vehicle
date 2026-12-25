@@ -12,9 +12,9 @@ import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Subsystem (linearityTypeCheck, polarityTypeCheck)
 import Vehicle.Data.Builtin.Linearity
-import Vehicle.Data.Builtin.Linearity.Type ()
+import Vehicle.Data.Builtin.Linearity.TypeSystem ()
 import Vehicle.Data.Builtin.Polarity
-import Vehicle.Data.Builtin.Polarity.Type ()
+import Vehicle.Data.Builtin.Polarity.TypeSystem ()
 import Vehicle.Data.Builtin.Standard
 
 diagnoseNonLinearity ::

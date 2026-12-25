@@ -1,5 +1,5 @@
 module Vehicle.Data.Builtin.Linearity.Solver
-  ( solveLinearityConstraint,
+  ( linearityConstraintSystem,
   )
 where
 
@@ -9,11 +9,23 @@ import Vehicle.Compile.Type.Constraint.AuxiliarySolver
 import Vehicle.Compile.Type.Constraint.Core
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad (MonadTypeChecker, forceThunkWithMetas)
+import Vehicle.Compile.Type.System (AdditionalConstraintSystem (..))
 import Vehicle.Data.Builtin.Core
+import Vehicle.Data.Builtin.Interface.InputOutputInsertion (addFunctionAuxiliaryInputOutputConstraints)
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin)
 import Vehicle.Data.Builtin.Linearity
+import Vehicle.Data.Builtin.Linearity.Type ()
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Variable.Bound.Context.Generic
+
+linearityConstraintSystem :: AdditionalConstraintSystem LinearityBuiltin
+linearityConstraintSystem =
+  AdditionalConstraintSystem
+    { isAuxiliaryConstraint = const True,
+      solveAuxiliaryInstanceConstraint = solveLinearityConstraint,
+      generateDefaultAuxiliaryConstraint = return False,
+      addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (LinearityRelation . FunctionLinearity)
+    }
 
 solveLinearityConstraint ::
   (MonadLinearitySolver m) =>

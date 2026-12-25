@@ -109,6 +109,7 @@ data ParseError
   | NonExplicitQuantifiedVariable Provenance Name (Maybe Name) Visibility Bool
   | UnchainableComparisons Provenance ComparisonOp ComparisonOp
   | UnknownSupportsOperation Provenance String
+  | DuplicateSupportsOperation Provenance DerivableRecordOperation
   deriving stock (Show)
 
 --------------------------------------------------------------------------------

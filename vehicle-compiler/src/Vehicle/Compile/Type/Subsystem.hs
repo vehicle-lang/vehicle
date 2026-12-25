@@ -31,16 +31,16 @@ import Vehicle.Compile.Type.System
 import Vehicle.Data.AST.Expr.Desugared qualified as S
 import Vehicle.Data.Builtin.Decidability (DecidabilityBuiltin (..))
 import Vehicle.Data.Builtin.Decidability.Instances (decidabilityBuiltinInstances)
-import Vehicle.Data.Builtin.Decidability.Type ()
+import Vehicle.Data.Builtin.Decidability.TypeSystem ()
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin)
 import Vehicle.Data.Builtin.Linearity (LinearityBuiltin)
-import Vehicle.Data.Builtin.Linearity.Type ()
+import Vehicle.Data.Builtin.Linearity.TypeSystem ()
 import Vehicle.Data.Builtin.Loss (KnownLossMode, LossBuiltin (..), LossBuiltinConstructor (WithGradients, WithoutGradients), LossBuiltinType (GradientType), LossBuiltinTypeClass (..))
 import Vehicle.Data.Builtin.Loss qualified as Loss
 import Vehicle.Data.Builtin.Loss.Instances (lossBuiltinInstances)
-import Vehicle.Data.Builtin.Loss.Type ()
+import Vehicle.Data.Builtin.Loss.TypeSystem ()
 import Vehicle.Data.Builtin.Polarity (PolarityBuiltin)
-import Vehicle.Data.Builtin.Polarity.Type ()
+import Vehicle.Data.Builtin.Polarity.TypeSystem ()
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ModuleInterface (ImportedModuleContext, ModuleInterface (..), emptyModuleScopingInterface, emptyModuleTypingInterface)
 import Vehicle.Libraries.Stdlib (stdlibBuiltinModulePath)
@@ -130,7 +130,7 @@ gradientTypeCheck roots differentiableLogic prog = do
 -- type-classes of the subsystem. The program has already been type-checked
 -- and specialised in the standard type system, and so any error is a bug.
 typeCheckAndSpecialiseWithSubsystem ::
-  (MonadLogger m, HasTypeSystem builtin, Hashable builtin) =>
+  (MonadLogger m, TypeSystem builtin, Hashable builtin) =>
   SecondaryTypeSystem ->
   InstanceDatabase builtin ->
   -- | A description of what the subsystem is being used to do.
@@ -155,7 +155,7 @@ typeCheckAndSpecialiseWithSubsystem typingSystem instanceCandidates task isRootD
           <+> prettyList (fmap (pretty . identifierOf) decls)
 
 typeCheckWithSubsystem ::
-  (MonadLogger m, HasTypeSystem builtin) =>
+  (MonadLogger m, TypeSystem builtin) =>
   SecondaryTypeSystem ->
   InstanceDatabase builtin ->
   Prog Builtin ->
@@ -166,7 +166,7 @@ typeCheckWithSubsystem typingSystem instanceCandidates prog =
 -- | Type-checks the program in the type subsystem, also returning the context
 -- in which the program was checked.
 typeCheckWithSubsystemInContext ::
-  (MonadLogger m, HasTypeSystem builtin) =>
+  (MonadLogger m, TypeSystem builtin) =>
   SecondaryTypeSystem ->
   InstanceDatabase builtin ->
   Prog Builtin ->
@@ -194,7 +194,7 @@ typeCheckWithSubsystemInContext typingSystem instanceCandidates prog = do
           Right (Main decls, programCtx)
 
 loadTypeSystemBuiltins ::
-  (MonadLogger m, HasTypeSystem builtin) =>
+  (MonadLogger m, TypeSystem builtin) =>
   SecondaryTypeSystem ->
   InstanceDatabase builtin ->
   m (ImportedModuleContext builtin)

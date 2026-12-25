@@ -160,7 +160,7 @@ resourceErrorDetails = \case
     VehicleUserError
       { provenance = Just $ provenanceOf networkType,
         problem =
-          unsupportedAnnotationTypeDescription (pretty RestrictedNetwork) ident networkType
+          unsupportedAnnotationTypeDescription (pretty Network) ident networkType
             <+> "as the size of the"
             <+> pretty io
             <+> "tensor"
@@ -176,7 +176,7 @@ resourceErrorDetails = \case
     VehicleUserError
       { provenance = Just p,
         problem =
-          unsupportedAnnotationTypeDescription (pretty RestrictedNetwork) ident networkType
+          unsupportedAnnotationTypeDescription (pretty Network) ident networkType
             <+> "as the size of the"
             <+> pretty io
             <+> "tensor depends on the inferable parameter"
@@ -209,7 +209,7 @@ resourceErrorDetails = \case
     VehicleUserError
       { provenance = Just p,
         problem =
-          annotationTypeDescription (pretty RestrictedNetwork) ident networkType
+          annotationTypeDescription (pretty Network) ident networkType
             <> "does not match the file"
               <+> quotePretty file
             <> ", as"
@@ -217,10 +217,9 @@ resourceErrorDetails = \case
             <> ".",
         fix = Just $ case mismatch of
           NetworkTensorCountMismatch io _ _ ->
-            "provide a different file, or change the"
+            "provide a different file, or change the declared"
               <+> pretty io
-              <+> "type of the network so that it has the same number of tensors as the file."
-              <+> "The type of several tensors is a record with one field for each of them."
+              <> "s of the network so that there is one for each tensor in the file."
           NetworkShapeMismatch io shape shapeMismatch -> case shapeMismatch of
             UnexpectedDimensionCount batchDims typeDims -> do
               let actualBatchDims = length shape - typeDims
@@ -673,10 +672,9 @@ backendErrorDetails = \case
         problem =
           "Cannot compile the network"
             <+> quotePretty (nameOf ident)
-            <+> "to a loss function, as it has multiple outputs (i.e. its output type"
-            <+> "is a record but not a tensor record), and loss functions do"
+            <+> "to a loss function, as it has multiple outputs, and loss functions do"
             <+> "not yet support such networks.",
-        fix = Just "if the outputs can be combined into a single tensor, change the output type to that tensor or to a tensor record."
+        fix = Just "if the outputs can be combined into a single tensor, replace them with a single output whose type is that tensor or a tensor record."
       }
   DuplicateQuantifierNames (identifier, p) name ->
     VehicleUserError
@@ -901,7 +899,7 @@ parseErrorDetails = \case
             "either provide a definition for"
               <+> prettyIdentName name
               <+> "or, if its value is provided externally, declare it as a"
-              <+> quotePretty RestrictedNetwork
+              <+> quotePretty Network
               <> ","
                 <+> quotePretty RestrictedDataset
                 <+> "or"
@@ -1087,6 +1085,12 @@ parseErrorDetails = \case
         fix = Just $ do
           let supportedOperations = fmap pretty (enumerate @DerivableRecordOperation)
           "Please use one of the supported operations:" <> line <> prettyMultiLineList supportedOperations
+      }
+  DuplicateSupportsOperation p op ->
+    VehicleUserError
+      { provenance = Just p,
+        problem = "the record operation" <+> quotePretty op <+> "is given multiple times.",
+        fix = Just $ "remove all but one of the instances of" <+> quotePretty op <> "."
       }
 
 scopeErrorDetails :: ScopeError -> VehicleError

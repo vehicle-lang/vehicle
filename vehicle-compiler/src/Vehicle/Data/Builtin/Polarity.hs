@@ -9,6 +9,7 @@ import Data.Serialize (Serialize)
 import GHC.Generics (Generic)
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Normalise.Evaluate (evalIterate)
+import Vehicle.Data.AST.Expr.Scoped (GenericExpr (..))
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Builtin.Interface.Print
 import Vehicle.Data.Builtin.Standard.Core
@@ -252,3 +253,16 @@ negPolarity l1 l2 = polarityTypeClass NegPolarity [l1, l2]
 
 tPol :: PolarityDSLExpr
 tPol = type0
+
+-----------------------------------------------------------------------------
+-- Expr
+
+pattern PolarityExpr :: Provenance -> Polarity -> GenericExpr hole meta PolarityBuiltin
+pattern PolarityExpr p pol = Builtin p (Polarity pol)
+
+-- Polarity tracking doesn't use provenance from unquantifed expressions
+-- so it is safe to provide no provenance annotation
+pattern UnquantifiedPolarity :: GenericExpr hole meta PolarityBuiltin
+pattern UnquantifiedPolarity <- PolarityExpr _ Unquantified
+  where
+    UnquantifiedPolarity = PolarityExpr mempty Unquantified

@@ -269,3 +269,16 @@ linear = DSL $ \p _ -> Builtin p (Linearity (Linear $ prov p ""))
 
 tLin :: LinearityDSLExpr
 tLin = type0
+
+--------------------------------------------------------------------------------
+-- Expr
+
+pattern LinearityExpr :: Provenance -> Linearity -> GenericExpr hole meta LinearityBuiltin
+pattern LinearityExpr p lin = Builtin p (Linearity lin)
+
+-- Linearity tracking doesn't use provenance from constant expressions
+-- so it is safe to provide no provenance annotation
+pattern ConstantLinearity :: GenericExpr hole meta LinearityBuiltin
+pattern ConstantLinearity <- LinearityExpr _ Constant
+  where
+    ConstantLinearity = LinearityExpr mempty Constant

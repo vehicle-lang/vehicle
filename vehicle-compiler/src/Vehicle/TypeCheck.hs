@@ -39,14 +39,14 @@ import Vehicle.Compile.Scope (scopeModuleDecls)
 import Vehicle.Compile.Serialise (CachedModule (..), decodeCachedModuleInterface, readObjectFile, writeObjectFile)
 import Vehicle.Compile.Type
 import Vehicle.Compile.Type.Subsystem
-import Vehicle.Data.Builtin.Decidability.Type ()
+import Vehicle.Data.Builtin.Decidability.TypeSystem ()
 import Vehicle.Data.Builtin.Interface.Print
-import Vehicle.Data.Builtin.Linearity.Type ()
+import Vehicle.Data.Builtin.Linearity.TypeSystem ()
 import Vehicle.Data.Builtin.Loss (LossMode (..))
-import Vehicle.Data.Builtin.Polarity.Type ()
+import Vehicle.Data.Builtin.Polarity.TypeSystem ()
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Builtin.Standard.Instances (standardBuiltinInstances)
-import Vehicle.Data.Builtin.Standard.Type ()
+import Vehicle.Data.Builtin.Standard.TypeSystem ()
 import Vehicle.Data.Code.ModuleInterface (ImportedModuleContext, ModuleInterface (..), mergeImportedFreeCtxs, typedModule)
 import Vehicle.Libraries (ensureLatestVersionOfLibraryInstalled, resolveLibrary)
 import Vehicle.Libraries.Core (ResolvedLibrary (..), calculateModuleFilePath)

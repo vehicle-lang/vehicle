@@ -1,5 +1,5 @@
 module Vehicle.Data.Builtin.Polarity.Solver
-  ( solvePolarityConstraint,
+  ( polarityConstraintSystem,
   )
 where
 
@@ -10,11 +10,23 @@ import Vehicle.Compile.Type.Constraint.AuxiliarySolver
 import Vehicle.Compile.Type.Constraint.Core
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad
+import Vehicle.Compile.Type.System (AdditionalConstraintSystem (..))
 import Vehicle.Data.Builtin.Core
+import Vehicle.Data.Builtin.Interface.InputOutputInsertion (addFunctionAuxiliaryInputOutputConstraints)
 import Vehicle.Data.Builtin.Interface.Type
 import Vehicle.Data.Builtin.Polarity
+import Vehicle.Data.Builtin.Polarity.Type ()
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Variable.Bound.Context.Generic
+
+polarityConstraintSystem :: AdditionalConstraintSystem PolarityBuiltin
+polarityConstraintSystem =
+  AdditionalConstraintSystem
+    { isAuxiliaryConstraint = const True,
+      solveAuxiliaryInstanceConstraint = solvePolarityConstraint,
+      generateDefaultAuxiliaryConstraint = return False,
+      addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (PolarityRelation . FunctionPolarity)
+    }
 
 solvePolarityConstraint ::
   (MonadPolaritySolver m) =>
