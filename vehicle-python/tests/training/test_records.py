@@ -27,18 +27,31 @@ PROPERTIES = [
 ]
 
 
+# The variables that are sampled when training.
+SAMPLED_VARIABLES = ["x", "r.point"]
+
+
 def parameter_values(property_name: str, flag: Any) -> List[Any]:
     """The values of the parameters that the property takes before the network."""
     return [flag] if property_name == "recordIf" else []
 
 
-@pytest.mark.parametrize("property_name", PROPERTIES)  # type: ignore[untyped-decorator]
-@pytest.mark.parametrize("tensor_flag", [False, True])  # type: ignore[untyped-decorator]
+# Only `recordIf` uses the flag, so only it is also tested with a tensor flag.
+@pytest.mark.parametrize(  # type: ignore[untyped-decorator]
+    "property_name, tensor_flag",
+    [*((name, False) for name in PROPERTIES), ("recordIf", True)],
+)
 def test_records_training(
     framework: Framework, property_name: str, tensor_flag: bool
 ) -> None:
+    # This test only checks that the losses are finite and have gradients, not
+    # how good the search is, so use a cheap sampler.
+    sampler = framework.default_sampler(num_samples=2, num_steps=1)
     declarations = load_loss_functions(
-        SPEC_PATH, backend=framework.backend(), logic=vcl.DL2DifferentiableLogic()
+        SPEC_PATH,
+        backend=framework.backend(),
+        logic=vcl.DL2DifferentiableLogic(),
+        samplers={name: sampler for name in SAMPLED_VARIABLES},
     )
     framework.seed(0)
     model = framework.network(Linear.random(2, 2))
