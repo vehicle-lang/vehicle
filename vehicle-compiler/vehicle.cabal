@@ -238,6 +238,7 @@ library
     Vehicle.Compile.Scope.Generalise
     Vehicle.Compile.Serialise
     Vehicle.Compile.Sugar.Binders
+    Vehicle.Compile.Sugar.Block
     Vehicle.Compile.Sugar.Core
     Vehicle.Compile.Sugar.Desugar
     Vehicle.Compile.Sugar.Resugar.External

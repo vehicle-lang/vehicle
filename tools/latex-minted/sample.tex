@@ -17,9 +17,9 @@ intruderDistantAndSlower x =
   x ! speed              >= 1145      and
   x ! intruderSpeed      <= 60
 
-@property
-property1 : Bool
-property1 = forall x . validInput x and intruderDistantAndSlower x =>
-  normAcasXu x ! clearOfConflict <= 1500
+property property1:
+  type = Bool
+  definition = forall x . validInput x and intruderDistantAndSlower x =>
+    normAcasXu x ! clearOfConflict <= 1500
 \end{minted}
 \end{document}

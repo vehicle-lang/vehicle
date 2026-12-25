@@ -1,6 +1,9 @@
-@network
-f : Tensor Real [2] -> Real
+network f:
+  input x:
+    type = Tensor Real [2]
+  output y:
+    type = Real
 
-@property
-reachable : Bool
-reachable = exists x . [0,0] <= x <= [1,1] and f x == 0
+property reachable:
+  type = Bool
+  definition = exists x . [0,0] <= x <= [1,1] and f x == 0

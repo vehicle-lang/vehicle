@@ -6,5 +6,8 @@ type UnitTensor = Tensor Unit [2]
 
 type NestedTensor = Tensor (Tensor Real [3]) [2]
 
-@network
-f : Tensor Nat [2] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Nat [2]
+  output y:
+    type = Tensor Real [1]

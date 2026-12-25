@@ -35,21 +35,20 @@ Every differentiable logic is a value of the following record type:
 
 .. code-block:: agda
 
-  record DifferentiableTensorLogic where
-    { trueElement               : Real
-    , falseElement              : Real
-    , pointwiseNegation         : Tensor Real dims -> Tensor Real dims
-    , pointwiseConjunction      : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
-    , pointwiseDisjunction      : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
-    , pointwiseLessThan         : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
-    , pointwiseLessEqualThan    : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
-    , pointwiseGreaterThan      : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
-    , pointwiseGreaterEqualThan : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
-    , pointwiseEqual            : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
-    , pointwiseNotEqual         : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
-    , reduceConjunction         : Tensor Real dims -> Real
-    , reduceDisjunction         : Tensor Real dims -> Real
-    }
+  record DifferentiableTensorLogic:
+    trueElement               : Real
+    falseElement              : Real
+    pointwiseNegation         : Tensor Real dims -> Tensor Real dims
+    pointwiseConjunction      : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
+    pointwiseDisjunction      : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
+    pointwiseLessThan         : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
+    pointwiseLessEqualThan    : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
+    pointwiseGreaterThan      : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
+    pointwiseGreaterEqualThan : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
+    pointwiseEqual            : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
+    pointwiseNotEqual         : Tensor Real dims -> Tensor Real dims -> Tensor Real dims
+    reduceConjunction         : Tensor Real dims -> Real
+    reduceDisjunction         : Tensor Real dims -> Real
 
 The ``trueElement`` and ``falseElement`` fields are the values that ``True``
 and ``False`` are translated to. The ``pointwise`` fields translate the
@@ -60,27 +59,27 @@ the elements of a tensor.
 Custom logics
 -------------
 
-You can also define your own differentiable logic by declaring a value of
-type ``DifferentiableTensorLogic`` in your specification, e.g.
+You can also define your own differentiable logic in your specification using the
+``differentiableLogic`` keyword, e.g.
 
 .. code-block:: agda
 
-  CustomDL : DifferentiableTensorLogic
-  CustomDL =
-    { trueElement                = 0
-    , falseElement               = infinity
-    , pointwiseNegation          = \{dims} x -> (const 1 dims) / x
-    , pointwiseConjunction       = \x y -> x + y
-    , pointwiseDisjunction       = \x y -> x * y
-    , pointwiseLessThan          = \{dims} x y -> max (const 0 dims) (x - y)
-    , pointwiseLessEqualThan     = \{dims} x y -> max (const 0 dims) (x - y)
-    , pointwiseGreaterThan       = \{dims} x y -> max (const 0 dims) (y - x)
-    , pointwiseGreaterEqualThan  = \{dims} x y -> max (const 0 dims) (y - x)
-    , pointwiseEqual             = \{dims} x y -> max (const 0 dims) (x - y) + max (const 0 dims) (y - x)
-    , pointwiseNotEqual          = \{dims} x y -> (const 1 dims) / (max (const 0 dims) (x - y) + max (const 0 dims) (y - x))
-    , reduceConjunction          = \xs -> reduceAdd xs
-    , reduceDisjunction          = \xs -> reduceMul xs
-    }
+  differentiableLogic CustomDL:
+    trueElement                = 0
+    falseElement               = infinity
+    pointwiseNegation          = \{dims} x -> (const 1 dims) / x
+    pointwiseConjunction       = \x y -> x + y
+    pointwiseDisjunction       = \x y -> x * y
+    pointwiseLessThan          = \{dims} x y -> max (const 0 dims) (x - y)
+    pointwiseLessEqualThan     = \{dims} x y -> max (const 0 dims) (x - y)
+    pointwiseGreaterThan       = \{dims} x y -> max (const 0 dims) (y - x)
+    pointwiseGreaterEqualThan  = \{dims} x y -> max (const 0 dims) (y - x)
+    pointwiseEqual             = \{dims} x y -> max (const 0 dims) (x - y) + max (const 0 dims) (y - x)
+    pointwiseNotEqual          = \{dims} x y -> (const 1 dims) / (max (const 0 dims) (x - y) + max (const 0 dims) (y - x))
+    reduceConjunction          = \xs -> reduceAdd xs
+    reduceDisjunction          = \xs -> reduceMul xs
+
+A value must be given for each of the fields of ``DifferentiableTensorLogic``.
 
 In this logic, ``0`` means that a constraint is satisfied and larger values mean that
 it is further from being satisfied. Note that strict and non-strict inequalities are

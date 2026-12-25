@@ -1,2 +1,2 @@
-@dataset
-trainingDataset : Nat
+dataset trainingDataset:
+  type = Nat

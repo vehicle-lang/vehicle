@@ -1,14 +1,14 @@
 DL2Loss : DifferentiableTensorLogic;
 DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
 
-@property;
-direct : (Tensor Real -> Tensor Real) -> Tensor Real;
-direct = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseNegation [] (search (z : Tensor Real) {[]} in [-infinity, infinity] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x, z]) ! 0) 0.5))))
+property direct:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseNegation [] (search (z : Tensor Real) {[]} in [-infinity, infinity] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x, z]) ! 0) 0.5))))
 
-@property;
-underConjunction : (Tensor Real -> Tensor Real) -> Tensor Real;
-underConjunction = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseDisjunction [] (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x, x]) ! 0) 0.5)) (DL2Loss.pointwiseNegation [] (search (z : Tensor Real) {[]} in [-infinity, infinity] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x, z]) ! 0) 0.5)))))
+property underConjunction:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseDisjunction [] (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x, x]) ! 0) 0.5)) (DL2Loss.pointwiseNegation [] (search (z : Tensor Real) {[]} in [-infinity, infinity] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x, z]) ! 0) 0.5)))))
 
-@property;
-underDisjunction : (Tensor Real -> Tensor Real) -> Tensor Real;
-underDisjunction = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x, x]) ! 0) 0.5)) (DL2Loss.pointwiseNegation [] (search (z : Tensor Real) {[]} in [-infinity, infinity] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x, z]) ! 0) 0.5)))))
+property underDisjunction:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x, x]) ! 0) 0.5)) (DL2Loss.pointwiseNegation [] (search (z : Tensor Real) {[]} in [-infinity, infinity] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [x, z]) ! 0) 0.5)))))

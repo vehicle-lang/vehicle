@@ -73,7 +73,7 @@ typeCheck loggingSettings outputAsJSON options@TypeCheckOptions {..} = do
       DecidabilityTypes -> runFrontend $ printPropertyTypes . Right =<< decidabilityTypeCheck roots prog
       GradientCarryingTypes -> do
         -- As in the loss backend, the gradient type-system is applied once the
-        -- `@tensor` records have been replaced by their underlying tensors.
+        -- tensor records have been replaced by their underlying tensors.
         erasedProg <- runCompileMonad loggingSettings outputAsJSON $ eraseEnumsAndTensorRecordsAndRecordQuantifiers prog
         runFrontend $ printPropertyTypes . Right =<< gradientTypeCheck @_ @'Train roots (logicIdentifier (BuiltinLogic VehicleLoss)) erasedProg
   where

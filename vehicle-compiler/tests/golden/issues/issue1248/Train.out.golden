@@ -1,6 +1,6 @@
 VehicleLoss : DifferentiableTensorLogic;
 VehicleLoss = {trueElement = - infinity, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> - x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max x y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> min x y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x - y, pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x - y, pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> y - x, pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> y - x, pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> min (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMax xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMin xs}
 
-@property;
-robustAround : (Tensor Real -> Tensor Real) -> Tensor Real;
-robustAround = \(classifier : Tensor Real -> Tensor Real) -> VehicleLoss.pointwiseNegation [] (search (delta : Tensor Real) {[1]} in [const -infinity [1], const infinity [1]] -> VehicleLoss.pointwiseNegation [] (VehicleLoss.reduceConjunction [1] (foreach {1} (\(i : Index) -> VehicleLoss.pointwiseGreaterEqualThan [] 0.0 (classifier (foreach {1} (\(k : Index) -> delta ! k)) ! i)))))
+property robustAround:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(classifier : Tensor Real -> Tensor Real) -> VehicleLoss.pointwiseNegation [] (search (delta : Tensor Real) {[1]} in [const -infinity [1], const infinity [1]] -> VehicleLoss.pointwiseNegation [] (VehicleLoss.reduceConjunction [1] (foreach {1} (\(i : Index) -> VehicleLoss.pointwiseGreaterEqualThan [] 0.0 (classifier (foreach {1} (\(k : Index) -> delta ! k)) ! i)))))

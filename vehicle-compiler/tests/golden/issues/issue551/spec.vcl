@@ -1,6 +1,9 @@
-@network
-f : Real -> Real
+network f:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
-@property
-p : Bool
-p = forall x. 0 <= x <= 1 => (if f x > 0.5 then 1 else 0) != 1
+property p:
+  type = Bool
+  definition = forall x. 0 <= x <= 1 => (if f x > 0.5 then 1 else 0) != 1

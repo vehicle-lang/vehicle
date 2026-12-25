@@ -1,2 +1,2 @@
-@parameter
-n : Nat -> Nat
+parameter n:
+  type = Nat -> Nat

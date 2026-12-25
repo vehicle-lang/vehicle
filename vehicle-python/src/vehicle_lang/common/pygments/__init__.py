@@ -16,11 +16,15 @@ class VehicleLexer(ExternalLexer):
             (r"True|False", token.Name.Builtin),
             (r"(\d)+", token.Number.Integer),
             (r"(\d)+\.(\d)+", token.Number.Float),
-            (r"@network", token.Keyword.Declaration),
-            (r"@dataset", token.Keyword.Declaration),
-            (r"@parameter", token.Keyword.Declaration),
-            (r"@property", token.Keyword.Declaration),
-            (r"@postulate", token.Keyword.Declaration),
+            (r"@instance", token.Keyword.Declaration),
+            # These are only keywords at the start of a declaration, whose header
+            # ends with a colon, and can otherwise be used as names.
+            (
+                r"(network|input|output|dataset|parameter|property"
+                r"|differentiableLogic|tensor|typeclass|record)\b"
+                r"(?=[ \t]+\w[^=\n]*:(\s|$))",
+                token.Keyword.Declaration,
+            ),
             (r"->", token.Operator),
             (r"if", token.Keyword),
             (r"then", token.Keyword),

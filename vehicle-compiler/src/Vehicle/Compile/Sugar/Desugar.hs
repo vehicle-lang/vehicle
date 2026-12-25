@@ -8,48 +8,29 @@ where
 
 import Control.Monad (foldM_, unless)
 import Control.Monad.Except (MonadError (..), throwError)
-import Control.Monad.Reader (MonadReader, asks, runReaderT)
+import Control.Monad.Reader (runReaderT)
 import Data.Bitraversable (bitraverse)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
-import Data.Map (Map)
-import Data.Map qualified as Map (insert, lookup)
-import Data.Maybe (listToMaybe, mapMaybe)
 import Data.Semigroup (sconcat)
-import Data.Set (Set)
-import Data.Set qualified as Set (fromList, insert, member, notMember, toList)
+import Data.Set qualified as Set (insert, member)
 import Data.Text (Text, unpack)
 import Data.Text qualified as Text
 import Data.These (These (..))
-import Prettyprinter
 import Vehicle.Compile.Error
+import Vehicle.Compile.Sugar.Block
 import Vehicle.Compile.Sugar.Core
 import Vehicle.Data.AST qualified as V
 import Vehicle.Data.AST.Expr.Desugared qualified as V
 import Vehicle.Data.Builtin.Core.StdlibTypeClassOp
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Builtin.Standard qualified as V
+import Vehicle.Data.DifferentiableLogic (tensorLogicName)
 import Vehicle.Data.Real (ExtendedRational (..))
 import Vehicle.Prelude
 import Vehicle.Syntax.External.Abs qualified as B
+import Vehicle.Syntax.Parse (generatedNameErrorFix, generatedNameErrorMessage)
 import Vehicle.Syntax.Token
-
---------------------------------------------------------------------------------
--- Monad
-
-type MonadElab m =
-  ( MonadError ParseError m,
-    MonadReader ParseLocation m
-  )
-
-getModule :: (MonadElab m) => m ModulePath
-getModule = asks fst
-
-getFile :: (MonadElab m) => m FilePath
-getFile = asks snd
-
-mkProvenance :: (MonadElab m, IsToken tk) => tk -> m Provenance
-mkProvenance tk = tkProvenance tk <$> getFile
 
 --------------------------------------------------------------------------------
 -- Partially elaborating declarations
@@ -79,190 +60,138 @@ elabImportStatement (B.Import tk firstFrag otherFrags) = do
 elabDecls :: (MonadElab m, DesugarableBuiltin Builtin) => [B.Decl] -> m [V.Decl Builtin]
 elabDecls = \case
   [] -> return []
-  decl : decls -> do
-    (d', ds) <- elabDeclGroup [] (decl :| decls)
-    ds' <- elabDecls ds
-    return $ d' : ds'
+  -- Blocks, which may expand to several declarations.
+  B.DefBlock keywords name parameters entries : ds -> do
+    newDecls <- elabBlock name =<< checkBlock keywords name parameters entries
+    (newDecls <>) <$> elabDecls ds
+  -- Annotated functions.
+  B.DefAnn ann options : ds -> do
+    -- The parser rejects all other annotations.
+    annotation <- elabInstanceOptions ann options
+    case ds of
+      B.DefFunType {} : _ -> elabFunctionDecls (Just annotation) ds
+      B.DefFunExpr {} : _ -> elabFunctionDecls (Just annotation) ds
+      _ -> do
+        p <- mkProvenance ann
+        throwError $ AnnotationWithNoFunction p (tkSymbol ann)
+  B.DefType _ n bs t : ds -> (:) <$> elabTypeDef n bs t <*> elabDecls ds
+  B.DefEnum _ name constructors : ds -> (:) <$> elabEnumDefinition name constructors <*> elabDecls ds
+  ds@(B.DefFunType {} : _) -> elabFunctionDecls Nothing ds
+  ds@(B.DefFunExpr {} : _) -> elabFunctionDecls Nothing ds
 
-type Annotation = (B.TokAnnotation, B.DeclAnnOpts)
-
-elabDeclGroup ::
+-- | Elaborates a list of declarations that starts with a function, which may
+-- be made up of two declarations: its type and its body.
+elabFunctionDecls ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
-  [AnnotationResult] ->
-  NonEmpty B.Decl ->
-  m (V.Decl Builtin, [B.Decl])
-elabDeclGroup anns = \case
-  -- Type definition.
-  B.DefType _ n bs t :| ds -> do
-    d' <- elabTypeDef anns n bs t
-    return (d', ds)
+  Maybe V.FunctionDeclAnnotation ->
+  [B.Decl] ->
+  m [V.Decl Builtin]
+elabFunctionDecls annotation = \case
+  B.DefFunType typeName _ t : B.DefFunExpr exprName bs e : ds ->
+    (:) <$> elabFunctionDef annotation typeName exprName (Just t) bs e <*> elabDecls ds
+  B.DefFunExpr n bs e : ds ->
+    (:) <$> elabFunctionDef annotation n n Nothing bs e <*> elabDecls ds
+  B.DefFunType n _ _ : _ -> do
+    p <- mkProvenance n
+    ident <- elabName n
+    throwError $ FunctionWithoutDefinition p ident
+  ds -> elabDecls ds
 
-  -- Function declaration and body.
-  B.DefFunType typeName _ t :| B.DefFunExpr exprName bs e : ds -> do
-    d' <- elabFunctionDef anns typeName exprName (Just t) bs e
-    return (d', ds)
+--------------------------------------------------------------------------------
+-- Blocks
 
-  -- Function body without a declaration.
-  B.DefFunExpr n bs e :| ds -> do
-    d' <- elabFunctionDef anns n n Nothing bs e
-    return (d', ds)
-
-  -- Abstract function declaration with no body
-  B.DefFunType n _tk t :| ds -> do
-    d' <- elabDefAbstract anns n t
-    return (d', ds)
-
-  -- Record declaration
-  B.DefRecord _ name telescope _ fields supports :| ds -> do
-    d' <- elabRecordDefinition anns name telescope fields supports
-    return (d', ds)
-
-  -- Enum declaration
-  B.DefEnum _ name constructors :| ds -> do
-    d' <- elabEnumDefinition anns name constructors
-    return (d', ds)
-
-  -- Annotation declaration.
-  B.DefAnn ann annOpts :| (d : ds) -> do
-    annotation <- parseAnnotation (ann, annOpts)
-
-    -- If we have an abstract annotation, greedily try to consume
-    -- the function type annotations (fixes issue 1260).
-    maybeAbstractNameAndType <- case annotation of
-      AbstractDeclAnn {} -> case d : ds of
-        B.DefFunType n1 _tk1 t : B.DefFunExpr n2 _tk2 _e : _ ->
-          return $
-            if tkSymbol n1 == tkSymbol n2
-              then Nothing
-              else Just (n1, t)
-        B.DefFunType n _tk t : _ -> return $ Just (n, t)
-        _ -> return Nothing
-      _ -> return Nothing
-
-    case maybeAbstractNameAndType of
-      Just (name, typ) -> do
-        d' <- elabDefAbstract (annotation : anns) name typ
-        return (d', ds)
-      Nothing -> elabDeclGroup (annotation : anns) (d :| ds)
-
-  -- ERROR: Annotation with no body
-  B.DefAnn ann _annOpts :| [] -> do
-    p <- mkProvenance ann
-    throwError $ AnnotationWithNoDef p (tkSymbol ann)
-
-data AnnotationResult
-  = FunDeclAnn V.FunctionDeclAnnotation
-  | RecordDeclAnn V.DefRecordSort
-  | AbstractDeclAnn AbstractDeclAnnotation
-
--- | The annotations of abstract declarations, each of which determines the
--- kind of declaration that is created.
-data AbstractDeclAnnotation
-  = PostulateAnn
-  | NetworkAnn V.DeclaredBatchDimensions (Maybe (V.InputEncoding (V.Expr Builtin)))
-  | DatasetAnn
-  | ParameterAnn V.ParameterSort
-
-instance Pretty AbstractDeclAnnotation where
-  pretty = \case
-    PostulateAnn -> "@postulate"
-    NetworkAnn {} -> "@network"
-    DatasetAnn -> "@dataset"
-    ParameterAnn {} -> "@parameter"
-
-instance Pretty AnnotationResult where
-  pretty = \case
-    FunDeclAnn ann -> pretty ann
-    RecordDeclAnn ann -> pretty ann
-    AbstractDeclAnn ann -> pretty ann
-
-parseAnnotation :: (MonadElab m) => Annotation -> m AnnotationResult
-parseAnnotation (tkName, opts) = case tkSymbol tkName of
-  "@Builtin" -> do
-    validateEmptyOpts tkName opts
-    return $ AbstractDeclAnn PostulateAnn
-  "@network" -> do
-    let allowedOptions = Set.fromList [BatchDimsOption, EncodeOption]
-    optsList <- validateOpts tkName allowedOptions opts
-    AbstractDeclAnn <$> elabNetworkOptions optsList
-  "@dataset" -> do
-    validateEmptyOpts tkName opts
-    return $ AbstractDeclAnn DatasetAnn
-  "@parameter" -> do
-    let allowedOptions = Set.fromList [InferableOption]
-    optsList <- validateOpts tkName allowedOptions opts
-    AbstractDeclAnn <$> elabParameterOptions optsList
-  "@property" -> do
-    validateEmptyOpts tkName opts
-    return $ FunDeclAnn V.AnnProperty
-  "@instance" -> do
-    let allowedOptions = Set.fromList [DefaultOption]
-    optsList <- validateOpts tkName allowedOptions opts
-    FunDeclAnn <$> elabInstanceOptions optsList
-  "@tensor" -> do
-    validateEmptyOpts tkName opts
-    return $ RecordDeclAnn V.AnnTensor
-  "@typeclass" -> do
-    validateEmptyOpts tkName opts
-    return $ RecordDeclAnn V.AnnTypeClass
-  name -> developerError $ "Unknown annotation found" <+> squotes (pretty name)
-
-elabDefAbstract ::
+elabBlock ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
-  [AnnotationResult] ->
   B.Name ->
-  B.Expr ->
-  m (V.Decl Builtin)
-elabDefAbstract annotations n t = do
-  p <- mkProvenance n
-  ident <- elabName n
+  Block ->
+  m [V.Decl Builtin]
+elabBlock name block = do
+  p <- mkProvenance name
+  ident <- elabName name
+  case block of
+    NetworkDecl network -> elabNetwork name network
+    DatasetDecl typ -> do
+      typ' <- elabDeclType typ
+      return [V.DefDataset (V.DefDatasetInfo p ident typ')]
+    ParameterDecl sort typ -> do
+      typ' <- elabDeclType typ
+      return [V.DefParameter (V.DefParameterInfo p ident sort typ')]
+    PropertyDecl maybeType definition ->
+      (: []) <$> elabFunctionDef (Just V.AnnProperty) name name maybeType [] definition
+    LogicDecl fields -> do
+      let typ = V.Var p tensorLogicName
+      (: []) <$> elabGenericDefFun p ident (V.FunctionDecl Nothing) typ [] (B.Record fields)
+    RecordDecl RecordBlock {..} -> do
+      telescope <- elabNameBinders elabExpr recordParameters
+      fields <- traverse elabRecordFieldDef recordFields
+      return [V.DefRecord (V.DefRecordInfo p ident recordSort telescope fields recordOperations)]
 
-  annotation <- case annotations of
-    [AbstractDeclAnn abstractAnn] ->
-      return abstractAnn
-    [] ->
-      throwError $ UnannotatedAbstractDef p ident
-    ann1 : ann2 : _ ->
-      throwError $ MultiplyAnnotatedDef p ident (pretty ann1) (pretty ann2)
-    [ann] ->
-      throwError $ AbstractDefWithNonAbstractAnnotation p ident (pretty ann)
+-- | A network is represented as a function from its input to its output. If it
+-- has several inputs (or outputs) then a record type with a field for each of
+-- them is generated, called `f'Input` (or `f'Output`) for a network `f`.
+elabNetwork ::
+  (MonadElab m, DesugarableBuiltin Builtin) =>
+  B.Name ->
+  NetworkBlock ->
+  m [V.Decl Builtin]
+elabNetwork name NetworkBlock {..} = do
+  p <- mkProvenance name
+  ident <- elabName name
+  (inputDecls, inputTyp) <- elabPorts "'Input" (fmap (\input -> (inputName input, inputType input)) networkInputs)
+  (outputDecls, outputTyp) <- elabPorts "'Output" (fmap (\output -> (outputName output, outputType output)) networkOutputs)
+  let arrow = tkUpdateText "->" name
+  typ <- elabDeclType $ B.Fun (B.ExplicitTypeBinder inputTyp) (B.TokArrow (tkLocation arrow, tkSymbol arrow)) outputTyp
+  encoding <- elabNetworkEncoding networkInputs
+  let network = V.DefNetwork (V.DefNetworkInfo p ident networkBatchDimensions encoding typ)
+  return $ inputDecls <> outputDecls <> [network]
+  where
+    elabPorts suffix = \case
+      (_, typ) :| [] -> return ([], typ)
+      ports -> do
+        let recordName = tkUpdateText (tkSymbol name <> suffix) name
+        p <- mkProvenance name
+        ident <- elabName recordName
+        fields <- traverse elabRecordFieldDef ports
+        let record = V.DefRecord (V.DefRecordInfo p ident Nothing [] (NonEmpty.toList fields) [])
+        return ([record], B.GeneratedVar (B.GeneratedName (tkLocation recordName, tkSymbol recordName)))
 
-  typ <- elabDeclType t
-  return $ case annotation of
-    PostulateAnn -> V.DefPostulate (V.DefPostulateInfo p ident typ)
-    NetworkAnn batchDims encoding -> V.DefNetwork (V.DefNetworkInfo p ident batchDims encoding typ)
-    DatasetAnn -> V.DefDataset (V.DefDatasetInfo p ident typ)
-    ParameterAnn sort -> V.DefParameter (V.DefParameterInfo p ident sort typ)
+-- | If the network has a single input then its encoding may either be for the
+-- whole input, or give the encodings of the input's fields. Otherwise each input
+-- is a field of the network's input record.
+elabNetworkEncoding ::
+  (MonadElab m, DesugarableBuiltin Builtin) =>
+  NonEmpty NetworkInput ->
+  m (Maybe (V.InputEncoding (V.Expr Builtin)))
+elabNetworkEncoding = \case
+  input :| [] -> traverse (uncurry elabInputEncoding) (inputEncoding input)
+  inputs -> do
+    let encodings = [(tkSymbol (inputName input), encoder) | input <- NonEmpty.toList inputs, Just (_, encoder) <- [inputEncoding input]]
+    fieldEncodings <- traverse (traverse elabExpr) encodings
+    return $ V.EncodeFields <$> NonEmpty.nonEmpty fieldEncodings
 
 elabTypeDef ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
-  [AnnotationResult] ->
   B.Name ->
   [B.NameBinder] ->
   B.Expr ->
   m (V.Decl Builtin)
-elabTypeDef annotations name binders expr = do
+elabTypeDef name binders expr = do
   p <- mkProvenance name
   ident <- elabName name
-
-  case annotations of
-    ann : _ ->
-      throwError $ TypeDefWithAnnotation p ident (pretty ann)
-    [] -> return ()
 
   typeTyp <- elabTelescopeType binders (tokType 0)
   elabGenericDefFun p ident V.TypeDecl typeTyp binders expr
 
 elabFunctionDef ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
-  [AnnotationResult] ->
+  Maybe V.FunctionDeclAnnotation ->
   B.Name ->
   B.Name ->
   Maybe B.Expr ->
   [B.NameBinder] ->
   B.Expr ->
   m (V.Decl Builtin)
-elabFunctionDef annotations name1 name2 maybeType binders expr = do
+elabFunctionDef annotation name1 name2 maybeType binders expr = do
   p <- mkProvenance name1
   ident1 <- elabName name1
   ident2 <- elabName name2
@@ -270,68 +199,20 @@ elabFunctionDef annotations name1 name2 maybeType binders expr = do
   unless (ident1 == ident2) $ do
     throwError $ FunctionWithMismatchedNames p ident1 ident2
 
-  sort <-
-    V.FunctionDecl <$> case annotations of
-      [FunDeclAnn funAnn] ->
-        return $ Just funAnn
-      [] ->
-        return Nothing
-      ann1 : ann2 : _ ->
-        throwError $ MultiplyAnnotatedDef p ident1 (pretty ann1) (pretty ann2)
-      [AbstractDeclAnn absAnn] ->
-        throwError $ NonAbstractDefWithAbstractAnnotation p ident1 (pretty absAnn)
-      [RecordDeclAnn absAnn] ->
-        throwError $ FunctionDefWithRecordAnnotation p ident1 (pretty absAnn)
-
   typ <- case maybeType of
     Just t -> elabDeclType t
     Nothing -> constructUnknownDefType name1 binders
 
-  elabGenericDefFun p ident1 sort typ binders expr
-
-elabRecordDefinition ::
-  (MonadElab m, DesugarableBuiltin Builtin) =>
-  [AnnotationResult] ->
-  B.Name ->
-  [B.NameBinder] ->
-  [B.RecordFieldDef] ->
-  B.RecordSupports ->
-  m (V.Decl Builtin)
-elabRecordDefinition annotations name telescope fields supports = do
-  p <- mkProvenance name
-  ident <- elabName name
-
-  sort <- case annotations of
-    [RecordDeclAnn recordAnn] ->
-      return $ Just recordAnn
-    [] ->
-      return Nothing
-    ann1 : ann2 : _ ->
-      throwError $ MultiplyAnnotatedDef p ident (pretty ann1) (pretty ann2)
-    [AbstractDeclAnn absAnn] ->
-      throwError $ NonAbstractDefWithAbstractAnnotation p ident (pretty absAnn)
-    [FunDeclAnn absAnn] ->
-      throwError $ RecordDefWithFunctionAnnotation p ident (pretty absAnn)
-
-  telescope' <- elabNameBinders elabExpr telescope
-  fields' <- traverse elabRecordFieldDef fields
-  supports' <- elabSupportedOperations supports
-
-  return $
-    V.DefRecord (V.DefRecordInfo p ident sort telescope' fields' supports')
+  elabGenericDefFun p ident1 (V.FunctionDecl annotation) typ binders expr
 
 elabEnumDefinition ::
   (MonadElab m) =>
-  [AnnotationResult] ->
   B.Name ->
   [B.EnumConstructor] ->
   m (V.Decl Builtin)
-elabEnumDefinition annotations name constructors = do
+elabEnumDefinition name constructors = do
   p <- mkProvenance name
   ident <- elabName name
-  case annotations of
-    [] -> return ()
-    ann : _ -> throwError $ EnumDefWithAnnotation p ident (pretty ann)
   constructors' <- traverse (\(B.EnumCon c) -> (,tkSymbol c) <$> mkProvenance c) constructors
   return $
     V.DefEnum (V.DefEnumInfo p ident constructors')
@@ -354,62 +235,6 @@ elabGenericDefFun p ident sort t' binders e = do
   e' <- elabDeclType body
   return $
     V.DefFunction (V.DefFunctionInfo p ident sort (length binders) t' e')
-
-elabSupportedOperations ::
-  forall m.
-  (MonadElab m) =>
-  B.RecordSupports ->
-  m [V.DerivableRecordOperation]
-elabSupportedOperations = \case
-  B.NoSupports -> return []
-  B.Supports _ classes -> traverse (\(B.DerivedClass name) -> elabOp name) classes
-  where
-    elabOp :: B.Name -> m V.DerivableRecordOperation
-    elabOp name = do
-      let nameStr = unpack $ tkSymbol name
-      let maybeOp = lookupEnumerable show nameStr
-      case maybeOp of
-        Just op -> return op
-        Nothing -> do
-          p <- mkProvenance name
-          throwError $ UnknownSupportsOperation p nameStr
-
-validateOpts :: forall m token. (MonadElab m, IsToken token) => token -> Set Text -> B.DeclAnnOpts -> m [B.DeclAnnOption]
-validateOpts _token _allowedNames B.DeclAnnWithoutOpts = return mempty
-validateOpts token allowedNames (B.DeclAnnWithOpts opts) = do
-  foldM_ processOpt mempty opts
-  return opts
-  where
-    processOpt :: Map Text (V.Expr Builtin) -> B.DeclAnnOption -> m (Map Text (V.Expr Builtin))
-    processOpt found opt = do
-      let mkEntry tk value = (,tkSymbol tk,value) <$> mkProvenance tk
-
-      (prov, name, value) <- case opt of
-        B.NameAnnOption tk value -> mkEntry tk (B.Var value)
-        B.InferAnnOption tk value -> mkEntry tk (B.Literal $ B.BoolLiteral value)
-        B.TypeAnnOption tk expr -> mkEntry tk expr
-        B.DefaultAnnOption tk value -> mkEntry tk (B.Literal $ B.NatLiteral value)
-        B.BatchDimsAnnOption tk value -> mkEntry tk (B.Literal $ B.NatLiteral value)
-
-      let nameTxt = name
-      value' <- elabExpr value
-      if Set.notMember nameTxt allowedNames
-        then throwError $ InvalidAnnotationOption prov (tkSymbol token) nameTxt (Set.toList allowedNames)
-        else case Map.lookup nameTxt found of
-          Just {} -> throwError $ DuplicateAnnotationOption prov (tkSymbol token) nameTxt
-          Nothing -> return $ Map.insert nameTxt value' found
-
-validateEmptyOpts :: (MonadElab m, IsToken token) => token -> B.DeclAnnOpts -> m ()
-validateEmptyOpts name opts = do _ <- validateOpts name mempty opts; return ()
-
-elabNetworkOptions ::
-  (MonadElab m, DesugarableBuiltin Builtin) =>
-  [B.DeclAnnOption] ->
-  m AbstractDeclAnnotation
-elabNetworkOptions opts = do
-  let batchDims = listToMaybe [readNatLiteral value | B.BatchDimsAnnOption _ value <- opts]
-  maybeEncoding <- traverse (uncurry elabInputEncoding) $ listToMaybe [(tk, value) | B.TypeAnnOption tk value <- opts, tkSymbol tk == EncodeOption]
-  return $ NetworkAnn batchDims maybeEncoding
 
 -- | A record literal gives the encoders of the fields of the input, as an
 -- encoder of the whole input can't be a record.
@@ -436,32 +261,15 @@ elabInputEncoding optionTk = \case
           throwError $ DuplicateFieldEncoding p (tkSymbol field)
       | otherwise = return $ Set.insert (tkSymbol field) seen
 
-elabParameterOptions :: (MonadElab m) => [B.DeclAnnOption] -> m AbstractDeclAnnotation
-elabParameterOptions opts =
-  ParameterAnn <$> case mapMaybe getInferOption opts of
-    [] -> return V.NonInferable
-    (_, value) : _
-      | value -> return V.Inferable
-      | otherwise -> return V.NonInferable
-
-getInferOption :: B.DeclAnnOption -> Maybe (B.TokAnnInferOpt, Bool)
-getInferOption = \case
-  B.InferAnnOption optTk value -> Just (optTk, readBoolLiteral value)
-  _ -> Nothing
-
 elabInstanceOptions ::
   (MonadElab m) =>
-  [B.DeclAnnOption] ->
+  B.TokAnnotation ->
+  [B.RecordFieldAssign] ->
   m V.FunctionDeclAnnotation
-elabInstanceOptions opts =
-  V.AnnInstance <$> case mapMaybe getInstanceDefaultOption opts of
-    [] -> return Nothing
-    (_, priority) : _ -> return $ Just priority
-
-getInstanceDefaultOption :: B.DeclAnnOption -> Maybe (B.TokAnnDefaultOpt, Int)
-getInstanceDefaultOption = \case
-  B.DefaultAnnOption optTk name -> Just (optTk, readNatLiteral name)
-  _ -> Nothing
+elabInstanceOptions ann annOptions = do
+  let assignments = [(name, value) | B.FieldAssign name value <- annOptions]
+  options <- checkOptions (BlockHeader (tkSymbol ann) (tkUpdateText (tkSymbol ann) (B.Name (tkLocation ann, mempty)))) [DefaultOption] assignments
+  V.AnnInstance <$> traverse readNatOption (lookupOption DefaultOption options)
 
 --------------------------------------------------------------------------------
 -- Full elaboration
@@ -483,6 +291,7 @@ elabExpr :: (MonadElab m, DesugarableBuiltin Builtin) => B.Expr -> m (V.Expr Bui
 elabExpr expr = case expr of
   B.Type t -> V.Universe <$> mkProvenance t
   B.Var n -> V.Var <$> mkProvenance n <*> pure (tkSymbol n)
+  B.GeneratedVar n -> V.Var <$> mkProvenance n <*> pure (tkSymbol n)
   B.Hole n -> V.mkHole <$> mkProvenance n <*> pure (tkSymbol n)
   B.Literal l -> elabLiteral l
   B.Fun t1 tk t2 -> op2 V.Pi tk (elabTypeBinder elabExpr False t1) (elabExpr t2)
@@ -620,8 +429,8 @@ elabRecordFieldAssign :: (MonadElab m) => B.RecordFieldAssign -> m (V.RecordFiel
 elabRecordFieldAssign (B.FieldAssign name expr) = do
   (,) <$> elabRecordFieldName name <*> elabExpr expr
 
-elabRecordFieldDef :: (MonadElab m) => B.RecordFieldDef -> m (V.RecordField Builtin)
-elabRecordFieldDef (B.FieldDef name _ expr) =
+elabRecordFieldDef :: (MonadElab m) => (B.Name, B.Expr) -> m (V.RecordField Builtin)
+elabRecordFieldDef (name, expr) =
   (,) <$> elabRecordFieldName name <*> elabExpr expr
 
 elabRecord :: (MonadElab m) => [B.RecordFieldAssign] -> m (V.Expr Builtin)
@@ -677,11 +486,11 @@ elabTypeBinder ::
   B.TypeBinder ->
   m (V.GenericBinder expr)
 elabTypeBinder elab folded = \case
-  B.ExplicitTypeBinder t -> mkBinder elab folded mempty V.Explicit $ typeBinderNaming t
-  B.ExplicitTypeBinderMods m ms t -> mkBinder elab folded (m : ms) V.Explicit $ typeBinderNaming t
-  B.ImplicitTypeBinder t -> mkBinder elab folded mempty (V.Implicit False) $ typeBinderNaming t
-  B.ImplicitTypeBinderMods m ms t -> mkBinder elab folded (m : ms) (V.Implicit False) $ typeBinderNaming t
-  B.InstanceTypeBinder modalities t -> mkBinder elab folded modalities (V.Instance False) $ typeBinderNaming t
+  B.ExplicitTypeBinder t -> mkBinder elab folded mempty V.Explicit =<< typeBinderNaming t
+  B.ExplicitTypeBinderMods m ms t -> mkBinder elab folded (m : ms) V.Explicit =<< typeBinderNaming t
+  B.ImplicitTypeBinder t -> mkBinder elab folded mempty (V.Implicit False) =<< typeBinderNaming t
+  B.ImplicitTypeBinderMods m ms t -> mkBinder elab folded (m : ms) (V.Implicit False) =<< typeBinderNaming t
+  B.InstanceTypeBinder modalities t -> mkBinder elab folded modalities (V.Instance False) =<< typeBinderNaming t
   B.BasicTypeBinder b -> NonEmpty.head <$> elabBasicBinders elab folded b
 
 elabNameBinder ::
@@ -714,10 +523,15 @@ elabBasicBinders elab folded = \case
 -- annotation `x : A` (see the note in `External.cf`), so it always parses the
 -- latter. An annotated variable in binder position is therefore converted
 -- into a named binder here.
-typeBinderNaming :: B.Expr -> These B.Name B.Expr
+--
+-- For the same reason the parser cannot reject `(x' : A)`, so it is done here.
+typeBinderNaming :: (MonadElab m) => B.Expr -> m (These B.Name B.Expr)
 typeBinderNaming = \case
-  B.Ann (B.Var n) _tk t -> These n t
-  t -> That t
+  B.Ann (B.Var n) _tk t -> return $ These n t
+  B.Ann (B.GeneratedVar n) _tk _t -> do
+    p <- mkProvenance n
+    throwError $ RawParseError (Just p) (generatedNameErrorMessage (unpack (tkSymbol n))) (Just generatedNameErrorFix)
+  t -> return $ That t
 
 -- re: elabCompareReduced and elabComparePointwise, even though Pointwise and Reduced Tensor Comparisons are distinct in the frontend/user syntax,
 -- the compiler moves them to a single representation, V. CompareRatTensor, that is able to handle both pointwise and reduced comparisons
@@ -848,12 +662,6 @@ elabLiteral = \case
   B.InfLiteral tk -> do
     p <- mkProvenance tk
     return $ elabDecimalLiteral p PosInfinity
-
-readNatLiteral :: B.Natural -> Int
-readNatLiteral t = readNat (tkSymbol t)
-
-readBoolLiteral :: B.Boolean -> Bool
-readBoolLiteral t = read (unpack $ tkSymbol t)
 
 op2 ::
   (MonadElab m, V.HasProvenance a, V.HasProvenance b, IsToken token) =>
@@ -1098,14 +906,10 @@ elabNamedBinders tk binders = case binders of
 
 -- | Constructs a pi type filled with an appropriate number of holes for
 --  a definition which has no accompanying type.
+-- | The hole for the omitted return type is given the position of the name of
+-- the declaration, so that errors about the type are reported there.
 constructUnknownDefType :: (MonadElab m, DesugarableBuiltin Builtin) => B.Name -> [B.NameBinder] -> m (V.Expr Builtin)
-constructUnknownDefType n binders = elabTelescopeType binders returnType
-  where
-    returnType :: B.Expr
-    returnType = B.Hole $ mkToken B.HoleToken (typifyName (tkSymbol n))
-
-    typifyName :: Text -> Text
-    typifyName x = "typeOf_" <> x
+constructUnknownDefType name binders = elabTelescopeType binders (mkHole (tkLocation name) (tkSymbol name))
 
 mkHole :: (Int, Int) -> Text -> B.Expr
 mkHole location name = B.Hole $ B.HoleToken (location, name)

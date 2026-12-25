@@ -5,6 +5,6 @@ enum Colour = Red | Green | Blue
 palette : Tensor Colour [2]
 palette = [Red, Green]
 
-@property
-p : Bool
-p = palette == [Red, Green]
+property p:
+  type = Bool
+  definition = palette == [Red, Green]

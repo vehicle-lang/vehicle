@@ -1,13 +1,13 @@
 DL2Loss : DifferentiableTensorLogic;
 DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
 
-@network;
-f : Tensor Real -> Tensor Real
+network f:
+  type = Tensor Real -> Tensor Real
 
-@property;
-reachable_0 : Tensor Real;
-reachable_0 = search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseEqual [] (f x) 0.0
+property reachable_0:
+  type = Tensor Real
+  definition = search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseEqual [] (f x) 0.0
 
-@property;
-reachable_0_bool : Bool;
-reachable_0_bool = \(x : Tensor Real) -> (<= {[]}{[2]} (const 0.0 [2]) x and <= {[]}{[2]} x (const 1.0 [2])) and == {[]}{[]} (f x) 0.0
+property reachable_0_bool:
+  type = Bool
+  definition = \(x : Tensor Real) -> (<= {[]}{[2]} (const 0.0 [2]) x and <= {[]}{[2]} x (const 1.0 [2])) and == {[]}{[]} (f x) 0.0

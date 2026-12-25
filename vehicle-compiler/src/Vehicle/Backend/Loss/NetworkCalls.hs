@@ -23,8 +23,12 @@ import Vehicle.Data.Code.Interface
 -- * The batch dimensions that the networks were declared to have are added.
 --   For example given:
 --
---      @network(batchDims=1)
---      f : Tensor Real [2] -> Tensor Real [3]
+--      network f:
+--        batchDimensions = 1
+--        input x:
+--          type = Tensor Real [2]
+--        output y:
+--          type = Tensor Real [3]
 --
 --   then the type of `f` becomes `Tensor Real [1, 2] -> Tensor Real [1, 3]`
 --   and `f x` becomes `f [x] ! 0`.
@@ -33,10 +37,13 @@ import Vehicle.Data.Code.Interface
 --   each field of the record as a separate argument, in the order in which
 --   they are declared. For example given:
 --
---      record Input where { a : Tensor Real [2], b : Tensor Real [3] }
---
---      @network
---      g : Input -> Tensor Real [1]
+--      network g:
+--        input a:
+--          type = Tensor Real [2]
+--        input b:
+--          type = Tensor Real [3]
+--        output y:
+--          type = Tensor Real [1]
 --
 --   then the type of `g` becomes `Tensor Real [2] -> Tensor Real [3] -> Tensor Real [1]`
 --   and `g r` becomes `let x = r in g x.a x.b`.
@@ -46,7 +53,7 @@ import Vehicle.Data.Code.Interface
 -- them beforehand, and the witness predicates cannot be evaluated if they use
 -- one.
 --
--- Assumes that type synonyms and `@tensor` records have been erased.
+-- Assumes that type synonyms and tensor records have been erased.
 makeNetworkCallsExplicit ::
   (MonadLogger m) =>
   Prog Builtin ->

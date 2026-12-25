@@ -1,2 +1,2 @@
-@dataset
-trainingDataset : List (Nat -> Nat)
+dataset trainingDataset:
+  type = List (Nat -> Nat)

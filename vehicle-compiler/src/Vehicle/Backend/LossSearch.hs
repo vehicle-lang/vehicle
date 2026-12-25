@@ -85,7 +85,7 @@ data SearchUserVariable = SearchUserVariable
     -- | The name of the variable's type as it would be written in the
     -- specification, e.g. `Image` for a variable declared as `x : Image`.
     searchVariableType :: Text,
-    -- | Whether the variable was originally a `@tensor` record.
+    -- | Whether the variable was originally a tensor record.
     searchVariableDomain :: QuantifierDomain
   }
   deriving stock (Show, Generic)

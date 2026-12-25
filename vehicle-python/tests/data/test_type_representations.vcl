@@ -1,29 +1,28 @@
 -- Tests the tensor representations of the type synonyms output by
 -- `vehicle list`.
 
-@tensor
-record Measurements where
-  { temperature : Real
-  , pressure    : Real
-  }
+tensor record Measurements:
+  temperature : Real
+  pressure    : Real
 
-record Point where
-  { x : Real }
+record Point:
+  x : Real
 
 enum Colour = Red | Green
 
-@parameter(infer=True)
-n : Nat
+parameter n:
+  type = Nat
+  inferable = True
 
-@dataset
-d : Vector Nat n
+dataset d:
+  type = Vector Nat n
 
 type Plain = Tensor Real [2, 3]
 
--- A record annotated with `@tensor`.
+-- A tensor record.
 type Single = Measurements
 
--- A tensor of records annotated with `@tensor`.
+-- A tensor of tensor records.
 type Many = Tensor Measurements [5]
 
 -- The size is inferred from the dataset 'd'.
@@ -36,6 +35,6 @@ type Function = Real -> Real
 -- Not a type, but a function from a size to a type.
 type Image (k : Nat) = Tensor Real [k, k]
 
-@property
-p : Bool
-p = True
+property p:
+  type = Bool
+  definition = True

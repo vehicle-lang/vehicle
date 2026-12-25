@@ -187,7 +187,7 @@ data TypeSummary = TypeSummary
     name :: Text,
     typeText :: Text,
     -- | The representation of the type as a tensor, if it is tensor-like
-    -- (i.e. a tensor, a `@tensor` record or a tensor of them).
+    -- (i.e. a tensor, a tensor record or a tensor of them).
     tensorRepresentation :: Maybe (TensorRepresentation () DimsSummary)
   }
   deriving stock (Generic)

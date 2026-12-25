@@ -13,7 +13,7 @@ import Vehicle.Data.AST.Expr.Scoped (CheckingExpr, GenericExpr (..), normAppList
 import Vehicle.Data.Builtin.Interface.Print
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.Interface (pattern ICons, pattern IDimNil, pattern IListType, pattern INatLiteral, pattern INatType, pattern IRatType, pattern ITensorType, pattern IVectorType)
-import Vehicle.Libraries.Stdlib (hasQuantifierIdent, isFiniteIdent, validNetworkFieldTypeIdent, validNetworkIOTypeIdent, validNetworkTypeIdent)
+import Vehicle.Libraries.Stdlib (hasQuantifierIdent, isFiniteIdent, validNetworkFieldTypeIdent, validNetworkIOTypeIdent)
 import Vehicle.Prelude
 
 instance PrintableBuiltin Builtin where
@@ -152,7 +152,7 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
         ( [ "1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')",
             "2. Bool, Index n or an enum, or a tensor of one of them (e.g. 'Tensor Bool [2]')",
             "3. a record whose fields all have one of these types",
-            "4. a tensor of '@tensor' records whose fields all have one of these types"
+            "4. a tensor of tensor records whose fields all have one of these types"
           ] ::
             [Doc a]
         )
@@ -221,36 +221,13 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
 explainStandardTypeRestrictionFailure :: forall a. TypeRestrictionFailure Builtin a -> Maybe (InstanceFailureExplanation a)
 explainStandardTypeRestrictionFailure TypeRestrictionFailure {..} =
   case (restrictionFailedTypeClass, explicitArgExprs restrictionFailedTypeClassArgs) of
-    -- The network is not a function.
-    (Left tc, [_])
-      | tc == validNetworkTypeIdent ->
-          Just $ case restrictedType of
-            Pi _ binder _
-              | visibilityOf binder /= Explicit ->
-                  networkExplanation
-                    "Networks cannot have implicit or instance arguments."
-                    ( Just $ case nameOf binder of
-                        Just name ->
-                          "if"
-                            <+> squotes (pretty name)
-                            <+> "is the size of a dimension of the network, then declare it as a parameter instead, e.g."
-                            <+> squotes ("@parameter(infer=True)" <+> pretty name <+> ": Nat")
-                            <> "."
-                        Nothing -> "remove the argument."
-                    )
-            _ ->
-              networkExplanation
-                "A network must be a function from its input to its output."
-                (Just "change the type to a function, e.g. 'Tensor Real [2] -> Tensor Real [1]'.")
     -- The input or output of the network is not valid.
     (Left tc, [failedType])
       | tc == validNetworkIOTypeIdent,
         Pi _ inputBinder _ <- restrictedType -> do
           let io = if typeOf inputBinder == failedType then "input" else "output"
           Just $ case failedType of
-            -- The network has more than one argument, and so its output is a
-            -- function.
-            Pi {} -> networkExplanation (multipleInputs failedType) (Just multipleInputsFix)
+            Pi {} -> networkExplanation (functionType io failedType) (Just functionTypeFix)
             _ ->
               networkExplanation
                 ( "The"
@@ -304,18 +281,12 @@ explainStandardTypeRestrictionFailure TypeRestrictionFailure {..} =
           explanationFix = fix
         }
 
-    multipleInputs :: CheckingExpr Builtin -> Doc a
-    multipleInputs outputType =
-      "A network must have a single input, but"
-        <+> networkDoc
-        <+> "takes another input after the first one, as its output would have type"
-        <+> squotes (prettyExpr outputType)
-        <> "."
+    functionType :: Doc a -> CheckingExpr Builtin -> Doc a
+    functionType io typ =
+      "The" <+> io <+> "of" <+> networkDoc <+> "is a function of type" <+> squotes (prettyExpr typ) <> "."
 
-    multipleInputsFix :: Doc a
-    multipleInputsFix =
-      "if the network has several inputs, then declare a record with one field for each of them,"
-        <+> "and make the record the type of the input of the network."
+    functionTypeFix :: Doc a
+    functionTypeFix = "if the network has several inputs, then add an 'input' to the network for each of them."
 
     -- Why a type, which is either the input or output of the network, or
     -- one of the fields of a record that is, is not a valid tensor.
@@ -373,13 +344,13 @@ explainStandardTypeRestrictionFailure TypeRestrictionFailure {..} =
 -- | A description of the types that networks may have.
 supportedNetworkTypes :: forall a. Doc a
 supportedNetworkTypes =
-  "A network must have a type of the form 'S -> T', where its input 'S' and its output 'T' are each either:"
+  "The input and the output of a network must each be either:"
     <> line
     <> indent
       2
       ( vsep
           ( [ "1. a tensor of Reals, e.g. 'Real' or 'Tensor Real [2, 3]',",
-              "2. a tensor of '@tensor' records whose fields are tensors of Reals, or",
+              "2. a tensor record whose fields are tensors of Reals, or a tensor of such records, or",
               "3. a record whose fields are of one of the above types, for a network with several inputs or outputs."
             ] ::
               [Doc a]

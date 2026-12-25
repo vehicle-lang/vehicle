@@ -650,7 +650,7 @@ class TensorDomain(QuantifierDomain):
 @dataclass(frozen=True)
 class RecordDomain(QuantifierDomain):
     """
-    The variable was a `@tensor` record with the given representation, whose
+    The variable was a tensor record with the given representation, whose
     first dimension indexes its fields.
     """
 

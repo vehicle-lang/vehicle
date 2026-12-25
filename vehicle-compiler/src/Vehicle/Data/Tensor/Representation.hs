@@ -1,4 +1,4 @@
--- | The representation of values of tensor-like types (tensors and `@tensor`
+-- | The representation of values of tensor-like types (tensors and tensor
 -- records) as tensors, along with operations for describing slices of them.
 --
 -- This lives below `Vehicle.Data.Builtin.Core` in the module hierarchy so that
@@ -32,7 +32,7 @@ import Vehicle.Prelude.Prettyprinter
 --------------------------------------------------------------------------------
 -- Tensor representation
 
--- | The representation of a tensor, or of a `@tensor` record, as a tensor whose
+-- | The representation of a tensor, or of a tensor record, as a tensor whose
 -- elements have type `elemType` and whose shape is described by `dims`.
 -- The dimensions and elemType are type parameters to allow us to generalise
 -- to scenarious where we may or may not know their value (e.g. from inferable
@@ -41,14 +41,14 @@ import Vehicle.Prelude.Prettyprinter
 -- TODO: can the elemType just be `TensorElementType`?
 data TensorRepresentation elemType dims
   = PlainTensor elemType dims
-  | -- | A record that is annoated with `@tensor`
+  | -- | A tensor record
     RecordTensor Identifier (NonEmpty (Name, TensorRepresentation elemType dims))
-  | -- | A tensor whose elements are `@tensor`records with the provided representation.
+  | -- | A tensor whose elements are tensor records with the provided representation.
     TensorOfRecords dims (TensorRepresentation elemType dims)
   deriving stock (Eq, Ord, Show, Generic, Functor)
   deriving anyclass (NFData, Hashable, Serialize, ToJSON, FromJSON)
 
--- | The representation of a tensor of `@tensor` records with the provided
+-- | The representation of a tensor of tensor records with the provided
 -- dimensions, which is the record itself if there are no dimensions.
 tensorOfRecords :: TensorShape -> TensorRepresentation a TensorShape -> TensorRepresentation a TensorShape
 tensorOfRecords dims rep

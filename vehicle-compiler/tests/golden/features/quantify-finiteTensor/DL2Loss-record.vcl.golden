@@ -4,6 +4,6 @@ a = \(r : Tensor Bool) -> r ! 0
 b : Tensor Bool -> Tensor Bool;
 b = \(r : Tensor Bool) -> r ! 1
 
-@property;
-flags : Tensor Bool;
-flags = reduceAnd (foreach {2} (\(i : Index) -> reduceAnd (foreach {2} (\(i2 : Index) -> reduceAnd (foreach {2} (\(i3 : Index) -> reduceAnd (foreach {2} (\(i4 : Index) -> a (stack{Bool} [stack{Bool} [i == 1, i2 == 1], stack{Bool} [i3 == 1, i4 == 1]]) ! 0 or not (b (stack{Bool} [stack{Bool} [i == 1, i2 == 1], stack{Bool} [i3 == 1, i4 == 1]]) ! 1)))))))))
+property flags:
+  type = Tensor Bool
+  definition = reduceAnd (foreach {2} (\(i : Index) -> reduceAnd (foreach {2} (\(i2 : Index) -> reduceAnd (foreach {2} (\(i3 : Index) -> reduceAnd (foreach {2} (\(i4 : Index) -> a (stack{Bool} [stack{Bool} [i == 1, i2 == 1], stack{Bool} [i3 == 1, i4 == 1]]) ! 0 or not (b (stack{Bool} [stack{Bool} [i == 1, i2 == 1], stack{Bool} [i3 == 1, i4 == 1]]) ! 1)))))))))

@@ -11,7 +11,7 @@ import Data.Functor ((<&>))
 import Data.List
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map qualified as Map
-import Data.Maybe (catMaybes, fromMaybe)
+import Data.Maybe (catMaybes)
 import Data.Proxy (Proxy (..))
 import Language.LSP.Protocol.Types as Lsp
   ( SemanticTokenAbsolute,
@@ -112,17 +112,47 @@ collectDeclsTokens (d : ds) = do
 collectDeclTokens :: (MonadCollectTokens m) => GenericDecl (Expr Builtin) -> m [IntermediateSemTok]
 collectDeclTokens decl = do
   (_, declMap) <- ask
-  let maybeHeadProvs = Map.lookup (nameOf decl) declMap
-  let headProvs = fromMaybe [provenanceOf decl] maybeHeadProvs
-  headClass <- classifyDeclHead decl
-  headToks <- traverse (flip emitAt headClass) headProvs
-
-  bodyToks <- getBodyToks
-  return $ headToks ++ bodyToks
+  case Map.lookup (nameOf decl) declMap of
+    Just headProvs -> (<>) <$> getHeadToks headProvs <*> getBodyToks
+    -- The declarations that the user did not write themselves have the position
+    -- of the declaration that they were generated for, whose name is highlighted
+    -- by that declaration.
+    Nothing -> case decl of
+      -- The fields of the records for the inputs and outputs of a network are the
+      -- names and types that the user gave them.
+      DefRecord {} -> getBodyToks
+      DefFunction info -> case defFunctionSort info of
+        -- The constructors are the only ones to have positions of their own.
+        EnumConstructorDecl -> getHeadToks [provenanceOf decl]
+        ProjectionDecl -> return []
+        TypeDecl -> return []
+        FunctionDecl _ -> return []
+      DefPostulate {} -> return []
+      DefNetwork {} -> return []
+      DefDataset {} -> return []
+      DefParameter {} -> return []
+      DefEnum {} -> return []
   where
+    getHeadToks headProvs = do
+      headClass <- classifyDeclHead decl
+      traverse (`emitAt` headClass) headProvs
+
+    -- The type of a network with several inputs (or outputs) is a reference to the
+    -- record generated for them. The user did not write that reference, so it is
+    -- given the position of the network's name and must not be highlighted. Types
+    -- that the user did write always start after the network's name.
+    collectNetworkTypeToks typ = case typ of
+      Pi _ binder output -> concat <$> traverse collectExprTokens (filter isUserWritten [typeOf binder, output])
+      _ -> collectExprTokens typ
+
+    isUserWritten expr = startOf (provenanceOf expr) /= startOf (provenanceOf decl)
+
     getBodyToks = case decl of
       DefPostulate info -> collectExprTokens (defPostulateType info)
-      DefNetwork info -> concat <$> traverse collectExprTokens (toList info)
+      DefNetwork info ->
+        (<>)
+          <$> collectNetworkTypeToks (defNetworkType info)
+          <*> (concat <$> traverse collectExprTokens (concatMap toList (defNetworkEncoding info)))
       DefDataset info -> collectExprTokens (defDatasetType info)
       DefParameter info -> collectExprTokens (defParameterType info)
       DefFunction info -> concat <$> traverse collectExprTokens ([defFunctionType info, defFunctionBody info] :: [Expr Builtin])

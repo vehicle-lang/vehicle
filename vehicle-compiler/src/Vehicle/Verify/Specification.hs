@@ -106,9 +106,8 @@ querySetToProperty isNegated = \case
 --------------------------------------------------------------------------------
 -- MultiProperty
 
--- | A multi-property is something that can be annotated with `@property`
--- annotation in the front-end, and recreates the possible nested vector
--- structure.
+-- | A multi-property is something that can be declared as a `property` in the
+-- front-end, and recreates the possible nested vector structure.
 data MultiProperty property
   = -- | A single boolean property.
     SingleProperty property

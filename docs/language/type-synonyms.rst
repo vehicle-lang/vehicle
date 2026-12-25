@@ -17,11 +17,14 @@ synonym for it and use it as follows:
 
   type Image = Tensor Real [24, 24]
 
-  @network
-  classify : Image -> Tensor Real [10]
+  network classify:
+    input x:
+      type = Image
+    output y:
+      type = Tensor Real [10]
 
-  @dataset
-  trainingDataset : List Image
+  dataset trainingDataset:
+    type = List Image
 
   robustAround : Image -> Bool
   robustAround x = ...

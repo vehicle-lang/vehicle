@@ -1,7 +1,10 @@
 -- Correctness conditions for the Boolean AND gate
 
-@network
-andGate : Tensor Real [2] -> Tensor Real [1]
+network andGate:
+  input x:
+    type = Tensor Real [2]
+  output y:
+    type = Tensor Real [1]
 
 truthy : Real -> Bool
 truthy x = x >= 0.5
@@ -20,6 +23,6 @@ correctOutput x1 x2 =
     (falsey x1 and truthy x2 => falsey y) and
     (falsey x1 and falsey x2 => falsey y)
 
-@property
-andGateCorrect : Bool
-andGateCorrect = forall x1 x2 . validInput x1 and validInput x2 => correctOutput x1 x2
+property andGateCorrect:
+  type = Bool
+  definition = forall x1 x2 . validInput x1 and validInput x2 => correctOutput x1 x2

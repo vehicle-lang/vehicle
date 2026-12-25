@@ -1,6 +1,10 @@
 -- The file of the network does not contain any shapes.
-@parameter(infer=True)
-n : Nat
+parameter n:
+  type = Nat
+  inferable = True
 
-@network
-f : Tensor Real [n] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [n]
+  output y:
+    type = Tensor Real [1]

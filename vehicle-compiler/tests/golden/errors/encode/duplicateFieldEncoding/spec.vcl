@@ -1,2 +1,6 @@
-@network(encode = {colour = oneHot, colour = ordinal})
-f : Tensor Real [3] -> Tensor Real [5]
+network f:
+  input x:
+    type = Tensor Real [3]
+    encode = {colour = oneHot, colour = ordinal}
+  output y:
+    type = Tensor Real [5]

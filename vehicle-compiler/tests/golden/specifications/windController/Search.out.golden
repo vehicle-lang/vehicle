@@ -1,21 +1,21 @@
 DL2Loss : DifferentiableTensorLogic;
 DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
 
-@network;
-controller : Tensor Real -> Tensor Real
+network controller:
+  type = Tensor Real -> Tensor Real
 
-@property;
-safe_0 : Tensor Real;
-safe_0 = search (x : Tensor Real) {[2]} in [const -3.25 [2], const 3.25 [2]] -> DL2Loss.pointwiseGreaterEqualThan [] (- 1.25) (controller (foreach {2} (\(i : Index) -> (x ! i + 4.0) / 8.0)) ! 0 + 2.0 * x ! 0 - x ! 1)
+property safe_0:
+  type = Tensor Real
+  definition = search (x : Tensor Real) {[2]} in [const -3.25 [2], const 3.25 [2]] -> DL2Loss.pointwiseGreaterEqualThan [] (- 1.25) (controller (foreach {2} (\(i : Index) -> (x ! i + 4.0) / 8.0)) ! 0 + 2.0 * x ! 0 - x ! 1)
 
-@property;
-safe_1 : Tensor Real;
-safe_1 = search (x : Tensor Real) {[2]} in [const -3.25 [2], const 3.25 [2]] -> DL2Loss.pointwiseGreaterEqualThan [] (controller (foreach {2} (\(i : Index) -> (x ! i + 4.0) / 8.0)) ! 0 + 2.0 * x ! 0 - x ! 1) 1.25
+property safe_1:
+  type = Tensor Real
+  definition = search (x : Tensor Real) {[2]} in [const -3.25 [2], const 3.25 [2]] -> DL2Loss.pointwiseGreaterEqualThan [] (controller (foreach {2} (\(i : Index) -> (x ! i + 4.0) / 8.0)) ! 0 + 2.0 * x ! 0 - x ! 1) 1.25
 
-@property;
-safe_0_bool : Bool;
-safe_0_bool = \(x : Tensor Real) -> reduceAnd (foreach {2} (\(i : Index) -> <= {[]}{[]} (- 3.25) (x ! i) and <= {[]}{[]} (x ! i) 3.25)) and >= {[]}{[]} (- 1.25) (controller (foreach {2} (\(i : Index) -> (x ! i + 4.0) / 8.0)) ! 0 + 2.0 * x ! 0 - x ! 1)
+property safe_0_bool:
+  type = Bool
+  definition = \(x : Tensor Real) -> reduceAnd (foreach {2} (\(i : Index) -> <= {[]}{[]} (- 3.25) (x ! i) and <= {[]}{[]} (x ! i) 3.25)) and >= {[]}{[]} (- 1.25) (controller (foreach {2} (\(i : Index) -> (x ! i + 4.0) / 8.0)) ! 0 + 2.0 * x ! 0 - x ! 1)
 
-@property;
-safe_1_bool : Bool;
-safe_1_bool = \(x : Tensor Real) -> reduceAnd (foreach {2} (\(i : Index) -> <= {[]}{[]} (- 3.25) (x ! i) and <= {[]}{[]} (x ! i) 3.25)) and >= {[]}{[]} (controller (foreach {2} (\(i : Index) -> (x ! i + 4.0) / 8.0)) ! 0 + 2.0 * x ! 0 - x ! 1) 1.25
+property safe_1_bool:
+  type = Bool
+  definition = \(x : Tensor Real) -> reduceAnd (foreach {2} (\(i : Index) -> <= {[]}{[]} (- 3.25) (x ! i) and <= {[]}{[]} (x ! i) 3.25)) and >= {[]}{[]} (controller (foreach {2} (\(i : Index) -> (x ! i + 4.0) / 8.0)) ! 0 + 2.0 * x ! 0 - x ! 1) 1.25

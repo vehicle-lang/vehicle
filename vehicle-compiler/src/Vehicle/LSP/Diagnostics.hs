@@ -34,7 +34,7 @@ generateDiagnostics uri = do
           formatError $
             ParseError
               (userModulePath, "unknown")
-              (RawParseError mempty $ "invalid file path: " ++ show uri)
+              (RawParseError mempty ("invalid file path: " ++ show uri) Nothing)
     Just filePath -> do
       moduleResult <- safeLoadModule filePath
 

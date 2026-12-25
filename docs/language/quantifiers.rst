@@ -23,8 +23,11 @@ Suppose you have the following network which produces two outputs:
 
 .. code-block:: agda
 
-   @network
-   f : Tensor Real [10, 10] -> Tensor Real [2]
+   network f:
+     input x:
+       type = Tensor Real [10, 10]
+     output y:
+       type = Tensor Real [2]
 
 and would like to specify that *for any input the network's first
 output is always positive*.
@@ -143,31 +146,32 @@ For example, given the following records:
 
 .. code-block:: agda
 
-   record Point where
-     { x : Real
-     , y : Real
-     }
+   record Point:
+     x : Real
+     y : Real
 
-   record LabelledPoint where
-     { point : Point
-     , label : Index 3
-     }
+   record LabelledPoint:
+     point : Point
+     label : Index 3
 
 the property *for any point in the unit square, the network's score for the
 point's label is positive* can be written as follows:
 
 .. code-block:: agda
 
-   @network
-   f : Tensor Real [2] -> Tensor Real [3]
+   network f:
+     input x:
+       type = Tensor Real [2]
+     output y:
+       type = Tensor Real [3]
 
    inUnitSquare : Point -> Bool
    inUnitSquare p = 0 <= p.x <= 1 and 0 <= p.y <= 1
 
-   @property
-   positive : Bool
-   positive = forall (w : LabelledPoint) .
-     inUnitSquare w.point => f [w.point.x, w.point.y] ! w.label > 0
+   property positive:
+     type = Bool
+     definition = forall (w : LabelledPoint) .
+       inUnitSquare w.point => f [w.point.x, w.point.y] ! w.label > 0
 
 Quantifying over a record is equivalent to quantifying over each of its fields
 separately, and so the above property is equivalent to:
@@ -185,19 +189,16 @@ field in the record, e.g. ``w.point.x``, ``w.point.y`` and ``w.label``.
 Quantifying over tensor records
 +++++++++++++++++++++++++++++++
 
-A record annotated with ``@tensor`` (see :ref:`tensor records <tensor-records>`)
-is quantified over as a single tensor, rather than one field at a time.
+A :ref:`tensor record <tensor-records>` is quantified over as a single tensor, rather than one field at a time.
 As records can be compared (see :doc:`records <records>`), the domain of such a
 variable can conveniently be restricted using bounds that are themselves
 records, e.g.
 
 .. code-block:: agda
 
-   @tensor
-   record Pair where
-     { a : Real
-     , b : Real
-     }
+   tensor record Pair:
+     a : Real
+     b : Real
 
    lowerBound : Pair
    lowerBound = { a = 0, b = 0 }
@@ -205,11 +206,14 @@ records, e.g.
    upperBound : Pair
    upperBound = { a = 10, b = 10 }
 
-   @network
-   f : Pair -> Pair
+   network f:
+     input x:
+       type = Pair
+     output y:
+       type = Pair
 
-   @property
-   increasing : Bool
-   increasing = forall x . lowerBound <= x <= upperBound => (f x).a > x.a
+   property increasing:
+     type = Bool
+     definition = forall x . lowerBound <= x <= upperBound => (f x).a > x.a
 
 Any counter-examples or witnesses found for ``x`` are displayed as records.

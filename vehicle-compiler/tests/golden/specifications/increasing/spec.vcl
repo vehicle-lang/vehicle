@@ -1,6 +1,9 @@
-@network
-f : Real -> Real
+network f:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
-@property
-increasing : Bool
-increasing = forall x . 0 < x < 1 => x <= f x
+property increasing:
+  type = Bool
+  definition = forall x . 0 < x < 1 => x <= f x

@@ -1,3 +1,3 @@
 -- Test does not provide a reference to the dataset
-@dataset
-trainingDataset : List Real
+dataset trainingDataset:
+  type = List Real

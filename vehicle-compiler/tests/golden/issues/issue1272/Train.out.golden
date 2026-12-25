@@ -1,14 +1,14 @@
 VehicleLoss : DifferentiableTensorLogic;
 VehicleLoss = {trueElement = - infinity, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> - x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max x y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> min x y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x - y, pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x - y, pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> y - x, pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> y - x, pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> min (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMax xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMin xs}
 
-@property;
-p : (Tensor Real -> Tensor Real) -> Tensor Real;
-p = \(f : Tensor Real -> Tensor Real) -> VehicleLoss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const -infinity [2], const infinity [2]] -> VehicleLoss.pointwiseNegation [] (VehicleLoss.pointwiseDisjunction [] (VehicleLoss.pointwiseNegation [] (VehicleLoss.pointwiseGreaterEqualThan [] (x ! 0) (x ! 1))) (VehicleLoss.pointwiseGreaterEqualThan [] (f x) 0.5)))
+property p:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> VehicleLoss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const -infinity [2], const infinity [2]] -> VehicleLoss.pointwiseNegation [] (VehicleLoss.pointwiseDisjunction [] (VehicleLoss.pointwiseNegation [] (VehicleLoss.pointwiseGreaterEqualThan [] (x ! 0) (x ! 1))) (VehicleLoss.pointwiseGreaterEqualThan [] (f x) 0.5)))
 
-@property;
-q : (Tensor Real -> Tensor Real) -> Tensor Real;
-q = \(f : Tensor Real -> Tensor Real) -> VehicleLoss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const -infinity [2], const infinity [2]] -> VehicleLoss.pointwiseNegation [] (VehicleLoss.pointwiseDisjunction [] (VehicleLoss.pointwiseNegation [] (VehicleLoss.reduceConjunction [2] (foreach {2} (\(i : Index) -> VehicleLoss.pointwiseLessEqualThan [] (x ! 0) (x ! i))))) (VehicleLoss.pointwiseGreaterEqualThan [] (f x) 0.5)))
+property q:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> VehicleLoss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const -infinity [2], const infinity [2]] -> VehicleLoss.pointwiseNegation [] (VehicleLoss.pointwiseDisjunction [] (VehicleLoss.pointwiseNegation [] (VehicleLoss.reduceConjunction [2] (foreach {2} (\(i : Index) -> VehicleLoss.pointwiseLessEqualThan [] (x ! 0) (x ! i))))) (VehicleLoss.pointwiseGreaterEqualThan [] (f x) 0.5)))
 
-@property;
-r : (Tensor Real -> Tensor Real) -> Tensor Real;
-r = \(f : Tensor Real -> Tensor Real) -> VehicleLoss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const -infinity [2], const infinity [2]], (y : Tensor Real) {[2]} in [const -infinity [2], const infinity [2]] -> VehicleLoss.pointwiseNegation [] (VehicleLoss.pointwiseDisjunction [] (VehicleLoss.pointwiseNegation [] (VehicleLoss.reduceConjunction [2] (foreach {2} (\(i : Index) -> VehicleLoss.pointwiseLessEqualThan [] (x ! i) (y ! 0))))) (VehicleLoss.pointwiseGreaterEqualThan [] (f x) (f y))))
+property r:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> VehicleLoss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const -infinity [2], const infinity [2]], (y : Tensor Real) {[2]} in [const -infinity [2], const infinity [2]] -> VehicleLoss.pointwiseNegation [] (VehicleLoss.pointwiseDisjunction [] (VehicleLoss.pointwiseNegation [] (VehicleLoss.reduceConjunction [2] (foreach {2} (\(i : Index) -> VehicleLoss.pointwiseLessEqualThan [] (x ! i) (y ! 0))))) (VehicleLoss.pointwiseGreaterEqualThan [] (f x) (f y))))

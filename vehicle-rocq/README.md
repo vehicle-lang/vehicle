@@ -6,7 +6,7 @@ Companion Rocq library for the Vehicle compiler's Rocq backend. Two pieces:
   (`reduceAnd`, `reduceOr`, `foreachTuple`, `forallIndex`, …, and the
   pointwise comparison tensors `leRatTensorReduced`, etc.).
 - **`validate.v`** + **OCaml plugin** — provides the `vehicle_validate`
-  tactic, which discharges `@property` obligations against a pre-computed
+  tactic, which discharges `property` obligations against a pre-computed
   verification cache.
 
 ## Installing
@@ -47,7 +47,7 @@ dune build
 ## The `vehicle_validate` tactic
 
 When `vehicle compile itp --target Rocq --cache <DIR>` is invoked, each
-`@property` is emitted in the form
+`property` is emitted in the form
 
 ```coq
 Lemma propertyName : <type>.

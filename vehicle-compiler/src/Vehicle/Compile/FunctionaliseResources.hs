@@ -27,18 +27,21 @@ import Vehicle.Data.Variable.Bound.Level (dbLevelToIndex)
 -- instead changing functions that use them so that they take the resources
 -- explicitly as arguments instead. e.g.
 --
---    @network
---    f : Rat -> Rat
+--    network f:
+--      input x:
+--        type = Real
+--      output y:
+--        type = Real
 --
---    @property
---    prop : Bool
---    prop = forall x . f x > 0
+--    property prop:
+--      type = Bool
+--      definition = forall x . f x > 0
 --
 -- becomes:
 --
---    @property
---    prop : (f : Rat -> Rat) -> Bool
---    prop f = forall x . f x > 0
+--    property prop:
+--      type = (f : Real -> Real) -> Bool
+--      definition = \f -> forall x . f x > 0
 --
 -- Note that the semantics of properties therefore change slightly as they
 -- are no longer guaranteed to be of type `Bool`.

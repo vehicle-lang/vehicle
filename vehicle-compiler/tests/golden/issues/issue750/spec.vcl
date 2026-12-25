@@ -1,17 +1,23 @@
-@network
-f : Tensor Real [1] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
-@property
-trivial : Bool
-trivial = exists x . f x <= f x
+property trivial:
+  type = Bool
+  definition = exists x . f x <= f x
 
-@property
-trivialSemantic1 : Bool
-trivialSemantic1 = exists x y . f x <= f y and x == y
+property trivialSemantic1:
+  type = Bool
+  definition = exists x y . f x <= f y and x == y
 
-@network
-g : Real -> Real
+network g:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
-@property
-trivialSemantic2 : Bool
-trivialSemantic2 = exists x . g (x + 2) >= g (2 + x)
+property trivialSemantic2:
+  type = Bool
+  definition = exists x . g (x + 2) >= g (2 + x)

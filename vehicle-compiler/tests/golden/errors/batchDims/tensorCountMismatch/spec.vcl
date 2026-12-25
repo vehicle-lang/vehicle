@@ -1,2 +1,6 @@
-@network(batchDims=1)
-f : Tensor Real [5] -> Tensor Real [1]
+network f:
+  batchDimensions = 1
+  input x:
+    type = Tensor Real [5]
+  output y:
+    type = Tensor Real [1]

@@ -1,3 +1,3 @@
-@property
-f : Bool
-f = forall (x : Nat) . x >= 0
+property f:
+  type = Bool
+  definition = forall (x : Nat) . x >= 0

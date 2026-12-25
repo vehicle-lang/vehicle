@@ -1,6 +1,6 @@
 (************************************************************************)
 (*                                                                       *)
-(*  Vehicle plugin for Rocq: validates @property declarations by         *)
+(*  Vehicle plugin for Rocq: validates property declarations by          *)
 (*  invoking `vehicle validate --cache=<path>` and admitting the goal    *)
 (*  via a hidden axiom when validation succeeds.                         *)
 (*                                                                       *)

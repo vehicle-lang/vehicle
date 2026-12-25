@@ -1,6 +1,6 @@
 CustomLoss : DifferentiableTensorLogic;
 CustomLoss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
 
-@property;
-p : (Tensor Real -> Tensor Real) -> Tensor Real;
-p = \(f : Tensor Real -> Tensor Real) -> CustomLoss.pointwiseNegation [] (search (x : Tensor Real) {[1]} in [const -infinity [1], const infinity [1]] -> CustomLoss.pointwiseNegation [] (CustomLoss.pointwiseGreaterEqualThan [] (f x ! 0) 0.0))
+property p:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> CustomLoss.pointwiseNegation [] (search (x : Tensor Real) {[1]} in [const -infinity [1], const infinity [1]] -> CustomLoss.pointwiseNegation [] (CustomLoss.pointwiseGreaterEqualThan [] (f x ! 0) 0.0))

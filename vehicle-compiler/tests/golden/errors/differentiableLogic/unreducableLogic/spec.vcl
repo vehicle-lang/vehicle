@@ -1,5 +1,8 @@
-@network
-f : Real -> Real
+network f:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
 
 -- Cannot reduce the logic to a single concrete record.

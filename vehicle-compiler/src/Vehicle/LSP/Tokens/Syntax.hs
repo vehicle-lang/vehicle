@@ -213,11 +213,8 @@ instance TokenCollectable Lit where
 instance TokenCollectable RecordFieldAssign where
   collect = collectSyntaxTokensFromRecordFieldAssign
 
-instance TokenCollectable RecordFieldDef where
-  collect = collectSyntaxTokensFromRecordFieldDef
-
-instance TokenCollectable DeclAnnOption where
-  collect = collectSyntaxTokensFromDeclAnnOpt
+instance TokenCollectable BlockEntry where
+  collect = collectSyntaxTokensFromBlockEntry
 
 instance TokenCollectable Name where
   collect = return . singleton . mkFakeTok
@@ -245,12 +242,9 @@ collectSyntaxTokensFromImport (Import tk _ _) = return [mkKeywordTok tk]
 
 collectSyntaxTokensFromDecl :: (MonadTokenCollection m) => Decl -> m [IntermediateSemTok]
 collectSyntaxTokensFromDecl = \case
-  DefAnn tk declAnnOpts -> do
-    let annTok = mkTokFrom tk (SemanticTokenTypes_Decorator, [])
-    let optToks = case declAnnOpts of
-          DeclAnnWithOpts opts -> collectMany opts
-          DeclAnnWithoutOpts -> return []
-    annTok <:> optToks
+  DefAnn tk options ->
+    mkTokFrom tk (SemanticTokenTypes_Decorator, [])
+      <:> (concat <$> traverse (\(FieldAssign name value) -> mkTokFrom name (SemanticTokenTypes_Parameter, []) <:> collect value) options)
   DefType tk name binders expr -> do
     tellDeclHeadToken name
     mkKeywordTok tk
@@ -267,18 +261,12 @@ collectSyntaxTokensFromDecl = \case
     collectMany binders
       <++> collect expr
       <++> collect name
-  DefRecord tkRecord name binders tkWhere fields supports -> do
+  DefBlock keywords name binders entries -> do
     tellDeclHeadToken name
-    let supportsToks = return $ case supports of
-          NoSupports -> []
-          -- TODO: This maybe should be the responsibility of the semantic pass?
-          Supports tk s -> mkKeywordTok tk : map (\(DerivedClass t) -> mkTypeTok t) s
-    mkKeywordTok tkRecord
-      <:> mkKeywordTok tkWhere
-      <:> collectMany binders
-      <++> collectMany fields
-      <++> supportsToks
+    return (map mkKeywordTok keywords)
       <++> collect name
+      <++> collectMany binders
+      <++> collectMany entries
   DefEnum tkEnum name constructors -> do
     tellDeclHeadToken name
     let constructorToks = map (\(EnumCon c) -> mkTokFrom c (SemanticTokenTypes_EnumMember, [])) constructors
@@ -286,11 +274,21 @@ collectSyntaxTokensFromDecl = \case
       <:> collect name
       <++> return constructorToks
 
-collectSyntaxTokensFromRecordFieldDef :: (MonadTokenCollection m) => RecordFieldDef -> m [IntermediateSemTok]
-collectSyntaxTokensFromRecordFieldDef (FieldDef name tk expr) =
-  mkElemOfTok tk
-    <:> collect expr
-    <++> collect name
+collectSyntaxTokensFromBlockEntry :: (MonadTokenCollection m) => BlockEntry -> m [IntermediateSemTok]
+collectSyntaxTokensFromBlockEntry = \case
+  BlockOption name value ->
+    mkTokFrom name (SemanticTokenTypes_Property, [])
+      <:> collect value
+  BlockField name tk typ ->
+    mkElemOfTok tk
+      <:> collect name
+      <++> collect typ
+  NestedBlock keyword name entries ->
+    -- If there are several inputs (or outputs) then their names are the fields of
+    -- a record, and the semantic pass gives them tokens that take precedence.
+    mkKeywordTok keyword
+      <:> mkTokFrom name (SemanticTokenTypes_Variable, [])
+      <:> collectMany entries
 
 collectSyntaxTokensFromExpr :: (MonadTokenCollection m) => Expr -> m [IntermediateSemTok]
 collectSyntaxTokensFromExpr = \case
@@ -328,6 +326,7 @@ collectSyntaxTokensFromExpr = \case
   RecordAcc e _fieldAccess ->
     collect e
   Var name -> collect name
+  GeneratedVar name -> return [mkFakeTok name]
   Literal lit -> collect lit
   Hole holeToken -> return [mkTokFrom holeToken (SemanticTokenTypes_Macro, [])]
   Foreach tk binders e ->
@@ -579,33 +578,6 @@ collectSyntaxTokensFromRecordFieldAssign :: (MonadTokenCollection m) => RecordFi
 collectSyntaxTokensFromRecordFieldAssign (FieldAssign name expr) =
   collect expr
     <++> collect name
-
-collectSyntaxTokensFromDeclAnnOpt :: (MonadTokenCollection m) => DeclAnnOption -> m [IntermediateSemTok]
-collectSyntaxTokensFromDeclAnnOpt = \case
-  -- TODO: Need to deal with annotations containing names/exprs during semantic pass,
-  -- but NameAnnOption and TypeAnnOption currently never make it to the desugared AST.
-  -- (See: `Vehicle.Compile.Sugar.Desugar.parseAnnotation`)
-  NameAnnOption tk name ->
-    mkTokFrom tk (SemanticTokenTypes_Parameter, [])
-      <:> collect name
-  InferAnnOption tk b ->
-    return
-      [ mkTokFrom tk (SemanticTokenTypes_Parameter, []),
-        mkKeywordTok b
-      ]
-  DefaultAnnOption tk n ->
-    return
-      [ mkTokFrom tk (SemanticTokenTypes_Parameter, []),
-        mkNumberTok n
-      ]
-  BatchDimsAnnOption tk n ->
-    return
-      [ mkTokFrom tk (SemanticTokenTypes_Parameter, []),
-        mkNumberTok n
-      ]
-  TypeAnnOption name expr ->
-    mkTokFrom name (SemanticTokenTypes_Parameter, [])
-      <:> collect expr
 
 --------------------------------------------------------------------------------
 -- Search tokens

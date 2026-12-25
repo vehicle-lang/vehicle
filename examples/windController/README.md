@@ -46,7 +46,7 @@ vehicle compile itp \
   --output examples/windController/rocqProof/WindControllerSpec.v
 ```
 
-When `--cache` is supplied, each `@property` is emitted as
+When `--cache` is supplied, each `property` is emitted as
 
 ```coq
 Lemma <name> : <type>.

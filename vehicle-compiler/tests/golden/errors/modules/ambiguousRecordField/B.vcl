@@ -1,4 +1,3 @@
-record Coordinate where
-  { x : Real
-  , z : Real
-  }
+record Coordinate:
+  x : Real
+  z : Real

@@ -16,12 +16,12 @@ Explicit Parameters
 
 |backendall_full|
 
-Parameters can be declared using the ``@parameter`` annotation as follows:
+Parameters can be declared using the ``parameter`` keyword as follows:
 
 .. code-block:: agda
 
-   @parameter
-   epsilon : Real
+   parameter epsilon:
+     type = Real
 
 Parameters can be of the following types: :code:`Bool`, :code:`Index n`,
 :code:`Nat` and :code:`Real`.
@@ -49,18 +49,19 @@ It is important to guarantee that the two datasets have the same size in their
 first dimension, but you don't want to specify the size upfront as you may add
 some more data later.
 
-The solution in this case is to set the ``infer`` option on the parameter as follows:
+The solution in this case is to set the ``inferable`` option on the parameter as follows:
 
 .. code-block:: agda
 
-   @parameter(infer=True)
-   n : Nat
+   parameter n:
+     type = Nat
+     inferable = True
 
-   @dataset
-   trainingInputs : Tensor Real [n, 10]
+   dataset trainingInputs:
+     type = Tensor Real [n, 10]
 
-   @dataset
-   trainingOutputs : Tensor Real [n, 3]
+   dataset trainingOutputs:
+     type = Tensor Real [n, 3]
 
 Inferable parameters must be of type :code:`Nat`.
 Unlike normal parameters, inferable parameters cannot be passed in at the
@@ -72,11 +73,15 @@ dimension of one of the network's input or output tensors:
 
 .. code-block:: agda
 
-   @parameter(infer=True)
-   inputSize : Nat
+   parameter inputSize:
+     type = Nat
+     inferable = True
 
-   @network
-   classifier : Tensor Real [inputSize] -> Tensor Real [10]
+   network classifier:
+     input features:
+       type = Tensor Real [inputSize]
+     output scores:
+       type = Tensor Real [10]
 
 The compiler reads the size from the shape stored in the network's ONNX file.
 The shape in the file may have extra dimensions at the start that are not in the
@@ -84,8 +89,6 @@ specification, as long as each is either of size 1 or not fixed (e.g. the batch
 size). For example, if the input of ``classifier`` has shape ``[batch_size, 50]``
 or ``[1, 1, 50]`` then the compiler will deduce that the value of ``inputSize`` is
 50, but compilation will fail if it has shape ``[1, 28, 28]``.
-If the network declares ``batchDims``, the number of extra dimensions must match
-that declaration.
 
 The loss backend cannot currently infer the values of parameters, and so they must
 be passed as arguments to the loss functions.

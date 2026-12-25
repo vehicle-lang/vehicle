@@ -1,3 +1,7 @@
 -- The file's output has shape [batch_size, 6].
-@network(batchDims=1)
-f : Tensor Real [3] -> Tensor Real [5]
+network f:
+  batchDimensions = 1
+  input x:
+    type = Tensor Real [3]
+  output y:
+    type = Tensor Real [5]

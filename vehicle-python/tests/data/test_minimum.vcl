@@ -1,3 +1,3 @@
-@property
-prop : Bool
-prop = 0.5 <= 3
+property prop:
+  type = Bool
+  definition = 0.5 <= 3

@@ -1,5 +1,8 @@
-@network
-f : Tensor Real [2,2] -> Tensor Real [2,2]
+network f:
+  input x:
+    type = Tensor Real [2,2]
+  output y:
+    type = Tensor Real [2,2]
 
 zeroD : Tensor Real []
 zeroD = 2.5
@@ -19,6 +22,6 @@ addition = twoD + twoD
 subtraction : Tensor Real [2, 2]
 subtraction = twoD - twoD
 
-@property
-p : Bool
-p = forall i j . (f subtraction + addition) ! i ! j >= 0
+property p:
+  type = Bool
+  definition = forall i j . (f subtraction + addition) ! i ! j >= 0

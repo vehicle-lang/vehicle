@@ -56,8 +56,9 @@ import Vehicle.Data.Tensor (Tensor, prettyTensor, pattern ZeroDimTensor)
 import Vehicle.Data.Variable.Bound.Context.Generic.Core
 import Vehicle.Data.Variable.Bound.Context.Name.Core
 import Vehicle.Data.Variable.Bound.Level
-import Vehicle.Syntax.External.Print as External (printTree)
-import Vehicle.Syntax.Internal.Print as Internal (printTree)
+import Vehicle.Syntax.External.Abs qualified as BNFC
+import Vehicle.Syntax.External.Print as External (Print, printTree)
+import Vehicle.Syntax.Internal.Print as Internal (Print, printTree)
 import Vehicle.Verify.Query (QueryAssertion (..))
 import Vehicle.Verify.Specification (CompilationStep (..), QuerySet (..))
 
@@ -1154,36 +1155,47 @@ instance
 -- Conversion to BNFC representation
 
 class Printable a where
-  printInternal' :: a -> String
-  printExternal' :: a -> String
-
   -- | Prints to a Lisp-like language for debugging
   printInternal :: a -> Doc b
-  printInternal = pretty . bnfcPrintHack . printInternal'
 
   -- | Prints to the user surface syntax.
   printExternal :: a -> Doc b
-  printExternal = pretty . bnfcPrintHack . printExternal'
 
 instance Printable (D.Arg Builtin) where
-  printInternal' = Internal.printTree . Internal.delab
-  printExternal' = External.printTree . External.delab
+  printInternal = printInternalTree . Internal.delab
+  printExternal = printExternalTree . External.delab
 
 instance Printable (D.Binder Builtin) where
-  printInternal' = Internal.printTree . Internal.delab
-  printExternal' = External.printTree . External.delab
+  printInternal = printInternalTree . Internal.delab
+  printExternal = printExternalTree . External.delab
 
 instance Printable (D.Expr Builtin) where
-  printInternal' = Internal.printTree . Internal.delab
-  printExternal' = External.printTree . External.delab
+  printInternal = printInternalTree . Internal.delab
+  printExternal = printExternalTree . External.delab
 
 instance Printable (D.Decl Builtin) where
-  printInternal' = Internal.printTree . Internal.delab
-  printExternal' = External.printTree . External.delab
+  printInternal = printInternalTree . Internal.delab
+  printExternal decl = case External.delab decl of
+    [BNFC.DefBlock keywords name binders entries] -> printBlock keywords name binders entries
+    decls -> printExternalTree decls
 
-instance Printable (D.Module Builtin) where
-  printInternal' = Internal.printTree . Internal.delab
-  printExternal' = External.printTree . External.delab
+printInternalTree :: (Internal.Print a) => a -> Doc b
+printInternalTree = pretty . bnfcPrintHack . Internal.printTree
+
+printExternalTree :: (External.Print a) => a -> Doc b
+printExternalTree = pretty . bnfcPrintHack . External.printTree
+
+-- | The BNFC printer does not lay out blocks.
+printBlock :: [BNFC.TokBlockKeyword] -> BNFC.Name -> [BNFC.NameBinder] -> [BNFC.BlockEntry] -> Doc b
+printBlock keywords name binders entries =
+  hsep (fmap printExternalTree keywords <> [printExternalTree name] <> fmap printExternalTree binders)
+    <> ":"
+    <> nest 2 (mconcat [line <> printEntry entry | entry <- entries])
+  where
+    printEntry = \case
+      BNFC.BlockOption option value -> printExternalTree option <+> "=" <+> printExternalTree value
+      BNFC.BlockField field _ typ -> printExternalTree field <+> ":" <+> printExternalTree typ
+      BNFC.NestedBlock keyword nestedName nestedEntries -> printBlock [keyword] nestedName [] nestedEntries
 
 -- BNFC printer treats the braces for implicit arguments as layout braces and
 -- therefore adds a ton of tree structured new-lines everywhere. This hack attempts to undo this.

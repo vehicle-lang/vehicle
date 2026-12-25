@@ -1,9 +1,10 @@
 -- Test passes two datasets which imply different values for 'n'
-@parameter(infer=True)
-n : Nat
+parameter n:
+  type = Nat
+  inferable = True
 
-@dataset
-d1 : Vector Nat n
+dataset d1:
+  type = Vector Nat n
 
-@dataset
-d2 : Vector Nat n
+dataset d2:
+  type = Vector Nat n

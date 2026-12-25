@@ -9,10 +9,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
+          10,
+          10,
+          10,
           11,
-          1,
-          11,
-          2,
           "spec.vcl"
         ]
       },
@@ -34,10 +34,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          5,
-          1,
-          5,
-          2,
+          4,
+          11,
+          4,
+          12,
           "spec.vcl"
         ]
       },
@@ -58,14 +58,14 @@
             "provenance": {
               "tag": "Provenance",
               "contents": [
-                8,
-                1,
-                8,
-                2,
+                7,
+                11,
+                7,
+                12,
                 "spec.vcl"
               ]
             },
-            "problem": "The type of @parameter 'i':\n  Index n\nis not supported as the size 'n' for the Index type is not a constant.",
+            "problem": "The type of parameter 'i':\n  Index n\nis not supported as the size 'n' for the Index type is not a constant.",
             "fix": "make sure the dimensions of the indices are all constants."
           }
         ]
@@ -73,10 +73,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          8,
-          1,
-          8,
-          2,
+          7,
+          11,
+          7,
+          12,
           "spec.vcl"
         ]
       },

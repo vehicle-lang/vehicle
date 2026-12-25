@@ -29,15 +29,18 @@ from ..helpers.solvers import AcceptingChecker, FakeSolver
 # With the identity as `f`, search finds a witness for `p[0]`, but not for
 # `p[1]`, as none exists.
 SPEC = """\
-@network
-f : Tensor Real [1] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
 bounds : Vector Real 2
 bounds = [0.5, 5]
 
-@property
-p : Vector Bool 2
-p = foreach i . exists x . 0 <= x <= 1 and f [x] ! 0 >= bounds ! i
+property p:
+  type = Vector Bool 2
+  definition = foreach i . exists x . 0 <= x <= 1 and f [x] ! 0 >= bounds ! i
 """
 
 P0 = PropertyAddress("p", (0,))

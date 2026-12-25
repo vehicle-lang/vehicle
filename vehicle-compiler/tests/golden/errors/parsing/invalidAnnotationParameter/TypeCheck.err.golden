@@ -1,2 +1,2 @@
-Error in file 'invalidAnnotationParameter.vcl' at Line 1, Columns 12-17: unknown option 'valid' for '@parameter' annotation.
-Fix: the only supported option is 'infer'.
+Error in file 'invalidAnnotationParameter.vcl' at Line 3, Columns 3-8: unknown option 'valid' for parameter.
+Fix: the supported options are 'type', 'inferable'.

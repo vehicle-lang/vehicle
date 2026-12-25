@@ -1,7 +1,7 @@
-Error in file 'alternatingIfInComparison.vcl' at Line 8, Columns 1-2: The property 'p' contains alternating 'forall' and 'exists' quantifiers which is not supported by the VNN-LIB format.
+Error in file 'alternatingIfInComparison.vcl' at Line 10, Columns 10-11: The property 'p' contains alternating 'forall' and 'exists' quantifiers which is not supported by the VNN-LIB format.
 
 Unfortunately while trying to locate the original source of the alternating quantifiers, the following error was encountered:
-  Error in file 'alternatingIfInComparison.vcl' at Line 9, Columns 45-47: cannot currently use quantifiers in `if` conditions.
+  Error in file 'alternatingIfInComparison.vcl' at Line 12, Columns 56-58: cannot currently use quantifiers in `if` conditions.
   Fix: This is a limitation of the current implementation rather than a fundamental problem. If you would like this to be fixed, please open an issue at 'https://github.com/vehicle-lang/vehicle/issues/'
 Please report this as an issue on Github (https://github.com/vehicle-lang/vehicle/issues/)
 

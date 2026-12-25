@@ -1,6 +1,6 @@
 rat : Real
 rat = 6 / 2
 
-@property
-prop : Bool
-prop = rat == 3
+property prop:
+  type = Bool
+  definition = rat == 3

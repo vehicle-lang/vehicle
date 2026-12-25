@@ -1,6 +1,9 @@
-@network
-f : Tensor Real [1] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
-@property
-p : Bool
-p = forall y . not (forall x . f [x] != [y])
+property p:
+  type = Bool
+  definition = forall y . not (forall x . f [x] != [y])

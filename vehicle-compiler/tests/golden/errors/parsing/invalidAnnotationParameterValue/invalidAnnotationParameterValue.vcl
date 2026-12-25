@@ -1,2 +1,3 @@
-@parameter(infer = xsd)
-epsilon : Real
+parameter epsilon:
+  type = Real
+  inferable = xsd

@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 1, Columns 1-2: unknown annotation '@foo'.
+Fix: the only supported annotation is '@instance'.

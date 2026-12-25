@@ -28,18 +28,83 @@ test_tokensDeclarations =
             "\n"
           ]
           NoOverlaps,
-      testCase "@ annotations" $
+      testCase "blocks" $
         expectTokens
-          [ "@parameter" `as` (SemanticTokenTypes_Decorator, []),
-            "\n",
+          [ "parameter" `as` (SemanticTokenTypes_Keyword, []),
+            " ",
             "p" `as` (SemanticTokenTypes_Variable, []),
-            " ",
-            ":" `as` (SemanticTokenTypes_Operator, []),
-            " ",
+            ":\n  ",
+            "type" `as` (SemanticTokenTypes_Property, []),
+            " = ",
             "Nat" `as` (SemanticTokenTypes_Type, []),
+            "\n  ",
+            "inferable" `as` (SemanticTokenTypes_Property, []),
+            " = ",
+            "True" `as` (SemanticTokenTypes_Keyword, []),
             "\n"
           ]
           NoOverlaps,
+      testCase "networks with a single input and output" $
+        expectTokens
+          [ "network" `as` (SemanticTokenTypes_Keyword, []),
+            " ",
+            "f" `as` (SemanticTokenTypes_Function, []),
+            ":\n",
+            "  ",
+            "input" `as` (SemanticTokenTypes_Keyword, []),
+            " ",
+            "x" `as` (SemanticTokenTypes_Variable, []),
+            ":\n    ",
+            "type" `as` (SemanticTokenTypes_Property, []),
+            " = ",
+            "Real" `as` (SemanticTokenTypes_Type, []),
+            "\n",
+            "  ",
+            "output" `as` (SemanticTokenTypes_Keyword, []),
+            " ",
+            "y" `as` (SemanticTokenTypes_Variable, []),
+            ":\n    ",
+            "type" `as` (SemanticTokenTypes_Property, []),
+            " = ",
+            "Real" `as` (SemanticTokenTypes_Type, []),
+            "\n"
+          ]
+          NoOverlaps,
+      testCase "networks with several inputs" $
+        expectTokens
+          [ "network" `as` (SemanticTokenTypes_Keyword, []),
+            " ",
+            "f" `as` (SemanticTokenTypes_Function, []),
+            ":\n",
+            "  ",
+            "input" `as` (SemanticTokenTypes_Keyword, []),
+            " ",
+            "a" `as` (SemanticTokenTypes_Method, []),
+            ":\n    ",
+            "type" `as` (SemanticTokenTypes_Property, []),
+            " = ",
+            "Real" `as` (SemanticTokenTypes_Type, []),
+            "\n",
+            "  ",
+            "input" `as` (SemanticTokenTypes_Keyword, []),
+            " ",
+            "b" `as` (SemanticTokenTypes_Method, []),
+            ":\n    ",
+            "type" `as` (SemanticTokenTypes_Property, []),
+            " = ",
+            "Real" `as` (SemanticTokenTypes_Type, []),
+            "\n",
+            "  ",
+            "output" `as` (SemanticTokenTypes_Keyword, []),
+            " ",
+            "y" `as` (SemanticTokenTypes_Variable, []),
+            ":\n    ",
+            "type" `as` (SemanticTokenTypes_Property, []),
+            " = ",
+            "Real" `as` (SemanticTokenTypes_Type, []),
+            "\n"
+          ]
+          AllowStrictOverlaps,
       testCase "type aliases" $
         expectTokens
           [ "type" `as` (SemanticTokenTypes_Keyword, []),

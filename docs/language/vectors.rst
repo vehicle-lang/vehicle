@@ -73,8 +73,8 @@ There are three ways to create an instance of a vector:
 
    .. code-block:: agda
 
-     @dataset
-     myVector4 : Vector Real 10000
+     dataset myVector4:
+       type = Vector Real 10000
 
    which allows the loading of large vectors with no regular structure.
    See the section on datasets for more details.
@@ -120,8 +120,8 @@ For example:
 
 .. code-block:: agda
 
-   @dataset
-   myVector : Vector Real 10
+   dataset myVector:
+     type = Vector Real 10
 
    firstElement : Real
    firstElement = myVector ! 0

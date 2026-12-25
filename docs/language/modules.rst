@@ -37,12 +37,14 @@ its declarations:
 
   import Bounds
 
-  @network
-  f : Real -> Real
+  network f:
+    input x:
+      type = Real
+    output y:
+      type = Real
 
-  @property
-  staysInBounds : Bool
-  staysInBounds = forall x . inBounds x => inBounds (f x)
+  property staysInBounds:
+    definition = forall x . inBounds x => inBounds (f x)
 
 A specification may import any number of modules, and modules may themselves
 import other modules. Every module may use the operations of Vehicle's standard

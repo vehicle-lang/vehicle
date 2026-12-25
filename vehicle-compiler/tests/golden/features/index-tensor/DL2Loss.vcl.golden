@@ -7,14 +7,14 @@ permutation = [ 3, 0, 2, 1 ]
 firstLabel : Tensor Index -> Index;
 firstLabel = \(labels : Tensor Index) -> labels ! 0
 
-@property;
-literalLabel : Tensor Bool;
-literalLabel = permutation ! 1 == 0
+property literalLabel:
+  type = Tensor Bool
+  definition = permutation ! 1 == 0
 
-@property;
-datasetLabel : Tensor Index -> Tensor Bool;
-datasetLabel = \(labels : Tensor Index) -> firstLabel labels == 2
+property datasetLabel:
+  type = Tensor Index -> Tensor Bool
+  definition = \(labels : Tensor Index) -> firstLabel labels == 2
 
-@property;
-labelledOutputs : Tensor Index -> (Tensor Real -> Tensor Real) -> Tensor Real;
-labelledOutputs = \(labels : Tensor Index) (f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [4] (foreach {4} (\(i : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f x ! (labels ! i)) 0.0))))
+property labelledOutputs:
+  type = Tensor Index -> (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(labels : Tensor Index) (f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [4] (foreach {4} (\(i : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f x ! (labels ! i)) 0.0))))

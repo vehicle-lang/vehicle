@@ -15,20 +15,18 @@ The syntax for defining a record is as follows:
 
 .. code-block:: agda
 
-    record <name> where
-      { <fieldName> : <fieldType>
-      , ...
-      , <fieldName> : <fieldType>
-      }
+    record <name>:
+      <fieldName> : <fieldType>
+      ...
+      <fieldName> : <fieldType>
 
 For example, a record that defines a simple pair can be defined :
 
 .. code-block:: agda
 
-    record Pair where
-      { a : Real
-      , b : Real
-      }
+    record Pair:
+      a : Real
+      b : Real
 
 A new instance of this record can be defined by providing a value for each of the record fields as follows:
 
@@ -90,15 +88,15 @@ Arithmetic
 | |backendisabelle_easy|
 
 By default, arithmetic operations cannot be used on records as they may not always make sense.
-However, they can be enabled by adding a ``supports`` clause to the
-end of the record declaration, e.g.
+However, they can be enabled by adding the ``supports`` option to
+the record declaration, e.g.
 
 .. code-block:: agda
 
-    record Pair where
-      { a : Real
-      , b : Real
-      } supports Addition, Multiplication
+    record Pair:
+      a : Real
+      b : Real
+      supports = [Addition, Multiplication]
 
 The operations enabled by each option are as follows:
 
@@ -138,16 +136,14 @@ Referring to these values as ``x ! 0``, ``x ! 1`` and ``x ! 2`` makes
 specifications hard to read and easy to get wrong.
 
 Such tensors are better represented as records, with one field for each index.
-This can be achieved by declaring a record and annotating it with ``@tensor``, e.g.
+This can be achieved by declaring a ``tensor record``, e.g.
 
 .. code-block:: agda
 
-    @tensor
-    record Measurements where
-      { temperature : Real
-      , pressure    : Real
-      , humidity    : Real
-      }
+    tensor record Measurements:
+      temperature : Real
+      pressure    : Real
+      humidity    : Real
 
 Values of type ``Measurements`` are then represented by a tensor of type
 ``Tensor Real [3]``, where the entries of the tensor are the values of the fields
@@ -173,16 +169,14 @@ For example, an image with separate colour channels can be described as follows:
 
 .. code-block:: agda
 
-    @tensor
-    record Image where
-      { red   : Tensor Real [28, 28]
-      , green : Tensor Real [28, 28]
-      , blue  : Tensor Real [28, 28]
-      }
+    tensor record Image:
+      red   : Tensor Real [28, 28]
+      green : Tensor Real [28, 28]
+      blue  : Tensor Real [28, 28]
 
 and is represented by a tensor of type ``Tensor Real [3, 28, 28]``.
 
-As a record annotated with ``@tensor`` must be able to be represented by a tensor,
+As a tensor record must be able to be represented by a tensor,
 it must satisfy the following conditions:
 
 #. it must have at least one field.
@@ -190,5 +184,5 @@ it must satisfy the following conditions:
    Recall that the types ``Real`` and ``Tensor Real []`` are interchangable, and
    therefore fields of type ``Real`` are allowed.
 
-Records annotated with ``@tensor`` can also be compared and support arithmetic
+Tensor records can also be compared and support arithmetic
 in the same way as any other record.

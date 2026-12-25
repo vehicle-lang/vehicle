@@ -1,4 +1,3 @@
-{-# LANGUAGE InstanceSigs #-}
 {-# OPTIONS_GHC -Wno-missing-signatures #-}
 
 module Vehicle.Compile.Sugar.Resugar.External
@@ -7,6 +6,7 @@ module Vehicle.Compile.Sugar.Resugar.External
   )
 where
 
+import Control.Monad (forM)
 import Control.Monad.Identity (Identity (runIdentity))
 import Data.Bifunctor (Bifunctor (..))
 import Data.Bitraversable (Bitraversable (..))
@@ -56,26 +56,46 @@ instance Delaborate V.ImportStatement B.ImportStatement where
       let otherFrags' = fmap (B.ModulePathFrag . mkToken B.FieldAccess . pack . ('.' :)) otherFrags
       return $ B.Import tokImport (mkToken B.Name (pack firstFrag)) otherFrags'
 
+-- | The result may contain several declarations, as the type of a function is
+-- declared separately from its definition.
 instance Delaborate (V.Decl V.Builtin) [B.Decl] where
   delabM = \case
-    V.DefPostulate (V.DefPostulateInfo _ ident typ) ->
-      delabAbstractDecl (delabAnn builtinAnn []) ident typ
+    V.DefPostulate (V.DefPostulateInfo _ ident typ) -> do
+      -- Not in the user syntax.
+      typ' <- delabM typ
+      return [B.DefFunType (delabIdentifier ident) tokElemOf typ']
     V.DefNetwork (V.DefNetworkInfo _ ident batchDims encoding typ) -> do
-      let batchDimsOpts = mkBatchDimsAnnOption <$> maybeToList batchDims
-      encodingOpts <- maybeToList <$> traverse (fmap mkEncodeAnnOption . traverse delabM) encoding
-      delabAbstractDecl (delabAnn networkAnn (batchDimsOpts <> encodingOpts)) ident typ
-    V.DefDataset (V.DefDatasetInfo _ ident typ) ->
-      delabAbstractDecl (delabAnn datasetAnn []) ident typ
+      let batchDimsOption = [mkNatOption BatchDimensionsOption n | n <- maybeToList batchDims]
+      encodeOption <- maybeToList <$> traverse (fmap mkEncodeOption . traverse delabM) encoding
+      entries <- case typ of
+        V.Pi _ binder outputTyp -> do
+          inputTyp' <- delabM (V.typeOf binder)
+          outputTyp' <- delabM outputTyp
+          return [mkPort InputKeyword (mkOption TypeOption inputTyp' : encodeOption), mkPort OutputKeyword [mkOption TypeOption outputTyp']]
+        _ -> do
+          typ' <- delabM typ
+          return $ mkOption TypeOption typ' : encodeOption
+      return [mkBlock ["network"] ident [] (batchDimsOption <> entries)]
+    V.DefDataset (V.DefDatasetInfo _ ident typ) -> do
+      typ' <- delabM typ
+      return [mkBlock ["dataset"] ident [] [mkOption TypeOption typ']]
     V.DefParameter (V.DefParameterInfo _ ident sort typ) -> do
-      let ann = case sort of
-            V.NonInferable -> delabAnn parameterAnn []
-            V.Inferable -> delabAnn parameterAnn [mkBoolAnnOption InferableOption True]
-      delabAbstractDecl ann ident typ
-    V.DefFunction info@(V.DefFunctionInfo _ _ sort _ _ _) -> case sort of
+      typ' <- delabM typ
+      let inferable = case sort of
+            V.NonInferable -> []
+            V.Inferable -> [mkOption InferableOption (B.Literal (B.BoolLiteral (mkToken B.Boolean "True")))]
+      return [mkBlock ["parameter"] ident [] (mkOption TypeOption typ' : inferable)]
+    V.DefFunction info -> case V.defFunctionSort info of
       V.TypeDecl -> delabTypeDecl info
-      V.FunctionDecl ann -> delabFunctionDecl info ann
-      V.ProjectionDecl -> delabFunctionDecl info Nothing
-      V.EnumConstructorDecl -> delabFunctionDecl info Nothing
+      V.FunctionDecl ann -> case ann of
+        Nothing -> delabFunctionDecl info
+        Just (V.AnnInstance priority) -> (delabInstanceAnn priority :) <$> delabFunctionDecl info
+        Just V.AnnProperty -> do
+          typ' <- delabM (V.defFunctionType info)
+          body' <- delabM (V.defFunctionBody info)
+          return [mkBlock ["property"] (V.defFunctionIdentifier info) [] [mkOption TypeOption typ', mkOption DefinitionOption body']]
+      V.ProjectionDecl -> delabFunctionDecl info
+      V.EnumConstructorDecl -> delabFunctionDecl info
     V.DefRecord info -> do
       delabRecordDecl info
     V.DefEnum (V.DefEnumInfo _ ident cs) -> do
@@ -124,24 +144,6 @@ instance Delaborate (V.Binder V.Builtin) B.BasicBinder where
 
 instance Delaborate V.FieldName B.Name where
   delabM (V.FieldName _ name) = return $ mkToken B.Name name
-
-instance Delaborate (V.GenericRecordField (V.Expr V.Builtin)) B.RecordFieldDef where
-  delabM (name, typ) = do
-    name' <- delabM name
-    typ' <- delabM typ
-    return $ B.FieldDef name' tokElemOf typ'
-
-instance Delaborate V.DefRecordSort B.Decl where
-  delabM = \case
-    V.AnnTensor -> return $ delabAnn tensorAnn []
-    V.AnnTypeClass -> return $ delabAnn typeClassAnn []
-
-instance Delaborate V.FunctionDeclAnnotation B.Decl where
-  delabM = \case
-    V.AnnInstance t -> return $ delabAnn instanceAnn $ case t of
-      Nothing -> []
-      Just v -> [mkMaybeIntAnnOption DefaultOption v]
-    V.AnnProperty -> return $ delabAnn propertyAnn []
 
 -- | Used for things not in the user-syntax.
 cheatDelab :: Text -> B.Expr
@@ -458,23 +460,21 @@ delabLam binder body = do
   body' <- delabM foldedBody
   return $ B.Lam tokLambda binders' tokArrow body'
 
-delabAbstractDecl :: (MonadDelab m) => B.Decl -> V.Identifier -> V.Expr V.Builtin -> m [B.Decl]
-delabAbstractDecl ann ident typ = do
-  defFun <- B.DefFunType (delabIdentifier ident) tokElemOf <$> delabM typ
-  return [ann, defFun]
-
 delabFunctionDecl ::
   (MonadDelab m) =>
   V.DefFunctionInfo (V.Expr V.Builtin) ->
-  Maybe V.FunctionDeclAnnotation ->
   m [B.Decl]
-delabFunctionDecl (V.DefFunctionInfo _ ident _ binderCount typ expr) maybeAnn = do
-  annDecls <- maybeToList <$> traverse delabM maybeAnn
+delabFunctionDecl (V.DefFunctionInfo _ ident _ binderCount typ expr) = do
   let n' = delabIdentifier ident
   let (binders, body) = foldDeclBinders binderCount expr
   defType <- B.DefFunType n' tokElemOf <$> delabM typ
   defExpr <- B.DefFunExpr n' <$> traverse delabNameBinder binders <*> delabM body
-  return $ annDecls <> [defType, defExpr]
+  return [defType, defExpr]
+
+delabInstanceAnn :: Maybe V.InstancePriority -> B.Decl
+delabInstanceAnn = \case
+  Nothing -> B.DefAnn instanceAnn []
+  Just priority -> B.DefAnn instanceAnn [B.FieldAssign (delabSymbol DefaultOption) (natLiteral priority)]
 
 delabTypeDecl ::
   (MonadDelab m) =>
@@ -491,17 +491,45 @@ delabRecordDecl ::
   V.DefRecordInfo (V.Expr V.Builtin) ->
   m [B.Decl]
 delabRecordDecl (V.DefRecordInfo _ ident sort params fields ops) = do
-  annDecl <- traverse delabM $ maybeToList sort
-  let n' = delabIdentifier ident
-  telescope' <- traverse delabNameBinder params
-  fields' <- traverse delabM fields
-  let supports' = delabSupportedOperations ops
-  return $ annDecl <> [B.DefRecord tokRecord n' telescope' tokWhere fields' supports']
+  params' <- traverse delabNameBinder params
+  fields' <- forM fields $ \(field, typ) -> do
+    field' <- delabM field
+    B.BlockField field' tokElemOf <$> delabM typ
+  let modifiers = case sort of
+        Nothing -> []
+        Just V.AnnTensor -> ["tensor"]
+        Just V.AnnTypeClass -> ["typeclass"]
+  let supports = case ops of
+        [] -> []
+        _ -> [mkOption SupportsOption (B.VecLiteral tokSeqOpen [B.Var (delabSymbol (pack (show op))) | op <- ops] tokSeqClose)]
+  return [mkBlock (modifiers <> ["record"]) ident params' (fields' <> supports)]
 
-delabSupportedOperations :: [V.DerivableRecordOperation] -> B.RecordSupports
-delabSupportedOperations = \case
-  [] -> B.NoSupports
-  ops -> B.Supports tokSupports $ fmap (\op -> B.DerivedClass $ mkToken B.Name (pack $ show op)) ops
+--------------------------------------------------------------------------------
+-- Blocks
+
+mkBlock :: [Text] -> V.Identifier -> [B.NameBinder] -> [B.BlockEntry] -> B.Decl
+mkBlock keywords ident = B.DefBlock (fmap (mkToken B.TokBlockKeyword) keywords) (delabIdentifier ident)
+
+mkOption :: Text -> B.Expr -> B.BlockEntry
+mkOption name = B.BlockOption (delabSymbol name)
+
+mkNatOption :: Text -> Int -> B.BlockEntry
+mkNatOption name = mkOption name . natLiteral
+
+natLiteral :: Int -> B.Expr
+natLiteral = B.Literal . B.NatLiteral . delabNatLit
+
+-- | The input or output of a network, whose name is not stored in the AST.
+mkPort :: Text -> [B.BlockEntry] -> B.BlockEntry
+mkPort keyword = B.NestedBlock (mkToken B.TokBlockKeyword keyword) (delabSymbol "_")
+
+-- | The encoders are referred to by the identifiers of the declarations that
+-- they were turned into.
+mkEncodeOption :: V.InputEncoding B.Expr -> B.BlockEntry
+mkEncodeOption encoding = mkOption EncodeOption $ case encoding of
+  V.EncodeInput encoder -> encoder
+  V.EncodeFields fields ->
+    B.Record [B.FieldAssign (delabSymbol field) encoder | (field, encoder) <- NonEmpty.toList fields]
 
 -- | Displays a quantifier using the quantifier syntax if its only argument is
 -- the lambda being quantified over, and otherwise using the provided head.
@@ -566,10 +594,6 @@ delabComparePointwise op args = case op of
   V.Ge -> delabInfixOp2 B.GePoint tokGePoint args
   V.Gt -> delabInfixOp2 B.GtPoint tokGtPoint args
 
-delabAnn :: B.TokAnnotation -> [B.DeclAnnOption] -> B.Decl
-delabAnn name [] = B.DefAnn name B.DeclAnnWithoutOpts
-delabAnn name ops = B.DefAnn name $ B.DeclAnnWithOpts ops
-
 -- | Displays a vector literal using the vector literal syntax if all of its
 -- arguments are its explicit elements, and otherwise using the provided head.
 delabVecLiteral :: (MonadDelab m) => B.Expr -> [V.Arg V.Builtin] -> m B.Expr
@@ -577,23 +601,3 @@ delabVecLiteral fallbackHead args
   | all V.isExplicit args =
       B.VecLiteral tokSeqOpen <$> traverse (delabM . argExpr) args <*> pure tokSeqClose
   | otherwise = delabApp fallbackHead args
-
-mkBoolAnnOption :: Text -> Bool -> B.DeclAnnOption
-mkBoolAnnOption name value =
-  B.InferAnnOption (mkToken B.TokAnnInferOpt name) (mkToken B.Boolean (layoutAsText $ pretty value))
-
-mkMaybeIntAnnOption :: Text -> Int -> B.DeclAnnOption
-mkMaybeIntAnnOption name value =
-  B.DefaultAnnOption (mkToken B.TokAnnDefaultOpt name) (delabNatLit value)
-
--- | The encoders are referred to by the identifiers of the declarations that
--- they were turned into.
-mkEncodeAnnOption :: V.InputEncoding B.Expr -> B.DeclAnnOption
-mkEncodeAnnOption encoding = B.TypeAnnOption (delabSymbol EncodeOption) $ case encoding of
-  V.EncodeInput encoder -> encoder
-  V.EncodeFields fields ->
-    B.Record [B.FieldAssign (delabSymbol field) encoder | (field, encoder) <- NonEmpty.toList fields]
-
-mkBatchDimsAnnOption :: Int -> B.DeclAnnOption
-mkBatchDimsAnnOption value =
-  B.BatchDimsAnnOption (mkToken B.TokAnnBatchDimsOpt BatchDimsOption) (delabNatLit value)

@@ -32,26 +32,32 @@ NETWORKS = {"f": HALF_NETWORK}
 # A specification with a single property, which holds if its only query is
 # unsatisfiable. Unlike `MULTIPROPERTY_SPEC`, it can be exported to Agda.
 BOUNDED_SPEC = """\
-@network
-f : Real -> Real
+network f:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
-@property
-bounded : Bool
-bounded = forall x . 0 <= x <= 1 => f x <= 1
+property bounded:
+  type = Bool
+  definition = forall x . 0 <= x <= 1 => f x <= 1
 """
 
 # A specification that search finds a witness for `p[0]` of, with the identity
 # as `f`, but not for `p[1]`, as none exists.
 SEARCH_SPEC = """\
-@network
-f : Tensor Real [1] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
 bounds : Vector Real 2
 bounds = [0.5, 5]
 
-@property
-p : Vector Bool 2
-p = foreach i . exists x . 0 <= x <= 1 and f [x] ! 0 >= bounds ! i
+property p:
+  type = Vector Bool 2
+  definition = foreach i . exists x . 0 <= x <= 1 and f [x] ! 0 >= bounds ! i
 """
 
 

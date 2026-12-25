@@ -4,15 +4,18 @@
 two : {a : Type} -> Nat
 two = 2
 
-@network
-f : Tensor Real [two] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [two]
+  output y:
+    type = Tensor Real [1]
 
-@dataset
-d : Tensor Real [two]
+dataset d:
+  type = Tensor Real [two]
 
-@parameter
-k : Index two
+parameter k:
+  type = Index two
 
-@property
-p : Bool
-p = f d ! 0 > 0 and k == k
+property p:
+  type = Bool
+  definition = f d ! 0 > 0 and k == k

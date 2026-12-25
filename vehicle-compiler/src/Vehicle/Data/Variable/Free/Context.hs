@@ -70,7 +70,7 @@ getInstanceRecordType = \case
 
 -- | The record that the type is the type of, if any, along with the
 -- arguments of the record's parameters. The type of a record is the record
--- applied to these arguments, except that the name of a `@tensor` record,
+-- applied to these arguments, except that the name of a tensor record,
 -- which has no parameters, is scoped as the type of its tensors of rank zero.
 -- The type of tensors is the application of a builtin (which need not be the
 -- standard one, e.g. it is a type-class operation in the decidability type

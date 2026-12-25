@@ -150,11 +150,15 @@ instance SliceVariableLike NetworkOutputTensorVariable where
 -- They are introduced by the compiler.
 -- For example,
 --
---   @network f : Tensor Rat [1] -> Tensor Rat [2]
+--   network f:
+--     input x:
+--       type = Tensor Real [1]
+--     output y:
+--       type = Tensor Real [2]
 --
 --   ... f <e> ...
 --
--- gets mapped to the five variables
+-- gets mapped to the three variables
 --
 --   x = [x_0]
 --   y = [y_0, y_1]

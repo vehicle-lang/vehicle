@@ -40,17 +40,20 @@ def compile_search(specification: Path) -> Program:
 
 
 SPECIFICATION = """
-@network
-f : Tensor Real [1] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
-@property
-p : Bool
-p = (forall x . -1 <= x <= 1 => f [x] ! 0 >= 0)
+property p:
+  type = Bool
+  definition = (forall x . -1 <= x <= 1 => f [x] ! 0 >= 0)
     and (exists y . 0 <= y <= 1 and f [y] ! 0 >= 1)
 
-@property
-t : Bool
-t = forall (i : Index 2) . i >= 0
+property t:
+  type = Bool
+  definition = forall (i : Index 2) . i >= 0
 """
 
 
@@ -90,15 +93,18 @@ def test_search_trees(tmp_path: Path) -> None:
 
 
 FOREACH_SPECIFICATION = """
-@network
-f : Tensor Real [1] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
 bounds : Vector Real 2
 bounds = [0.5, 5]
 
-@property
-p : Vector Bool 2
-p = foreach i . exists x . 0 <= x <= 1 and f [x] ! 0 >= bounds ! i
+property p:
+  type = Vector Bool 2
+  definition = foreach i . exists x . 0 <= x <= 1 and f [x] ! 0 >= bounds ! i
 """
 
 

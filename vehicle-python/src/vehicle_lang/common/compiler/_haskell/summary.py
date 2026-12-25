@@ -93,7 +93,7 @@ class TypeSummary:
     name: str
     typeText: str
     # The representation of the type as a tensor, if it is tensor-like (i.e. a
-    # tensor, a `@tensor` record or a tensor of them).
+    # tensor, a tensor record or a tensor of them).
     tensorRepresentation: Optional[TensorRepresentation[DimsSummary]]
 
 

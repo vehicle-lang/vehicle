@@ -1,4 +1,4 @@
-Error in file 'spec.vcl' at Line 5, Columns 32-33: '1' cannot be used as something of type 'Colour'.
+Error in file 'spec.vcl' at Line 5, Columns 43-44: '1' cannot be used as something of type 'Colour'.
 It can only be used at the following types:
   1. Index n
   2. Nat

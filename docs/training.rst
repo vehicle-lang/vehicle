@@ -1,6 +1,6 @@
 Training with a specification
 =============================
-Vehicle compiles each ``@property`` in your specification into a callable loss function,
+Vehicle compiles each ``property`` in your specification into a callable loss function,
 written using either PyTorch or TensorFlow.
 
 Loss functions are loaded with ``load_loss_functions`` from ``vehicle_lang.training``, and
@@ -17,7 +17,7 @@ The ``vehicle_lang.backend.onnx`` namespace is reserved for future ONNX-specific
 Loading declarations
 --------------------
 
-Feed a ``.vcl`` file to ``load_loss_functions``, along with the backend to compile it for. Each property becomes a callable entry whose signature mirrors the ``@network`` declarations referenced inside that property:
+Feed a ``.vcl`` file to ``load_loss_functions``, along with the backend to compile it for. Each property becomes a callable entry whose signature mirrors the ``network`` declarations referenced inside that property:
 
 .. code-block:: python
 
@@ -33,7 +33,7 @@ Feed a ``.vcl`` file to ``load_loss_functions``, along with the backend to compi
 
    constraint_loss_fn = declarations["output_bounded"]
 
-Each callable returned by ``load_loss_functions`` has a signature that mirrors the ``@network`` declarations referenced inside that property. Pass a Python callable for each network so the loss function can evaluate (and differentiate through) your model. A typical PyTorch training step looks like this:
+Each callable returned by ``load_loss_functions`` has a signature that mirrors the ``network`` declarations referenced inside that property. Pass a Python callable for each network so the loss function can evaluate (and differentiate through) your model. A typical PyTorch training step looks like this:
 
 .. code-block:: python
 
@@ -96,7 +96,7 @@ Note that calling ``constraint_loss_fn()`` will require passing the relevant par
 Parameters
 ----------
 
-There are two ways of giving a value to a ``@parameter`` used by a property,
+There are two ways of giving a value to a ``parameter`` used by a property,
 depending on whether the value needs to change while the loss functions are used.
 
 **Fixed values.** If the value of a parameter will not change, pass it to
@@ -252,30 +252,28 @@ case they are used as they are, and so must be tensors.
 Records
 -------
 
-Records annotated with ``@tensor`` (see :ref:`tensor records <tensor-records>`)
-are passed to and from Python as their underlying tensors.
+Values of :ref:`tensor record <tensor-records>` types are passed to and from Python as their underlying tensors.
 For example, given the following specification:
 
 .. code-block:: agda
 
-   @tensor
-   record Measurements where
-     { temperature : Real
-     , pressure    : Real
-     , humidity    : Real
-     }
+   tensor record Measurements:
+     temperature : Real
+     pressure    : Real
+     humidity    : Real
 
-   @tensor
-   record Forecast where
-     { rain : Real
-     , sun  : Real
-     }
+   tensor record Forecast:
+     rain : Real
+     sun  : Real
 
-   @network
-   predict : Measurements -> Forecast
+   network predict:
+     input x:
+       type = Measurements
+     output y:
+       type = Forecast
 
-   @dataset
-   history : Vector Measurements 1000
+   dataset history:
+     type = Vector Measurements 1000
 
 the Python callable passed for ``predict`` will be called with a tensor of
 shape ``(3,)`` and should return a tensor of shape ``(2,)``, where the entries
@@ -285,7 +283,7 @@ Likewise, the value passed for ``history`` should be either a single tensor of s
 
 The way that quantified variables are sampled depends on the type of the variable:
 
-- a variable whose type is a record annotated with ``@tensor`` is sampled as
+- a variable whose type is a tensor record is sampled as
   a single tensor, under the name of the variable, e.g. ``x``.
 
 - a variable whose type is any other record is split into one variable per field,
@@ -295,28 +293,25 @@ The way that quantified variables are sampled depends on the type of the variabl
 These are the names that should be used as the keys of the ``samplers``
 dictionary described above.
 
-Networks with multiple inputs (i.e. whose input type is a record that is not
-annotated with ``@tensor``, see :doc:`language/networks`) are called with one
-argument for each field of the input record, in the order in which the fields
-are declared. For example, given the following specification:
+Networks with multiple inputs (see :ref:`multiple-inputs-and-outputs`) are called with one
+argument for each input, in the order in which the inputs are declared. For example, given the following specification:
 
 .. code-block:: agda
 
-   record Input where
-     { image : Tensor Real [28, 28]
-     , meta  : Measurements
-     }
-
-   @network
-   classify : Input -> Tensor Real [10]
+   network classify:
+     input image:
+       type = Tensor Real [28, 28]
+     input meta:
+       type = Measurements
+     output y:
+       type = Tensor Real [10]
 
 the Python callable passed for ``classify`` will be called as ``classify(image, meta)``,
 where ``image`` is a tensor of shape ``(28, 28)`` and ``meta`` is a tensor of
 shape ``(3,)``. If the network is declared to have batch dimensions, then they
 are added to each of the inputs.
 
-Networks with multiple outputs (i.e. whose output type is a record that is not
-annotated with ``@tensor``) are not yet supported when training or searching.
+Networks with multiple outputs are not yet supported when training or searching.
 
 Loss API reference
 ------------------

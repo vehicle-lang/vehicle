@@ -1,6 +1,5 @@
-record Test where
-  { speed : Real
-  }
+record Test:
+  speed : Real
 
 example : Test
 example = { speed = 2 }

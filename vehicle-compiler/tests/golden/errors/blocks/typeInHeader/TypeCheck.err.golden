@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 1, Columns 21-22: expected an entry of the form 'name = value' or 'name : type' but found 'Real'.
+Fix: either give the name of the entry or, if this is a continuation of the previous line, indent it further.

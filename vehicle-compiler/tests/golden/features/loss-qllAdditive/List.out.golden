@@ -9,10 +9,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          5,
-          1,
-          5,
-          2,
+          7,
+          10,
+          7,
+          11,
           "spec.vcl"
         ]
       },
@@ -34,10 +34,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          2,
           1,
-          2,
-          2,
+          9,
+          1,
+          10,
           "spec.vcl"
         ]
       },

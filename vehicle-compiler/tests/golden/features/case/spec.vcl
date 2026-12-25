@@ -27,9 +27,9 @@ nested c b = case c of
     False -> 2
   _ -> 3 + score c
 
-@property
-p : Bool
-p = forall c . score c > 0 and isRed c => nested c True == 1
+property p:
+  type = Bool
+  definition = forall c . score c > 0 and isRed c => nested c True == 1
 
 inline : Bool -> Real
 inline b = 1 + (case b of True -> 1 ; False -> 2)

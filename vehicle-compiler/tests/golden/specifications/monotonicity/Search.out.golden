@@ -1,13 +1,13 @@
 DL2Loss : DifferentiableTensorLogic;
 DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
 
-@network;
-f : Tensor Real -> Tensor Real
+network f:
+  type = Tensor Real -> Tensor Real
 
-@property;
-monotonic_0 : Tensor Real;
-monotonic_0 = search (x1 : Tensor Real) {[]} in [0.0, 1.0], (x2 : Tensor Real) {[]} in [max x1 0.0, 1.0] -> DL2Loss.pointwiseGreaterThan [] (f x1) (f x2)
+property monotonic_0:
+  type = Tensor Real
+  definition = search (x1 : Tensor Real) {[]} in [0.0, 1.0], (x2 : Tensor Real) {[]} in [max x1 0.0, 1.0] -> DL2Loss.pointwiseGreaterThan [] (f x1) (f x2)
 
-@property;
-monotonic_0_bool : Bool;
-monotonic_0_bool = \(x1 : Tensor Real) (x2 : Tensor Real) -> ((< {[]}{[]} 0.0 x1 and < {[]}{[]} x1 1.0) and (< {[]}{[]} 0.0 x2 and < {[]}{[]} x2 1.0) and <= {[]}{[]} x1 x2) and > {[]}{[]} (f x1) (f x2)
+property monotonic_0_bool:
+  type = Bool
+  definition = \(x1 : Tensor Real) (x2 : Tensor Real) -> ((< {[]}{[]} 0.0 x1 and < {[]}{[]} x1 1.0) and (< {[]}{[]} 0.0 x2 and < {[]}{[]} x2 1.0) and <= {[]}{[]} x1 x2) and > {[]}{[]} (f x1) (f x2)

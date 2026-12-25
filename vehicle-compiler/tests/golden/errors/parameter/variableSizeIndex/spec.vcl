@@ -1,12 +1,12 @@
 -- The size of the index parameter is a parameter that has not been provided,
 -- so the provided index cannot be checked.
 
-@parameter
-n : Nat
+parameter n:
+  type = Nat
 
-@parameter
-i : Index n
+parameter i:
+  type = Index n
 
-@property
-p : Bool
-p = i == i
+property p:
+  type = Bool
+  definition = i == i

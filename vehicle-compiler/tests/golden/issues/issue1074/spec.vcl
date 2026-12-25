@@ -1,5 +1,4 @@
-record t where {
-  a : Real,
-  b : Real,
+record t:
+  a : Real
+  b : Real
   c : Real
-}

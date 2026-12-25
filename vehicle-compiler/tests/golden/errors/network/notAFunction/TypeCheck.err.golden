@@ -1,9 +1,0 @@
-Error in file 'notAFunction.vcl' at Line 2, Columns 5-9: The type of @network 'f':
-  Real
-is not supported. A network must be a function from its input to its output.
-A network must have a type of the form 'S -> T', where its input 'S' and its output 'T' are each either:
-  1. a tensor of Reals, e.g. 'Real' or 'Tensor Real [2, 3]',
-  2. a tensor of '@tensor' records whose fields are tensors of Reals, or
-  3. a record whose fields are of one of the above types, for a network with several inputs or outputs.
-The dimensions of the tensors must be constants at compile time.
-Fix: change the type to a function, e.g. 'Tensor Real [2] -> Tensor Real [1]'.

@@ -1,22 +1,21 @@
 --------------------------------------------------------------------------------
 -- Inputs and outputs
 
-@tensor
-record Input where
-  { currentSensor  : Real
-  , previousSensor : Real
-  }
+tensor record Input:
+  currentSensor  : Real
+  previousSensor : Real
 
-@tensor
-record Output where
-  { deltaVelocity : Real
-  }
+tensor record Output:
+  deltaVelocity : Real
 
 --------------------------------------------------------------------------------
 -- Network
 
-@network
-controller : Input -> Output
+network controller:
+  input x:
+    type = Input
+  output y:
+    type = Output
 
 --------------------------------------------------------------------------------
 -- Safety property
@@ -29,6 +28,5 @@ safeInput x =
 safeOutput : Input -> Bool
 safeOutput x = -1.25 < (controller x).deltaVelocity + 2 * x.currentSensor - x.previousSensor < 1.25
 
-@property
-safe : Bool
-safe = forall x . safeInput x => safeOutput x
+property safe:
+  definition = forall x . safeInput x => safeOutput x

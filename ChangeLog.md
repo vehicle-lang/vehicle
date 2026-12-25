@@ -14,6 +14,46 @@
 
 ### Language changes
 
+#### Declaration syntax
+
+* **Breaking:** The `@network`, `@dataset`, `@parameter` and `@property` annotations have been replaced by declarations of the form:
+```
+network classifier:
+  input image:
+    type = Tensor Real [28, 28]
+  output scores:
+    type = Tensor Real [10]
+
+dataset trainingImages:
+  type = Vector (Tensor Real [28, 28]) n
+
+parameter n:
+  type = Nat
+  inferable = True
+
+property robust:
+  type = Vector Bool n
+  definition = foreach i . robustAround (trainingImages ! i)
+```
+  The option `infer` of parameters is now called `inferable`. The `type` of a property may be omitted if it can be inferred.
+
+* Networks with several inputs or outputs can now be declared directly, by giving several `input`s or `output`s. The network `f` then takes a value of the generated record type `f'Input` and returns a value of the generated record type `f'Output`, which have a field for each input and output.
+
+* Records are now declared as:
+```
+record Pair:
+  x : Real
+  y : Real
+```
+
+* Differentiable logics are now declared using `differentiableLogic`, e.g.
+```
+differentiableLogic MyLogic:
+  trueElement = -infinity
+  falseElement = infinity
+  ...
+```
+
 #### Precedence changes
 
 **Breaking**: The precedence of several operators has changed to match common conventions in other programming languages. Some existing specifications without brackets may change meaning, so we recommend checking any that use these operators:
@@ -38,24 +78,25 @@
 
 #### Tensor-like records
 
-* Added the `@tensor` annotation for records, which allows tensors whose indices each have their own meaning to be represented as records, e.g.
+* Added tensor records, which allow tensors whose indices each have their own meaning to be represented as records, e.g.
 ```
-@tensor
-record Measurements where
-  { temperature : Real
-  , pressure    : Real
-  , humidity    : Real
-  }
+tensor record Measurements:
+  temperature : Real
+  pressure    : Real
+  humidity    : Real
 ```
 
 * Such records can be used anywhere where a normal tensor would be, including as the input and output of networks and fields can then be referred to by name (e.g. `x.humidity` rather than `x ! 2`).
 ```
-@network
-predict : Measurements -> Tensor Real [1]
+network predict:
+  input x:
+    type = Measurements
+  output y:
+    type = Tensor Real [1]
 
-@property
-p : Bool
-p = forall x . 0 <= x.humidity <= 0.1 => predict x ! 0 <= 0.1
+property p:
+  type = Bool
+  definition = forall x . 0 <= x.humidity <= 0.1 => predict x ! 0 <= 0.1
 ```
 
 * The loss and verification backends compile such records down to their underlying tensors (e.g. `Measurement` -> `Tensor Real [3]`), while ITP backends use the record interface.
@@ -74,22 +115,22 @@ p = forall x . 0 <= x.humidity <= 0.1 => predict x ! 0 <= 0.1
 
 * Quantification over records is now allowed as long as each of the fields is also quantifiable over, e.g.
 ```
-record Point where
-  { x : Real
-  , y : Real
-  }
+record Point:
+  x : Real
+  y : Real
 
-record ColouredPoint where
-  { pt : Point
-  , colour  : Index 3
-  }
+record ColouredPoint:
+  pt : Point
+  colour  : Index 3
 
-@network
-f : Tensor Real [2] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [2]
+  output y:
+    type = Tensor Real [1]
 
-@property
-r : Bool
-r = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
+property r:
+  definition = exists (w : ColouredPoint) . w.colour == 1 and f [w.pt.x, w.pt.y] ! 0 > 0
 ```
 
 #### Syntactic improvements
@@ -162,11 +203,15 @@ In the definition of `advises` in the MNIST robustness example, `forall j . j !=
 
 * The values of inferable parameters can now be inferred from the sizes of the inputs and outputs of a network, which are read from its ONNX file, e.g.
 ```
-@parameter(infer=True)
-n : Nat
+parameter n:
+  type = Nat
+  inferable = True
 
-@network
-f : Tensor Real [n] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [n]
+  output y:
+    type = Tensor Real [1]
 ```
 
 * The VNNLIB queries produced now use the standard-compliant `real` type instead of `Real`.

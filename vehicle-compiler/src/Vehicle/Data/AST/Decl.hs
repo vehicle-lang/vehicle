@@ -57,10 +57,10 @@ data DefNetworkInfo expr = DefNetworkInfo
     defNetworkProvenance :: Provenance,
     -- | Name of definition.
     defNetworkIdentifier :: Identifier,
-    -- | The number of batch dimensions given in the `@network` annotation.
+    -- | The number of batch dimensions that the network was declared to have.
     defNetworkBatchDimensions :: DeclaredBatchDimensions,
-    -- | How the input of the network is encoded, as given in the `@network`
-    -- annotation.
+    -- | How the input of the network is encoded, as given by the `encode`
+    -- options of its inputs.
     defNetworkEncoding :: Maybe (InputEncoding expr),
     -- | Type of the definition.
     defNetworkType :: expr
@@ -114,7 +114,7 @@ data DefRecordInfo expr = DefRecordInfo
     defRecordProvenance :: Provenance,
     -- | Name of definition.
     defRecordIdentifier :: Identifier,
-    -- | The annotation on the record, if any.
+    -- | The special kind of the record, if any.
     defRecordSort :: Maybe DefRecordSort,
     -- | Type parameters.
     defRecordParameters :: GenericTelescope expr,
@@ -226,14 +226,14 @@ getRecordFieldsFromDecl = \case
 type DeclaredBatchDimensions = Maybe Int
 
 -- | How the input of a network is encoded as tensors of reals, as given by
--- the `encode` option of the `@network` annotation. An encoder of a type `t`
+-- the `encode` options of its inputs. An encoder of a type `t`
 -- also encodes tensors of `t` element-wise. Each encoder is an expression,
 -- which is checked as part of the declaration of the network.
 data InputEncoding expr
-  = -- | The encoder of the whole input, e.g. `@network(encode = oneHot)`.
+  = -- | The encoder of the whole input, e.g. `encode = oneHot`.
     EncodeInput expr
   | -- | The encoders of some of the fields of a multi-modal input, e.g.
-    -- `@network(encode = {colour = oneHot})`. The other fields are not
+    -- `encode = {colour = oneHot}`. The other fields are not
     -- encoded.
     EncodeFields (NonEmpty (Name, expr))
   deriving stock (Show, Functor, Foldable, Traversable, Generic)
@@ -247,7 +247,7 @@ data ParameterSort
 
 instance Pretty ParameterSort where
   pretty = \case
-    Inferable -> "(infer=True)"
+    Inferable -> "inferable"
     NonInferable -> ""
 
 isInferable :: ParameterSort -> Bool
@@ -302,18 +302,18 @@ incrLHSBinderCount amount info =
 -- preference to higher priorities.
 type InstancePriority = Int
 
--- | Possible annotations for ordinatary functions.
+-- | The possible kinds of functions with a special meaning.
 data FunctionDeclAnnotation
-  = -- | The function was annotated with @property
+  = -- | The function was declared as a `property`
     AnnProperty
-  | -- | The function was annotated with @instance..
+  | -- | The function was annotated with `@instance`
     AnnInstance (Maybe InstancePriority)
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
 instance Pretty FunctionDeclAnnotation where
   pretty = \case
-    AnnProperty -> "@property"
+    AnnProperty -> "property"
     AnnInstance {} -> "@instance"
 
 isTypeSynonymSort :: DefFunctionSort -> Bool
@@ -360,19 +360,19 @@ isEnumConstructorSort = \case
 --------------------------------------------------------------------------------
 -- DefRecord
 
--- | Possible annotations for records.
+-- | The possible kinds of records with a special meaning.
 data DefRecordSort
-  = -- | The record definition was annotated with @record
+  = -- | The record was declared as a `tensor record`
     AnnTensor
-  | -- | The record definition was annotated with @typeclass
+  | -- | The record was declared as a `typeclass record`
     AnnTypeClass
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
 instance Pretty DefRecordSort where
   pretty = \case
-    AnnTensor -> "@tensor"
-    AnnTypeClass -> "@typeclass"
+    AnnTensor -> "tensor"
+    AnnTypeClass -> "typeclass"
 
 isTensorRecordSort :: Maybe DefRecordSort -> Bool
 isTensorRecordSort = \case

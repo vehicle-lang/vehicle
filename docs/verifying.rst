@@ -491,16 +491,17 @@ For example, neither of the following is allowed:
 
 .. code-block:: agda
 
-  @network
-  f : Tensor Real [2] -> Tensor Real [2]
+  network f:
+    input x:
+      type = Tensor Real [2]
+    output y:
+      type = Tensor Real [2]
 
-  @property
-  p1 : Bool
-  p1 = forall x . x * x > 2 => f [ x , 2 ] >= 0.5
+  property p1:
+    definition = forall x . x * x > 2 => f [ x , 2 ] >= 0.5
 
-  @property
-  p2 : Bool
-  p2 = forall x y . x * y > 2 => f [ x , y ] >= 0.5
+  property p2:
+    definition = forall x y . x * y > 2 => f [ x , y ] >= 0.5
 
 In ``p1`` the variable ``x`` is used to calculate a non-linear value ``x * x``,
 and  in ``p2`` the variables ``x`` and ``y`` are used to create a non-linear
@@ -522,34 +523,33 @@ other type of quantifier. Here are some examples.
 
 .. code-block:: agda
 
-  @network
-  f : Tensor Real [2] -> Tensor Real [1]
+  network f:
+    input x:
+      type = Tensor Real [2]
+    output y:
+      type = Tensor Real [1]
 
-  @property
-  good1 : Bool
-  good1 = forall x . f x ! 0 >= 0.5
+  property good1:
+    definition = forall x . f x ! 0 >= 0.5
 
-  @property
-  good2 : Bool
-  good2 = exists x . f x ! 0 >= 0.75
+  property good2:
+    definition = exists x . f x ! 0 >= 0.75
 
 Property ``good1`` and ``good2`` can both be verified as they each only use a single
 type of quantifier.
 
 .. code-block:: agda
 
-  @property
-  bad1 : Bool
-  bad1 = forall y . exists x . f x == y
+  property bad1:
+    definition = forall y . exists x . f x == y
 
 In contrast property ``bad1`` cannot be verified as it contains a alternating ``forall``
 and ``exists``.
 
 .. code-block:: agda
 
-  @property
-  good3 : Bool
-  good3 = (forall x . f x ! 0 >= 0.5) and (exists y . f y ! 0 >= 0.75)
+  property good3:
+    definition = (forall x . f x ! 0 >= 0.5) and (exists y . f y ! 0 >= 0.75)
 
 However, property ``good3`` can be verified even though it contains both a ``forall``
 and an ``exists`` as the quantifiers are not alternating (i.e. it can split into
@@ -557,9 +557,8 @@ two to form ``good1`` and ``good2``.)
 
 .. code-block:: agda
 
-  @property
-  bad2 : Bool
-  bad2 = forall x . not (forall x . f x != y)
+  property bad2:
+    definition = forall x . not (forall x . f x != y)
 
 Note, that as shown by property ``bad2`` alternating quantifiers is not a syntactic
 property but a logical one. This property can also not be verified despite only

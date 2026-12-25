@@ -20,19 +20,23 @@ neg = 1
 --------------------------------------------------------------------------------
 -- Network
 
-@network
-classifier : InputVector -> OutputVector
+network classifier:
+  input x:
+    type = InputVector
+  output y:
+    type = OutputVector
 
 advises : InputVector -> Label -> Bool
 advises x i = forall j . j != i => classifier x ! i > classifier x ! j
 
 --------------------------------------------------------------------------------
 -- Dataset
-@parameter(infer=True)
-n : Nat
+parameter n:
+  type = Nat
+  inferable = True
 
-@dataset
-inputs : Tensor Real [n, inputSize]
+dataset inputs:
+  type = Tensor Real [n, inputSize]
 
 minList : Tensor Real [n] -> Real
 minList v = reduceMin v
@@ -52,6 +56,6 @@ vectorMax = foreach i . maxList (inputTranspose ! i)
 hyperRectangle : InputVector -> Bool
 hyperRectangle x = forall i . vectorMin ! i  <= x ! i <= vectorMax ! i
 
-@property
-property : Bool
-property = forall x . hyperRectangle x => advises x pos
+property property:
+  type = Bool
+  definition = forall x . hyperRectangle x => advises x pos
