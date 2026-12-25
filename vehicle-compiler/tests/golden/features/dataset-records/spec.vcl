@@ -1,14 +1,12 @@
-@tensor
-record Pair where
-  { a : Real
-  , b : Real
-  }
+tensor record Pair:
+  a : Real
+  b : Real
 
-@dataset
-pairData : Pair
+dataset pairData:
+  type = Pair
 
-@dataset
-pairListData : List Pair
+dataset pairListData:
+  type = List Pair
 
-@dataset
-pairVecData : Vector Pair 2
+dataset pairVecData:
+  type = Vector Pair 2

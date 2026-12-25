@@ -186,7 +186,7 @@ typeCheckFunctionDef info@(DefFunctionInfo p ident anns _ typ body) = do
   checkedType <- checkDeclType ident typ
   finalCheckedType <-
     if isPropertySort anns
-      then logCompilerSection2 MaxDetail "checking suitability of type as @property" $ do
+      then logCompilerSection2 MaxDetail "checking suitability of type as a property" $ do
         restrictPropertyType (ident, p) checkedType
       else return checkedType
 
@@ -229,7 +229,7 @@ typeCheckRecordDef info@(DefRecordInfo p ident anns uncheckedTelescope unchecked
       checkRecordDefinition uncheckedTelescope uncheckedFields
 
   when (isTensorRecordSort anns) $
-    logCompilerSection2 MaxDetail "checking suitability of type as @tensor" $ do
+    logCompilerSection2 MaxDetail "checking suitability of type as a tensor record" $ do
       restrictRecordAnnotatedAsTensor (ident, p) checkedFields
 
   -- Reconstruct the function.

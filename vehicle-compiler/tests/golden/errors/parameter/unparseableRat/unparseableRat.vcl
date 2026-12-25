@@ -1,2 +1,2 @@
-@parameter
-r : Real
+parameter r:
+  type = Real

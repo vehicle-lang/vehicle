@@ -3,6 +3,6 @@ import Utils
 bound : Real
 bound = 2
 
-@property
-p : Bool
-p = bound <= limit
+property p:
+  type = Bool
+  definition = bound <= limit

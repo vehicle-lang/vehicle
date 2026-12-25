@@ -1,3 +1,3 @@
-@property
-p : Real
-p = 0.1
+property p:
+  type = Real
+  definition = 0.1

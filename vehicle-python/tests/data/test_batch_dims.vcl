@@ -1,6 +1,10 @@
-@network(batchDims=1)
-f : Tensor Real [2] -> Tensor Real [1]
+network f:
+  batchDimensions = 1
+  input x:
+    type = Tensor Real [2]
+  output y:
+    type = Tensor Real [1]
 
-@property
-p : Bool
-p = forall (x : Tensor Real [2]) . (forall i . 0 <= x ! i <= 1) => f x ! 0 <= 0.5
+property p:
+  type = Bool
+  definition = forall (x : Tensor Real [2]) . (forall i . 0 <= x ! i <= 1) => f x ! 0 <= 0.5

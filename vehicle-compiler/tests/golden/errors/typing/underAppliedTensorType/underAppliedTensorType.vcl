@@ -1,3 +1,3 @@
-@property
-p : Tensor Bool
-p = True
+property p:
+  type = Tensor Bool
+  definition = True

@@ -1,14 +1,15 @@
--- Indexing into a field of a `@tensor` record output by a network.
+-- Indexing into a field of a tensor record output by a network.
 
-@tensor
-record Pair where
-  { a : Tensor Real [2]
-  , b : Tensor Real [2]
-  }
+tensor record Pair:
+  a : Tensor Real [2]
+  b : Tensor Real [2]
 
-@network
-g : Tensor Real [2] -> Pair
+network g:
+  input x:
+    type = Tensor Real [2]
+  output y:
+    type = Pair
 
-@property
-p : Bool
-p = forall (x : Tensor Real [2]) . (forall i . 0 <= x ! i <= 1) => (g x).a ! 1 <= 2
+property p:
+  type = Bool
+  definition = forall (x : Tensor Real [2]) . (forall i . 0 <= x ! i <= 1) => (g x).a ! 1 <= 2

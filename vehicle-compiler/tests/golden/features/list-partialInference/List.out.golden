@@ -14,10 +14,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          4,
-          1,
-          4,
-          2,
+          3,
+          11,
+          3,
+          12,
           "spec.vcl"
         ]
       },
@@ -37,9 +37,9 @@
         "tag": "Provenance",
         "contents": [
           7,
-          1,
+          11,
           7,
-          2,
+          12,
           "spec.vcl"
         ]
       },
@@ -60,10 +60,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          13,
-          1,
-          13,
-          2,
+          14,
+          9,
+          14,
+          10,
           "spec.vcl"
         ]
       },
@@ -158,10 +158,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
+          11,
+          9,
+          11,
           10,
-          1,
-          10,
-          2,
           "spec.vcl"
         ]
       },

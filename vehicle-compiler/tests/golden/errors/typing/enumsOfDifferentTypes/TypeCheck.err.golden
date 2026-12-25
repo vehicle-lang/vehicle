@@ -1,4 +1,4 @@
-Error in file 'spec.vcl' at Line 6, Columns 9-11: '==' cannot be used as something of type 'Colour -> Shape -> Bool'.
+Error in file 'spec.vcl' at Line 6, Columns 20-22: '==' cannot be used as something of type 'Colour -> Shape -> Bool'.
 It can only be used at the following types:
   1. Shape -> Shape -> Bool
   2. Colour -> Colour -> Bool

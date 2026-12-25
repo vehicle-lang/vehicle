@@ -1,6 +1,9 @@
-@network
-f : Tensor Real [1] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
-@property
-p : Bool
-p = forall (x : Real) . (if x * x > 0 then True else False)
+property p:
+  type = Bool
+  definition = forall (x : Real) . (if x * x > 0 then True else False)

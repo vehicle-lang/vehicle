@@ -7,6 +7,6 @@ f i = True
 g : Index n -> Bool
 g i = f i
 
-@property
-p : Bool
-p = True
+property p:
+  type = Bool
+  definition = True

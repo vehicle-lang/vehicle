@@ -29,7 +29,7 @@ type NetworkContext = Map NetworkName NetworkContextInfo
 lookupNetworkInfo :: NetworkName -> NetworkContext -> NetworkContextInfo
 lookupNetworkInfo name ctx = do
   case Map.lookup name ctx of
-    Nothing -> developerError $ "Expecting" <+> quotePretty name <+> "to be a @network"
+    Nothing -> developerError $ "Expecting" <+> quotePretty name <+> "to be a network"
     Just info -> info
 
 --------------------------------------------------------------------------------

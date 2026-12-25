@@ -1,6 +1,9 @@
-@network
-f : Tensor Real [2] -> Real
+network f:
+  input x:
+    type = Tensor Real [2]
+  output y:
+    type = Real
 
-@property
-p : Bool
-p = forall (y : Tensor Real [2]) . (exists i . f y >= y ! i)
+property p:
+  type = Bool
+  definition = forall (y : Tensor Real [2]) . (exists i . f y >= y ! i)

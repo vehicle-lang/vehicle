@@ -4,14 +4,14 @@
     "provenance": {
       "tag": "Provenance",
       "contents": [
-        6,
-        23,
-        6,
-        24,
+        9,
+        28,
+        9,
+        29,
         "syntaxError.vcl"
       ]
     },
-    "problem": "syntax error before `;'",
+    "problem": "syntax error before `}'",
     "fix": null
   }
 ]

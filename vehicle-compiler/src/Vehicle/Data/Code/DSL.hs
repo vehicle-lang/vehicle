@@ -55,7 +55,7 @@ tEnum e = builtinType (EnumType e)
 tEnumTensor :: (BuiltinHasStandardTypes builtin) => Enumeration -> DSLExpr builtin -> DSLExpr builtin
 tEnumTensor e = tTensor (tEnum e)
 
--- | The type of the elements of the tensors of a `@tensor` record. As for
+-- | The type of the elements of the tensors of a tensor record. As for
 -- `tEnum`, the record itself is `tTensorRecordTensor r dimNil`.
 tTensorRecord :: (BuiltinHasStandardTypes builtin) => Identifier -> DSLExpr builtin
 tTensorRecord r = builtinType (TensorRecordType r)

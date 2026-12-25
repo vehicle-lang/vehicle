@@ -7,11 +7,9 @@ import StandardLibrary.Core
 -- A type `t` is finite if it is in bijection with `Index n` for some `n`.
 -- Operations over finite types are defined by translating them into the
 -- corresponding operations over `Index n`.
-@typeclass
-record IsFinite (t : Type) (n : Nat) where
-  { toIndex : t -> Index n
-  , fromIndex : Index n -> t
-  }
+typeclass record IsFinite (t : Type) (n : Nat):
+  toIndex : t -> Index n
+  fromIndex : Index n -> t
 
 @instance
 indexIsFinite : IsFinite (Index n) n
@@ -41,11 +39,9 @@ existsFinite : {t : Type} -> {n : Nat} -> {ds : List Nat} -> {{IsFinite (NonCast
 existsFinite f = quantifyExistsFiniteTensor (\i -> fromIndex i) f
 
 -- Quantifiers
-@typeclass
-record HasQuantifier t where
-  { forallTC : (t -> Bool) -> Bool
-  , existsTC : (t -> Bool) -> Bool
-  }
+typeclass record HasQuantifier t:
+  forallTC : (t -> Bool) -> Bool
+  existsTC : (t -> Bool) -> Bool
 
 @instance
 indexTensorHasQuantifier : HasQuantifier (NonCastingTensor (NonCastingIndex n) ds)

@@ -1,13 +1,13 @@
 DL2Loss : DifferentiableTensorLogic;
 DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
 
-@network;
-f : Tensor Real -> Tensor Real -> Tensor Real -> Tensor Real
+network f:
+  type = Tensor Real -> Tensor Real -> Tensor Real -> Tensor Real
 
-@property;
-p_0 : Tensor Real;
-p_0 = search (x : Tensor Real) {[2]} in [[ 0.0, -infinity ], [ 1.0, infinity ]], (y : Tensor Real) {[2]} in [[ -infinity, 0.0 ], [ infinity, 1.0 ]] -> DL2Loss.pointwiseLessThan [] ((let (x2 : Input) = {a = x, b = y, c = const 1.0 [1]} in f x2.a x2.b x2.c) ! 2) 0.0
+property p_0:
+  type = Tensor Real
+  definition = search (x : Tensor Real) {[2]} in [[ 0.0, -infinity ], [ 1.0, infinity ]], (y : Tensor Real) {[2]} in [[ -infinity, 0.0 ], [ infinity, 1.0 ]] -> DL2Loss.pointwiseLessThan [] ((let (x2 : Input) = {a = x, b = y, c = const 1.0 [1]} in f x2.a x2.b x2.c) ! 2) 0.0
 
-@property;
-p_0_bool : Bool;
-p_0_bool = \(x : Tensor Real) (y : Tensor Real) -> ((<= {[]}{[]} 0.0 (x ! 0) and <= {[]}{[]} (x ! 0) 1.0) and <= {[]}{[]} 0.0 (y ! 1) and <= {[]}{[]} (y ! 1) 1.0) and < {[]}{[]} ((let (x2 : Input) = {a = x, b = y, c = const 1.0 [1]} in f x2.a x2.b x2.c) ! 2) 0.0
+property p_0_bool:
+  type = Bool
+  definition = \(x : Tensor Real) (y : Tensor Real) -> ((<= {[]}{[]} 0.0 (x ! 0) and <= {[]}{[]} (x ! 0) 1.0) and <= {[]}{[]} 0.0 (y ! 1) and <= {[]}{[]} (y ! 1) 1.0) and < {[]}{[]} ((let (x2 : Input) = {a = x, b = y, c = const 1.0 [1]} in f x2.a x2.b x2.c) ! 2) 0.0

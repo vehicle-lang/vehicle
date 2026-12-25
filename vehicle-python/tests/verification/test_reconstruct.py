@@ -88,12 +88,15 @@ def test_unknown_variable(tmp_path: Path) -> None:
 
 def test_tensor(tmp_path: Path) -> None:
     spec = """\
-@network
-f : Tensor Real [2] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [2]
+  output y:
+    type = Tensor Real [1]
 
-@property
-p : Bool
-p = exists (x : Tensor Real [2]) . (forall i . 0 <= x ! i <= 1) and f x ! 0 >= 0
+property p:
+  type = Bool
+  definition = exists (x : Tensor Real [2]) . (forall i . 0 <= x ! i <= 1) and f x ! 0 >= 0
 """
     cache = compile_specification(tmp_path, spec).cache
     solver = _solver({"f_X[0]": Fraction(1, 4), "f_X[1]": 1, "f_Y[0]": 3})
@@ -117,13 +120,16 @@ def test_type_synonym(tmp_path: Path) -> None:
 type Input = Tensor Real [2]
 type Vec n = Tensor Real [n]
 
-@network
-f : Input -> Tensor Real [1]
+network f:
+  input x:
+    type = Input
+  output y:
+    type = Tensor Real [1]
 
-@property
-p : Bool
-p = exists (x : Input) . (forall i . 0 <= x ! i <= 1) and
-  (exists (y : Vec 1) . y ! 0 == x ! 1 and f [x ! 0, y ! 0] ! 0 >= 0)
+property p:
+  type = Bool
+  definition = exists (x : Input) . (forall i . 0 <= x ! i <= 1) and
+    (exists (y : Vec 1) . y ! 0 == x ! 1 and f [x ! 0, y ! 0] ! 0 >= 0)
 """
     cache = compile_specification(tmp_path, spec).cache
     solver = _solver({"f_X[0]": Fraction(1, 4), "f_X[1]": 1, "f_Y[0]": 3})
@@ -144,12 +150,15 @@ p = exists (x : Input) . (forall i . 0 <= x ! i <= 1) and
 
 def test_equality(tmp_path: Path) -> None:
     spec = """\
-@network
-f : Tensor Real [1] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
-@property
-p : Bool
-p = exists x y . 0 <= x <= 1 and y == 2 * x + 1 and f [ y ] ! 0 >= 0
+property p:
+  type = Bool
+  definition = exists x y . 0 <= x <= 1 and y == 2 * x + 1 and f [ y ] ! 0 >= 0
 """
     cache = compile_specification(tmp_path, spec).cache
     solver = _solver({"f_X[0]": 2, "f_Y[0]": 0})
@@ -166,12 +175,15 @@ p = exists x y . 0 <= x <= 1 and y == 2 * x + 1 and f [ y ] ! 0 >= 0
 
 def test_fourier_motzkin(tmp_path: Path) -> None:
     spec = """\
-@network
-f : Tensor Real [1] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
-@property
-p : Bool
-p = exists x y . x < 2 and y < 3 and x >= 1 and y >= 2 and f [x + y] ! 0 >= 0
+property p:
+  type = Bool
+  definition = exists x y . x < 2 and y < 3 and x >= 1 and y >= 2 and f [x + y] ! 0 >= 0
 """
     cache = compile_specification(tmp_path, spec).cache
     solver = _solver({"f_X[0]": 4, "f_Y[0]": 0})
@@ -192,17 +204,20 @@ p = exists x y . x < 2 and y < 3 and x >= 1 and y >= 2 and f [x + y] ! 0 >= 0
 
 def test_fourier_motzkin_tensor(tmp_path: Path) -> None:
     spec = """\
-@network
-f : Tensor Real [1] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
-@property
-p : Bool
-p = exists (x : Tensor Real [5]) .
-  (forall i . 0 < x ! i < 10) and
-  x ! 3 >= 2 and
-  x ! 2 + x ! 3 >= 1 and
-  x ! 1 - 2 * (x ! 3) >= 2.5 and
-  f [ x ! 0 + x ! 1 ] ! 0 >= 2
+property p:
+  type = Bool
+  definition = exists (x : Tensor Real [5]) .
+    (forall i . 0 < x ! i < 10) and
+    x ! 3 >= 2 and
+    x ! 2 + x ! 3 >= 1 and
+    x ! 1 - 2 * (x ! 3) >= 2.5 and
+    f [ x ! 0 + x ! 1 ] ! 0 >= 2
 """
     cache = compile_specification(tmp_path, spec).cache
     solver = _solver({"f_X[0]": 10, "f_Y[0]": 3})
@@ -228,18 +243,19 @@ p = exists (x : Tensor Real [5]) .
 
 def test_record(tmp_path: Path) -> None:
     spec = """\
-@tensor
-record Pair where
-  { a : Real
-  , b : Real
-  }
+tensor record Pair:
+  a : Real
+  b : Real
 
-@network
-f : Pair -> Pair
+network f:
+  input x:
+    type = Pair
+  output y:
+    type = Pair
 
-@property
-p : Bool
-p = forall x . { a = 0, b = 0 } <= x <= { a = 10, b = 10 } => (f x).a > x.a
+property p:
+  type = Bool
+  definition = forall x . { a = 0, b = 0 } <= x <= { a = 10, b = 10 } => (f x).a > x.a
 """
     cache = compile_specification(tmp_path, spec).cache
     solver = _solver({"f_X[0]": 1, "f_X[1]": 2, "f_Y[0]": 0, "f_Y[1]": Fraction(1, 3)})

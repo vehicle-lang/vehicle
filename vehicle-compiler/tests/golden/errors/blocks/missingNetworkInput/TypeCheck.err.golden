@@ -1,0 +1,4 @@
+Error in file 'spec.vcl' at Line 1, Columns 9-10: the network 'f' has no input.
+Fix: add an input to the network, e.g.
+  input x:
+    type = Tensor Real [2]

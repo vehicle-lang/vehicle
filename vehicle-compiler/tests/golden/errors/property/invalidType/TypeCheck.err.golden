@@ -1,6 +1,6 @@
-Error in file 'invalidType.vcl' at Line 2, Columns 5-9: The type of @property 'p':
+Error in file 'invalidType.vcl' at Line 2, Columns 10-14: The type of property 'p':
   Real
-is not supported. The possible valid types for '@property' annotated declarations are:
+is not supported. The possible valid types for 'property' declarations are:
   1. Bool
   2. Vector Bool n
   3. Tensor Bool ns

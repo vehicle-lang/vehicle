@@ -1,22 +1,25 @@
--- A dataset of `@tensor` records, which is separate from the other
--- specifications of `@tensor` records as it cannot yet be searched.
+-- A dataset of tensor records, which is separate from the other
+-- specifications of tensor records as it cannot yet be searched.
 
 -- A record that is represented by a tensor of shape [2].
-@tensor
-record Pair where
-  { a : Real
-  , b : Real
-  }
+tensor record Pair:
+  a : Real
+  b : Real
 
-@network(batchDims=1)
-f : Pair -> Pair
+network f:
+  batchDimensions = 1
+  input x:
+    type = Pair
+  output y:
+    type = Pair
 
-@parameter(infer=True)
-n : Nat
+parameter n:
+  type = Nat
+  inferable = True
 
-@dataset
-points : Vector Pair n
+dataset points:
+  type = Vector Pair n
 
-@property
-dataset : Bool
-dataset = forall i . (f (points ! i)).a >= (points ! i).b
+property dataset:
+  type = Bool
+  definition = forall i . (f (points ! i)).a >= (points ! i).b

@@ -122,7 +122,7 @@ instance Pretty Quantifier where
     Exists -> "exists"
 
 -- | What a quantifier over a rational tensor originally quantified over in the
--- user's specification. Quantifiers over `@tensor` records are compiled to
+-- user's specification. Quantifiers over tensor records are compiled to
 -- quantifiers over the underlying tensor, but we remember the structure of the
 -- record so that the backends can describe the variable in terms of the
 -- original record (e.g. in error messages and in witnesses/counter-examples).
@@ -132,7 +132,7 @@ instance Pretty Quantifier where
 data QuantifierDomain
   = -- | The quantifier was originally over a tensor.
     TensorDomain
-  | -- | The quantifier was originally over a `@tensor` record with the
+  | -- | The quantifier was originally over a tensor record with the
     -- provided representation. The first dimension of the tensor indexes the
     -- fields of the record.
     RecordDomain (TensorRepresentation () TensorShape)

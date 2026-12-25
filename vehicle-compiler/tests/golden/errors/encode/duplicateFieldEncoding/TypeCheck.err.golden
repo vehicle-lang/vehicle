@@ -1,2 +1,2 @@
-Error in file 'spec.vcl' at Line 1, Columns 37-43: the option 'encode' of the '@network' annotation gives multiple encodings of the field 'colour'.
+Error in file 'spec.vcl' at Line 4, Columns 32-38: the option 'encode' of the input gives multiple encodings of the field 'colour'.
 Fix: remove all but one of the encodings of 'colour'.

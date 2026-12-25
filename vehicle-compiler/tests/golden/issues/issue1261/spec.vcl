@@ -1,8 +1,11 @@
 type Input = Tensor Real [2]
 
-@network
-f : Input -> Real
+network f:
+  input x:
+    type = Input
+  output y:
+    type = Real
 
-@property
-p : Bool
-p = forall x . reduceAdd (x * x) <= 0.1 => f x >= 0
+property p:
+  type = Bool
+  definition = forall x . reduceAdd (x * x) <= 0.1 => f x >= 0

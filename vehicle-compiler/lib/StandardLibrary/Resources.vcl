@@ -1,6 +1,5 @@
 -- Property types
-@typeclass
-record HasValidPropertyType (t : Type) where {}
+typeclass record HasValidPropertyType (t : Type):
 
 @instance
 boolTensorHasValidPropertyType : HasValidPropertyType (Tensor Bool dims)
@@ -11,15 +10,13 @@ vectorHasValidPropertyType : {{HasValidPropertyType t}} -> HasValidPropertyType 
 vectorHasValidPropertyType = {}
 
 -- Parameter types
-@typeclass
-record HasValidInferableParameterType (t : Type) where {}
+typeclass record HasValidInferableParameterType (t : Type):
 
 @instance
 natHasValidInferableParameterType : HasValidInferableParameterType Nat
 natHasValidInferableParameterType = {}
 
-@typeclass
-record HasValidNonInferableParameterType (t : Type) where {}
+typeclass record HasValidNonInferableParameterType (t : Type):
 
 @instance
 boolHasValidNonInferableParameterType : HasValidNonInferableParameterType Bool
@@ -38,40 +35,35 @@ realHasValidNonInferableParameterType : HasValidNonInferableParameterType Real
 realHasValidNonInferableParameterType = {}
 
 -- Tensor-like record types
-@typeclass
-record HasValidTensorLikeType (t : Type) where {}
+typeclass record HasValidTensorLikeType (t : Type):
 
 @instance
 tensorHasValidTensorLikeType : HasValidTensorLikeType (NonCastingTensor t dims)
 tensorHasValidTensorLikeType = {}
 
 -- Network IO
-@typeclass
-record HasValidNetworkIOType (t : Type) where {}
+typeclass record HasValidNetworkIOType (t : Type):
 
 @instance
 realTensorHasValidNetworkIOType : HasValidNetworkIOType (Tensor Real dims)
 realTensorHasValidNetworkIOType = {}
 
 -- Network Fields
-@typeclass
-record HasValidNetworkFieldType (t : Type) where {}
+typeclass record HasValidNetworkFieldType (t : Type):
 
 @instance
 realTensorHasValidNetworkFieldType : HasValidNetworkFieldType (Tensor Real dims)
 realTensorHasValidNetworkFieldType = {}
 
 -- Network types
-@typeclass
-record HasValidNetworkType (t : Type) where {}
+typeclass record HasValidNetworkType (t : Type):
 
 @instance
 tensorToTensorHasValidNetworkType : {{ HasValidNetworkIOType t1 }} -> {{ HasValidNetworkIOType t2 }} -> HasValidNetworkType ( t1 -> t2 )
 tensorToTensorHasValidNetworkType = {}
 
 -- Dataset tensor element types
-@typeclass
-record HasValidDatasetTensorElementType (t : Type) where {}
+typeclass record HasValidDatasetTensorElementType (t : Type):
 
 @instance
 natHasValidDatasetTensorElementType : HasValidDatasetTensorElementType Nat
@@ -86,8 +78,7 @@ indexHasValidDatasetTensorElementType : HasValidDatasetTensorElementType (NonCas
 indexHasValidDatasetTensorElementType = {}
 
 -- Dataset list element types
-@typeclass
-record HasValidDatasetListElementType (t : Type) where {}
+typeclass record HasValidDatasetListElementType (t : Type):
 
 @instance
 listHasValidDatasetListElementType : {{HasValidDatasetListElementType t}} -> HasValidDatasetListElementType (List t)
@@ -106,8 +97,7 @@ natHasValidDatasetListElementType : HasValidDatasetListElementType Nat
 natHasValidDatasetListElementType = {}
 
 -- Dataset types
-@typeclass
-record HasValidDatasetType (t : Type) where {}
+typeclass record HasValidDatasetType (t : Type):
 
 @instance
 listHasValidDatasetType : {{HasValidDatasetListElementType t}} -> HasValidDatasetType (List t)

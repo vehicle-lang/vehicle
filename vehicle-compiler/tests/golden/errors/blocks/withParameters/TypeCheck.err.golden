@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 1, Columns 11-12: the parameter 'p' cannot have parameters.
+Fix: remove everything between 'p' and the colon.

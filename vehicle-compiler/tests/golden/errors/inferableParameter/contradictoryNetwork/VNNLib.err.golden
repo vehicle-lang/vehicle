@@ -1,2 +1,2 @@
-Error in file 'contradictoryNetwork.vcl' at Line 9, Columns 1-2: Found contradictory values for inferable parameter 'n'. Inferred the value '4' from dataset 'd' but inferred the value '5' from network 'f'.
+Error in file 'contradictoryNetwork.vcl' at Line 9, Columns 9-10: Found contradictory values for inferable parameter 'n'. Inferred the value '4' from dataset 'd' but inferred the value '5' from network 'f'.
 Fix: make sure the provided resources are consistent with each other.

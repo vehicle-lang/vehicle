@@ -1,0 +1,7 @@
+Error in file 'spec.vcl' at Line 1, Columns 1-2: the annotation '@network' is no longer supported.
+Fix: instead use the syntax:
+  network f:
+    input x:
+      type = ...
+    output y:
+      type = ...

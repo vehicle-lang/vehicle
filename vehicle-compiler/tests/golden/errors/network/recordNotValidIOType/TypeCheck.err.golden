@@ -1,8 +1,8 @@
-Error in file 'recordNotValidIOType.vcl' at Line 8, Columns 5-14: The type of @network 'f':
+Error in file 'recordNotValidIOType.vcl' at Line 6 Column 9 - Line 10 Column 16: The type of network 'f':
   R -> Real
-is not supported. The input of @network 'f' has type 'R', whose field 'func' has type 'Real -> Real', which is not a tensor of Reals.
-A network must have a type of the form 'S -> T', where its input 'S' and its output 'T' are each either:
+is not supported. The input of network 'f' has type 'R', whose field 'func' has type 'Real -> Real', which is not a tensor of Reals.
+The input and the output of a network must each be either:
   1. a tensor of Reals, e.g. 'Real' or 'Tensor Real [2, 3]',
-  2. a tensor of '@tensor' records whose fields are tensors of Reals, or
+  2. a tensor record whose fields are tensors of Reals, or a tensor of such records, or
   3. a record whose fields are of one of the above types, for a network with several inputs or outputs.
 The dimensions of the tensors must be constants at compile time.

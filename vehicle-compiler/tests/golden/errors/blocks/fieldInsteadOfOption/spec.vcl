@@ -1,0 +1,2 @@
+parameter p:
+  type : Real

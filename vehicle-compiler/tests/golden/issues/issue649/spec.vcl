@@ -9,8 +9,11 @@ validImage : Image -> Bool
 validImage x = forall i j . 0 <= x ! i ! j <= 1
 
 --The network takes an image and returns a vector of scores
-@network
-classifier : Image -> Tensor Real [2]
+network classifier:
+  input x:
+    type = Image
+  output y:
+    type = Tensor Real [2]
 
 --The classifier scores a given label above all others
 advises : Image -> Label -> Bool
@@ -32,6 +35,6 @@ robustAround image label = forall perturbation .
 		advises perturbedImage label
 
 --Test the image for robustness around the label
-@property
-robust : Bool
-robust = robustAround [[1]] 0
+property robust:
+  type = Bool
+  definition = robustAround [[1]] 0

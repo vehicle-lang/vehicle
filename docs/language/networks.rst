@@ -10,15 +10,23 @@ Networks
 Basics
 ------
 
-Networks are declared by adding a ``@network`` annotation to a function
-declaration.
+Networks are declared using the ``network`` keyword, followed by a description of
+the input and the output of the network.
 For example, the following declares a network ``myNetwork`` which takes
 a 2-dimension tensor of size 28 x 28 and returns a vector of 10 reals:
 
 .. code-block:: agda
 
-   @network
-   myNetwork : Tensor Real [28, 28] -> Tensor Real [10]
+   network myNetwork:
+     input image:
+       type = Tensor Real [28, 28]
+     output scores:
+       type = Tensor Real [10]
+
+In the rest of the specification ``myNetwork`` can then be used as a function of type
+``Tensor Real [28, 28] -> Tensor Real [10]``.
+The names of the input and the output (i.e. ``image`` and ``scores``) are for documentation
+only, unless the network has :ref:`several inputs or outputs <multiple-inputs-and-outputs>`.
 
 Note that although no implementation for the network is provided directly in the
 specification, ``myNetwork`` can still be used in the specification as any other
@@ -43,26 +51,25 @@ quantities, each with their own meaning, which are stored together in a single t
 For example, a network that predicts the weather might take a temperature,
 a pressure and a humidity as input.
 Rather than having to remember which index of the input tensor corresponds
-to which quantity, it is often clearer to describe the input using a record
-annotated with ``@tensor`` (see :ref:`tensor records <tensor-records>`), e.g.
+to which quantity, it is often clearer to describe the input using a
+:ref:`tensor record <tensor-records>`, e.g.
 
 .. code-block:: agda
 
-   @tensor
-   record Measurements where
-     { temperature : Real
-     , pressure    : Real
-     , humidity    : Real
-     }
+   tensor record Measurements:
+     temperature : Real
+     pressure    : Real
+     humidity    : Real
 
-   @tensor
-   record Forecast where
-     { rain : Real
-     , sun  : Real
-     }
+   tensor record Forecast:
+     rain : Real
+     sun  : Real
 
-   @network
-   predict : Measurements -> Forecast
+   network predict:
+     input measurements:
+       type = Measurements
+     output forecast:
+       type = Forecast
 
 The network implementation is then expected to take a tensor of type
 ``Tensor Real [3]`` and return a tensor of type ``Tensor Real [2]``,
@@ -82,9 +89,11 @@ inputs can be given using record comparisons, e.g.
    dryUpper : Measurements
    dryUpper = { temperature = 40, pressure = 1.1, humidity = 0.1 }
 
-   @property
-   noRainWhenDry : Bool
-   noRainWhenDry = forall x . dryLower <= x <= dryUpper => (predict x).rain <= 0.1
+   property noRainWhenDry:
+     type = Bool
+     definition = forall x . dryLower <= x <= dryUpper => (predict x).rain <= 0.1
+
+.. _multiple-inputs-and-outputs:
 
 Multiple inputs and outputs
 ---------------------------
@@ -96,41 +105,73 @@ Multiple inputs and outputs
 | |backendimandra_full|
 | |backendisabelle_full|
 
-Networks with multiple inputs or outputs are declared by using a record
-with one field for each of the inputs or outputs.
-Each field must be either a tensor or a record annotated with ``@tensor``.
+Networks with multiple inputs or outputs are declared by listing each of them.
+The type of each must be either a tensor or a :ref:`tensor record <tensor-records>`.
 For example, the following declares a network that takes both an image and
 some metadata about the image, and returns both a score and a classification:
 
 .. code-block:: agda
 
-   @tensor
-   record Metadata where
-     { brightness : Real
-     , contrast   : Real
-     }
+   tensor record Metadata:
+     brightness : Real
+     contrast   : Real
 
-   record Input where
-     { image : Tensor Real [28, 28]
-     , meta  : Metadata
-     }
+   network myNetwork:
+     input image:
+       type = Tensor Real [28, 28]
+     input meta:
+       type = Metadata
+     output score:
+       type = Real
+     output labels:
+       type = Tensor Real [10]
 
-   record Output where
-     { score  : Real
-     , labels : Tensor Real [10]
-     }
+If a network has more than one input, then Vehicle generates a :doc:`record <records>`
+type with one field for each of the inputs, whose name is the name of the network followed
+by ``'Input``. Likewise, if it has more than one output, then it generates a record type whose
+name ends in ``'Output``. The network is then a function between these types.
+For example, ``myNetwork`` above has type ``myNetwork'Input -> myNetwork'Output``,
+where the generated types are equivalent to:
 
-   @network
-   myNetwork : Input -> Output
+.. code-block:: agda
 
-The fields of the record are matched up with the inputs or outputs of the
-network implementation **in the order in which the fields are declared**,
+   record myNetwork'Input:
+     image : Tensor Real [28, 28]
+     metadata : Metadata
+
+   record myNetwork'Output:
+     score  : Real
+     labels : Tensor Real [10]
+
+Only the names of generated types may contain an apostrophe, so you cannot write such declarations
+yourself. The types can otherwise be used in the same way as any other record, e.g.
+
+.. code-block:: agda
+
+   validInput : myNetwork'Input -> Bool
+   validInput x =
+     (forall i j . 0 <= x.image ! i ! j <= 1) and
+     0 <= x.metadata.brightness <= 1 and
+     0 <= x.metadata.contrast <= 1
+
+   property scorePositive:
+     definition = forall x . validInput x => (myNetwork x).score >= 0
+
+As with the fields of any other record, the names of the inputs and outputs of such a network
+cannot be reused by other declarations or by the inputs and outputs of other networks.
+
+Alternatively, if the network has a single ``input`` (or ``output``) whose type is a
+record that you have declared yourself, then the network is also treated as having one input
+(or output) for each field of the record. This is useful when several networks have the same inputs.
+
+The inputs and outputs are matched up with those of the
+network implementation **in the order in which they are declared**,
 and not by name. For example, in the network above, ``image`` must be the first
 input of the network and ``meta`` must be the second input.
 Vehicle does not currently check this, so it is the responsibility of the user
-to ensure that the order of the fields matches the network implementation.
+to ensure that the order matches the network implementation.
 
-Note that a record annotated with ``@tensor`` is treated as a single input (or output) of the
+Note that a tensor record is treated as a single input (or output) of the
 network, rather than one per field.
 
 Certain solvers may not support networks with multiple inputs or outputs.
@@ -149,12 +190,16 @@ For example, the actual implementation of ``myNetwork`` above might take an inpu
 
 As a specification describes the behaviour of the network on a single input, its type should
 not include the batch dimension. Instead, the number of batch dimensions that the
-implementation has can be declared using the ``batchDims`` option:
+implementation has can be declared using the ``batchDimensions`` option:
 
 .. code-block:: agda
 
-   @network(batchDims=1)
-   myNetwork : Tensor Real [28, 28] -> Tensor Real [10]
+   network myNetwork:
+     batchDimensions = 1
+     input image:
+       type = Tensor Real [28, 28]
+     output scores:
+       type = Tensor Real [10]
 
 The option does not change how the network is used in the specification, but
 tells Vehicle what to expect from its implementation:

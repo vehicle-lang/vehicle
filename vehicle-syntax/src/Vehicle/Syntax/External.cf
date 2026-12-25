@@ -12,23 +12,28 @@ position token Natural  (digit+);
 position token Rational ((digit+ '.' digit+ (('e') '-'? digit+)?) | (digit+ ('e') '-'? digit+));
 position token Infinity {"infinity"};
 
-position token TokAnnotation ({"@"}
+position token TokAnnotation ('@' letter+);
+
+-- The keywords that start a block, e.g. `network f:` or `tensor record R:`.
+--
+-- They are only keywords when they are in the header of a block, and can
+-- otherwise be used as ordinary names. As the lexer cannot tell the difference,
+-- `Vehicle.Syntax.Parse` turns the other occurrences back into names.
+position token TokBlockKeyword
   ( {"network"}
+  | {"input"}
+  | {"output"}
   | {"dataset"}
   | {"parameter"}
   | {"property"}
+  | {"differentiableLogic"}
+  | {"record"}
   | {"tensor"}
-  | {"instance"}
-  | {"builtin"}
   | {"typeclass"}
-  )
-);
+  );
 
 position token TokTypeDef   {"type"};
-position token TokRecord    {"record"};
 position token TokEnum      {"enum"};
-position token TokWhere     {"where"};
-position token TokSupports  {"supports"};
 position token TokImport    {"import"};
 
 position token TokArrow     {"->"};
@@ -147,13 +152,12 @@ position token TokReduceMax {"reduceMax"};
 
 position token TokIsTensorType {"IsTensorType"};
 
-position token TokAnnNameOpt  {"name"};
-position token TokAnnInferOpt {"infer"};
-position token TokAnnDefaultOpt {"default"};
-position token TokAnnBatchDimsOpt {"batchDims"};
 
 -- NOTE: As order matters don't declare tokens after these ones!
 position token Name         (letter (letter | digit | '_')*) ;
+-- The names of the types generated for the inputs and outputs of networks, e.g.
+-- `f'Input`. Users can refer to them, but cannot declare anything with such a name.
+position token GeneratedName (letter (letter | digit | '_')* '\'' (letter | digit | '_' | '\'')*) ;
 position token FieldAccess  ({"."} letter (letter | digit | '_')*);
 position token HoleToken    ({"?"} (letter | digit | '_')*);
 
@@ -226,9 +230,6 @@ CasePatternWildcard. CasePattern ::= TokWildcard;
 
 -- * Records
 
-FieldDef. RecordFieldDef ::= Name TokElemOf Expr;
-separator RecordFieldDef ",";
-
 FieldAssign. RecordFieldAssign ::= Name "=" Expr;
 separator RecordFieldAssign ",";
 
@@ -289,6 +290,7 @@ App.       Expr16 ::= Expr16 Arg;
 Record.    Expr18 ::= "{" [RecordFieldAssign] "}";
 RecordAcc. Expr17 ::= Expr17 FieldAccess;
 Var.       Expr18 ::= Name;
+GeneratedVar. Expr18 ::= GeneratedName;
 Literal.   Expr18 ::= Lit;
 Hole.      Expr18 ::= HoleToken;
 -- The alternatives of a case expression are delimited by braces (inserted by
@@ -482,41 +484,52 @@ NonCastingIndex. Expr18 ::= TokNonCastingIndex;
 coercions Expr 18;
 separator Expr ",";
 
--- * Annotation options
-
-NameAnnOption.    DeclAnnOption ::= TokAnnNameOpt "=" Name;
-InferAnnOption.   DeclAnnOption ::= TokAnnInferOpt "=" Boolean;
-DefaultAnnOption. DeclAnnOption ::= TokAnnDefaultOpt "=" Natural;
-BatchDimsAnnOption. DeclAnnOption ::= TokAnnBatchDimsOpt "=" Natural;
-TypeAnnOption.    DeclAnnOption ::= Name "=" Expr;
-
-separator DeclAnnOption ",";
-
--- * Declarations annotations
-
-DeclAnnWithOpts.    DeclAnnOpts ::= "(" [DeclAnnOption] ")";
-DeclAnnWithoutOpts. DeclAnnOpts ::= "";
-
--- * Declarations
-
-DefAnn.       Decl ::= TokAnnotation DeclAnnOpts;
-DefType.      Decl ::= TokTypeDef Name [NameBinder] "=" Expr;
-DefFunType.   Decl ::= Name TokElemOf Expr;
-DefFunExpr.   Decl ::= Name [NameBinder] "=" Expr;
-DefRecord.    Decl ::= TokRecord Name [NameBinder] TokWhere "{" [RecordFieldDef] "}" RecordSupports;
-
-DefEnum.      Decl ::= TokEnum Name "=" [EnumConstructor];
-
 -- The constructors of an enum, e.g. `Red | Green | Blue`.
 EnumCon. EnumConstructor ::= Name;
 separator nonempty EnumConstructor "|";
 
--- The type classes to derive for a record, e.g. `supports Addition, Multiplication`.
-DerivedClass. DerivedClass ::= Name;
-separator nonempty DerivedClass ",";
+-- * Blocks
 
-Supports.   RecordSupports ::= TokSupports [DerivedClass];
-NoSupports. RecordSupports ::= "";
+-- Most declarations are blocks, i.e. a header followed by an indented list of
+-- entries. For example:
+--
+--   network f:
+--     batchDimensions = 1
+--     input x:
+--       type = Real
+--     output y:
+--       type = Real
+--
+--   record Pair:
+--     first  : Real
+--     second : Real
+--
+-- The grammar deliberately does not know which entries each kind of block
+-- supports. That is instead checked during desugaring, which can therefore
+-- explain what is wrong.
+--
+-- The colon at the end of the header cannot be distinguished from a type
+-- annotation by the layout algorithm, and so `Vehicle.Syntax.Parse` replaces it
+-- with the symbol `::=`, which users never write.
+BlockOption. BlockEntry ::= Name "=" Expr;
+BlockField.  BlockEntry ::= Name TokElemOf Expr;
+NestedBlock. BlockEntry ::= TokBlockKeyword Name "::=" "{" [BlockEntry] "}";
+
+separator BlockEntry ";";
+
+separator nonempty TokBlockKeyword "";
+
+-- * Declarations
+
+DefBlock.     Decl ::= [TokBlockKeyword] Name [NameBinder] "::=" "{" [BlockEntry] "}";
+DefAnn.       Decl ::= TokAnnotation "(" [RecordFieldAssign] ")";
+defAnnNoOpts. Decl ::= TokAnnotation;
+DefType.      Decl ::= TokTypeDef Name [NameBinder] "=" Expr;
+DefFunType.   Decl ::= Name TokElemOf Expr;
+DefFunExpr.   Decl ::= Name [NameBinder] "=" Expr;
+DefEnum.      Decl ::= TokEnum Name "=" [EnumConstructor];
+
+define defAnnNoOpts ann = DefAnn ann [];
 
 separator Decl ";";
 
@@ -537,6 +550,10 @@ separator ImportStatement ";";
 layout toplevel;
 
 layout "of";
+
+-- This is added a a layout key word as colons `:` at the
+-- end of blocks are turned into this before parsing.
+layout "::=";
 
 layout stop "}";
 

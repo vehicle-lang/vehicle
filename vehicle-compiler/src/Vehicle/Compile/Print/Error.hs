@@ -33,7 +33,7 @@ import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error.Property (propertyTraversalErrorDetails)
 import Vehicle.Compile.Print.Error.Typing
 import Vehicle.Compile.Resource (IOModality (..), NetworkBaseType, NetworkName, TensorRepresentation (..), TensorSlicePath (..))
-import Vehicle.Compile.Sugar.Core (pattern BatchDimsOption, pattern EncodeOption)
+import Vehicle.Compile.Sugar.Core (pattern BatchDimensionsOption, pattern EncodeOption)
 import Vehicle.Compile.Type.Core (RestrictedDecl (..))
 import Vehicle.Data.Builtin.Linearity
 import Vehicle.Data.Builtin.Polarity
@@ -236,7 +236,7 @@ resourceErrorDetails = \case
                       "if the network has"
                         <+> prettyCount actualBatchDims "batch dimension"
                         <> ", then set"
-                          <+> quotePretty BatchDimsOption
+                          <+> quotePretty BatchDimensionsOption
                           <+> "to"
                           <+> pretty actualBatchDims
                         <> ". Otherwise add"
@@ -248,14 +248,14 @@ resourceErrorDetails = \case
                       "if the"
                         <+> pretty io
                         <+> "type of the network is correct, then set"
-                        <+> quotePretty BatchDimsOption
+                        <+> quotePretty BatchDimensionsOption
                         <+> "to"
                         <+> pretty actualBatchDims
                         <> ". Otherwise change the type to match the file."
             UnsupportedBatchSize {} ->
               "if this is a batch dimension, then export the network again with a batch size that is either 1 or not fixed."
                 <+> "Otherwise reduce"
-                <+> quotePretty BatchDimsOption
+                <+> quotePretty BatchDimensionsOption
                 <+> "and add the dimension to the"
                 <+> pretty io
                 <+> "type of the network."
@@ -674,9 +674,9 @@ backendErrorDetails = \case
           "Cannot compile the network"
             <+> quotePretty (nameOf ident)
             <+> "to a loss function, as it has multiple outputs (i.e. its output type"
-            <+> "is a record that is not annotated with @tensor), and loss functions do"
+            <+> "is a record but not a tensor record), and loss functions do"
             <+> "not yet support such networks.",
-        fix = Just "if the outputs can be combined into a single tensor, change the output type to that tensor or to a record annotated with @tensor."
+        fix = Just "if the outputs can be combined into a single tensor, change the output type to that tensor or to a tensor record."
       }
   DuplicateQuantifierNames (identifier, p) name ->
     VehicleUserError
@@ -883,13 +883,13 @@ frontendErrorDetails = \case
 
 parseErrorDetails :: ParseError -> VehicleError
 parseErrorDetails = \case
-  RawParseError maybeProv text ->
+  RawParseError maybeProv text maybeFix ->
     VehicleUserError
       { provenance = maybeProv,
         problem = pretty text,
-        fix = Nothing
+        fix = pretty <$> maybeFix
       }
-  UnannotatedAbstractDef p name ->
+  FunctionWithoutDefinition p name ->
     VehicleUserError
       { provenance = Just p,
         problem =
@@ -900,131 +900,91 @@ parseErrorDetails = \case
           Just $
             "either provide a definition for"
               <+> prettyIdentName name
-              <+> "or mark it as an external resource by adding an appropriate annotation, i.e."
-              <+> pretty RestrictedNetwork
+              <+> "or, if its value is provided externally, declare it as a"
+              <+> quotePretty RestrictedNetwork
               <> ","
-                <+> pretty RestrictedDataset
+                <+> quotePretty RestrictedDataset
                 <+> "or"
-                <+> pretty (RestrictedParameter NonInferable)
+                <+> quotePretty (RestrictedParameter NonInferable)
+                <+> "instead."
+      }
+  AnnotationWithNoFunction p ann ->
+    VehicleUserError
+      { provenance = Just p,
+        problem = "the annotation" <+> quotePretty ann <+> "is not followed by a function.",
+        fix = Just "either add the annotation to a function or remove it entirely."
+      }
+  UnknownBlockKind p kind name ->
+    VehicleUserError
+      { provenance = Just p,
+        problem = "cannot declare" <+> quotePretty name <+> "as a" <+> quotePretty kind <> ".",
+        fix =
+          Just $
+            "use one of the supported kinds of declaration:"
+              <+> commaSep (map squotes ["network", "dataset", "parameter", "property", "differentiableLogic", "record", "tensor record", "typeclass record"])
               <> "."
       }
-  MultiplyAnnotatedDef p name ann1 ann2 ->
+  BlockWithParameters p kind name ->
     VehicleUserError
       { provenance = Just p,
-        problem =
-          "declaration"
-            <+> prettyIdentName name
-            <+> "cannot simultaneously be annotated with both"
-            <+> squotes ann1
-            <+> "and"
-            <+> squotes ann2
-            <> ".",
-        fix =
-          Just "remove one of annotations."
+        problem = "the" <+> pretty kind <+> quotePretty name <+> "cannot have parameters.",
+        fix = Just $ "remove everything between" <+> quotePretty name <+> "and the colon."
       }
-  AbstractDefWithNonAbstractAnnotation p name ann ->
+  UnexpectedNestedBlock p kind name keyword ->
     VehicleUserError
       { provenance = Just p,
-        problem =
-          "missing definition for"
-            <+> ann
-            <+> prettyIdentName name
-            <> ".",
+        problem = "the" <+> pretty kind <+> quotePretty name <+> "cannot have" <+> quotePretty keyword <+> "blocks nested inside it.",
+        fix = Just $ "remove the nested block, or move it to the top-level of the file."
+      }
+  MissingNetworkPort p name port ->
+    VehicleUserError
+      { provenance = Just p,
+        problem = "the network" <+> quotePretty name <+> "has no" <+> pretty port <> ".",
         fix =
           Just $
-            "add a definition for"
-              <+> prettyIdentName name
-              <> "."
+            "add an"
+              <+> pretty port
+              <+> "to the network, e.g."
+              <> line
+              <> indent 2 (pretty port <+> (if port == "input" then "x:" else "y:") <> line <> indent 2 "type = Tensor Real [2]")
       }
-  EnumDefWithAnnotation p name ann ->
+  FieldInsteadOfOption p kind name ->
     VehicleUserError
       { provenance = Just p,
-        problem =
-          "cannot add a"
-            <+> ann
-            <+> "annotation to enum definition"
-            <+> prettyIdentName name
-            <> ".",
-        fix =
-          Just $
-            "remove the"
-              <+> ann
-              <+> "annotation"
-              <> "."
+        problem = "the options of a" <+> pretty kind <+> "are given using '=' rather than ':'.",
+        fix = Just $ "use" <+> squotes (pretty name <+> "= ...") <+> "instead."
       }
-  TypeDefWithAnnotation p name ann ->
+  UnknownBlockOption p kind name allowed ->
     VehicleUserError
       { provenance = Just p,
-        problem =
-          "cannot add a"
-            <+> ann
-            <+> "annotation to type definition"
-            <+> prettyIdentName name
-            <> ".",
-        fix =
-          Just $
-            "remove the"
-              <+> ann
-              <+> "annotation"
-              <> "."
+        problem = "unknown option" <+> quotePretty name <+> "for" <+> pretty kind <> ".",
+        fix = Just $ case misspellingsSortedByLikelihood name allowed of
+          suggestion : _ -> "did you mean" <+> quotePretty suggestion <> "?"
+          []
+            | "record" `Text.isSuffixOf` kind -> "to declare a field use" <+> squotes (pretty name <+> ": ...") <+> "instead;" <+> supportedOptions
+            | otherwise -> supportedOptions
       }
-  FunctionDefWithRecordAnnotation p name ann ->
+    where
+      supportedOptions = case allowed of
+        [option] -> "the only supported option is" <+> quotePretty option <> "."
+        options -> "the supported options are" <+> commaSep (fmap quotePretty options) <> "."
+  DuplicateBlockOption p kind name ->
     VehicleUserError
       { provenance = Just p,
-        problem =
-          "cannot add a"
-            <+> ann
-            <+> "annotation to function definition"
-            <+> prettyIdentName name
-            <> ".",
-        fix =
-          Just $
-            "either remove the"
-              <+> ann
-              <+> "annotation or convert"
-              <+> pretty name
-              <+> "into a record definition."
+        problem = "the option" <+> quotePretty name <+> "of the" <+> pretty kind <+> "is given multiple times.",
+        fix = Just $ "remove all but one of the instances of" <+> quotePretty name <> "."
       }
-  RecordDefWithFunctionAnnotation p name ann ->
+  MissingBlockOption p kind name option ->
     VehicleUserError
       { provenance = Just p,
-        problem =
-          "cannot add a"
-            <+> ann
-            <+> "annotation to record definition"
-            <+> prettyIdentName name
-            <> ".",
-        fix =
-          Just $
-            "either remove the"
-              <+> ann
-              <+> "annotation or convert"
-              <+> prettyIdentName name
-              <+> "into a function definition."
+        problem = "the" <+> pretty kind <+> quotePretty name <+> "is missing the option" <+> quotePretty option <> ".",
+        fix = Just $ "add a line of the form" <+> squotes (pretty option <+> "= ...") <> "."
       }
-  NonAbstractDefWithAbstractAnnotation p name ann ->
+  InvalidBlockOptionValue p name expected ->
     VehicleUserError
       { provenance = Just p,
-        problem =
-          "The declaration"
-            <+> prettyIdentName name
-            <+> "should not have a definition"
-            <+> "as it has been marked with a"
-            <+> ann
-            <+> "annotation.",
-        fix =
-          Just $
-            "either remove the definition for"
-              <+> prettyIdentName name
-              <+> "or remove the"
-              <+> ann
-              <+> "annotation."
-      }
-  AnnotationWithNoDef p ann ->
-    VehicleUserError
-      { provenance = Just p,
-        problem = "unattached annotation" <+> quotePretty ann,
-        fix = Just "either attach the annotation to a declaration or remove it entirely"
+        problem = "the value of the option" <+> quotePretty name <+> "must be" <+> pretty expected <> ".",
+        fix = Nothing
       }
   FunctionWithMismatchedNames p name1 name2 ->
     VehicleUserError
@@ -1091,51 +1051,13 @@ parseErrorDetails = \case
             <+> quotePretty currentOrder,
         fix = Just "split chained orders into a conjunction"
       }
-  InvalidAnnotationOption p annotationName parameterName allowedOptions ->
-    VehicleUserError
-      { provenance = Just p,
-        problem =
-          "unknown option"
-            <+> quotePretty parameterName
-            <+> "for"
-            <+> quotePretty annotationName
-            <+> "annotation.",
-        fix =
-          case allowedOptions of
-            [] -> Nothing
-            [option] -> Just $ "the only supported option is" <+> quotePretty option <> "."
-            options -> Just $ "the supported options are" <+> commaSep (fmap quotePretty options) <> "."
-      }
-  InvalidAnnotationOptionValue p parameterName parameterValue ->
-    VehicleUserError
-      { provenance = Just p,
-        problem =
-          "unable to parse the value"
-            <+> squotes (pretty parameterValue)
-            <+> "for option"
-            <+> quotePretty parameterName,
-        fix = Nothing
-      }
-  DuplicateAnnotationOption p annotation name ->
-    VehicleUserError
-      { provenance = Just p,
-        problem =
-          "the annotation"
-            <+> quotePretty annotation
-            <+> "has multiple copies of the option"
-            <+> quotePretty name
-            <> ".",
-        fix = Just $ "remove all but one of the instances of" <+> quotePretty name <> "."
-      }
   EmptyFieldEncodings p ->
     VehicleUserError
       { provenance = Just p,
         problem =
           "the option"
             <+> quotePretty EncodeOption
-            <+> "of the"
-            <+> quotePretty RestrictedNetwork
-            <+> "annotation gives no encodings of the fields of the input.",
+            <+> "of the input gives no encodings of its fields.",
         fix = Just $ "remove the option" <+> quotePretty EncodeOption <+> "or give the encoding of at least one field."
       }
   DuplicateFieldEncoding p field ->
@@ -1144,22 +1066,10 @@ parseErrorDetails = \case
         problem =
           "the option"
             <+> quotePretty EncodeOption
-            <+> "of the"
-            <+> quotePretty RestrictedNetwork
-            <+> "annotation gives multiple encodings of the field"
+            <+> "of the input gives multiple encodings of the field"
             <+> quotePretty field
             <> ".",
         fix = Just $ "remove all but one of the encodings of" <+> quotePretty field <> "."
-      }
-  MissingAnnotationOption p annotation name ->
-    VehicleUserError
-      { provenance = Just p,
-        problem =
-          "the annotation"
-            <+> quotePretty annotation
-            <+> "is missing the option"
-            <+> quotePretty name,
-        fix = Just $ "add a value for the option" <+> quotePretty name
       }
   UnknownBuiltin p symbol ->
     VehicleUserError
@@ -1282,25 +1192,23 @@ scopeErrorDetails = \case
     VehicleUserError
       { provenance = Just p,
         problem =
-          "annotating the record"
+          "the tensor record"
             <+> quotePretty (nameOf ident :: Name)
-            <+> "with @tensor is not currently supported as it has no fields.",
-        fix = Just "remove the @tensor annotation or add fields to the record."
+            <+> "is not currently supported as it has no fields.",
+        fix = Just "remove the 'tensor' keyword or add fields to the record."
       }
   ParameterisedTensorLike (ident, p) ->
     VehicleUserError
       { provenance = Just p,
         problem =
-          "annotating the record"
+          "the tensor record"
             <+> quotePretty (nameOf ident :: Name)
-            <+> "with"
-            <+> pretty AnnTensor
             <+> "is not currently supported as it has parameters.",
         fix =
           Just $
             "remove the"
-              <+> pretty AnnTensor
-              <+> "annotation, or open an issue at"
+              <+> quotePretty AnnTensor
+              <+> "keyword, or open an issue at"
               <+> githubIssues
               <+> "to discuss adding support."
       }

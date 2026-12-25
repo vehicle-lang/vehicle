@@ -12,10 +12,10 @@ maxValues = foreach i .
 singleLine : Index 3 -> Nat
 singleLine i = if i == 0 then 1 else if i == 1 then 2 else 3
 
-@property
-quantifierInElse : Bool
-quantifierInElse = if 1 >= 0 then True else forall (x : Index 2) . x >= 0
+property quantifierInElse:
+  type = Bool
+  definition = if 1 >= 0 then True else forall (x : Index 2) . x >= 0
 
-@property
-letInElse : Bool
-letInElse = if 1 >= 0 then True else let y = 2 in y >= (0 : Nat)
+property letInElse:
+  type = Bool
+  definition = if 1 >= 0 then True else let y = 2 in y >= (0 : Nat)

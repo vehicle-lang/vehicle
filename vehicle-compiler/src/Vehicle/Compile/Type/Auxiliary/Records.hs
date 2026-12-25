@@ -39,7 +39,7 @@ generateAuxiliaryRecordDeclarations
 
     -- All records can be used as inputs and outputs to networks
     -- so generate the marker instances that allow them to pass type-checking.
-    -- For a `@tensor` record the instance is instead for all tensors of the
+    -- For a tensor record the instance is instead for all tensors of the
     -- record (see `createTensorRecordInstances`).
     let validNetworkIOInstances
           | isStdlibIdent ident = []
@@ -49,13 +49,13 @@ generateAuxiliaryRecordDeclarations
                      createRecordComparisonInstance hasOrderIdent [Le, Lt, Ge, Gt] p ident recordRef telescope fields
                    ]
 
-    -- Generate the instances for `@tensor` records
+    -- Generate the instances for tensor records
     let tensorInstances
           | isTensorRecordSort sort = createTensorRecordInstances p ident telescope fields
           | otherwise = []
 
     -- Records can be quantified over if all their fields can be quantified over.
-    -- For a `@tensor` record the instance is instead for all tensors of the
+    -- For a tensor record the instance is instead for all tensors of the
     -- record (see `createTensorRecordInstances`).
     let quantifierInstances
           | isStdlibIdent ident || isTypeClassSort sort || isTensorRecordSort sort = []
@@ -81,7 +81,7 @@ generateAuxiliaryRecordScopingDecls p ident telescope fields = do
 
 -- | The expression that the generated declarations use to refer to the record,
 -- before it is applied to the arguments for its parameters. References to a
--- `@tensor` record, which has no parameters, are scoped as the type of its
+-- tensor record, which has no parameters, are scoped as the type of its
 -- tensors of rank zero (see `Vehicle.Compile.Scope`), and so the generated
 -- declarations refer to it in the same way.
 recordReference :: Maybe DefRecordSort -> Identifier -> DSLExpr Builtin
@@ -99,11 +99,10 @@ appliedRecordType p recordRef = normAppList (fromDSL p recordRef)
 
 -- | Given a record declaration of the form
 --
---    def record X t1 .. tn where
---        { ...
---        , f : t
---        , ...
---        }
+--    record X t1 .. tn:
+--      ...
+--      f : t
+--      ...
 --
 -- creates a projection function:
 --
@@ -394,10 +393,10 @@ createRecordHasQuantifierInstance p recordIdent recordRef telescope fields = do
   DefFunction (DefFunctionInfo p instanceIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 functionType functionBody)
 
 --------------------------------------------------------------------------------
--- @tensor annotations
+-- Tensor records
 --------------------------------------------------------------------------------
 
--- | The scope-checker reports an error for a `@tensor` record with parameters
+-- | The scope-checker reports an error for a tensor record with parameters
 -- or without fields (see `Vehicle.Compile.Scope`), and so no instances are
 -- generated for them.
 createTensorRecordInstances ::
@@ -422,7 +421,7 @@ createTensorRecordInstances p ident telescope fields
         | q <- [Forall, Exists]
       ]
 
--- | For a `@tensor` record `R` with fields of types `t1`, ..., `tn`, a
+-- | For a tensor record `R` with fields of types `t1`, ..., `tn`, a
 -- type-class `C` required of the fields and a type-class `D` with the
 -- provided methods, generates the instance:
 --
@@ -440,7 +439,7 @@ createTensorRecordInstances p ident telescope fields
 -- with `C = HasValidNetworkFieldType` and `D = HasValidNetworkIOType` it
 -- allows tensors of the record to be the input or output of a network, and
 -- with `C = D = HasQuantifier` it allows them to be quantified over. As a
--- `@tensor` record has no parameters, the types of its fields are closed.
+-- tensor record has no parameters, the types of its fields are closed.
 createTensorOfRecordsInstance ::
   Identifier ->
   Identifier ->
@@ -465,7 +464,7 @@ createTensorOfRecordsInstance fieldClassIdent classIdent methods p recordIdent f
   let functionBody = foldr (Lam p) (Record p resultType methods) binders
   DefFunction (DefFunctionInfo p functionIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 functionType functionBody)
 
--- | For a `@tensor` record `R`, generates the instance:
+-- | For a tensor record `R`, generates the instance:
 --
 --   @instance
 --   _RHasValidDatasetTensorElementType : HasValidDatasetTensorElementType <R>

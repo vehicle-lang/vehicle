@@ -1,2 +1,2 @@
-@parameter
-b : Bool
+parameter b:
+  type = Bool

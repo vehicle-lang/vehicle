@@ -12,10 +12,10 @@
               "provenance": {
                 "tag": "Provenance",
                 "contents": [
-                  12,
-                  1,
-                  12,
-                  2,
+                  14,
+                  10,
+                  14,
+                  11,
                   "spec.vcl"
                 ]
               },
@@ -75,10 +75,10 @@
               "provenance": {
                 "tag": "Provenance",
                 "contents": [
-                  12,
-                  1,
-                  12,
-                  2,
+                  14,
+                  10,
+                  14,
+                  11,
                   "spec.vcl"
                 ]
               },
@@ -149,10 +149,10 @@
                   "provenance": {
                     "tag": "Provenance",
                     "contents": [
+                      18,
+                      10,
+                      18,
                       16,
-                      1,
-                      16,
-                      7,
                       "spec.vcl"
                     ]
                   },
@@ -214,10 +214,10 @@
                   "provenance": {
                     "tag": "Provenance",
                     "contents": [
+                      18,
+                      10,
+                      18,
                       16,
-                      1,
-                      16,
-                      7,
                       "spec.vcl"
                     ]
                   },
@@ -284,10 +284,10 @@
                   "provenance": {
                     "tag": "Provenance",
                     "contents": [
+                      18,
+                      10,
+                      18,
                       16,
-                      1,
-                      16,
-                      7,
                       "spec.vcl"
                     ]
                   },
@@ -349,10 +349,10 @@
                   "provenance": {
                     "tag": "Provenance",
                     "contents": [
+                      18,
+                      10,
+                      18,
                       16,
-                      1,
-                      16,
-                      7,
                       "spec.vcl"
                     ]
                   },
@@ -478,10 +478,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              57,
-                              36,
-                              57,
-                              40,
+                              52,
+                              34,
+                              52,
+                              38,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -500,10 +500,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              57,
-                              42,
-                              57,
-                              43,
+                              52,
+                              40,
+                              52,
+                              41,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -595,10 +595,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              58,
-                              35,
-                              58,
-                              36,
+                              53,
+                              33,
+                              53,
+                              34,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -617,10 +617,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              58,
-                              37,
-                              58,
-                              38,
+                              53,
+                              35,
+                              53,
+                              36,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -690,10 +690,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              59,
-                              35,
-                              59,
-                              36,
+                              54,
+                              33,
+                              54,
+                              34,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -712,10 +712,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              59,
-                              37,
-                              59,
-                              38,
+                              54,
+                              35,
+                              54,
+                              36,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -763,10 +763,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              60,
-                              36,
-                              60,
-                              40,
+                              55,
+                              34,
+                              55,
+                              38,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -785,10 +785,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              60,
-                              42,
-                              60,
-                              43,
+                              55,
+                              40,
+                              55,
+                              41,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -807,10 +807,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              60,
-                              44,
-                              60,
-                              45,
+                              55,
+                              42,
+                              55,
+                              43,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -892,10 +892,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              61,
-                              36,
-                              61,
-                              40,
+                              56,
+                              34,
+                              56,
+                              38,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -914,10 +914,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              61,
-                              42,
-                              61,
-                              43,
+                              56,
+                              40,
+                              56,
+                              41,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -936,10 +936,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              61,
-                              44,
-                              61,
-                              45,
+                              56,
+                              42,
+                              56,
+                              43,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1021,10 +1021,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              62,
-                              36,
-                              62,
-                              40,
+                              57,
+                              34,
+                              57,
+                              38,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1043,10 +1043,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              62,
-                              42,
-                              62,
-                              43,
+                              57,
+                              40,
+                              57,
+                              41,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1065,10 +1065,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              62,
-                              44,
-                              62,
-                              45,
+                              57,
+                              42,
+                              57,
+                              43,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1150,10 +1150,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              63,
-                              36,
-                              63,
-                              40,
+                              58,
+                              34,
+                              58,
+                              38,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1172,10 +1172,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              63,
-                              42,
-                              63,
-                              43,
+                              58,
+                              40,
+                              58,
+                              41,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1194,10 +1194,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              63,
-                              44,
-                              63,
-                              45,
+                              58,
+                              42,
+                              58,
+                              43,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1301,10 +1301,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              64,
-                              35,
-                              64,
-                              36,
+                              59,
+                              33,
+                              59,
+                              34,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1323,10 +1323,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              64,
-                              37,
-                              64,
-                              38,
+                              59,
+                              35,
+                              59,
+                              36,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1398,10 +1398,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              65,
-                              36,
-                              65,
-                              40,
+                              60,
+                              34,
+                              60,
+                              38,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1420,10 +1420,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              65,
-                              42,
-                              65,
-                              43,
+                              60,
+                              40,
+                              60,
+                              41,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1442,10 +1442,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              65,
-                              44,
-                              65,
-                              45,
+                              60,
+                              42,
+                              60,
+                              43,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1573,10 +1573,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              66,
+                              61,
+                              33,
+                              61,
                               35,
-                              66,
-                              37,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1637,10 +1637,10 @@
                           {
                             "tag": "Provenance",
                             "contents": [
-                              67,
+                              62,
+                              33,
+                              62,
                               35,
-                              67,
-                              37,
                               "/home/matthew/.vehicle/libraries/std/StandardLibrary/DifferentiableLogics.vcl"
                             ]
                           },
@@ -1721,10 +1721,10 @@
                         {
                           "tag": "Provenance",
                           "contents": [
-                            13,
-                            24,
-                            13,
-                            25,
+                            16,
+                            35,
+                            16,
+                            36,
                             "spec.vcl"
                           ]
                         },
@@ -1899,10 +1899,10 @@
                         {
                           "tag": "Provenance",
                           "contents": [
-                            13,
-                            24,
-                            13,
-                            25,
+                            16,
+                            35,
+                            16,
+                            36,
                             "spec.vcl"
                           ]
                         },
@@ -2077,10 +2077,10 @@
                         {
                           "tag": "Provenance",
                           "contents": [
-                            17,
-                            31,
-                            17,
-                            32,
+                            20,
+                            37,
+                            20,
+                            38,
                             "spec.vcl"
                           ]
                         },
@@ -2306,10 +2306,10 @@
                         {
                           "tag": "Provenance",
                           "contents": [
-                            17,
-                            31,
-                            17,
-                            32,
+                            20,
+                            37,
+                            20,
+                            38,
                             "spec.vcl"
                           ]
                         },
@@ -2535,10 +2535,10 @@
                         {
                           "tag": "Provenance",
                           "contents": [
-                            17,
-                            31,
-                            17,
-                            32,
+                            20,
+                            37,
+                            20,
+                            38,
                             "spec.vcl"
                           ]
                         },
@@ -2764,10 +2764,10 @@
                         {
                           "tag": "Provenance",
                           "contents": [
-                            17,
-                            31,
-                            17,
-                            32,
+                            20,
+                            37,
+                            20,
+                            38,
                             "spec.vcl"
                           ]
                         },
@@ -2987,10 +2987,10 @@
                     {
                       "tag": "Provenance",
                       "contents": [
-                        13,
-                        24,
-                        13,
-                        25,
+                        16,
+                        35,
+                        16,
+                        36,
                         "spec.vcl"
                       ]
                     },
@@ -3196,10 +3196,10 @@
                     {
                       "tag": "Provenance",
                       "contents": [
-                        13,
-                        24,
-                        13,
-                        25,
+                        16,
+                        35,
+                        16,
+                        36,
                         "spec.vcl"
                       ]
                     },
@@ -3405,10 +3405,10 @@
                     {
                       "tag": "Provenance",
                       "contents": [
-                        17,
-                        31,
-                        17,
-                        32,
+                        20,
+                        37,
+                        20,
+                        38,
                         "spec.vcl"
                       ]
                     },
@@ -3665,10 +3665,10 @@
                     {
                       "tag": "Provenance",
                       "contents": [
-                        17,
-                        31,
-                        17,
-                        32,
+                        20,
+                        37,
+                        20,
+                        38,
                         "spec.vcl"
                       ]
                     },
@@ -3925,10 +3925,10 @@
                     {
                       "tag": "Provenance",
                       "contents": [
-                        17,
-                        31,
-                        17,
-                        32,
+                        20,
+                        37,
+                        20,
+                        38,
                         "spec.vcl"
                       ]
                     },
@@ -4185,10 +4185,10 @@
                     {
                       "tag": "Provenance",
                       "contents": [
-                        17,
-                        31,
-                        17,
-                        32,
+                        20,
+                        37,
+                        20,
+                        38,
                         "spec.vcl"
                       ]
                     },

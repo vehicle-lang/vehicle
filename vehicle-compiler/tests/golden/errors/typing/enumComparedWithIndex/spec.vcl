@@ -1,5 +1,5 @@
 enum Colour = Red | Green | Blue
 
-@property
-p : Bool
-p = forall (c : Colour) . c == 1
+property p:
+  type = Bool
+  definition = forall (c : Colour) . c == 1

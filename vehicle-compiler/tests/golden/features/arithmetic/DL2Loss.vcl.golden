@@ -4,6 +4,6 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 natLitNatLitDiv : Tensor Real;
 natLitNatLitDiv = 1.0 / 2.0
 
-@property;
-property : (Tensor Real -> Tensor Real) -> Tensor Real;
-property = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [natLitNatLitDiv]) ! 0) 0.0
+property property:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f (stack{Real} [natLitNatLitDiv]) ! 0) 0.0

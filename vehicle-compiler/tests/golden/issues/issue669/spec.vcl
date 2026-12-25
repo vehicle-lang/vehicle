@@ -1,6 +1,6 @@
-@property
-p : Bool
-p =
-	forall (perturbation : Real) .
-		exists (super : Nat) in [0] .
-			True
+property p:
+  type = Bool
+  definition =
+   	forall (perturbation : Real) .
+   		exists (super : Nat) in [0] .
+   			True

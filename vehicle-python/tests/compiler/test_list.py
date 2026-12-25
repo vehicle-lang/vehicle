@@ -101,7 +101,7 @@ def test_resource_types() -> None:
     assert isinstance(meta, RecordTensor)
     assert meta.shape == (2,)
 
-    # A network whose input and output are `@tensor` records.
+    # A network whose input and output are tensor records.
     g = networks["g"]
     assert isinstance(g.networkInputType, UniModal)
     assert isinstance(g.networkInputType.representation, RecordTensor)

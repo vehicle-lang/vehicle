@@ -235,7 +235,7 @@ alignShape declaredBatchDims shape sizes = case declaredBatchDims of
 
 -- | The sizes of each of the tensors in the input or output of a network. There
 -- may be several sets of sizes for a single tensor, one for each of the fields
--- of a `@tensor` record.
+-- of a tensor record.
 tensorSizes :: NetworkIOType ResourceDims -> [[ResourceDims]]
 tensorSizes = fmap (go . snd) . modalityComponents
   where

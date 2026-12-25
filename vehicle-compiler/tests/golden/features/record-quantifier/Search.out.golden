@@ -1,37 +1,37 @@
 DL2Loss : DifferentiableTensorLogic;
 DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
 
-@network;
-f : Tensor Real -> Tensor Real
+network f:
+  type = Tensor Real -> Tensor Real
 
-@property;
-p_0 : Tensor Real;
-p_0 = search (q.x : Tensor Real) {[]} in [0.0, 1.0], (q.y : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseLessEqualThan [] (f (stack{Real} [q.x, q.y]) ! 0) 0.0
+property p_0:
+  type = Tensor Real
+  definition = search (q.x : Tensor Real) {[]} in [0.0, 1.0], (q.y : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseLessEqualThan [] (f (stack{Real} [q.x, q.y]) ! 0) 0.0
 
-@property;
-r_0 : Tensor Bool;
-r_0 = False
+property r_0:
+  type = Tensor Bool
+  definition = False
 
-@property;
-r_1 : Tensor Real;
-r_1 = search (w.pt.x : Tensor Real) {[]} in [0.0, 1.0], (w.pt.y : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseGreaterThan [] (f (stack{Real} [w.pt.x, w.pt.y]) ! 0) 0.0
+property r_1:
+  type = Tensor Real
+  definition = search (w.pt.x : Tensor Real) {[]} in [0.0, 1.0], (w.pt.y : Tensor Real) {[]} in [0.0, 1.0] -> DL2Loss.pointwiseGreaterThan [] (f (stack{Real} [w.pt.x, w.pt.y]) ! 0) 0.0
 
-@property;
-r_2 : Tensor Bool;
-r_2 = False
+property r_2:
+  type = Tensor Bool
+  definition = False
 
-@property;
-p_0_bool : Bool;
-p_0_bool = \(q.x : Tensor Real) (q.y : Tensor Real) -> ((<= {[]}{[]} 0.0 q.x and <= {[]}{[]} q.x 1.0) and <= {[]}{[]} 0.0 q.y and <= {[]}{[]} q.y 1.0) and <= {[]}{[]} (f (stack{Real} [q.x, q.y]) ! 0) 0.0
+property p_0_bool:
+  type = Bool
+  definition = \(q.x : Tensor Real) (q.y : Tensor Real) -> ((<= {[]}{[]} 0.0 q.x and <= {[]}{[]} q.x 1.0) and <= {[]}{[]} 0.0 q.y and <= {[]}{[]} q.y 1.0) and <= {[]}{[]} (f (stack{Real} [q.x, q.y]) ! 0) 0.0
 
-@property;
-r_0_bool : Bool;
-r_0_bool = \(w.pt.x : Tensor Real) (w.pt.y : Tensor Real) -> 0 == 1 and ((<= {[]}{[]} 0.0 w.pt.x and <= {[]}{[]} w.pt.x 1.0) and <= {[]}{[]} 0.0 w.pt.y and <= {[]}{[]} w.pt.y 1.0) and > {[]}{[]} (f (stack{Real} [w.pt.x, w.pt.y]) ! 0) 0.0
+property r_0_bool:
+  type = Bool
+  definition = \(w.pt.x : Tensor Real) (w.pt.y : Tensor Real) -> 0 == 1 and ((<= {[]}{[]} 0.0 w.pt.x and <= {[]}{[]} w.pt.x 1.0) and <= {[]}{[]} 0.0 w.pt.y and <= {[]}{[]} w.pt.y 1.0) and > {[]}{[]} (f (stack{Real} [w.pt.x, w.pt.y]) ! 0) 0.0
 
-@property;
-r_1_bool : Bool;
-r_1_bool = \(w.pt.x : Tensor Real) (w.pt.y : Tensor Real) -> 1 == 1 and ((<= {[]}{[]} 0.0 w.pt.x and <= {[]}{[]} w.pt.x 1.0) and <= {[]}{[]} 0.0 w.pt.y and <= {[]}{[]} w.pt.y 1.0) and > {[]}{[]} (f (stack{Real} [w.pt.x, w.pt.y]) ! 0) 0.0
+property r_1_bool:
+  type = Bool
+  definition = \(w.pt.x : Tensor Real) (w.pt.y : Tensor Real) -> 1 == 1 and ((<= {[]}{[]} 0.0 w.pt.x and <= {[]}{[]} w.pt.x 1.0) and <= {[]}{[]} 0.0 w.pt.y and <= {[]}{[]} w.pt.y 1.0) and > {[]}{[]} (f (stack{Real} [w.pt.x, w.pt.y]) ! 0) 0.0
 
-@property;
-r_2_bool : Bool;
-r_2_bool = \(w.pt.x : Tensor Real) (w.pt.y : Tensor Real) -> 2 == 1 and ((<= {[]}{[]} 0.0 w.pt.x and <= {[]}{[]} w.pt.x 1.0) and <= {[]}{[]} 0.0 w.pt.y and <= {[]}{[]} w.pt.y 1.0) and > {[]}{[]} (f (stack{Real} [w.pt.x, w.pt.y]) ! 0) 0.0
+property r_2_bool:
+  type = Bool
+  definition = \(w.pt.x : Tensor Real) (w.pt.y : Tensor Real) -> 2 == 1 and ((<= {[]}{[]} 0.0 w.pt.x and <= {[]}{[]} w.pt.x 1.0) and <= {[]}{[]} 0.0 w.pt.y and <= {[]}{[]} w.pt.y 1.0) and > {[]}{[]} (f (stack{Real} [w.pt.x, w.pt.y]) ! 0) 0.0

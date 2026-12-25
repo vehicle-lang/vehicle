@@ -83,7 +83,7 @@ getDatasetType typ = do
       forcedTElem <- runFreshNameBoundContextT $ forceThunk tElem
       forcedDims <- runFreshNameBoundContextT $ forceThunk dims
       case (forcedTElem, forcedDims) of
-        -- The name of a `@tensor` record is scoped as a tensor of rank zero.
+        -- The name of a tensor record is scoped as a tensor of rank zero.
         (VTensorRecordType ident, IDimNil) -> getDatasetRecordType ident
         _ -> DatasetTensorType <$> getDatasetElementType tElem <*> pure dims
     VTypeFreeVar ident spine -> case spine of
@@ -137,12 +137,12 @@ getNetworkType tensorDimensions networkType = do
     _ -> developerError "Should have caught the fact that the network type is not a function during type-checking"
   where
     -- The type-checker guarantees that the input and output types of the network
-    -- are either a tensor, a tensor of `@tensor` records (including a single
+    -- are either a tensor, a tensor of tensor records (including a single
     -- record), or a record whose fields are such tensors. In the last case, the
     -- network is multi-modal, with an input (or output) for each field of the
     -- record in the order in which the fields are declared. The name of a
-    -- `@tensor` record is scoped as a tensor, and so the type is only a free
-    -- variable for a record that is not annotated with `@tensor`.
+    -- tensor record is scoped as a tensor, and so the type is only a free
+    -- variable for a record that is not a tensor record.
     ioType :: InputOrOutput -> UnforcedType Builtin -> m (NetworkIOType dims)
     ioType io tElem = do
       forcedType <- forceThunk tElem
@@ -152,7 +152,7 @@ getNetworkType tensorDimensions networkType = do
           MultiModal ident <$> traverse (\(name, typ) -> (name,) <$> tensorRepresentation io typ) fields
         _ -> UniModal <$> tensorRepresentation io tElem
 
-    -- The representation of a tensor or of a tensor of `@tensor` records.
+    -- The representation of a tensor or of a tensor of tensor records.
     tensorRepresentation :: InputOrOutput -> UnforcedType Builtin -> m (TensorRepresentation NetworkBaseType dims)
     tensorRepresentation io typ = do
       maybeRep <- getTensorRepresentation (tensorDimensions io) typ
@@ -166,7 +166,7 @@ getNetworkType tensorDimensions networkType = do
 -- Tensor representations
 
 -- | The representation of a tensor-like type, i.e. a tensor or a tensor of
--- `@tensor` records (including a single record), or `Nothing` if the type is
+-- tensor records (including a single record), or `Nothing` if the type is
 -- not tensor-like. The provided function is used to calculate the dimensions
 -- of the tensors.
 getTensorRepresentation ::

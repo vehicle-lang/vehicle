@@ -1,4 +1,3 @@
-record Point where
-  { x : Real
-  , y : Real
-  }
+record Point:
+  x : Real
+  y : Real

@@ -4,6 +4,6 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 everyBool : (Tensor Bool -> Tensor Real) -> Tensor Real;
 everyBool = \(h : Tensor Bool -> Tensor Real) -> DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> h (i == 1)))
 
-@property;
-higherOrder : (Tensor Real -> Tensor Real) -> Tensor Real;
-higherOrder = \(f : Tensor Real -> Tensor Real) -> everyBool (\(c : Tensor Bool) -> where (DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[1]} in [const -1.0 [1], const 1.0 [1]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! 0) 0.0))) (not c) DL2Loss.trueElement)
+property higherOrder:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> everyBool (\(c : Tensor Bool) -> where (DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[1]} in [const -1.0 [1], const 1.0 [1]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! 0) 0.0))) (not c) DL2Loss.trueElement)

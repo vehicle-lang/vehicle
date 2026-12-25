@@ -44,7 +44,7 @@ import Vehicle.Data.Builtin.Polarity.Type ()
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ModuleInterface (ImportedModuleContext, ModuleInterface (..), emptyModuleScopingInterface, emptyModuleTypingInterface)
 import Vehicle.Libraries.Stdlib (stdlibBuiltinModulePath)
-import Vehicle.Syntax.Parse (ExternalParseError, parseExternalModule)
+import Vehicle.Syntax.Parse (ExternalParseError (..), parseExternalModule)
 
 polarityTypeCheck ::
   (MonadIO m, MonadLogger m) =>
@@ -238,7 +238,7 @@ readAndParseModule modul txt = do
 
 castBNFCError :: (MonadError ParseError m) => ParseLocation -> (a -> m b) -> Either ExternalParseError a -> m b
 castBNFCError (_, moduleFile) f = \case
-  Left (err, posns) -> throwError $ RawParseError (fromPositions posns) err
+  Left ExternalParseError {..} -> throwError $ RawParseError (fromPositions parseErrorPositions) parseErrorMessage parseErrorFix
   Right value -> f value
   where
     fromPositions :: [(Int, Int)] -> Maybe Provenance

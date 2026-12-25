@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 1, Columns 1-10: the annotation '@instance' is not followed by a function.
+Fix: either add the annotation to a function or remove it entirely.

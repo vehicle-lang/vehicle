@@ -13,12 +13,12 @@ without having to replicate it manually in the specification.
 Basics
 ------
 
-Datasets are declared as follows using the ``@dataset`` annotation:
+Datasets are declared as follows using the ``dataset`` keyword:
 
 .. code-block:: agda
 
-   @dataset
-   myDataset : Tensor Real [28, 28]
+   dataset myDataset:
+     type = Tensor Real [28, 28]
 
 Datasets can be any type :code:`t` that can be constructed from the following
 grammar:
@@ -29,7 +29,7 @@ grammar:
    r ::= t | Index n | Nat | Real
 
 where :code:`n` is a known constant, :code:`ns` is a list of known constants
-and :code:`p` is a record annotated with ``@tensor`` (see :ref:`tensor records <tensor-records>`).
+and :code:`p` is a :ref:`tensor record <tensor-records>`.
 Note that tensors in datasets must contain real numbers, whereas lists and
 vectors may also contain natural numbers and indices.
 
@@ -65,24 +65,22 @@ Tensor records in datasets
 
 |backendall_full|
 
-As described above, datasets may contain records annotated with ``@tensor``.
-For example, given the following record:
+As described above, datasets may contain :ref:`tensor records <tensor-records>`.
+For example, given the following tensor record:
 
 .. code-block:: agda
 
-   @tensor
-   record Measurements where
-     { temperature : Real
-     , pressure    : Real
-     , humidity    : Real
-     }
+   tensor record Measurements:
+     temperature : Real
+     pressure    : Real
+     humidity    : Real
 
 a dataset of 1000 measurements can be declared as follows:
 
 .. code-block:: agda
 
-   @dataset
-   history : Vector Measurements 1000
+   dataset history:
+     type = Vector Measurements 1000
 
 As each ``Measurements`` record is represented by a tensor of type ``Tensor Real [3]``,
 the implementation of the dataset is expected to be a tensor of type

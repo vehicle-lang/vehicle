@@ -1,5 +1,5 @@
--- | Elimination of quantifiers over records that are not annotated with
--- `@tensor`, by splitting them into quantifiers over the records' fields.
+-- | Elimination of quantifiers over records that are not tensor
+-- records, by splitting them into quantifiers over the records' fields.
 module Vehicle.Compile.Erase.RecordQuantifiers
   ( eraseRecordQuantifiers,
     quantifyTensor,
@@ -20,26 +20,27 @@ import Vehicle.Data.Variable.Bound.Context.Name.Class (MonadNameContext (..), ge
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext, getInstantiatedRecordFields, getRecordProvenance, traverseProgDecls)
 import Vehicle.Libraries.Stdlib (boolIsFiniteIdent, indexIsFiniteIdent)
 
--- | Splits every quantifier over a record that is not annotated with
--- `@tensor` into a sequence of quantifiers over each of its fields. For
+-- | Splits every quantifier over a record that is not a tensor
+-- record into a sequence of quantifiers over each of its fields. For
 -- example given:
 --
---   record Pair where { a : Real, b : Index 3 }
+--   record Pair:
+--     a : Real
+--     b : Index 3
 --
 -- then `forall (x : Pair) . body` becomes
 -- `forall (va : Real) . forall (vb : Index 3) . body[{a = va, b = vb} / x]`.
 --
 -- The quantifier used for each field depends on its type: tensors of reals are
 -- quantified over by `QuantifyRatTensor`, tensors of indices and Booleans by
--- `QuantifyFinite`, records that are not annotated with `@tensor` are split
--- in turn, and tensors of `@tensor` records (including the records
--- themselves) are quantified over by `QuantifyRecord`. The
--- type-checker guarantees, via the generated `HasQuantifier` instance for the
+-- `QuantifyFinite`, records that are not tensor records are split in turn, and
+-- tensors of tensor records (including the records themselves) are quantified
+-- over by `QuantifyRecord`. The type-checker guarantees, via the generated `HasQuantifier` instance for the
 -- record, that every field has one of these types.
 --
--- Quantifiers over `@tensor` records are left for `eraseTensorRecords`, which
+-- Quantifiers over tensor records are left for `eraseTensorRecords`, which
 -- must therefore be run afterwards. That way the variables for fields of
--- `@tensor` record type can still be described in terms of the record.
+-- tensor record type can still be described in terms of the record.
 -- Enums must already have been erased, as fields of enum type are expected
 -- to have become indices.
 --
@@ -61,7 +62,7 @@ eraseRecordQuantifiers prog =
       _ -> return $ normAppList (Builtin p b) args
 
 -- | Splits a quantifier over a record into quantifiers over its fields, unless
--- the record is annotated with `@tensor`. The arguments of the quantifier must
+-- the record is a tensor record. The arguments of the quantifier must
 -- already have had their record quantifiers eliminated.
 eraseRecordQuantifier ::
   (MonadLogger m, MonadFreeContext Builtin m, MonadNameContext m) =>
@@ -75,7 +76,7 @@ eraseRecordQuantifier p q typeArg fnArg = do
   env <- namedBoundContextToEnv <$> getNameContext
   forcedType <- forceThunk (Unforced env recordType)
   case forcedType of
-    -- The name of a `@tensor` record is scoped as a tensor of rank zero.
+    -- The name of a tensor record is scoped as a tensor of rank zero.
     ITensorType {} -> return $ normAppList (Builtin p (BuiltinFunction (QuantifyRecord q))) [typeArg, fnArg]
     VFreeVar recordIdent typeArgs -> splitRecordQuantifier q recordIdent typeArgs recordType (argExpr fnArg)
     _ -> developerError $ "Expected the type of a record quantifier to be a record but found" <+> prettyVerbose forcedType
@@ -130,7 +131,7 @@ splitRecordQuantifier q recordIdent typeArgs recordType fn = do
             VTensorType elemType dims -> do
               forcedElemType <- forceThunk elemType
               case forcedElemType of
-                -- Fields whose type is a tensor of `@tensor` records,
+                -- Fields whose type is a tensor of tensor records,
                 -- including the record itself, whose name is scoped as a
                 -- tensor of rank zero.
                 VTensorRecordType {} ->

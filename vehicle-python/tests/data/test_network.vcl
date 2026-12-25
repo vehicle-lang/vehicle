@@ -1,6 +1,9 @@
-@network
-network : Tensor Real [1] -> Tensor Real [1]
+network network:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
-@property
-prop : Bool
-prop = network [1] ! 0 >= 0
+property prop:
+  type = Bool
+  definition = network [1] ! 0 >= 0

@@ -400,7 +400,7 @@ convertBuiltinType b spine = case b of
     B.TensorType -> convertTensorType spine
     B.VectorType -> convertVectorType spine
     B.EnumType {} -> developerError "Enums should have been erased before JSON conversion"
-    B.TensorRecordType {} -> developerError "@tensor records should have been erased before JSON conversion"
+    B.TensorRecordType {} -> developerError "Tensor records should have been erased before JSON conversion"
   _ -> dependentTypesError b
 
 convertIndexType :: (MonadJSONExpr m) => [S.Arg Builtin] -> m JType
@@ -766,22 +766,28 @@ instance Pretty JDecl where
   pretty = \case
     DefFunction name isProperty typ body ->
       vsep $
-        ["@property;" | isProperty]
-          <> [ pretty name <+> ":" <+> pretty typ <> ";",
-               pretty name <+> "=" <+> prettyExpr lowestLevel body
-             ]
+        if isProperty
+          then
+            [ "property" <+> pretty name <> ":",
+              indent 2 $ "type =" <+> pretty typ,
+              indent 2 $ "definition =" <+> prettyExpr lowestLevel body
+            ]
+          else
+            [ pretty name <+> ":" <+> pretty typ <> ";",
+              pretty name <+> "=" <+> prettyExpr lowestLevel body
+            ]
     DefAbstract name sort typ ->
       vsep
-        [ pretty sort <> ";",
-          pretty name <+> ":" <+> pretty typ
+        [ pretty sort <+> pretty name <> ":",
+          indent 2 $ "type =" <+> pretty typ
         ]
 
 instance Pretty JSort where
   pretty = \case
-    Network -> "@network"
-    Dataset -> "@dataset"
-    Parameter -> "@parameter"
-    Builtin -> "@builtin"
+    Network -> "network"
+    Dataset -> "dataset"
+    Parameter -> "parameter"
+    Builtin -> "builtin"
 
 instance Pretty JBinder where
   pretty (Binder _ name typ) = parens (pretty name <+> ":" <+> pretty typ)

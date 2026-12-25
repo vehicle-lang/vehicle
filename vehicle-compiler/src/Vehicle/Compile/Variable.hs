@@ -67,7 +67,7 @@ checkUserVariableType binder = do
 -- | The name of the type of a quantified variable, as it would be written in
 -- the specification. Type synonyms, e.g. `Image`, are preserved, as the type
 -- of the binder has not yet been normalised. The type of a variable over a
--- `@tensor` record has already been replaced by its tensor representation, so
+-- tensor record has already been replaced by its tensor representation, so
 -- the name of the record is used instead, including as the type of the
 -- elements of a tensor of records.
 getQuantifiedVariableTypeName ::

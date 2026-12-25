@@ -1,9 +1,12 @@
-@parameter
-r : Real
+parameter r:
+  type = Real
 
-@network
-f : Real -> Real
+network f:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
-@property
-p : Bool
-p = f r > 0
+property p:
+  type = Bool
+  definition = f r > 0

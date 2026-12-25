@@ -1,3 +1,3 @@
-Error in file 'datasetShapeMismatch.vcl' at Line 7, Columns 1-2: Mismatch in the dimensions of dataset 'd'.
+Error in file 'datasetShapeMismatch.vcl' at Line 7, Columns 9-10: Mismatch in the dimensions of dataset 'd'.
 According to the specification it should be 2-dimensional but was actually found to be 1-dimensional when reading 'dataset-nat-4.idx'.
 Fix: change the dimensions of 'd' in the specification or check that 'dataset-nat-4.idx' is in the format you were expecting.

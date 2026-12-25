@@ -1,9 +1,12 @@
-@network
-net : Tensor Real [1] -> Tensor Real [1]
+network net:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
-@parameter
-epsilon : Real
+parameter epsilon:
+  type = Real
 
-@property
-boundedByEpsilon : Bool
-boundedByEpsilon = forall x . -epsilon < x ! 0 < epsilon => -epsilon < net x ! 0 < epsilon
+property boundedByEpsilon:
+  type = Bool
+  definition = forall x . -epsilon < x ! 0 < epsilon => -epsilon < net x ! 0 < epsilon

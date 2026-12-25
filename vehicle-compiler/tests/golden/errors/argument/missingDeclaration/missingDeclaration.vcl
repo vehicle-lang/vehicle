@@ -1,3 +1,3 @@
-@property
-trivial : Bool
-trivial = True
+property trivial:
+  type = Bool
+  definition = True

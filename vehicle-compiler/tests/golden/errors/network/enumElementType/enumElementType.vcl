@@ -1,4 +1,7 @@
 enum Residue = A | B
 
-@network
-foldingAlgorithm : Tensor Residue [2] -> Real
+network foldingAlgorithm:
+  input x:
+    type = Tensor Residue [2]
+  output y:
+    type = Real

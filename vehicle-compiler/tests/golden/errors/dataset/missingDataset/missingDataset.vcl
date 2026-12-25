@@ -1,3 +1,3 @@
 -- Test passes a reference to a non-existent dataset
-@dataset
-trainingDataset : List Real
+dataset trainingDataset:
+  type = List Real

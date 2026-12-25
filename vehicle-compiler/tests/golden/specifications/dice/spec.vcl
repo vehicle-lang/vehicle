@@ -43,8 +43,11 @@ face4 = 3
 face5 = 4
 face6 = 5
 
-@network
-classifier : NormalisedImage -> Tensor Real [6]
+network classifier:
+  input x:
+    type = NormalisedImage
+  output y:
+    type = Tensor Real [6]
 
 -- a face is predicted if the logit is > 0
 predicts : UnnormalisedImage -> Index 6 -> Bool
@@ -53,17 +56,18 @@ predicts x i =
   let y = classifier z in
     y ! i > 0
 
-@parameter
-epsilon : Real
+parameter epsilon:
+  type = Real
 
 boundedByEpsilon : UnnormalisedImage -> Bool
 boundedByEpsilon x = forall c h w . -epsilon <= x ! c ! h ! w <= epsilon
 
-@parameter(infer=True)
-n : Nat
+parameter n:
+  type = Nat
+  inferable = True
 
-@dataset
-images : Vector UnnormalisedImage n
+dataset images:
+  type = Vector UnnormalisedImage n
 
 -- not both opposite faces (e.g. 1 and 6) can be visible at the same time
 notBoth : UnnormalisedImage -> Index 6 -> Index 6 -> Bool
@@ -81,6 +85,6 @@ oppositeFaces image = forall (perturbation : UnnormalisedImage) .
       ( (notBoth perturbedImage face2 face5) and (oneOrOther perturbedImage face2 face5) ) and
       ( (notBoth perturbedImage face3 face4) and (oneOrOther perturbedImage face3 face4) )
 
-@property
-robust : Vector Bool n
-robust = foreach i . oppositeFaces (images ! i)
+property robust:
+  type = Vector Bool n
+  definition = foreach i . oppositeFaces (images ! i)

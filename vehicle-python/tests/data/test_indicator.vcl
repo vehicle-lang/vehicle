@@ -1,3 +1,3 @@
-@property
-prop : Bool
-prop = 0.5 != 0.5
+property prop:
+  type = Bool
+  definition = 0.5 != 0.5

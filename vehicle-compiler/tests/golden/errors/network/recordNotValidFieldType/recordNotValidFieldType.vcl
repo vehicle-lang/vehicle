@@ -1,13 +1,14 @@
-record InvalidField where
-  { elemA : Real
-  , elemB : Tensor Real [4]
-  }
+record InvalidField:
+  elemA : Real
+  elemB : Tensor Real [4]
 
 
-record InvalidInput where
-  { element : InvalidField
-  }
+record InvalidInput:
+  element : InvalidField
 
 
-@network
-f : InvalidInput -> Real
+network f:
+  input x:
+    type = InvalidInput
+  output y:
+    type = Real

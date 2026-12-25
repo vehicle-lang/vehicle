@@ -1,2 +1,2 @@
-@parameter
-n : Index 5
+parameter n:
+  type = Index 5

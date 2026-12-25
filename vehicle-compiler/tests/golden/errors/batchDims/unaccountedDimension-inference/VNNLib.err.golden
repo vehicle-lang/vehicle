@@ -1,4 +1,4 @@
-Error in file 'spec.vcl' at Line 7, Columns 1-2: The type of @network 'f':
+Error in file 'spec.vcl' at Line 7, Columns 9-10: The type of network 'f':
   Tensor Real [n, 28] -> Tensor Real [1]
 does not match the file 'network.onnx', as the input tensor in the file has shape [1, 1, 28, 28], which has 4 dimensions instead of the expected 3 (1 batch dimension plus the 2 dimensions in the type).
-Fix: if the network has 2 batch dimensions, then set 'batchDims' to 2. Otherwise add 1 dimension of size 1 to the start of the input type of the network, e.g. for the colour channel of a greyscale image.
+Fix: if the network has 2 batch dimensions, then set 'batchDimensions' to 2. Otherwise add 1 dimension of size 1 to the start of the input type of the network, e.g. for the colour channel of a greyscale image.

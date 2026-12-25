@@ -78,7 +78,7 @@ class RecordTensor(TensorRepresentation[_Dims]):
 @dataclass(frozen=True)
 class TensorOfRecords(TensorRepresentation[_Dims]):
     """
-    A tensor whose elements are `@tensor` records, which is stored as a tensor
+    A tensor whose elements are tensor records, which is stored as a tensor
     with the dimensions of the records innermost. The dimensions are never
     empty.
     """

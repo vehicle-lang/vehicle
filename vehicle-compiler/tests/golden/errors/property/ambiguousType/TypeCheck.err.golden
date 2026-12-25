@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 6, Columns 10-21: unable to infer the type of property 'nonNegative'.
+Fix: add the type to the property, e.g. 'type = Vector Bool 10'.

@@ -20,10 +20,10 @@
 --
 -- @
 -- expectTokens
---   [ "@parameter" `eventually` (SemanticTokenTypes_Decorator, []),
---     "\n",
+--   [ "parameter" `eventually` (SemanticTokenTypes_Keyword, []),
+--     " ",
 --     "p" `as` (SemanticTokenTypes_Variable, []),
---     " : ",
+--     ":\n  type = ",
 --     "Nat" `as` (SemanticTokenTypes_Type, []),
 --     "\n"
 --   ]

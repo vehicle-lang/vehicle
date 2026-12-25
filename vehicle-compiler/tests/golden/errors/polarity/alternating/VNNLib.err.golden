@@ -1,5 +1,5 @@
-Error in file 'alternating.vcl' at Line 5, Columns 1-2: The property 'p' contains alternating 'forall' and 'exists' quantifiers which is not supported by the VNN-LIB format.
+Error in file 'alternating.vcl' at Line 7, Columns 10-11: The property 'p' contains alternating 'forall' and 'exists' quantifiers which is not supported by the VNN-LIB format.
 In particular:
-  1. the inner quantifier is the 'exists' located in file 'alternating.vcl' at Line 6, Columns 23-24
-  2. which alternates with the outer 'forall' in file 'alternating.vcl' at Line 6, Columns 12-13
+  1. the inner quantifier is the 'exists' located in file 'alternating.vcl' at Line 9, Columns 34-35
+  2. which alternates with the outer 'forall' in file 'alternating.vcl' at Line 9, Columns 23-24
 Fix: try simplifying the specification to avoid the alternating quantifiers.

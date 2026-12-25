@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 1, Columns 16-17: cannot declare 'f' as a 'tensor network'.
+Fix: use one of the supported kinds of declaration: 'network', 'dataset', 'parameter', 'property', 'differentiableLogic', 'record', 'tensor record', 'typeclass record'.

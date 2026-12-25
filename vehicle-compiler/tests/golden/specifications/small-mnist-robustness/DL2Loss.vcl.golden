@@ -16,6 +16,6 @@ trainingImages = vector [[ [ 1.0, 2.0 ], [ 3.0, 4.0 ] ]]
 trainingLabels : Vector Index;
 trainingLabels = vector [0]
 
-@property;
-robust : (Tensor Real -> Tensor Real) -> Tensor Real -> Vector (Tensor Real);
-robust = \(classifier : Tensor Real -> Tensor Real) (epsilon : Tensor Real) -> foreachVector {1} (\(i : Index) -> robustAround classifier epsilon (atVector trainingImages i) (atVector trainingLabels i))
+property robust:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real -> Vector (Tensor Real)
+  definition = \(classifier : Tensor Real -> Tensor Real) (epsilon : Tensor Real) -> foreachVector {1} (\(i : Index) -> robustAround classifier epsilon (atVector trainingImages i) (atVector trainingLabels i))

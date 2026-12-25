@@ -1,6 +1,6 @@
-"""Test that specifications using `@tensor` records can be used for training and search.
+"""Test that specifications using tensor records can be used for training and search.
 
-`@tensor` records are compiled away into the tensors that underlie them, so the
+Tensor records are compiled away into the tensors that underlie them, so the
 networks, datasets and quantified variables of type `Pair` are all tensors of
 shape [2], and those of type `Image` are tensors of shape [2, 2]. The networks
 are also given a batch dimension, as they are declared to have one.
@@ -20,7 +20,7 @@ from ..helpers.progress import counterexample_values, property_results
 from ..helpers.searching import compile_and_search
 
 SPEC_PATH = DATA_PATH / "test_tensor_records.vcl"
-# The specification of a dataset of `@tensor` records, which cannot be searched.
+# The specification of a dataset of tensor records, which cannot be searched.
 DATASET_SPEC_PATH = DATA_PATH / "test_tensor_records_dataset.vcl"
 
 # The properties in the specifications.
@@ -107,7 +107,7 @@ def test_tensor_records_training(framework: Framework, property_name: str) -> No
 
 
 def test_tensor_records_dataset_value(framework: Framework) -> None:
-    """The fields of a `@tensor` record in a dataset are the rows of its tensor."""
+    """The fields of a tensor record in a dataset are the rows of its tensor."""
     declarations = _load(framework, DATASET_SPEC_PATH)
     points = tuple(framework.tensor(point) for point in POINTS)
 
@@ -149,7 +149,7 @@ def test_tensor_records_search(framework: Framework, tmp_path: Path) -> None:
     }
 
     # `networkIO` states `x.b >= x.a` for the swapping network, so any
-    # counter-example found must violate it. The variable `x` is a `@tensor`
+    # counter-example found must violate it. The variable `x` is a tensor
     # record, whose value is given by the value of each field.
     if isinstance(results["networkIO"], Falsified):
         counterexample = results["networkIO"].counterexample()
@@ -159,8 +159,8 @@ def test_tensor_records_search(framework: Framework, tmp_path: Path) -> None:
         assert isinstance(x.value, dict) and set(x.value) == {"a", "b"}
         assert float(x.value["b"]) < float(x.value["a"])
 
-    # `nestedInPlainRecord` quantifies over a record that is not annotated
-    # with `@tensor`, so its fields are searched for separately.
+    # `nestedInPlainRecord` quantifies over a record that is not a tensor
+    # record, so its fields are searched for separately.
     if isinstance(results["nestedInPlainRecord"], Falsified):
         values = counterexample_values(results["nestedInPlainRecord"])
         assert set(values) == {"r.point", "r.weight"}

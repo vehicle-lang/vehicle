@@ -1,2 +1,3 @@
-@parameter(valid=False)
-epsilon : Real
+parameter epsilon:
+  type = Real
+  valid = False
