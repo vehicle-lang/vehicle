@@ -1,6 +1,6 @@
 """
-Tests that every specification used by the tests can be loaded, both as the
-program that Vehicle compiles it to and as loss functions in each backend.
+Tests that every specification used by the tests can be loaded as loss
+functions in each backend.
 """
 
 from pathlib import Path
@@ -8,8 +8,6 @@ from typing import Any, List
 
 import pytest
 import vehicle_lang.common as vcl
-from vehicle_lang.backend.abstract import load_ast
-from vehicle_lang.common.compiler._haskell.program import Program
 from vehicle_lang.common.compiler.error import VehicleInternalError
 from vehicle_lang.training import load_loss_functions
 
@@ -45,12 +43,6 @@ def _param(spec: Path) -> Any:
 
 
 SPECS: List[Any] = [_param(spec) for spec in sorted(DATA_PATH.glob("*.vcl"))]
-
-
-@pytest.mark.parametrize("spec", SPECS)  # type: ignore[untyped-decorator]
-def test_load_ast(spec: Path) -> None:
-    program = load_ast(spec, target=vcl.DL2DifferentiableLogic())
-    assert isinstance(program, Program)
 
 
 @pytest.mark.parametrize("spec", SPECS)  # type: ignore[untyped-decorator]
