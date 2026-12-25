@@ -6,6 +6,7 @@ module Vehicle.Data.Builtin.Linearity.Type
   )
 where
 
+import Data.List.NonEmpty (NonEmpty (..))
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.System
@@ -201,7 +202,7 @@ instance HasTypeSystem LinearityBuiltin where
   -- The values of datasets and parameters are constants, whatever their types.
   checkParameter info = return info {defParameterType = LinearityExpr (defParameterProvenance info) Constant}
   checkDataset info = return info {defDatasetType = LinearityExpr (defDatasetProvenance info) Constant}
-  checkNetwork info = checkNetworkWithoutEncoding (const $ return $ linearityNetworkType info) info
+  checkNetwork info = checkNetworkWithoutCodings (\_inputs _output -> return $ linearityNetworkTypes info) info
   restrictRecordAnnotatedAsTensor = restrictLinearityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
@@ -253,20 +254,33 @@ convertToLinearityTypes p b args = case b of
   NatInDomainConstraint -> monomorphisationError b args
   BuiltinCast {} -> monomorphisationError b args
 
--- | The linearity type of a network, which does not depend on its type in the
+-- | The linearity types of a network, which do not depend on its types in the
 -- standard type system. The network is polymorphic in the linearity of its
 -- input, and the linearity of its output is the max of 1) Linear (as outputs
 -- are also variables) and 2) the linearity of its input.
-linearityNetworkType :: DefNetworkInfo expr -> CheckingType LinearityBuiltin
-linearityNetworkType info =
-  fromDSL p $
-    forAllLinearityPairs $ \inputLin outputLin ->
-      maxLinearity (toDSL networkOutputLin) inputLin outputLin
-        .~~~> inputLin
-        ~> outputLin
+linearityNetworkTypes :: DefNetworkInfo expr -> NetworkTypes (CheckingType LinearityBuiltin)
+linearityNetworkTypes info =
+  ( [ linearityBinder "l1" 0,
+      linearityBinder "l2" 1,
+      Binder (BinderDisplayForm OnlyType False) (Instance False) Irrelevant $
+        beneath 2 (maxLinearity (toDSL networkOutputLin) inputLin outputLin)
+    ],
+    beneath 3 inputLin :| [],
+    beneath 3 outputLin
+  )
   where
     p = defNetworkProvenance info
     networkOutputLin = LinearityExpr p (Linear $ NetworkOutputProvenance p (nameOf (defNetworkIdentifier info)))
+
+    linearityBinder name depth =
+      Binder (BinderDisplayForm (OnlyName name mempty) True) (Implicit False) Relevant (beneath depth tLin)
+
+    -- The linearities of the input and output are the first two type parameters.
+    inputLin = boundVar 0
+    outputLin = boundVar 1
+
+    -- An expression beneath the provided number of the type parameters.
+    beneath = fromDSLAt p
 
 restrictLinearityRecordAnnotatedAsTensor ::
   forall m.

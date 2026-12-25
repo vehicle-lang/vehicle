@@ -137,15 +137,14 @@ elabNetwork ::
 elabNetwork name NetworkBlock {..} = do
   p <- mkProvenance name
   ident <- elabName name
-  (inputDecls, inputTyp) <- elabPorts "'Input" (fmap (\input -> (inputName input, inputType input)) networkInputs)
-  (outputDecls, outputTyp) <- elabPorts "'Output" (fmap (\output -> (outputName output, outputType output)) networkOutputs)
-  let arrow = tkUpdateText "->" name
-  typ <- elabDeclType $ B.Fun (B.ExplicitTypeBinder inputTyp) (B.TokArrow (tkLocation arrow, tkSymbol arrow)) outputTyp
-  encoding <- elabNetworkEncoding networkInputs
-  let network = V.DefNetwork (V.DefNetworkInfo p ident networkBatchDimensions encoding typ)
+  (inputDecls, inputTyp) <- elabPortsType "'Input" (fmap (\input -> (inputName input, inputType input)) networkInputs)
+  (outputDecls, outputTyp) <- elabPortsType "'Output" (fmap (\output -> (outputName output, outputType output)) networkOutputs)
+  input <- V.NetworkPort <$> elabDeclType inputTyp <*> elabInputCoding networkInputs
+  output <- V.uncodedPort <$> elabDeclType outputTyp
+  let network = V.DefNetwork (V.DefNetworkInfo p ident networkBatchDimensions [] (input :| []) output)
   return $ inputDecls <> outputDecls <> [network]
   where
-    elabPorts suffix = \case
+    elabPortsType suffix = \case
       (_, typ) :| [] -> return ([], typ)
       ports -> do
         let recordName = tkUpdateText (tkSymbol name <> suffix) name
@@ -158,16 +157,16 @@ elabNetwork name NetworkBlock {..} = do
 -- | If the network has a single input then its encoding may either be for the
 -- whole input, or give the encodings of the input's fields. Otherwise each input
 -- is a field of the network's input record.
-elabNetworkEncoding ::
+elabInputCoding ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
   NonEmpty NetworkInput ->
-  m (Maybe (V.InputEncoding (V.Expr Builtin)))
-elabNetworkEncoding = \case
+  m (Maybe (V.Coding (V.Expr Builtin)))
+elabInputCoding = \case
   input :| [] -> traverse (uncurry elabInputEncoding) (inputEncoding input)
   inputs -> do
     let encodings = [(tkSymbol (inputName input), encoder) | input <- NonEmpty.toList inputs, Just (_, encoder) <- [inputEncoding input]]
     fieldEncodings <- traverse (traverse elabExpr) encodings
-    return $ V.EncodeFields <$> NonEmpty.nonEmpty fieldEncodings
+    return $ V.FieldCodings <$> NonEmpty.nonEmpty fieldEncodings
 
 elabTypeDef ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
@@ -242,7 +241,7 @@ elabInputEncoding ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
   B.Name ->
   B.Expr ->
-  m (V.InputEncoding (V.Expr Builtin))
+  m (V.Coding (V.Expr Builtin))
 elabInputEncoding optionTk = \case
   B.Record fieldAssigns -> case fieldAssigns of
     [] -> do
@@ -250,8 +249,8 @@ elabInputEncoding optionTk = \case
       throwError $ EmptyFieldEncodings p
     firstField : otherFields -> do
       foldM_ checkUnique mempty (firstField : otherFields)
-      V.EncodeFields <$> traverse elabFieldEncoder (firstField :| otherFields)
-  encoder -> V.EncodeInput <$> elabExpr encoder
+      V.FieldCodings <$> traverse elabFieldEncoder (firstField :| otherFields)
+  encoder -> V.WholeCoding <$> elabExpr encoder
   where
     elabFieldEncoder (B.FieldAssign field encoder) = (tkSymbol field,) <$> elabExpr encoder
 

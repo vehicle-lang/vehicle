@@ -115,26 +115,18 @@ getDatasetElementType tElem = do
 --------------------------------------------------------------------------------
 -- Networks
 
--- | Decomposes the Pi types in a network type signature, checking that the
--- binders are explicit and their types are equal. The provided function
--- is used to calculate the shapes of the input and output tensors.
+-- | The structured type of a network. The provided function is used to calculate
+-- the shapes of the input and output tensors.
 getNetworkType ::
   forall m dims.
   (MonadExtract m, MonadNameContext m) =>
   (InputOrOutput -> UnforcedDims Builtin -> m dims) ->
-  Type Builtin ->
+  DefNetworkInfo (Type Builtin) ->
   m (NetworkType dims)
-getNetworkType tensorDimensions networkType = do
-  forcedType <- forceThunk $ Unforced emptyBoundEnv networkType
-  case forcedType of
-    VPi binder closure
-      | visibilityOf binder /= Explicit ->
-          resourceTypingError "network" forcedType
-      | otherwise -> do
-          inputType <- ioType Input (typeOf binder)
-          outputType <- addNameToContext binder $ ioType Output (extendClosureWithBound closure binder 0)
-          return $ NetworkType inputType outputType
-    _ -> developerError "Should have caught the fact that the network type is not a function during type-checking"
+getNetworkType tensorDimensions info =
+  NetworkType
+    <$> ioType Input (Unforced emptyBoundEnv (portType (singleNetworkInput info)))
+    <*> ioType Output (Unforced emptyBoundEnv (portType (defNetworkOutput info)))
   where
     -- The type-checker guarantees that the input and output types of the network
     -- are either a tensor, a tensor of tensor records (including a single

@@ -141,18 +141,17 @@ collectDeclTokens decl = do
     -- record generated for them. The user did not write that reference, so it is
     -- given the position of the network's name and must not be highlighted. Types
     -- that the user did write always start after the network's name.
-    collectNetworkTypeToks typ = case typ of
-      Pi _ binder output -> concat <$> traverse collectExprTokens (filter isUserWritten [typeOf binder, output])
-      _ -> collectExprTokens typ
+    collectPortToks port = do
+      typeToks <- if isUserWritten (portType port) then collectExprTokens (portType port) else return []
+      codingToks <- traverse collectExprTokens (concatMap toList (portCoding port))
+      return $ typeToks <> concat codingToks
 
     isUserWritten expr = startOf (provenanceOf expr) /= startOf (provenanceOf decl)
 
     getBodyToks = case decl of
       DefPostulate info -> collectExprTokens (defPostulateType info)
-      DefNetwork info ->
-        (<>)
-          <$> collectNetworkTypeToks (defNetworkType info)
-          <*> (concat <$> traverse collectExprTokens (concatMap toList (defNetworkEncoding info)))
+      -- The user cannot declare type parameters for a network.
+      DefNetwork info -> concat <$> traverse collectPortToks (networkPorts info)
       DefDataset info -> collectExprTokens (defDatasetType info)
       DefParameter info -> collectExprTokens (defParameterType info)
       DefFunction info -> concat <$> traverse collectExprTokens ([defFunctionType info, defFunctionBody info] :: [Expr Builtin])
@@ -274,7 +273,7 @@ classifyTokenOfType depth = \case
 classifyDeclHead :: (MonadCollectTokens m) => GenericDecl (Expr Builtin) -> m (Maybe TokenClass)
 classifyDeclHead = \case
   DefPostulate info -> classifyTokenOfType 0 (defPostulateType info)
-  DefNetwork info -> classifyTokenOfType 0 (defNetworkType info)
+  DefNetwork info -> classifyTokenOfType 0 (networkFunctionType info)
   DefDataset info -> classifyTokenOfType 0 (defDatasetType info)
   DefParameter info -> classifyTokenOfType 0 (defParameterType info)
   DefFunction (DefFunctionInfo _ _ s _ t _) -> do

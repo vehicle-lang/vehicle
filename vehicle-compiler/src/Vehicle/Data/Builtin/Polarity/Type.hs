@@ -218,7 +218,11 @@ instance HasTypeSystem PolarityBuiltin where
   -- The values of resources are fixed, and so are unquantified whatever their types.
   checkParameter info = return info {defParameterType = PolarityExpr (defParameterProvenance info) Unquantified}
   checkDataset info = return info {defDatasetType = PolarityExpr (defDatasetProvenance info) Unquantified}
-  checkNetwork info = checkNetworkWithoutEncoding (const $ return $ polarityNetworkType (defNetworkProvenance info)) info
+
+  -- This includes the input and output of a network.
+  checkNetwork info = flip checkNetworkWithoutCodings info $ \inputs _output -> do
+    let unquantifiedType = PolarityExpr (defNetworkProvenance info) Unquantified
+    return ([], unquantifiedType <$ inputs, unquantifiedType)
   restrictRecordAnnotatedAsTensor = restrictPolarityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
@@ -268,11 +272,6 @@ convertToPolarityTypes p b args = case b of
   BuiltinCast {} -> monomorphisationError b args
   TypeClassOp {} -> monomorphisationError b args
   NatInDomainConstraint -> monomorphisationError b args
-
--- | The polarity type of a network, which does not depend on its type in the
--- standard type system: both its input and its output are unquantified.
-polarityNetworkType :: Provenance -> CheckingType PolarityBuiltin
-polarityNetworkType p = fromDSL p (unquantified ~> unquantified)
 
 restrictPolarityRecordAnnotatedAsTensor ::
   forall m.

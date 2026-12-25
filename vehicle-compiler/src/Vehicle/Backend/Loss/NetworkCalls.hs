@@ -97,21 +97,18 @@ inputTensorTypes = \case
 
 findAdaptedNetwork :: Map Identifier (RecordFields Builtin) -> Decl Builtin -> Maybe (Identifier, AdaptedNetwork)
 findAdaptedNetwork records = \case
-  DefNetwork (DefNetworkInfo _ ident declaredBatchDims _ typ) -> case typ of
-    Pi _ binder result -> do
-      let numBatchDims = fromMaybe 0 declaredBatchDims
-      let inputType = networkInputType (typeOf binder)
-      -- The output type cannot depend on the input, so the value substituted
-      -- is irrelevant. It is not a tensor if the network has several outputs.
-      outputType <- getExpr accessTensorType (typeOf binder `substDBInto` result)
-      let network = AdaptedNetwork {..}
-      case inputType of
-        SingleInput {} | numBatchDims == 0 -> Nothing
-        _ -> Just (ident, network)
-    _ -> malformedType
+  DefNetwork info -> do
+    let numBatchDims = fromMaybe 0 (defNetworkBatchDimensions info)
+    let inputType = networkInputType (portType (singleNetworkInput info))
+    -- It is not a tensor if the network has several outputs.
+    outputType <- getExpr accessTensorType (portType (defNetworkOutput info))
+    let network = AdaptedNetwork {..}
+    case inputType of
+      SingleInput {} | numBatchDims == 0 -> Nothing
+      _ -> Just (defNetworkIdentifier info, network)
     where
       malformedType :: a
-      malformedType = developerError $ "Unexpected type of network" <+> quotePretty ident
+      malformedType = developerError $ "Unexpected type of network" <+> quotePretty (defNetworkIdentifier info)
 
       tensorType :: Type Builtin -> TensorType
       tensorType = fromMaybe malformedType . getExpr accessTensorType
@@ -134,10 +131,16 @@ findAdaptedNetwork records = \case
 
 adaptNetworksInDecl :: Map Identifier AdaptedNetwork -> Decl Builtin -> Decl Builtin
 adaptNetworksInDecl networks decl = case decl of
-  DefNetwork (DefNetworkInfo p ident _ encoding _)
-    | Just network <- Map.lookup ident networks ->
-        -- The batch dimensions are now part of the type, so there are no additional ones.
-        DefNetwork (DefNetworkInfo p ident (Just 0) encoding (adaptedNetworkType p network))
+  DefNetwork info
+    | Just AdaptedNetwork {..} <- Map.lookup (defNetworkIdentifier info) networks -> do
+        let batchedPort typ = uncodedPort $ fromTensorType (iterate addBatchDim typ !! numBatchDims)
+        DefNetwork
+          info
+            { -- The batch dimensions are now part of the types, so there are no additional ones.
+              defNetworkBatchDimensions = Just 0,
+              defNetworkInputs = fmap batchedPort (inputTensorTypes inputType),
+              defNetworkOutput = batchedPort outputType
+            }
   _ -> fmap (runIdentity . traverseFreeVarsM (const id) updateFreeVar) decl
   where
     updateFreeVar :: FreeVarUpdate Identity Void Void Builtin
@@ -146,14 +149,6 @@ adaptNetworksInDecl networks decl = case decl of
       return $ case Map.lookup ident networks of
         Nothing -> normAppList (FreeVar p ident) newArgs
         Just network -> updateNetworkUse p ident network newArgs
-
--- | The type of the network, which takes each of its inputs as a separate argument.
--- The types of the inputs and output are closed, so need no lifting under the binders.
-adaptedNetworkType :: Provenance -> AdaptedNetwork -> Expr Builtin
-adaptedNetworkType p AdaptedNetwork {..} =
-  foldr (Pi p . flip mkExplicitBinder Nothing) (batchedType outputType) (fmap batchedType (inputTensorTypes inputType))
-  where
-    batchedType typ = fromTensorType (iterate addBatchDim typ !! numBatchDims)
 
 -- | Adapts a use of the network, given the arguments it is applied to.
 updateNetworkUse :: Provenance -> Identifier -> AdaptedNetwork -> [Arg Builtin] -> Expr Builtin

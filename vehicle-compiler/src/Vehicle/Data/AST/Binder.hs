@@ -197,3 +197,21 @@ mkInstanceBinder typ maybeName = do
 -- Telescope
 
 type GenericTelescope expr = [GenericBinder expr]
+
+-- | Traverses a telescope and whatever lies beneath it. The first argument goes
+-- beneath a binder, e.g. by adding it to the context.
+traverseTelescope ::
+  (Monad m) =>
+  (GenericBinder expr2 -> m (GenericTelescope expr2, body) -> m (GenericTelescope expr2, body)) ->
+  (expr1 -> m expr2) ->
+  GenericTelescope expr1 ->
+  m body ->
+  m (GenericTelescope expr2, body)
+traverseTelescope underBinder f telescope traverseBody = go telescope
+  where
+    go = \case
+      [] -> ([],) <$> traverseBody
+      binder : binders -> do
+        binder' <- traverse f binder
+        (binders', body) <- underBinder binder' $ go binders
+        return (binder' : binders', body)

@@ -297,7 +297,7 @@ compileProg opts (Main ds) = do
 compileDecl :: (MonadRocqCompile m) => RocqOptions -> Decl DecidabilityBuiltin -> m (Maybe Code)
 compileDecl opts = \case
   DefPostulate (DefPostulateInfo _ ident typ) -> Just <$> compilePostulate ident typ
-  DefNetwork (DefNetworkInfo _ ident _ _ typ) -> Just <$> compilePostulate ident typ
+  DefNetwork info -> Just <$> compilePostulate (defNetworkIdentifier info) (networkFunctionType info)
   DefDataset (DefDatasetInfo _ ident typ) -> Just <$> compilePostulate ident typ
   DefParameter (DefParameterInfo _ ident _ typ) -> Just <$> compilePostulate ident typ
   DefFunction info@(DefFunctionInfo p ident sort _ _ body) -> case sort of

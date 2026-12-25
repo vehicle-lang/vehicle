@@ -157,9 +157,11 @@ loadResourceInDecl decl = case decl of
     idxData <- readDatasetFile (ident, p) file
     inferDatasetSizes (ident, p) typ idxData
     return $ LoadedDataset file idxData
-  DefNetwork (DefNetworkInfo p ident batchDims _ typ) -> load Network (ident, p) typ $ \file -> do
-    contents <- readResourceFile (ident, p) Network file
-    LoadedNetworkFile <$> loadNetwork (ident, p) batchDims typ file contents
+  DefNetwork info -> do
+    let declProv = declProvenanceOf decl
+    load Network declProv (networkFunctionType info) $ \file -> do
+      contents <- readResourceFile declProv Network file
+      LoadedNetworkFile <$> loadNetwork info file contents
   DefFunction {} -> return (decl, Nothing)
   DefRecord {} -> return (decl, Nothing)
   DefEnum {} -> return (decl, Nothing)
@@ -223,7 +225,7 @@ expandLoadedResource (decl@(ident, p), typ, value) = case value of
       Just . mkFunctionDefFromResource p ident typ <$> parseDataset decl typ file idxData
   LoadedNetworkFile network ->
     recoverFromErrors Network decl $ do
-      noteNetwork ident =<< checkNetwork decl typ network
+      noteNetwork ident =<< checkNetwork network
       return Nothing
 
 -- | The definition of an inferable parameter, if its value has been inferred.

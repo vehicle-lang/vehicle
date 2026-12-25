@@ -6,7 +6,7 @@ where
 import Control.Monad.Reader (MonadReader (..), ReaderT (..))
 import Data.List.NonEmpty qualified as NonEmpty (toList)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Print (prettyExternal, prettyVerbose)
+import Vehicle.Compile.Print (prettyExternal)
 import Vehicle.Data.Builtin.Interface.Print
 
 -- | Removes all irrelevant code from the program/expression.
@@ -38,31 +38,46 @@ instance EraseIrrelevantCode builtin m (Prog builtin) where
 
 instance EraseIrrelevantCode builtin m (Decl builtin) where
   remove = \case
-    DefRecord info@(DefRecordInfo p _ _ params fields _) -> do
-      (telescope', fields') <- removeFromRecordDef p params fields
-      return $ DefRecord info {defRecordParameters = telescope', defRecordFields = fields'}
-    decl -> traverse remove decl
+    DefRecord info -> do
+      (parameters, removeInBody) <- removeFromTelescope (defRecordParameters info)
+      fields <- traverseRecordFields removeInBody (defRecordFields info)
+      return $ DefRecord info {defRecordParameters = parameters, defRecordFields = fields}
+    DefNetwork info -> do
+      (parameters, removeInBody) <- removeFromTelescope (defNetworkTypeParameters info)
+      inputs <- traverse (traverse removeInBody) (defNetworkInputs info)
+      output <- traverse removeInBody (defNetworkOutput info)
+      return $ DefNetwork info {defNetworkTypeParameters = parameters, defNetworkInputs = inputs, defNetworkOutput = output}
+    DefPostulate info -> DefPostulate <$> traverse remove info
+    DefDataset info -> DefDataset <$> traverse remove info
+    DefParameter info -> DefParameter <$> traverse remove info
+    DefFunction info -> DefFunction <$> traverse remove info
+    DefEnum info -> return $ DefEnum info
 
--- | Removes the irrelevant parameters (and any other irrelevant code) from a
--- record definition. The record's parameters scope over its fields exactly as
--- a chain of `Pi` binders scope over their result, so they are encoded as such
--- in order to reuse the logic for removing irrelevant binders (and substituting
--- them away).
-removeFromRecordDef ::
+-- | Removes the irrelevant binders (and any other irrelevant code) from a
+-- telescope. Also returns the function that removes the irrelevant code from an
+-- expression beneath the telescope, which substitutes the removed binders away.
+removeFromTelescope ::
   (MonadRemove builtin m) =>
-  Provenance ->
   Telescope builtin ->
-  RecordFields builtin ->
-  m (Telescope builtin, RecordFields builtin)
-removeFromRecordDef p telescope fields = do
-  let encodedFields = Record p (Universe p 0) fields
-  let encoded = foldr (Pi p) encodedFields telescope
-  decode <$> remove encoded
-  where
-    decode = \case
-      Pi _ binder body -> let (bs, fs) = decode body in (binder : bs, fs)
-      Record _ _ fs -> ([], fs)
-      e -> developerError $ "Malformed encoded record definition" <+> prettyVerbose e
+  m (Telescope builtin, Expr builtin -> m (Expr builtin))
+removeFromTelescope = \case
+  [] -> return ([], remove)
+  binder : binders -> do
+    removeBinder <- isRemoved binder
+    if removeBinder
+      then do
+        let (binders', substInBody) = substTelescope arbitraryExpr binders
+        (binders'', removeInBody) <- removeFromTelescope binders'
+        return (binders'', removeInBody . substInBody)
+      else do
+        binder' <- remove binder
+        (binders', removeInBody) <- removeFromTelescope binders
+        return (binder' : binders', removeInBody)
+
+isRemoved :: (MonadRemove builtin m) => Binder builtin -> m Bool
+isRemoved binder = do
+  (typeFilter, _) <- ask
+  return $ isIrrelevant binder && typeFilter (typeOf binder)
 
 instance EraseIrrelevantCode builtin m (Expr builtin) where
   remove expr = do
@@ -71,13 +86,13 @@ instance EraseIrrelevantCode builtin m (Expr builtin) where
       App fun args -> do
         normAppList <$> remove fun <*> removeArgs (NonEmpty.toList args)
       Pi p binder res -> do
-        (typeFilter, _) <- ask
-        if isIrrelevant binder && typeFilter (typeOf binder)
+        removeBinder <- isRemoved binder
+        if removeBinder
           then remove $ arbitraryExpr `substDBInto` res
           else Pi p <$> remove binder <*> remove res
       Lam p binder body -> do
-        (typeFilter, _) <- ask
-        if isIrrelevant binder && typeFilter (typeOf binder)
+        removeBinder <- isRemoved binder
+        if removeBinder
           then remove $ arbitraryExpr `substDBInto` body
           else Lam p <$> remove binder <*> remove body
       Let p bound binder body -> Let p <$> remove bound <*> remove binder <*> remove body

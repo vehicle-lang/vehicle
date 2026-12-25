@@ -1,6 +1,7 @@
 module Vehicle.Compile.Type.Bidirectional
   ( checkExprType,
     checkDeclType,
+    checkNetworkTypes,
     bidirectionalPassDoc,
     checkTelescope,
     checkRecordDefinition,
@@ -12,6 +13,7 @@ where
 import Control.Monad (when)
 import Control.Monad.Reader (MonadReader (..), ReaderT (..))
 import Data.Data (Proxy (..))
+import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty (toList)
 import Data.Maybe (fromMaybe)
 import Vehicle.Compile.Error
@@ -24,7 +26,7 @@ import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.Monad.Class (getDeclType, getRecordDefinition, haltIfTypingErrorsRecorded, metasIn, recordTypingError)
-import Vehicle.Compile.Type.System (HasTypeSystem (..), TCM)
+import Vehicle.Compile.Type.System (HasTypeSystem (..), NetworkTypes, TCM)
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin (..))
 import Vehicle.Data.Universe (UniverseLevel (..))
 import Vehicle.Data.Variable.Bound.Context.Generic
@@ -72,6 +74,29 @@ checkDeclType ident declType = do
   -- ill-typed type, as doing so only produces spurious follow-on errors.
   haltIfTypingErrorsRecorded @builtin
   return checkedType
+
+-- | Checks the type parameters of a network, and the types of its inputs and
+-- output, which lie beneath them.
+checkNetworkTypes ::
+  forall builtin m.
+  (TCM builtin m) =>
+  Identifier ->
+  UncheckedTelescope builtin ->
+  NonEmpty (UncheckedType builtin) ->
+  UncheckedType builtin ->
+  m (NetworkTypes (CheckingType builtin))
+checkNetworkTypes ident parameters inputTypes outputType = do
+  let pass = bidirectionalPassDoc <+> "inputs and output of" <+> quotePretty ident
+  (checkedParameters, (checkedInputTypes, checkedOutputType)) <-
+    logCompilerSection2 MaxDetail pass $
+      runMonadBidirectional @m @builtin emptyBoundCtx Relevant $
+        checkTelescope parameters $
+          (,) <$> traverse checkType inputTypes <*> checkType outputType
+  -- As in `checkDeclType`, don't check anything else against ill-formed types.
+  haltIfTypingErrorsRecorded @builtin
+  return (checkedParameters, checkedInputTypes, checkedOutputType)
+  where
+    checkType typ = checkExpr (TypeUniverse mempty 0) typ
 
 -- | Checks that the given expression is of the provided type while
 -- generating the necessary constraints along the way, returning a well-typed

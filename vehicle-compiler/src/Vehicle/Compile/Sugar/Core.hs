@@ -51,6 +51,10 @@ pattern BatchDimensionsOption = "batchDimensions"
 pattern EncodeOption :: Text
 pattern EncodeOption = "encode"
 
+-- | Not yet supported by the parser, and so only used when printing.
+pattern DecodeOption :: Text
+pattern DecodeOption = "decode"
+
 pattern SupportsOption :: Text
 pattern SupportsOption = "supports"
 

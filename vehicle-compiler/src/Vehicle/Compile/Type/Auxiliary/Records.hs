@@ -31,10 +31,10 @@ generateAuxiliaryRecordDeclarations ::
   DefRecordInfo (ScopedExpr Builtin) ->
   [ScopedDecl Builtin]
 generateAuxiliaryRecordDeclarations
-  (DefRecordInfo p ident sort telescope fields derivedOps) = do
+  info@(DefRecordInfo p ident _sort telescope fields derivedOps) = do
     -- Create the projection functions for the record
-    let visibility = if isTypeClassSort sort then Instance True else Explicit
-    let recordRef = recordReference sort ident
+    let visibility = if isTypeClass info then Instance True else Explicit
+    let recordRef = recordReference info
     let recordProjectionFunctions = fmap (createRecordProjectionFn p ident recordRef telescope visibility) fields
 
     -- All records can be used as inputs and outputs to networks
@@ -44,21 +44,21 @@ generateAuxiliaryRecordDeclarations
     let validNetworkIOInstances
           | isStdlibIdent ident = []
           | otherwise =
-              [createRecordHasValidIOTypeInstance p ident telescope fields | not (isTensorRecordSort sort)]
+              [createRecordHasValidIOTypeInstance p ident telescope fields | not (isTensorRecord info)]
                 <> [ createRecordComparisonInstance hasEqIdent [Eq, Ne] p ident recordRef telescope fields,
                      createRecordComparisonInstance hasOrderIdent [Le, Lt, Ge, Gt] p ident recordRef telescope fields
                    ]
 
     -- Generate the instances for tensor records
     let tensorInstances
-          | isTensorRecordSort sort = createTensorRecordInstances p ident telescope fields
+          | isTensorRecord info = createTensorRecordInstances p ident telescope fields
           | otherwise = []
 
     -- Records can be quantified over if all their fields can be quantified over.
     -- For a tensor record the instance is instead for all tensors of the
     -- record (see `createTensorRecordInstances`).
     let quantifierInstances
-          | isStdlibIdent ident || isTypeClassSort sort || isTensorRecordSort sort = []
+          | isStdlibIdent ident || isTypeClass info || isTensorRecord info = []
           | otherwise = [createRecordHasQuantifierInstance p ident recordRef telescope fields]
 
     -- Generate the instances for the supports
@@ -84,10 +84,10 @@ generateAuxiliaryRecordScopingDecls p ident telescope fields = do
 -- tensor record, which has no parameters, are scoped as the type of its
 -- tensors of rank zero (see `Vehicle.Compile.Scope`), and so the generated
 -- declarations refer to it in the same way.
-recordReference :: Maybe DefRecordSort -> Identifier -> DSLExpr Builtin
-recordReference sort ident
-  | isTensorRecordSort sort = tTensorRecordTensor ident dimNil
-  | otherwise = freeVar ident
+recordReference :: DefRecordInfo (ScopedExpr Builtin) -> DSLExpr Builtin
+recordReference info
+  | isTensorRecord info = tTensorRecordTensor (defRecordIdentifier info) dimNil
+  | otherwise = freeVar (defRecordIdentifier info)
 
 -- | The record applied to the arguments for its parameters.
 appliedRecordType :: Provenance -> DSLExpr Builtin -> [ScopedArg Builtin] -> ScopedType Builtin

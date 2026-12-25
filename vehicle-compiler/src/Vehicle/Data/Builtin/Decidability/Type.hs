@@ -9,7 +9,7 @@ import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Type.Bidirectional (checkDeclType)
+import Vehicle.Compile.Type.Bidirectional (checkDeclType, checkNetworkTypes)
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Meta.Set (MetaSet)
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
@@ -197,7 +197,9 @@ instance HasTypeSystem DecidabilityBuiltin where
   -- Resources have no restrictions in the decidability type system.
   checkParameter info = traverse (checkDecidabilityResourceType (defParameterIdentifier info)) info
   checkDataset info = traverse (checkDecidabilityResourceType (defDatasetIdentifier info)) info
-  checkNetwork info = checkNetworkWithoutEncoding (checkDecidabilityResourceType (defNetworkIdentifier info)) info
+  checkNetwork info = flip checkNetworkWithoutCodings info $ \inputs output -> do
+    inputs' <- traverse convertExpr inputs
+    checkNetworkTypes (defNetworkIdentifier info) [] inputs' =<< convertExpr output
   restrictRecordAnnotatedAsTensor = restrictDecidabilityRecordAnnotatedAsTensor
   generaliseRecordDefinitions _ = False
   subtyping = Just decidabilitySubtyping

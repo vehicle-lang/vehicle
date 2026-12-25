@@ -374,7 +374,7 @@ getDeclType proxy ident = do
   decl <- getDecl proxy ident
   return $ weaken $ case decl of
     DefPostulate info -> defPostulateType info
-    DefNetwork info -> defNetworkType info
+    DefNetwork info -> networkFunctionType info
     DefDataset info -> defDatasetType info
     DefParameter info -> defParameterType info
     DefFunction info -> defFunctionType info

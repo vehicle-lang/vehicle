@@ -98,8 +98,8 @@ checkTensorRecordDefinition ::
   (MonadWriter [ScopeError] m) =>
   DefRecordInfo (ScopedExpr builtin) ->
   m ()
-checkTensorRecordDefinition (DefRecordInfo p ident sort params fields _)
-  | not (isTensorRecordSort sort) = return ()
+checkTensorRecordDefinition info@(DefRecordInfo p ident _ params fields _)
+  | not (isTensorRecord info) = return ()
   | not (null params) = tell [ParameterisedTensorLike (ident, p)]
   | null fields = tell [ZeroFieldTensorLike (ident, p)]
   | otherwise = return ()

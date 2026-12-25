@@ -2,6 +2,7 @@ module Vehicle.Compile.Type.System where
 
 import Control.Monad.Except (MonadError (..))
 import Data.List.NonEmpty (NonEmpty)
+import Data.Maybe (isJust)
 import Data.Proxy (Proxy)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyVerbose)
@@ -171,21 +172,33 @@ data AuxiliaryConstraints builtin = AuxiliaryConstraints
       m (CheckingDecl builtin)
   }
 
--- | Type-checks a network declaration by checking its type with the provided
--- function.
+-- | The type parameters of a network, and the types of its inputs and output,
+-- which lie beneath them.
+type NetworkTypes expr = (GenericTelescope expr, NonEmpty expr, expr)
+
+-- | Type-checks a network declaration by checking the types of its inputs and
+-- output with the provided function.
 --
--- TODO: check the encoders against the input of the network. Until then, a
+-- TODO: check the encoders against the inputs of the network. Until then, a
 -- network with encoders is rejected.
-checkNetworkWithoutEncoding ::
+checkNetworkWithoutCodings ::
   (MonadTypeChecker builtin m) =>
-  (expr1 -> m expr2) ->
-  DefNetworkInfo expr1 ->
-  m (DefNetworkInfo expr2)
-checkNetworkWithoutEncoding checkType info = case defNetworkEncoding info of
-  Just {} -> throwError $ NetworkEncodingNotYetSupported (defNetworkIdentifier info, defNetworkProvenance info)
-  Nothing -> do
-    checkedType <- checkType (defNetworkType info)
-    return info {defNetworkEncoding = Nothing, defNetworkType = checkedType}
+  (NonEmpty (ScopedExpr Builtin) -> ScopedExpr Builtin -> m (NetworkTypes (CheckingExpr builtin))) ->
+  DefNetworkInfo (ScopedExpr Builtin) ->
+  m (DefNetworkInfo (CheckingExpr builtin))
+checkNetworkWithoutCodings checkTypes info
+  | any (isJust . portCoding) (networkPorts info) =
+      throwError $ NetworkEncodingNotYetSupported (defNetworkIdentifier info, defNetworkProvenance info)
+  | not (null (defNetworkTypeParameters info)) =
+      developerError $ "Network" <+> quotePretty (defNetworkIdentifier info) <+> "unexpectedly has type parameters before type-checking"
+  | otherwise = do
+      (parameters, inputTypes, outputType) <- checkTypes (fmap portType (defNetworkInputs info)) (portType (defNetworkOutput info))
+      return
+        info
+          { defNetworkTypeParameters = parameters,
+            defNetworkInputs = fmap uncodedPort inputTypes,
+            defNetworkOutput = uncodedPort outputType
+          }
 
 extractElementType :: (PrintableBuiltin builtin1, PrintableBuiltin builtin2) => builtin1 -> [UncheckedArg builtin2] -> UncheckedExpr builtin2
 extractElementType b args = case args of

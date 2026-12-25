@@ -22,7 +22,7 @@ import Control.Monad.Except (MonadError (..))
 import Control.Monad.State (StateT (..), evalStateT, execStateT, get, gets, lift, modify, put)
 import Control.Monad.Writer (execWriter, tell)
 import Data.Bifunctor (Bifunctor (..))
-import Data.Foldable (traverse_)
+import Data.Foldable (toList, traverse_)
 import Data.List (elemIndex)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map (Map)
@@ -341,7 +341,7 @@ declExprs :: Decl Builtin -> [Expr Builtin]
 declExprs = \case
   DefFunction info -> [defFunctionType info, defFunctionBody info]
   DefPostulate info -> [defPostulateType info]
-  DefNetwork info -> [defNetworkType info]
+  DefNetwork info -> toList info
   DefDataset info -> [defDatasetType info]
   DefParameter info -> [defParameterType info]
   DefRecord {} -> []

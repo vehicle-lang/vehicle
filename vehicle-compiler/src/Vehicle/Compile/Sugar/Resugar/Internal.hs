@@ -45,8 +45,9 @@ instance Delaborate (V.Decl V.Builtin) B.Decl where
       B.DefFun (delabIdentifier ident) <$> delabM typ <*> delabM body
     V.DefPostulate (V.DefPostulateInfo _ ident typ) ->
       B.DeclPost (delabIdentifier ident) <$> delabM typ
-    V.DefNetwork (V.DefNetworkInfo _ ident _ _ typ) ->
-      B.DeclNetw (delabIdentifier ident) <$> delabM typ
+    V.DefNetwork info ->
+      -- Variables are referred to by name, so nothing needs lifting under binders.
+      B.DeclNetw (delabIdentifier (V.defNetworkIdentifier info)) <$> delabM (V.buildNetworkType V.Pi (const id) info)
     V.DefDataset (V.DefDatasetInfo _ ident typ) ->
       B.DeclData (delabIdentifier ident) <$> delabM typ
     V.DefParameter (V.DefParameterInfo _ ident sort typ) -> do

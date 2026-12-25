@@ -14,7 +14,7 @@ module Vehicle.Compile.Type.Meta.Substitution
   )
 where
 
-import Control.Monad.Reader (ReaderT (..))
+import Control.Monad.Reader (MonadReader (..), ReaderT (..))
 import Control.Monad.Writer.Strict (MonadWriter (..), WriterT (..), execWriter)
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty
@@ -420,31 +420,10 @@ class RawMetaSubstitutable m builtin a | a -> builtin where
     m a
 
 instance (MetaSubstitutable m builtin expr) => RawMetaSubstitutable m builtin (GenericDecl expr) where
-  substMetas s = \case
-    DefRecord info@(DefRecordInfo _ _ _ params fields _) -> do
-      (telescope', fields') <- substMetasInRecordDef s params fields
-      return $ DefRecord info {defRecordParameters = telescope', defRecordFields = fields'}
-    decl -> traverse (substMetasAt mempty s) decl
-
--- | Substitutes meta-variables through a record definition. The parameters of
--- a record are in scope in later parameters and in the fields, so the context
--- must be extended as we pass each one.
-substMetasInRecordDef ::
-  (MetaSubstitutable m builtin expr, MonadLogger m, MonadFreeContext builtin m, NormalisableBuiltin builtin) =>
-  MetaSubstitution builtin ->
-  GenericTelescope expr ->
-  GenericRecordFields expr ->
-  m (GenericTelescope expr, GenericRecordFields expr)
-substMetasInRecordDef s = go mempty
-  where
-    go ctx telescope fields = case telescope of
-      [] -> do
-        fields' <- traverseRecordFields (substMetasAt ctx s) fields
-        return ([], fields')
-      binder : binders -> do
-        binder' <- substMetasAt ctx s binder
-        (binders', fields') <- go (nameOf binder : ctx) binders fields
-        return (binder' : binders', fields')
+  substMetas s decl =
+    runReaderT (traverseDeclUnderBinders (\binder -> local (nameOf binder :)) substInExpr decl) mempty
+    where
+      substInExpr expr = ReaderT $ \ctx -> substMetasAt ctx s expr
 
 instance (MetaSubstitutable m builtin constraint) => RawMetaSubstitutable m builtin (Contextualised constraint (ConstraintContext builtin)) where
   substMetas s (WithContext constraint ctx) = WithContext <$> substMetasAt (namedBoundCtxOf ctx) s constraint <*> pure ctx

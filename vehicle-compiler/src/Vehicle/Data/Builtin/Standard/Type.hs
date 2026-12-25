@@ -12,7 +12,7 @@ import Vehicle.Compile.Scope.Core
 import Vehicle.Compile.Sugar.Core
 import Vehicle.Compile.Type.Auxiliary.Enums (generateAuxiliaryEnumDeclarations)
 import Vehicle.Compile.Type.Auxiliary.Records (generateAuxiliaryRecordDeclarations)
-import Vehicle.Compile.Type.Bidirectional (checkDeclType)
+import Vehicle.Compile.Type.Bidirectional (checkDeclType, checkNetworkTypes)
 import Vehicle.Compile.Type.Case (checkCaseExpressions)
 import Vehicle.Compile.Type.Constraint.InstanceDefaultSolver
 import Vehicle.Compile.Type.Constraint.UnificationSolver (createFreshUnificationConstraint)
@@ -54,7 +54,7 @@ instance DesugarableBuiltin Builtin where
 instance ScopableBuiltin Builtin where
   scopedReferenceTo p = \case
     DefEnum (DefEnumInfo _ ident constructors) -> Just $ rankZeroTensorOf $ EnumType $ Enumeration ident (fmap snd constructors)
-    DefRecord (DefRecordInfo _ ident sort _ _ _) | isTensorRecordSort sort -> Just $ rankZeroTensorOf $ TensorRecordType ident
+    DefRecord info@(DefRecordInfo _ ident _ _ _ _) | isTensorRecord info -> Just $ rankZeroTensorOf $ TensorRecordType ident
     decl -> Builtin (provenanceOf decl) <$> Map.lookup (identifierOf decl) derivedFunctionsByIdentifier
     where
       rankZeroTensorOf elementType = fromDSL p $ tTensor (builtinType elementType) dimNil
@@ -164,7 +164,7 @@ instance HasTypeSystem Builtin where
   restrictPropertyType = restrictStandardDeclType RestrictedProperty
   checkParameter info = traverse (checkStandardResourceType (RestrictedParameter (defParameterSort info)) (defParameterIdentifier info, defParameterProvenance info)) info
   checkDataset info = traverse (checkStandardResourceType RestrictedDataset (defDatasetIdentifier info, defDatasetProvenance info)) info
-  checkNetwork info = checkNetworkWithoutEncoding (checkStandardResourceType RestrictedNetwork (defNetworkIdentifier info, defNetworkProvenance info)) info
+  checkNetwork = checkStandardNetwork
   restrictRecordAnnotatedAsTensor = restrictStandardRecordAnnotatedAsTensorType
   generaliseRecordDefinitions _ = False
   subtyping = Nothing
@@ -210,6 +210,20 @@ checkStandardResourceType declSort declProv@(ident, _) uncheckedType = do
   let resourceDoc = pretty declSort <+> quotePretty ident
   logCompilerSection2 MaxDetail ("checking suitability of the type of" <+> resourceDoc) $
     restrictStandardDeclType declSort declProv checkedType
+
+-- | Checks the types of the inputs and output of a network, and that they are
+-- valid for a network.
+checkStandardNetwork ::
+  forall m.
+  (MonadTypeChecker Builtin m) =>
+  DefNetworkInfo (ScopedExpr Builtin) ->
+  m (DefNetworkInfo (CheckingExpr Builtin))
+checkStandardNetwork info = do
+  let ident = defNetworkIdentifier info
+  checkedInfo <- checkNetworkWithoutCodings (\inputs output -> checkNetworkTypes ident [] (fmap weakenMetas inputs) (weakenMetas output)) info
+  logCompilerSection2 MaxDetail ("checking suitability of the type of" <+> pretty RestrictedNetwork <+> quotePretty ident) $ do
+    _ <- restrictStandardDeclType RestrictedNetwork (ident, defNetworkProvenance info) (networkFunctionType checkedInfo)
+    return checkedInfo
 
 restrictStandardDeclType ::
   forall m.

@@ -64,18 +64,13 @@ instance Delaborate (V.Decl V.Builtin) [B.Decl] where
       -- Not in the user syntax.
       typ' <- delabM typ
       return [B.DefFunType (delabIdentifier ident) tokElemOf typ']
-    V.DefNetwork (V.DefNetworkInfo _ ident batchDims encoding typ) -> do
+    V.DefNetwork (V.DefNetworkInfo _ ident batchDims parameters inputs output) -> do
+      parameters' <- traverse delabNameBinder parameters
       let batchDimsOption = [mkNatOption BatchDimensionsOption n | n <- maybeToList batchDims]
-      encodeOption <- maybeToList <$> traverse (fmap mkEncodeOption . traverse delabM) encoding
-      entries <- case typ of
-        V.Pi _ binder outputTyp -> do
-          inputTyp' <- delabM (V.typeOf binder)
-          outputTyp' <- delabM outputTyp
-          return [mkPort InputKeyword (mkOption TypeOption inputTyp' : encodeOption), mkPort OutputKeyword [mkOption TypeOption outputTyp']]
-        _ -> do
-          typ' <- delabM typ
-          return $ mkOption TypeOption typ' : encodeOption
-      return [mkBlock ["network"] ident [] (batchDimsOption <> entries)]
+      inputs' <- traverse (traverse delabM) (NonEmpty.toList inputs)
+      output' <- traverse delabM output
+      let ports = fmap (mkPort InputKeyword EncodeOption) inputs' <> [mkPort OutputKeyword DecodeOption output']
+      return [mkBlock ["network"] ident parameters' (batchDimsOption <> ports)]
     V.DefDataset (V.DefDatasetInfo _ ident typ) -> do
       typ' <- delabM typ
       return [mkBlock ["dataset"] ident [] [mkOption TypeOption typ']]
@@ -520,16 +515,16 @@ natLiteral :: Int -> B.Expr
 natLiteral = B.Literal . B.NatLiteral . delabNatLit
 
 -- | The input or output of a network, whose name is not stored in the AST.
-mkPort :: Text -> [B.BlockEntry] -> B.BlockEntry
-mkPort keyword = B.NestedBlock (mkToken B.TokBlockKeyword keyword) (delabSymbol "_")
+mkPort :: Text -> Text -> V.NetworkPort B.Expr -> B.BlockEntry
+mkPort keyword codingOption (V.NetworkPort typ coding) =
+  B.NestedBlock (mkToken B.TokBlockKeyword keyword) (delabSymbol "_") $
+    mkOption TypeOption typ : maybeToList (fmap (mkOption codingOption . mkCoding) coding)
 
--- | The encoders are referred to by the identifiers of the declarations that
--- they were turned into.
-mkEncodeOption :: V.InputEncoding B.Expr -> B.BlockEntry
-mkEncodeOption encoding = mkOption EncodeOption $ case encoding of
-  V.EncodeInput encoder -> encoder
-  V.EncodeFields fields ->
-    B.Record [B.FieldAssign (delabSymbol field) encoder | (field, encoder) <- NonEmpty.toList fields]
+mkCoding :: V.Coding B.Expr -> B.Expr
+mkCoding = \case
+  V.WholeCoding function -> function
+  V.FieldCodings fields ->
+    B.Record [B.FieldAssign (delabSymbol field) function | (field, function) <- NonEmpty.toList fields]
 
 -- | Displays a quantifier using the quantifier syntax if its only argument is
 -- the lambda being quantified over, and otherwise using the provided head.

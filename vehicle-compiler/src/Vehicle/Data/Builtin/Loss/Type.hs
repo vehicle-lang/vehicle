@@ -13,7 +13,7 @@ import Data.Proxy (Proxy (..))
 import Data.Text (pack)
 import Vehicle.Backend.ITP.Core (ComparisonType (..), decideIfPointwiseOrReductionComparison)
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Type.Bidirectional (checkDeclType)
+import Vehicle.Compile.Type.Bidirectional (checkDeclType, checkNetworkTypes)
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.Monad.Class (getDeclType, prependMissingFreeVarImplicitArgs)
@@ -392,7 +392,7 @@ instance (TypableBuiltin (LossBuiltin mode), KnownLossMode mode) => HasTypeSyste
   restrictPropertyType _ t = return t
   checkParameter info = traverse (checkLossResourceType ValidParamType (RestrictedParameter (defParameterSort info)) (defParameterIdentifier info, defParameterProvenance info)) info
   checkDataset info = traverse (checkLossResourceType ValidDatasetType RestrictedDataset (defDatasetIdentifier info, defDatasetProvenance info)) info
-  checkNetwork info = checkNetworkWithoutEncoding (checkLossNetworkType (defNetworkIdentifier info, defNetworkProvenance info)) info
+  checkNetwork info = checkNetworkWithoutCodings (checkLossNetworkTypes (defNetworkIdentifier info, defNetworkProvenance info)) info
   restrictRecordAnnotatedAsTensor = restrictDecidabilityRecordAnnotatedAsTensor
   subtyping = Nothing
   additionalChecksAfterTyping = return
@@ -585,13 +585,13 @@ checkLossResourceType validType declSort (ident, p) uncheckedType = do
   _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
   return checkedType
 
--- | Checks the type of a network, which is polymorphic in the gradients of
+-- | Checks the types of a network, which is polymorphic in the gradients of
 -- its input. In train mode, where we differentiate with respect to the
 -- weights of the network, its output always has gradients. In search mode,
 -- where we differentiate with respect to the quantified variables, its output
 -- has the maximum of the gradients of its input.
 --
--- The type is the standard type of the network prefixed by an implicit binder
+-- The types are the standard ones, beneath an implicit type parameter
 -- `{gi : Gradient}` for each gradient in its input, so that e.g. the fields of
 -- a record of inputs may have different gradients. The gradients are both
 -- those of the `Real`s that occur in the type, and those that the declarations
@@ -602,28 +602,24 @@ checkLossResourceType validType declSort (ident, p) uncheckedType = do
 --
 -- > {g1 g2 g3 : Gradient} -> {m1 : Gradient} -> {{MaxGradients g1 g2 m1}} ->
 -- >   {m2 : Gradient} -> {{MaxGradients m1 g3 m2}} -> Input g1 g2 g3 -> Output m2
-checkLossNetworkType ::
+checkLossNetworkTypes ::
   forall m mode.
   (MonadTypeChecker (LossBuiltin mode) m, HasTypeSystem (LossBuiltin mode), KnownLossMode mode) =>
   DeclProvenance ->
+  NonEmpty (ScopedExpr Builtin) ->
   ScopedExpr Builtin ->
-  m (CheckingType (LossBuiltin mode))
-checkLossNetworkType (ident, p) uncheckedType = case weakenMetas uncheckedType of
-  Pi piProv inputBinder outputType -> do
-    -- The i-th gradient of the input is first the free variable with index i,
-    -- which is reindexed once the number of gradients, and hence of binders
-    -- preceding the input, is known.
-    (inputBinder', numGradients) <- flip runStateT 0 $ traverse (convertWith inputGradient) inputBinder
-    let (prefixBinders, outputGradient) = gradientBinders numGradients
-    let numPrefixBinders = length prefixBinders
-    let inputGradientIndex i = Ix (numPrefixBinders - 1 - unIx i)
-    let inputBinder'' = fmap (substituteDB 0 (Left . inputGradientIndex)) inputBinder'
-    -- The output lies beneath the prefix binders and the binder of the input.
-    let outputDepth = Lv (numPrefixBinders + 1)
-    outputType' <- flip evalStateT 0 $ convertWith (\d p' -> return $ outputGradient (outputDepth + d) p') outputType
-    let networkType = foldr (Pi p) (Pi piProv inputBinder'' outputType') prefixBinders
-    checkDeclType ident networkType
-  _ -> developerError $ "The type of the network" <+> quotePretty ident <+> "is not syntactically a function type"
+  m (NetworkTypes (CheckingType (LossBuiltin mode)))
+checkLossNetworkTypes (ident, p) inputTypes outputType = do
+  -- The i-th gradient of the input is first the free variable with index i,
+  -- which is reindexed once the number of gradients, and hence of type
+  -- parameters, is known.
+  (inputTypes', numGradients) <- flip runStateT 0 $ traverse (convertWith inputGradient . weakenMetas) inputTypes
+  let (typeParameters, outputGradient) = gradientBinders numGradients
+  let numTypeParameters = length typeParameters
+  let inputGradientIndex i = Ix (numTypeParameters - 1 - unIx i)
+  let inputTypes'' = fmap (substituteDB 0 (Left . inputGradientIndex)) inputTypes'
+  outputType' <- flip evalStateT 0 $ convertWith (\d p' -> return $ outputGradient (Lv numTypeParameters + d) p') (weakenMetas outputType)
+  checkNetworkTypes ident typeParameters inputTypes'' outputType'
   where
     -- A fresh gradient of the input, at the provided depth beneath the input.
     inputGradient :: Lv -> Provenance -> StateT Int m (UncheckedExpr (LossBuiltin mode))
@@ -632,9 +628,9 @@ checkLossNetworkType (ident, p) uncheckedType = case weakenMetas uncheckedType o
       put (i + 1)
       return $ BoundVar p' (Ix (unLv depth + i))
 
-    -- The binders that precede the input of a network with the provided
-    -- number of input gradients, and the gradient of its output at the provided
-    -- depth (counted from the outermost binder).
+    -- The type parameters of a network with the provided number of input
+    -- gradients, and the gradient of its output at the provided depth (counted
+    -- from the outermost binder).
     gradientBinders :: Int -> ([UncheckedBinder (LossBuiltin mode)], Lv -> Provenance -> UncheckedExpr (LossBuiltin mode))
     gradientBinders n = (inputGradientBinders <> maxBinders, outputGradient)
       where

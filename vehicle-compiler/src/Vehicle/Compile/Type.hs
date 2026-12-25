@@ -221,14 +221,14 @@ typeCheckRecordDef ::
   (TCM builtin m) =>
   DefRecordInfo (UncheckedExpr builtin) ->
   m (CheckingDecl builtin)
-typeCheckRecordDef info@(DefRecordInfo p ident anns uncheckedTelescope uncheckedFields _) = do
+typeCheckRecordDef info@(DefRecordInfo p ident _ uncheckedTelescope uncheckedFields _) = do
   -- Type check the body.
   let pass = bidirectionalPassDoc <+> "fields of" <+> quotePretty ident
   (checkedTelescope, checkedFields) <-
     logCompilerSection2 MaxDetail pass $
       checkRecordDefinition uncheckedTelescope uncheckedFields
 
-  when (isTensorRecordSort anns) $
+  when (isTensorRecord info) $
     logCompilerSection2 MaxDetail "checking suitability of type as a tensor record" $ do
       restrictRecordAnnotatedAsTensor (ident, p) checkedFields
 
