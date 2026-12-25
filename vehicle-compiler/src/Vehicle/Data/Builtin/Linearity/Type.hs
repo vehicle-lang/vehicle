@@ -7,14 +7,9 @@ module Vehicle.Data.Builtin.Linearity.Type
 where
 
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Type.Monad
-import Vehicle.Compile.Type.System
 import Vehicle.Data.Builtin.Core
-import Vehicle.Data.Builtin.Interface.InputOutputInsertion
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin (..))
 import Vehicle.Data.Builtin.Linearity
-import Vehicle.Data.Builtin.Linearity.Solver
-import Vehicle.Data.Builtin.Standard (Builtin (..))
 import Vehicle.Data.Code.DSL (iterate)
 import Vehicle.Data.DSL
 import Prelude hiding (iterate)
@@ -188,91 +183,3 @@ typeOfVectorLiteral =
 
 typeOfStack :: LinearityDSLExpr
 typeOfStack = typeOfVectorLiteral
-
---------------------------------------------------------------------------------
--- Type system
---------------------------------------------------------------------------------
-
-instance HasTypeSystem LinearityBuiltin where
-  convertExpr = traverseBuiltinsM convertToLinearityTypes . weakenMetas
-  convertRecord = traverse convertExpr
-  restrictPropertyType _ = return
-
-  -- The values of datasets and parameters are constants, whatever their types.
-  checkParameter info = return info {defParameterType = LinearityExpr (defParameterProvenance info) Constant}
-  checkDataset info = return info {defDatasetType = LinearityExpr (defDatasetProvenance info) Constant}
-  checkNetwork info = checkNetworkWithoutEncoding (const $ return $ linearityNetworkType info) info
-  restrictRecordAnnotatedAsTensor = restrictLinearityRecordAnnotatedAsTensor
-  generaliseRecordDefinitions _ = False
-  subtyping = Nothing
-  additionalChecksAfterTyping = return
-  auxiliaryDeclarations _ _ = []
-  auxiliaryConstraints = Just linearityAuxiliaryConstraints
-
-linearityAuxiliaryConstraints :: AuxiliaryConstraints LinearityBuiltin
-linearityAuxiliaryConstraints =
-  AuxiliaryConstraints
-    { isAuxiliaryConstraint = const True,
-      solveAuxiliaryInstanceConstraint = solveLinearityConstraint,
-      generateDefaultAuxiliaryConstraint = return False,
-      addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (LinearityRelation . FunctionLinearity)
-    }
-
-pattern LinearityExpr :: Provenance -> Linearity -> GenericExpr hole meta LinearityBuiltin
-pattern LinearityExpr p lin = Builtin p (Linearity lin)
-
-freshLinearityMeta :: (MonadTypeChecker LinearityBuiltin m) => Provenance -> m (CheckingExpr LinearityBuiltin)
-freshLinearityMeta p = freshMetaExpr p (TypeUniverse p 0) Relevant mempty
-
-convertToLinearityTypes ::
-  forall m.
-  (MonadTypeChecker LinearityBuiltin m) =>
-  BuiltinUpdate m Name MetaID Builtin LinearityBuiltin
-convertToLinearityTypes p b args = case b of
-  BuiltinFunction f -> do
-    let args' = case f of
-          StackTensor -> implicit (Builtin p (LinearityConstructor (NatLiteral (length args)))) : args
-          _ -> args
-    return $ normAppList (Builtin p (LinearityFunction f)) args'
-  BuiltinConstructor c ->
-    return $ normAppList (Builtin p (LinearityConstructor c)) args
-  BuiltinType s -> case s of
-    UnitType -> return $ Builtin p $ Linearity Constant
-    BoolType {} -> weakenHoles <$> freshLinearityMeta p
-    RatType {} -> weakenHoles <$> freshLinearityMeta p
-    IndexType -> weakenHoles <$> freshLinearityMeta p
-    EnumType {} -> weakenHoles <$> freshLinearityMeta p
-    TensorRecordType r -> return $ FreeVar p r
-    NatType -> weakenHoles <$> freshLinearityMeta p
-    ListType -> return $ extractElementType b args
-    VectorType -> return $ extractElementType b args
-    TensorType -> return $ extractElementType b args
-  DerivedFunction {} -> developerError $ "Derived builtin" <+> quotePretty b <+> "should have been unfolded"
-  TypeClass {} -> monomorphisationError b args
-  TypeClassOp {} -> monomorphisationError b args
-  NatInDomainConstraint -> monomorphisationError b args
-  BuiltinCast {} -> monomorphisationError b args
-
--- | The linearity type of a network, which does not depend on its type in the
--- standard type system. The network is polymorphic in the linearity of its
--- input, and the linearity of its output is the max of 1) Linear (as outputs
--- are also variables) and 2) the linearity of its input.
-linearityNetworkType :: DefNetworkInfo expr -> CheckingType LinearityBuiltin
-linearityNetworkType info =
-  fromDSL p $
-    forAllLinearityPairs $ \inputLin outputLin ->
-      maxLinearity (toDSL networkOutputLin) inputLin outputLin
-        .~~~> inputLin
-        ~> outputLin
-  where
-    p = defNetworkProvenance info
-    networkOutputLin = LinearityExpr p (Linear $ NetworkOutputProvenance p (nameOf (defNetworkIdentifier info)))
-
-restrictLinearityRecordAnnotatedAsTensor ::
-  forall m.
-  (MonadTypeChecker LinearityBuiltin m) =>
-  DeclProvenance ->
-  [GenericRecordField (CheckingType LinearityBuiltin)] ->
-  m ()
-restrictLinearityRecordAnnotatedAsTensor (_ident, _p) _fields =
-  return ()

@@ -1,26 +1,20 @@
--- A multi-modal network, i.e. one whose input and output types are records
--- with multiple fields. Each field corresponds to a separate input (or
--- output) of the network, in the order in which the fields are declared.
+-- A multi-modal network, i.e. one with multiple inputs and outputs.
 
 tensor record Pair:
   p1 : Real
   p2 : Real
 
-record Input:
-  image : Tensor Real [2]
-  meta  : Pair
-
-record Output:
-  score : Real
-  aux   : Tensor Real [2]
-
 network f:
-  input x:
-    type = Input
-  output y:
-    type = Output
+  input image:
+    type = Tensor Real [2]
+  input meta:
+    type = Pair
+  output score:
+    type = Real
+  output aux:
+    type = Tensor Real [2]
 
-validInput : Input -> Bool
+validInput : f'Input -> Bool
 validInput x =
   (forall i . 0 <= x.image ! i <= 1) and
   0 <= x.meta.p1 <= 1 and

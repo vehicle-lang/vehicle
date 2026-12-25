@@ -36,13 +36,11 @@ import Vehicle.Verify.Core (NetworkContextInfo (..))
 checkNetwork ::
   forall m.
   (MonadExpandResources m) =>
-  DeclProvenance ->
-  Type Builtin ->
   LoadedNetwork ->
   m NetworkContextInfo
-checkNetwork decl networkType network@LoadedNetwork {..} = do
-  typ <- runFreshNameBoundContextT $ getNetworkType (tensorDimensions decl networkType inferenceFailures) networkType
-  case (declaredBatchDims, networkSignature) of
+checkNetwork network@LoadedNetwork {..} = do
+  typ <- runFreshNameBoundContextT $ getNetworkType (tensorDimensions network) networkInfo
+  case (declaredBatchDims network, networkSignature) of
     (Just _, Just ONNXSignature {..}) -> do
       checkTensors Input (networkInputType typ) onnxInputs
       checkTensors Output (networkOutputType typ) onnxOutputs
@@ -53,34 +51,33 @@ checkNetwork decl networkType network@LoadedNetwork {..} = do
     checkTensors io expected actual = do
       let expectedShapes = fmap (fmap KnownDim . shapeOf . snd) (modalityComponents expected)
       case alignTensors io expectedShapes actual of
-        Left mismatch -> throwError [mismatchError decl networkType network mismatch]
+        Left mismatch -> throwError [mismatchError network mismatch]
         Right tensors -> forM_ tensors $ \(sizes, maybeShape) ->
           forM_ maybeShape $ \shape ->
-            case alignShape declaredBatchDims shape sizes of
-              Left mismatch -> throwError [mismatchError decl networkType network (NetworkShapeMismatch io shape mismatch)]
+            case alignShape (declaredBatchDims network) shape sizes of
+              Left mismatch -> throwError [mismatchError network (NetworkShapeMismatch io shape mismatch)]
               Right _ -> return ()
 
-mismatchError :: DeclProvenance -> Type Builtin -> LoadedNetwork -> NetworkMismatch -> ResourceError
-mismatchError decl networkType LoadedNetwork {..} =
-  NetworkTypeDoesNotMatchFile decl (gluedNetworkType networkType) networkFile
+mismatchError :: LoadedNetwork -> NetworkMismatch -> ResourceError
+mismatchError network =
+  NetworkTypeDoesNotMatchFile (networkDeclProvenance network) (gluedNetworkType network) (networkFile network)
 
-gluedNetworkType :: Type Builtin -> GluedType Builtin
-gluedNetworkType networkType =
+gluedNetworkType :: LoadedNetwork -> GluedType Builtin
+gluedNetworkType LoadedNetwork {..} = do
+  let typ = networkFunctionType networkInfo
   -- This is a hack...
-  Glued networkType (Unforced emptyBoundEnv networkType)
+  Glued typ (Unforced emptyBoundEnv typ)
 
 -- | Calculates the dimensions of an input or output tensor of a network,
 -- throwing an error if any of them are not known.
 tensorDimensions ::
   forall m.
   (MonadExpandResources m) =>
-  DeclProvenance ->
-  Type Builtin ->
-  [(Identifier, NetworkSizeInferenceFailure)] ->
+  LoadedNetwork ->
   InputOrOutput ->
   UnforcedDims Builtin ->
   m [Int]
-tensorDimensions decl networkType failures io dims = do
+tensorDimensions network io dims = do
   -- Any parameters whose values are known have already been substituted into
   -- the context, and so are reduced away when summarising the dimensions.
   summary <- summariseDims dims
@@ -100,17 +97,18 @@ tensorDimensions decl networkType failures io dims = do
       inferableParams <- getInferableParameterContext
       case filter ((`elem` params) . nameOf) (Map.keys inferableParams) of
         inferableIdent : _ -> do
-          let failure = fromMaybe NetworkSizeNotADimension (lookup inferableIdent failures)
-          throwError [NetworkTypeHasImplicitSizeTensor decl (gluedNetworkType networkType) inferableIdent io failure]
-        [] -> throwError [NetworkTypeHasVariableSizeTensor decl (gluedNetworkType networkType) text io]
+          let failure = fromMaybe NetworkSizeNotADimension (lookup inferableIdent (inferenceFailures network))
+          throwError [NetworkTypeHasImplicitSizeTensor (networkDeclProvenance network) (gluedNetworkType network) inferableIdent io failure]
+        [] -> throwError [NetworkTypeHasVariableSizeTensor (networkDeclProvenance network) (gluedNetworkType network) text io]
 
 --------------------------------------------------------------------------------
 -- Inferring the values of parameters
 
 -- | A network whose file has been read, but whose type has not yet been checked.
 data LoadedNetwork = LoadedNetwork
-  { networkFile :: FilePath,
-    declaredBatchDims :: DeclaredBatchDimensions,
+  { -- | The declaration of the network.
+    networkInfo :: DefNetworkInfo (Type Builtin),
+    networkFile :: FilePath,
     -- | The shapes in the file, or `Nothing` if it is not a valid ONNX file.
     -- Lazy, so that the file is only decoded if the shapes are needed.
     networkSignature :: Maybe ONNXSignature,
@@ -118,33 +116,35 @@ data LoadedNetwork = LoadedNetwork
     inferenceFailures :: [(Identifier, NetworkSizeInferenceFailure)]
   }
 
+declaredBatchDims :: LoadedNetwork -> DeclaredBatchDimensions
+declaredBatchDims = defNetworkBatchDimensions . networkInfo
+
+networkDeclProvenance :: LoadedNetwork -> DeclProvenance
+networkDeclProvenance = declProvenanceOf . DefNetwork . networkInfo
+
 -- | Reads the contents of a network's file, and infers the values of the
 -- inferable parameters that are used as the sizes of the network's dimensions.
 -- Throws an error if they contradict values that have already been inferred.
 loadNetwork ::
   (MonadExpandResources m) =>
-  DeclProvenance ->
-  DeclaredBatchDimensions ->
-  Type Builtin ->
+  DefNetworkInfo (Type Builtin) ->
   FilePath ->
   ByteString ->
   m LoadedNetwork
-loadNetwork decl declaredBatchDims networkType networkFile contents = do
+loadNetwork networkInfo networkFile contents = do
   let network = LoadedNetwork {networkSignature = readONNXSignature contents, inferenceFailures = [], ..}
-  failures <- inferNetworkSizes decl networkType network
+  failures <- inferNetworkSizes network
   return $ network {inferenceFailures = failures}
 
 -- | Returns the parameters that could not be inferred, along with the reasons why.
 inferNetworkSizes ::
   forall m.
   (MonadExpandResources m) =>
-  DeclProvenance ->
-  Type Builtin ->
   LoadedNetwork ->
   m [(Identifier, NetworkSizeInferenceFailure)]
-inferNetworkSizes decl networkType network@LoadedNetwork {..} = do
+inferNetworkSizes network@LoadedNetwork {..} = do
   NetworkType inputType outputType <-
-    runFreshNameBoundContextT $ getNetworkType (const getResourceDims) networkType
+    runFreshNameBoundContextT $ getNetworkType (const getResourceDims) networkInfo
   let inputs = tensorSizes inputType
   let outputs = tensorSizes outputType
   case concatMap (concatMap inferableSizes) (inputs <> outputs) of
@@ -174,7 +174,7 @@ inferNetworkSizes decl networkType network@LoadedNetwork {..} = do
       -- The number of dimensions in the type is not known, and so it has no inferable sizes.
       (Nothing, _) -> return []
       (Just _, Nothing) -> return [(param, NetworkShapeNotFound) | param <- inferableSizes maybeSizes]
-      (Just sizes, Just shape) -> case alignShape declaredBatchDims shape sizes of
+      (Just sizes, Just shape) -> case alignShape (declaredBatchDims network) shape sizes of
         Left mismatch -> noteMismatch (NetworkShapeMismatch io shape mismatch) (inferableSizes maybeSizes)
         Right dims -> catMaybes <$> traverse (inferDimension io shape) dims
 
@@ -182,8 +182,8 @@ inferNetworkSizes decl networkType network@LoadedNetwork {..} = do
     -- error. Otherwise the file is not checked against the type, and so it is
     -- only a problem if the parameters are not inferred from something else.
     noteMismatch :: NetworkMismatch -> [Identifier] -> m [(Identifier, NetworkSizeInferenceFailure)]
-    noteMismatch mismatch params = case declaredBatchDims of
-      Just _ -> throwError [mismatchError decl networkType network mismatch]
+    noteMismatch mismatch params = case declaredBatchDims network of
+      Just _ -> throwError [mismatchError network mismatch]
       Nothing -> return [(param, NetworkFileMismatch mismatch) | param <- params]
 
     inferDimension ::
@@ -193,7 +193,7 @@ inferNetworkSizes decl networkType network@LoadedNetwork {..} = do
       m (Maybe (Identifier, NetworkSizeInferenceFailure))
     inferDimension io shape = \case
       (InferableDim param, FixedDimension n) -> do
-        noteInferredValue param (decl, Network, n)
+        noteInferredValue param (networkDeclProvenance network, Network, n)
         return Nothing
       (InferableDim param, FreeDimension {}) ->
         return $ Just (param, NetworkDimensionNotFixed io shape)
@@ -216,7 +216,7 @@ alignTensors io expected actual
 -- the number was not declared then there may be any number of them. Either way
 -- they must be either not fixed or of size 1.
 alignShape :: DeclaredBatchDimensions -> ONNXShape -> [ResourceDim] -> Either ShapeMismatch [(ResourceDim, ONNXDimension)]
-alignShape declaredBatchDims shape sizes = case declaredBatchDims of
+alignShape declaredDims shape sizes = case declaredDims of
   Nothing
     | numExtraDims < 0 || not (null fixedBatchSizes) || not (null unexpectedSizes) -> Left IncompatibleShape
     | otherwise -> Right dims

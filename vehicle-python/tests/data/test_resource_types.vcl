@@ -24,14 +24,12 @@ tensor record Pair:
   a : Real
   b : Real
 
-record Input:
-  image : Tensor Real [inputSize]
-  meta  : Pair
-
 -- A multi-modal network whose dimensions depend on parameters.
 network f:
-  input x:
-    type = Input
+  input image:
+    type = Tensor Real [inputSize]
+  input meta:
+    type = Pair
   output y:
     type = Tensor Real [numClasses]
 

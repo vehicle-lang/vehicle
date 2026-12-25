@@ -2,35 +2,22 @@
 
 module Vehicle.Data.Builtin.Standard.Type () where
 
-import Data.Foldable (traverse_)
-import Data.Foldable qualified as Foldable
 import Data.Map (Map)
 import Data.Map qualified as Map
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Scope.Core
 import Vehicle.Compile.Sugar.Core
-import Vehicle.Compile.Type.Auxiliary.Enums (generateAuxiliaryEnumDeclarations)
-import Vehicle.Compile.Type.Auxiliary.Records (generateAuxiliaryRecordDeclarations)
-import Vehicle.Compile.Type.Bidirectional (checkDeclType)
-import Vehicle.Compile.Type.Case (checkCaseExpressions)
-import Vehicle.Compile.Type.Constraint.InstanceDefaultSolver
-import Vehicle.Compile.Type.Constraint.UnificationSolver (createFreshUnificationConstraint)
-import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.Monad.Class
-import Vehicle.Compile.Type.System
 import Vehicle.Data.AST.Expr.Desugared qualified as D (Expr (..), normAppList)
 import Vehicle.Data.Builtin.Interface
 import Vehicle.Data.Builtin.Interface.Type
 import Vehicle.Data.Builtin.Standard.Core
-import Vehicle.Data.Builtin.Standard.IndexSolver
 import Vehicle.Data.Builtin.Standard.Normalise ()
 import Vehicle.Data.Code.DSL
 import Vehicle.Data.DSL
 import Vehicle.Data.Tensor
-import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..))
-import Vehicle.Libraries.Stdlib
 import Prelude hiding (pi)
 
 --------------------------------------------------------------------------------
@@ -54,7 +41,7 @@ instance DesugarableBuiltin Builtin where
 instance ScopableBuiltin Builtin where
   scopedReferenceTo p = \case
     DefEnum (DefEnumInfo _ ident constructors) -> Just $ rankZeroTensorOf $ EnumType $ Enumeration ident (fmap snd constructors)
-    DefRecord (DefRecordInfo _ ident sort _ _ _) | isTensorRecordSort sort -> Just $ rankZeroTensorOf $ TensorRecordType ident
+    DefRecord info@(DefRecordInfo _ ident _ _ _ _) | isTensorRecord info -> Just $ rankZeroTensorOf $ TensorRecordType ident
     decl -> Builtin (provenanceOf decl) <$> Map.lookup (identifierOf decl) derivedFunctionsByIdentifier
     where
       rankZeroTensorOf elementType = fromDSL p $ tTensor (builtinType elementType) dimNil
@@ -153,124 +140,3 @@ typeOfVectorLiteral =
       forAllDim Relevant $ \d ->
         hasVecLits tCont tElem d
           ~~~> typeOfVecLiteralCast tCont tElem d
-
---------------------------------------------------------------------------------
--- Type system
---------------------------------------------------------------------------------
-
-instance HasTypeSystem Builtin where
-  convertExpr = return . weakenMetas
-  convertRecord = return . fmap weakenMetas
-  restrictPropertyType = restrictStandardDeclType RestrictedProperty
-  checkParameter info = traverse (checkStandardResourceType (RestrictedParameter (defParameterSort info)) (defParameterIdentifier info, defParameterProvenance info)) info
-  checkDataset info = traverse (checkStandardResourceType RestrictedDataset (defDatasetIdentifier info, defDatasetProvenance info)) info
-  checkNetwork info = checkNetworkWithoutEncoding (checkStandardResourceType RestrictedNetwork (defNetworkIdentifier info, defNetworkProvenance info)) info
-  restrictRecordAnnotatedAsTensor = restrictStandardRecordAnnotatedAsTensorType
-  generaliseRecordDefinitions _ = False
-  subtyping = Nothing
-  auxiliaryConstraints = Just standardAuxiliaryConstraints
-  additionalChecksAfterTyping = checkCaseExpressions
-  auxiliaryDeclarations _ = standardAuxiliaryDeclarations
-
--- | The auxiliary declarations of a record or enum. They are generated from the
--- declaration as it was before it was type-checked, as the output of the
--- type-checker can't necessarily be type-checked again (e.g. the instance
--- argument of the `Tensor` type is the type itself).
-standardAuxiliaryDeclarations :: ScopedDecl Builtin -> [ScopedDecl Builtin]
-standardAuxiliaryDeclarations = \case
-  DefRecord info -> generateAuxiliaryRecordDeclarations info
-  DefEnum info -> generateAuxiliaryEnumDeclarations info
-  DefPostulate {} -> []
-  DefNetwork {} -> []
-  DefDataset {} -> []
-  DefParameter {} -> []
-  DefFunction {} -> []
-
-standardAuxiliaryConstraints :: AuxiliaryConstraints Builtin
-standardAuxiliaryConstraints =
-  AuxiliaryConstraints
-    { isAuxiliaryConstraint = \case
-        App (Builtin _ NatInDomainConstraint) _ -> True
-        _ -> False,
-      solveAuxiliaryInstanceConstraint = solveIndexConstraint,
-      generateDefaultAuxiliaryConstraint = addNewStandardAuxiliaryConstraintUsingDefaults Proxy,
-      addAuxiliaryInputOutputConstraints = return
-    }
-
--- | Checks the type of a resource, and that it is valid for the resource.
-checkStandardResourceType ::
-  forall m.
-  (MonadTypeChecker Builtin m) =>
-  RestrictedDecl ->
-  DeclProvenance ->
-  ScopedExpr Builtin ->
-  m (CheckingType Builtin)
-checkStandardResourceType declSort declProv@(ident, _) uncheckedType = do
-  checkedType <- checkDeclType ident (weakenMetas uncheckedType)
-  let resourceDoc = pretty declSort <+> quotePretty ident
-  logCompilerSection2 MaxDetail ("checking suitability of the type of" <+> resourceDoc) $
-    restrictStandardDeclType declSort declProv checkedType
-
-restrictStandardDeclType ::
-  forall m.
-  (MonadTypeChecker Builtin m) =>
-  RestrictedDecl ->
-  DeclProvenance ->
-  CheckingType Builtin ->
-  m (CheckingType Builtin)
-restrictStandardDeclType declSort (ident, p) typ = do
-  env <- getFreeCtx (Proxy @Builtin)
-  let tc = case declSort of
-        RestrictedProperty -> FreeVar p validPropertyTypeIdent
-        RestrictedParameter Inferable -> FreeVar p validInferableParameterTypeIdent
-        RestrictedParameter NonInferable -> FreeVar p validNonInferableParameterTypeIdent
-        RestrictedDataset -> FreeVar p validDatasetTypeIdent
-        RestrictedNetwork -> FreeVar p validNetworkTypeIdent
-
-  let expr = App tc [explicit typ]
-  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env (ident, provenanceOf typ) (Left declSort) typ
-  _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
-  return typ
-
-restrictStandardRecordAnnotatedAsTensorType ::
-  forall m.
-  (MonadTypeChecker Builtin m) =>
-  DeclProvenance ->
-  [CheckingRecordField Builtin] ->
-  m ()
-restrictStandardRecordAnnotatedAsTensorType (ident, p) fields = case fields of
-  [] -> return ()
-  (firstFieldName, firstFieldType) : restFields -> do
-    env <- getFreeCtx (Proxy @Builtin)
-    let expr = App (FreeVar p validTensorLikeTypeIdent) [explicit firstFieldType]
-    let restrictionDetails = Right (FieldTypeIsAllowed firstFieldName)
-    let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env (ident, p) restrictionDetails firstFieldType
-    _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
-
-    traverse_ (checkRecordFieldTypesMatch (ident, p) (firstFieldName, firstFieldType)) restFields
-    return ()
-
-checkRecordFieldTypesMatch ::
-  forall m.
-  (MonadTypeChecker Builtin m) =>
-  DeclProvenance ->
-  CheckingRecordField Builtin ->
-  CheckingRecordField Builtin ->
-  m ()
-checkRecordFieldTypesMatch (ident, p) (firstFieldName, firstFieldType) (currFieldName, currFieldType) = do
-  env <- getFreeCtx (Proxy @Builtin)
-  let restrictionDetails = Right (FieldTypesMatch firstFieldName currFieldName)
-  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin env (ident, p) restrictionDetails firstFieldType
-  _ <- createFreshUnificationConstraint p mempty (CheckingInstanceType origin) firstFieldType currFieldType
-  return ()
-
--- | Tries to add new unification constraints using default values.
-addNewStandardAuxiliaryConstraintUsingDefaults ::
-  (MonadTypeChecker Builtin m) =>
-  Proxy Builtin ->
-  m Bool
-addNewStandardAuxiliaryConstraintUsingDefaults proxy = do
-  -- Calculate the set of candidate constraints
-  activeConstraints <- getActiveAuxiliaryInstanceConstraints
-  defaultableConstraints <- getDefaultableConstraints proxy (Foldable.toList activeConstraints)
-  solveDefaultIndexConstraints defaultableConstraints

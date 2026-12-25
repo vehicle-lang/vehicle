@@ -142,9 +142,7 @@ where the generated types are equivalent to:
    record myNetwork'Output:
      score  : Real
      labels : Tensor Real [10]
-
-Only the names of generated types may contain an apostrophe, so you cannot write such declarations
-yourself. The types can otherwise be used in the same way as any other record, e.g.
+These types can be used in the same way as any other type, e.g.
 
 .. code-block:: agda
 
@@ -157,22 +155,12 @@ yourself. The types can otherwise be used in the same way as any other record, e
    property scorePositive:
      definition = forall x . validInput x => (myNetwork x).score >= 0
 
-As with the fields of any other record, the names of the inputs and outputs of such a network
-cannot be reused by other declarations or by the inputs and outputs of other networks.
-
-Alternatively, if the network has a single ``input`` (or ``output``) whose type is a
-record that you have declared yourself, then the network is also treated as having one input
-(or output) for each field of the record. This is useful when several networks have the same inputs.
-
 The inputs and outputs are matched up with those of the
 network implementation **in the order in which they are declared**,
 and not by name. For example, in the network above, ``image`` must be the first
 input of the network and ``meta`` must be the second input.
 Vehicle does not currently check this, so it is the responsibility of the user
 to ensure that the order matches the network implementation.
-
-Note that a tensor record is treated as a single input (or output) of the
-network, rather than one per field.
 
 Certain solvers may not support networks with multiple inputs or outputs.
 When training, the implementations of networks with multiple inputs take one argument

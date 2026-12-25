@@ -1,6 +1,7 @@
 module Vehicle.Compile.Type.Bidirectional
   ( checkExprType,
     checkDeclType,
+    checkNetworkTypes,
     bidirectionalPassDoc,
     checkTelescope,
     checkRecordDefinition,
@@ -24,7 +25,7 @@ import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.Monad.Class (getDeclType, getRecordDefinition, haltIfTypingErrorsRecorded, metasIn, recordTypingError)
-import Vehicle.Compile.Type.System (HasTypeSystem (..), TCM)
+import Vehicle.Compile.Type.System (NetworkTypes, TCM, TypeSystem (..))
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin (..))
 import Vehicle.Data.Universe (UniverseLevel (..))
 import Vehicle.Data.Variable.Bound.Context.Generic
@@ -72,6 +73,29 @@ checkDeclType ident declType = do
   -- ill-typed type, as doing so only produces spurious follow-on errors.
   haltIfTypingErrorsRecorded @builtin
   return checkedType
+
+-- | Checks the type parameters of a network, and the types of its inputs and
+-- outputs, which lie beneath them.
+checkNetworkTypes ::
+  forall builtin m.
+  (TCM builtin m) =>
+  Identifier ->
+  UncheckedTelescope builtin ->
+  UncheckedType builtin ->
+  UncheckedType builtin ->
+  m (NetworkTypes (CheckingType builtin))
+checkNetworkTypes ident parameters inputType outputType = do
+  let pass = bidirectionalPassDoc <+> "inputs and outputs of" <+> quotePretty ident
+  (checkedParameters, (checkedInputType, checkedOutputType)) <-
+    logCompilerSection2 MaxDetail pass $
+      runMonadBidirectional @m @builtin emptyBoundCtx Relevant $
+        checkTelescope parameters $
+          (,) <$> checkType inputType <*> checkType outputType
+  -- As in `checkDeclType`, don't check anything else against ill-formed types.
+  haltIfTypingErrorsRecorded @builtin
+  return (checkedParameters, checkedInputType, checkedOutputType)
+  where
+    checkType typ = checkExpr (TypeUniverse mempty 0) typ
 
 -- | Checks that the given expression is of the provided type while
 -- generating the necessary constraints along the way, returning a well-typed
@@ -186,7 +210,7 @@ viaInfer expectedType expr = do
   (checkedExpr, actualType) <- inferExpr expr
   -- Insert any needed implicit or instance arguments
   (appliedCheckedExpr, resultType) <- inferApp checkedExpr actualType []
-  case subtyping @builtin of
+  case subtypingSystem @builtin of
     -- Check the actual type is a subtype of the expected type
     Just sub -> do
       ctx <- getBoundCtx (Proxy @(CheckingType builtin))
@@ -340,7 +364,7 @@ checkRecordTypeAndCalculateRecordFieldTypes p uncheckedRecordType = do
 
 checkRecordDefinition ::
   forall builtin m.
-  (MonadTypeChecker builtin m, HasTypeSystem builtin) =>
+  (MonadTypeChecker builtin m, TypeSystem builtin) =>
   UncheckedTelescope builtin ->
   UncheckedRecordFields builtin ->
   m (CheckingTelescope builtin, CheckingRecordFields builtin)

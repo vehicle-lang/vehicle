@@ -6,6 +6,8 @@ module Vehicle.Compile.Type.Meta.Substitution
     HasMetas,
     metasIn,
     MetaSubstitution,
+    ForceT,
+    runForceT,
     forceThunkWithMetas,
     forceApplicationWithMetas,
     deepForceWithMetas,
@@ -14,7 +16,7 @@ module Vehicle.Compile.Type.Meta.Substitution
   )
 where
 
-import Control.Monad.Reader (ReaderT (..))
+import Control.Monad.Reader (MonadReader (..), ReaderT (..))
 import Control.Monad.Writer.Strict (MonadWriter (..), WriterT (..), execWriter)
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty
@@ -88,11 +90,15 @@ deepForceWithUnsolvedMetas ::
 deepForceWithUnsolvedMetas ctx thunk =
   runForceTWith ctx (const Nothing) (deepEval thunk)
 
+-- | Adds the ability to force values that contain meta-variables, using their
+-- solutions and recording the unsolved ones that block evaluation.
+type ForceT builtin m = ReaderT (MetaID -> Maybe (GluedExprWithMetas builtin)) (WriterT MetaSet (NameBoundContextT m))
+
 runForceT ::
   (MonadFreeContext builtin m) =>
   NamedBoundCtx ->
   MetaVariableContext builtin ->
-  ReaderT (MetaID -> Maybe (GluedExprWithMetas builtin)) (WriterT MetaSet (NameBoundContextT m)) a ->
+  ForceT builtin m a ->
   m (a, MetaSet)
 runForceT ctx metaCtx = runForceTWith ctx (lookupMetaSolution metaCtx)
 
@@ -100,7 +106,7 @@ runForceTWith ::
   (MonadFreeContext builtin m) =>
   NamedBoundCtx ->
   (MetaID -> Maybe (GluedExprWithMetas builtin)) ->
-  ReaderT (MetaID -> Maybe (GluedExprWithMetas builtin)) (WriterT MetaSet (NameBoundContextT m)) a ->
+  ForceT builtin m a ->
   m (a, MetaSet)
 runForceTWith ctx lookupSolution action =
   runNameBoundContextT ctx $ runWriterT $ runReaderT action lookupSolution
@@ -420,31 +426,10 @@ class RawMetaSubstitutable m builtin a | a -> builtin where
     m a
 
 instance (MetaSubstitutable m builtin expr) => RawMetaSubstitutable m builtin (GenericDecl expr) where
-  substMetas s = \case
-    DefRecord info@(DefRecordInfo _ _ _ params fields _) -> do
-      (telescope', fields') <- substMetasInRecordDef s params fields
-      return $ DefRecord info {defRecordParameters = telescope', defRecordFields = fields'}
-    decl -> traverse (substMetasAt mempty s) decl
-
--- | Substitutes meta-variables through a record definition. The parameters of
--- a record are in scope in later parameters and in the fields, so the context
--- must be extended as we pass each one.
-substMetasInRecordDef ::
-  (MetaSubstitutable m builtin expr, MonadLogger m, MonadFreeContext builtin m, NormalisableBuiltin builtin) =>
-  MetaSubstitution builtin ->
-  GenericTelescope expr ->
-  GenericRecordFields expr ->
-  m (GenericTelescope expr, GenericRecordFields expr)
-substMetasInRecordDef s = go mempty
-  where
-    go ctx telescope fields = case telescope of
-      [] -> do
-        fields' <- traverseRecordFields (substMetasAt ctx s) fields
-        return ([], fields')
-      binder : binders -> do
-        binder' <- substMetasAt ctx s binder
-        (binders', fields') <- go (nameOf binder : ctx) binders fields
-        return (binder' : binders', fields')
+  substMetas s decl =
+    runReaderT (traverseDeclUnderBinders (\binder -> local (nameOf binder :)) substInExpr decl) mempty
+    where
+      substInExpr expr = ReaderT $ \ctx -> substMetasAt ctx s expr
 
 instance (MetaSubstitutable m builtin constraint) => RawMetaSubstitutable m builtin (Contextualised constraint (ConstraintContext builtin)) where
   substMetas s (WithContext constraint ctx) = WithContext <$> substMetasAt (namedBoundCtxOf ctx) s constraint <*> pure ctx
@@ -492,4 +477,7 @@ instance RawMetaSubstitutable m builtin (TypingError builtin) where
     NonTypeClassInstanceHead {} -> return err
     QuantifiedIfCondition {} -> return err
     InvalidCaseExpression {} -> return err
-    NetworkEncodingNotYetSupported {} -> return err
+    InvalidNetworkCoding p port codingErr -> do
+      -- The type of a port is closed.
+      typ <- substMetasAt mempty s (codedPortType port)
+      return $ InvalidNetworkCoding p port {codedPortType = typ} codingErr

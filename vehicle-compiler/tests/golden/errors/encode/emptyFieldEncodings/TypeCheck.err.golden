@@ -1,2 +1,0 @@
-Error in file 'spec.vcl' at Line 4, Columns 5-11: the option 'encode' of the input gives no encodings of its fields.
-Fix: remove the option 'encode' or give the encoding of at least one field.

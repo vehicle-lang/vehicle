@@ -3,8 +3,10 @@ record Point:
   y : Real
 
 network f:
-  input x:
-    type = Point
+  input u:
+    type = Real
+  input v:
+    type = Real
   output y:
     type = Tensor Real [1]
 
@@ -17,4 +19,4 @@ h = g { x = 1, y = 2 } { x = 3, y = 4 }
 
 property p:
   type = Bool
-  definition = forall (a : Real) (b : Real) . f { x = a, y = b } ! 0 > 0
+  definition = forall (a : Real) (b : Real) . f { u = a, v = b } ! 0 > 0

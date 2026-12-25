@@ -374,7 +374,7 @@ searchDecl :: (MonadList m) => Decl Builtin -> m ()
 searchDecl decl = do
   case decl of
     DefPostulate {} -> return ()
-    DefNetwork (DefNetworkInfo p ident batchDims _ typ) -> addNetwork p ident (fromMaybe 0 batchDims) typ
+    DefNetwork info -> addNetwork info
     DefDataset (DefDatasetInfo p ident typ) -> addDataset p ident (Unforced emptyBoundEnv typ)
     DefParameter (DefParameterInfo p ident sort typ) -> addParameter p ident (Unforced emptyBoundEnv typ) sort
     DefFunction (DefFunctionInfo p ident sort _ typ body)
@@ -411,17 +411,18 @@ addType p ident typ body = do
           }
   modifySummary $ \s -> s {types = summary : types s}
 
-addNetwork :: (MonadList m) => Provenance -> Identifier -> Int -> Type Builtin -> m ()
-addNetwork p ident batchDims typ = do
-  structuredType <- summariseNetworkType typ
+addNetwork :: (MonadList m) => DefNetworkInfo (Type Builtin) -> m ()
+addNetwork info = do
+  let ident = defNetworkIdentifier info
+  structuredType <- summariseNetworkType info
   status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident
   let summary =
         NetworkSummary
-          { provenance = p,
+          { provenance = defNetworkProvenance info,
             name = nameOf ident,
-            typeText = entityTypeText (Unforced emptyBoundEnv typ),
+            typeText = entityTypeText (Unforced emptyBoundEnv (networkFunctionType info)),
             networkType = structuredType,
-            batchDimensions = batchDims,
+            batchDimensions = fromMaybe 0 (defNetworkBatchDimensions info),
             status = status
           }
   modifySummary $ \s -> s {networks = summary : networks s}
@@ -515,9 +516,9 @@ searchPropertyDecl prov declType = do
         _ -> throwError $ UnreducableType typ
 
 -- | Calculates the structured type of a network.
-summariseNetworkType :: (MonadList m) => Type Builtin -> m (NetworkType DimsSummary)
-summariseNetworkType typ =
-  runFreshNameBoundContextT $ getNetworkType (const summariseDims) typ
+summariseNetworkType :: (MonadList m) => DefNetworkInfo (Type Builtin) -> m (NetworkType DimsSummary)
+summariseNetworkType info =
+  runFreshNameBoundContextT $ getNetworkType (const summariseDims) info
 
 entityTypeText :: UnforcedType Builtin -> Text
 entityTypeText entityType = pack $ show $ prettyFriendlyEmptyCtx entityType

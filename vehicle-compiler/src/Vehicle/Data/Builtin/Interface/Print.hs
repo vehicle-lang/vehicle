@@ -83,9 +83,10 @@ data InstanceFailure builtin a = InstanceFailure
 data TypeRestrictionFailure builtin a = TypeRestrictionFailure
   { -- | Prints an expression for the user.
     prettyRestrictionExpr :: CheckingExpr builtin -> Doc a,
-    -- | The declaration whose type is restricted.
-    restrictedIdent :: Identifier,
-    -- | The type of the declaration, which is fully normalised.
+    -- | What the restricted type is the type of, e.g. `property 'p'` or
+    -- `the input of network 'f'`.
+    restrictedDeclDoc :: Doc a,
+    -- | The restricted type, which is fully normalised.
     restrictedType :: CheckingExpr builtin,
     -- | The type class of the constraint that failed, which is either the
     -- restriction itself or one derived from it by an instance.

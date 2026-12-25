@@ -9,9 +9,9 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          64,
+          62,
           10,
-          64,
+          62,
           11,
           "spec.vcl"
         ]
@@ -172,7 +172,7 @@
   ],
   "networks": [
     {
-      "typeText": "Input -> Tensor Real [numClasses]",
+      "typeText": "f'Input -> Tensor Real [numClasses]",
       "tag": "NetworkSummary",
       "status": {
         "tag": "NotProvided"
@@ -180,9 +180,9 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          32,
+          28,
           9,
-          32,
+          28,
           10,
           "spec.vcl"
         ]
@@ -218,7 +218,7 @@
             {
               "tag": "Identifier",
               "modulePath": "User",
-              "identifierName": "Input"
+              "identifierName": "f'Input"
             },
             [
               [
@@ -301,9 +301,9 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          39,
+          37,
           9,
-          39,
+          37,
           10,
           "spec.vcl"
         ]
@@ -405,9 +405,9 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          46,
+          44,
           9,
-          46,
+          44,
           10,
           "spec.vcl"
         ]
@@ -498,9 +498,9 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          52,
+          50,
           9,
-          52,
+          50,
           14,
           "spec.vcl"
         ]
@@ -572,9 +572,9 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          55,
+          53,
           9,
-          55,
+          53,
           15,
           "spec.vcl"
         ]
@@ -621,9 +621,9 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          58,
+          56,
           9,
-          58,
+          56,
           15,
           "spec.vcl"
         ]
@@ -663,9 +663,9 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          61,
+          59,
           9,
-          61,
+          59,
           16,
           "spec.vcl"
         ]

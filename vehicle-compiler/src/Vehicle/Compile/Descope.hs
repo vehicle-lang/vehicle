@@ -28,37 +28,9 @@ import Vehicle.Data.Variable.Bound.Context.Name.Instance
 -- Interface
 
 descopeDecl :: (PrintableBuiltin builtin, Pretty hole, Pretty meta) => GenericDecl (GenericExpr hole meta builtin) -> S.Decl Builtin
-descopeDecl decl = do
-  let builtinDecl = fmap convertExprBuiltins decl
-  case builtinDecl of
-    DefFunction info -> DefFunction (fmap descopeExprInEmptyCtx info)
-    DefPostulate info -> DefPostulate (fmap descopeExprInEmptyCtx info)
-    DefNetwork info -> DefNetwork (fmap descopeExprInEmptyCtx info)
-    DefDataset info -> DefDataset (fmap descopeExprInEmptyCtx info)
-    DefParameter info -> DefParameter (fmap descopeExprInEmptyCtx info)
-    DefRecord info -> do
-      let (t', f') = descopeRecordTelescope (defRecordParameters info) (defRecordFields info)
-      DefRecord info {defRecordParameters = t', defRecordFields = f'}
-    DefEnum info -> DefEnum info
-
-descopeRecordTelescope ::
-  forall hole meta.
-  (Pretty hole, Pretty meta) =>
-  GenericTelescope (GenericExpr hole meta Builtin) ->
-  GenericRecordFields (GenericExpr hole meta Builtin) ->
-  (S.Telescope Builtin, S.RecordFields Builtin)
-descopeRecordTelescope telescope fields =
-  runFreshNameBoundContext (go telescope)
-  where
-    go :: (MonadNameContext m) => GenericTelescope (GenericExpr hole meta Builtin) -> m (S.Telescope Builtin, S.RecordFields Builtin)
-    go = \case
-      [] -> do
-        fields' <- traverseRecordFields (genericDescopeExpr (ixToName Named)) fields
-        return ([], fields')
-      binder : binders -> do
-        binder' <- traverse (genericDescopeExpr (ixToName Named)) binder
-        (binders', fields') <- addNameToContext binder $ go binders
-        return (binder' : binders', fields')
+descopeDecl decl =
+  runFreshNameBoundContext $
+    traverseDeclUnderBinders addNameToContext (genericDescopeExpr (ixToName Named) . convertExprBuiltins) decl
 
 descopeExpr :: (PrintableBuiltin builtin, Pretty hole, Pretty meta) => NamedBoundCtx -> GenericExpr hole meta builtin -> S.Expr Builtin
 descopeExpr ctx e =

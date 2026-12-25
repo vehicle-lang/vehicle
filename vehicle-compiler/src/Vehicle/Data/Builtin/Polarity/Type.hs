@@ -7,14 +7,9 @@ module Vehicle.Data.Builtin.Polarity.Type
 where
 
 import Vehicle.Compile.Prelude
-import Vehicle.Compile.Type.Monad
-import Vehicle.Compile.Type.System
 import Vehicle.Data.Builtin.Core
-import Vehicle.Data.Builtin.Interface.InputOutputInsertion
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin (..))
 import Vehicle.Data.Builtin.Polarity
-import Vehicle.Data.Builtin.Polarity.Solver (solvePolarityConstraint)
-import Vehicle.Data.Builtin.Standard (Builtin (..))
 import Vehicle.Data.Code.DSL (iterate)
 import Vehicle.Data.DSL
 import Prelude hiding (iterate, pi)
@@ -205,80 +200,3 @@ typeOfVectorLiteral =
 
 typeOfStack :: PolarityDSLExpr
 typeOfStack = typeOfVectorLiteral
-
---------------------------------------------------------------------------------
--- Type system
---------------------------------------------------------------------------------
-
-instance HasTypeSystem PolarityBuiltin where
-  convertExpr = traverseBuiltinsM convertToPolarityTypes . weakenMetas
-  convertRecord = traverse convertExpr
-  restrictPropertyType _ = return
-
-  -- The values of resources are fixed, and so are unquantified whatever their types.
-  checkParameter info = return info {defParameterType = PolarityExpr (defParameterProvenance info) Unquantified}
-  checkDataset info = return info {defDatasetType = PolarityExpr (defDatasetProvenance info) Unquantified}
-  checkNetwork info = checkNetworkWithoutEncoding (const $ return $ polarityNetworkType (defNetworkProvenance info)) info
-  restrictRecordAnnotatedAsTensor = restrictPolarityRecordAnnotatedAsTensor
-  generaliseRecordDefinitions _ = False
-  subtyping = Nothing
-  additionalChecksAfterTyping = return
-  auxiliaryDeclarations _ _ = []
-  auxiliaryConstraints = Just polarityAuxiliaryConstraints
-
-polarityAuxiliaryConstraints :: AuxiliaryConstraints PolarityBuiltin
-polarityAuxiliaryConstraints =
-  AuxiliaryConstraints
-    { isAuxiliaryConstraint = const True,
-      solveAuxiliaryInstanceConstraint = solvePolarityConstraint,
-      generateDefaultAuxiliaryConstraint = return False,
-      addAuxiliaryInputOutputConstraints = addFunctionAuxiliaryInputOutputConstraints (PolarityRelation . FunctionPolarity)
-    }
-
-pattern PolarityExpr :: Provenance -> Polarity -> GenericExpr hole meta PolarityBuiltin
-pattern PolarityExpr p pol = Builtin p (Polarity pol)
-
-freshPolarityMeta :: (MonadTypeChecker PolarityBuiltin m) => Provenance -> m (CheckingExpr PolarityBuiltin)
-freshPolarityMeta p = freshMetaExpr p (TypeUniverse p 0) Relevant mempty
-
-convertToPolarityTypes ::
-  forall m.
-  (MonadTypeChecker PolarityBuiltin m) =>
-  BuiltinUpdate m Name MetaID Builtin PolarityBuiltin
-convertToPolarityTypes p b args = case b of
-  BuiltinFunction f -> do
-    let args' = case f of
-          StackTensor -> implicit (Builtin p (PolarityConstructor (NatLiteral (length args)))) : args
-          _ -> args
-    return $ normAppList (Builtin p (PolarityFunction f)) args'
-  BuiltinConstructor c -> return $ normAppList (Builtin p (PolarityConstructor c)) args
-  BuiltinType s -> case s of
-    UnitType -> return $ PolarityExpr p Unquantified
-    RatType {} -> weakenHoles <$> freshPolarityMeta p
-    BoolType {} -> weakenHoles <$> freshPolarityMeta p
-    IndexType -> return $ PolarityExpr p Unquantified
-    EnumType {} -> return $ PolarityExpr p Unquantified
-    TensorRecordType r -> return $ FreeVar p r
-    NatType -> return $ PolarityExpr p Unquantified
-    ListType -> return $ extractElementType b args
-    VectorType -> return $ extractElementType b args
-    TensorType -> return $ extractElementType b args
-  DerivedFunction {} -> developerError $ "Derived builtin" <+> quotePretty b <+> "should have been unfolded"
-  TypeClass {} -> monomorphisationError b args
-  BuiltinCast {} -> monomorphisationError b args
-  TypeClassOp {} -> monomorphisationError b args
-  NatInDomainConstraint -> monomorphisationError b args
-
--- | The polarity type of a network, which does not depend on its type in the
--- standard type system: both its input and its output are unquantified.
-polarityNetworkType :: Provenance -> CheckingType PolarityBuiltin
-polarityNetworkType p = fromDSL p (unquantified ~> unquantified)
-
-restrictPolarityRecordAnnotatedAsTensor ::
-  forall m.
-  (MonadTypeChecker PolarityBuiltin m) =>
-  DeclProvenance ->
-  [GenericRecordField (CheckingType PolarityBuiltin)] ->
-  m ()
-restrictPolarityRecordAnnotatedAsTensor (_ident, _p) _fields =
-  return ()

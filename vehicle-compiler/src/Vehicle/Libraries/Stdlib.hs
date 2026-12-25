@@ -15,8 +15,6 @@ module Vehicle.Libraries.Stdlib
     validInferableParameterTypeIdent,
     validNonInferableParameterTypeIdent,
     validTensorLikeTypeIdent,
-    validNetworkTypeIdent,
-    validNetworkIOTypeIdent,
     validNetworkFieldTypeIdent,
     hasQuantifierIdent,
     isFiniteIdent,
@@ -81,8 +79,6 @@ stdlibReferencedIdentifiers =
          validInferableParameterTypeIdent,
          validNonInferableParameterTypeIdent,
          validTensorLikeTypeIdent,
-         validNetworkTypeIdent,
-         validNetworkIOTypeIdent,
          validNetworkFieldTypeIdent,
          validDatasetTypeIdent,
          validDatasetTensorElementTypeIdent,
@@ -141,12 +137,6 @@ validNonInferableParameterTypeIdent = stdlibIdentifier StdResources "HasValidNon
 
 validTensorLikeTypeIdent :: Identifier
 validTensorLikeTypeIdent = stdlibIdentifier StdResources "HasValidTensorLikeType"
-
-validNetworkTypeIdent :: Identifier
-validNetworkTypeIdent = stdlibIdentifier StdResources "HasValidNetworkType"
-
-validNetworkIOTypeIdent :: Identifier
-validNetworkIOTypeIdent = stdlibIdentifier StdResources "HasValidNetworkIOType"
 
 validNetworkFieldTypeIdent :: Identifier
 validNetworkFieldTypeIdent = stdlibIdentifier StdResources "HasValidNetworkFieldType"

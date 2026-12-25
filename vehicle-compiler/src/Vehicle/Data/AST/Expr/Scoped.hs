@@ -65,6 +65,8 @@ module Vehicle.Data.AST.Expr.Scoped
     replaceProvenance,
     traverseBoundVariables_,
     calculateRarameterisedRecordFieldType,
+    networkFunctionType,
+    substTelescope,
   )
 where
 
@@ -90,7 +92,7 @@ import Vehicle.Data.Code.Interface (HasBuiltinConstructor (..), HasLambdaConstru
 import Vehicle.Data.Code.Interface.Args (HasLambdaConstructor (..))
 import Vehicle.Data.Universe (UniverseLevel (..))
 import Vehicle.Data.Variable.Bound.Index (Ix (..))
-import Vehicle.Data.Variable.Bound.Level.Core (Lv, dbIndexToLevel, dbLevelToIndex, unLv)
+import Vehicle.Data.Variable.Bound.Level.Core (Lv (..), dbIndexToLevel, dbLevelToIndex)
 import Vehicle.Prelude
 
 --------------------------------------------------------------------------------
@@ -757,6 +759,22 @@ substArgs :: GenericExpr hole meta builtin -> [GenericArg (GenericExpr hole meta
 substArgs (Lam _ _ body) (arg : args) = do
   substArgs (argExpr arg `substDBInto` body) args
 substArgs e args = normAppList e args
+
+-- | The type of a network as a function from its inputs to its output.
+networkFunctionType :: DefNetworkInfo (GenericExpr hole meta builtin) -> GenericExpr hole meta builtin
+networkFunctionType = buildNetworkType Pi (liftDBIndices . Lv)
+
+-- | Substitutes the value for the binder that a telescope lies directly beneath.
+-- Also returns the function that does so for an expression beneath the
+-- telescope.
+substTelescope ::
+  GenericExpr hole meta builtin ->
+  GenericTelescope (GenericExpr hole meta builtin) ->
+  (GenericTelescope (GenericExpr hole meta builtin), GenericExpr hole meta builtin -> GenericExpr hole meta builtin)
+substTelescope value telescope =
+  (zipWith (\depth -> fmap (substAt depth)) [0 ..] telescope, substAt (length telescope))
+  where
+    substAt depth = substDBIntoAtLevel (Ix depth) (liftDBIndices (Lv depth) value)
 
 calculateRarameterisedRecordFieldType :: GenericTelescope (GenericExpr hole meta builtin) -> [GenericArg (GenericExpr hole meta builtin)] -> GenericExpr hole meta builtin -> GenericExpr hole meta builtin
 calculateRarameterisedRecordFieldType telescope args fieldType = substArgs (foldr (Lam mempty) fieldType telescope) args

@@ -100,7 +100,7 @@ functionaliseDecl d =
     DefPostulate info@(DefPostulateInfo p i initialType) -> do
       (binderNames, finalType) <- functionaliseAbstractType p initialType
       return (addResourceUsage i binderNames, Just (DefPostulate info {defPostulateType = finalType}))
-    DefNetwork (DefNetworkInfo p i _ _ initialType) -> functionaliseResource p i initialType
+    DefNetwork info -> functionaliseResource (defNetworkProvenance info) (defNetworkIdentifier info) (networkFunctionType info)
     DefDataset (DefDatasetInfo p i initialType) -> functionaliseResource p i initialType
     DefParameter (DefParameterInfo p i _ initialType) -> functionaliseResource p i initialType
     DefFunction info@(DefFunctionInfo p i _ _ initialType initialBody) -> do

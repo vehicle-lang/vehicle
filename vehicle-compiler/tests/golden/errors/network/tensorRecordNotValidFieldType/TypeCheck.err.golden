@@ -1,0 +1,8 @@
+Error in file 'spec.vcl' at Line 10, Columns 12-17: The type of the input of network 'f':
+  Flags
+is not supported, as its field 'first' has type 'Bool', but networks can only take and return Reals and tensors of Reals, not 'Bool'.
+The type of each input and output of a network must be either:
+  1. a tensor of Reals, e.g. 'Real' or 'Tensor Real [2, 3]', or
+  2. a tensor record whose fields are tensors of Reals, or a tensor of such records.
+The dimensions of the tensors must be constants at compile time.
+Fix: networks only operate on Reals, so encode other values as Reals before passing them to the network (or decode them afterwards), e.g. a value of an enum with k constructors as a one-hot 'Tensor Real [k]'.
