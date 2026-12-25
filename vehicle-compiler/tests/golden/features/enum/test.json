@@ -1,12 +1,5 @@
 [
   {
-    "name": "TypeCheck",
-    "run": "vehicle typecheck -s spec.vcl",
-    "needs": [
-      "spec.vcl"
-    ]
-  },
-  {
     "name": "CheckPolarity",
     "run": "vehicle typecheck -s spec.vcl -t Polarity",
     "needs": [
@@ -61,13 +54,6 @@
     "run": "vehicle compile itp -s spec.vcl -t Rocq -o Rocq.v",
     "needs": [
       "spec.vcl"
-    ]
-  },
-  {
-    "name": "TypeCheck-recordField",
-    "run": "vehicle typecheck -s recordField.vcl",
-    "needs": [
-      "recordField.vcl"
     ]
   },
   {

@@ -277,7 +277,6 @@ Test suite golden-tests: RUNNING...
 Compiler
   specifications
     windController
-      TypeCheck:      OK (2.33s)
       List:           OK (1.95s)
       ...
 
@@ -308,7 +307,6 @@ Test suite golden-tests: RUNNING...
 Compiler
   specifications
     windController
-      TypeCheck:      OK (2.33s)
       List:           OK (1.95s)
       VNNLib:         OK (2.71s)
       Agda:           OK (2.52s)
@@ -318,7 +316,7 @@ Compiler
       DL2Loss:        OK (1.25s)
       Search:         OK (0.89s)
 
-All 9 tests passed (3.21s)
+All 8 tests passed (3.21s)
 Test suite golden-tests: PASS
 ```
 
@@ -364,11 +362,6 @@ The tests live in `vehicle-compiler/tests/golden/`, sorted into the categories `
 
 ```json
 [
-  {
-    "name": "TypeCheck",
-    "run": "vehicle typecheck -s spec.vcl",
-    "needs": ["spec.vcl"]
-  },
   {
     "name": "VNNLib",
     "run": "vehicle compile queries -s spec.vcl --cache VNNLib.queries/ --network controller:controller.onnx",

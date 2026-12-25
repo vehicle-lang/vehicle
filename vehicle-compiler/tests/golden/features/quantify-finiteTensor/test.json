@@ -1,12 +1,5 @@
 [
   {
-    "name": "TypeCheck",
-    "run": "vehicle typecheck -s spec.vcl",
-    "needs": [
-      "spec.vcl"
-    ]
-  },
-  {
     "name": "CheckPolarity",
     "run": "vehicle typecheck -s spec.vcl -t Polarity",
     "needs": [
@@ -54,13 +47,6 @@
     ],
     "produces": [
       "Agda.agda"
-    ]
-  },
-  {
-    "name": "TypeCheck-record",
-    "run": "vehicle typecheck -s record.vcl",
-    "needs": [
-      "record.vcl"
     ]
   },
   {

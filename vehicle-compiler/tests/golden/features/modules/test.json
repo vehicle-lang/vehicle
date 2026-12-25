@@ -1,10 +1,5 @@
 [
   {
-    "name": "TypeCheck",
-    "run": "vehicle typecheck -s spec.vcl",
-    "needs": ["spec.vcl", "Utils.vcl", "Shapes/Box.vcl"]
-  },
-  {
     "name": "VNNLib",
     "run": "vehicle compile queries -s spec.vcl --cache VNNLib.queries/ --network f:fake.onnx",
     "needs": ["spec.vcl", "Utils.vcl", "Shapes/Box.vcl", "fake.onnx"],

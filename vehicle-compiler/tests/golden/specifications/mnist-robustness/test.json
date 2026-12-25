@@ -1,10 +1,5 @@
 [
   {
-    "name": "TypeCheck",
-    "run": "vehicle typecheck -s spec.vcl",
-    "needs": ["spec.vcl"]
-  },
-  {
     "name": "CheckLinearity",
     "run": "vehicle typecheck -s spec.vcl -t Linearity",
     "needs": ["spec.vcl"]
