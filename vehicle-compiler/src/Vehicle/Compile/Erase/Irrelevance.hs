@@ -44,9 +44,9 @@ instance EraseIrrelevantCode builtin m (Decl builtin) where
       return $ DefRecord info {defRecordParameters = parameters, defRecordFields = fields}
     DefNetwork info -> do
       (parameters, removeInBody) <- removeFromTelescope (defNetworkTypeParameters info)
-      inputs <- traverse (traverse removeInBody) (defNetworkInputs info)
-      output <- traverse removeInBody (defNetworkOutput info)
-      return $ DefNetwork info {defNetworkTypeParameters = parameters, defNetworkInputs = inputs, defNetworkOutput = output}
+      inputs <- traverse removeInBody (defNetworkInputs info)
+      outputs <- traverse removeInBody (defNetworkOutputs info)
+      return $ DefNetwork info {defNetworkTypeParameters = parameters, defNetworkInputs = inputs, defNetworkOutputs = outputs}
     DefPostulate info -> DefPostulate <$> traverse remove info
     DefDataset info -> DefDataset <$> traverse remove info
     DefParameter info -> DefParameter <$> traverse remove info

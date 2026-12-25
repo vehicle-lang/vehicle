@@ -6,7 +6,7 @@ import Control.Monad.Except (MonadError)
 import Control.Monad.Reader (MonadReader, asks)
 import Data.Text (Text, pack, unpack)
 import Vehicle.Compile.Error (ParseError, ParseLocation)
-import Vehicle.Compile.Prelude (ModulePath, Provenance, readNat, tkProvenance)
+import Vehicle.Compile.Prelude (InputOrOutput (..), ModulePath, Provenance, readNat, tkProvenance)
 import Vehicle.Data.AST.Expr.Desugared (Expr)
 import Vehicle.Data.Real
 import Vehicle.Syntax.External.Abs qualified as B
@@ -48,12 +48,17 @@ pattern DefaultOption = "default"
 pattern BatchDimensionsOption :: Text
 pattern BatchDimensionsOption = "batchDimensions"
 
-pattern EncodeOption :: Text
-pattern EncodeOption = "encode"
+pattern EncodingOption :: Text
+pattern EncodingOption = "encoding"
 
--- | Not yet supported by the parser, and so only used when printing.
-pattern DecodeOption :: Text
-pattern DecodeOption = "decode"
+pattern DecodingOption :: Text
+pattern DecodingOption = "decoding"
+
+-- | The option for the coding of an input or output of a network.
+codingOption :: InputOrOutput -> Text
+codingOption = \case
+  Input -> EncodingOption
+  Output -> DecodingOption
 
 pattern SupportsOption :: Text
 pattern SupportsOption = "supports"

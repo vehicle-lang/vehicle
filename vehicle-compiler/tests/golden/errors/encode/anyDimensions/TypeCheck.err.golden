@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 10, Columns 16-25: unable to determine which dimensions of the type 'Tensor Real [3, 2]' the 'encoding' of the input 'x' of the network 'f' applies to, as the function can take tensors with any number of dimensions.
+Fix: use a function that takes a tensor with a fixed number of dimensions.

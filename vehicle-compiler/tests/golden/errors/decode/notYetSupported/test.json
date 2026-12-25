@@ -1,0 +1,22 @@
+[
+  {
+    "name": "VNNLib",
+    "run": "vehicle compile queries -s spec.vcl -n f:fake.onnx",
+    "needs": ["spec.vcl"]
+  },
+  {
+    "name": "Train",
+    "run": "vehicle compile train -s spec.vcl -l DL2Loss",
+    "needs": ["spec.vcl"]
+  },
+  {
+    "name": "Search",
+    "run": "vehicle compile search -s spec.vcl -l DL2Loss",
+    "needs": ["spec.vcl"]
+  },
+  {
+    "name": "Linearity",
+    "run": "vehicle typecheck -s spec.vcl -t Linearity",
+    "needs": ["spec.vcl"]
+  }
+]

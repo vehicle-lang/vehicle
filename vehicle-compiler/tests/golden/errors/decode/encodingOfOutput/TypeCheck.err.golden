@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 6, Columns 5-13: unknown option 'encoding' for output.
+Fix: did you mean 'decoding'?

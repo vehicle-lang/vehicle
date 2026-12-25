@@ -6,14 +6,13 @@ module Vehicle.Compile.Sugar.Desugar
   )
 where
 
-import Control.Monad (foldM_, unless)
+import Control.Monad (unless)
 import Control.Monad.Except (MonadError (..), throwError)
 import Control.Monad.Reader (runReaderT)
 import Data.Bitraversable (bitraverse)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Semigroup (sconcat)
-import Data.Set qualified as Set (insert, member)
 import Data.Text (Text, unpack)
 import Data.Text qualified as Text
 import Data.These (These (..))
@@ -137,13 +136,27 @@ elabNetwork ::
 elabNetwork name NetworkBlock {..} = do
   p <- mkProvenance name
   ident <- elabName name
-  (inputDecls, inputTyp) <- elabPortsType Input (fmap (\input -> (inputName input, inputType input)) networkInputs)
-  (outputDecls, outputTyp) <- elabPortsType Output (fmap (\output -> (outputName output, outputType output)) networkOutputs)
-  input <- V.NetworkPort <$> elabDeclType inputTyp <*> elabInputCoding networkInputs
-  output <- V.uncodedPort <$> elabDeclType outputTyp
-  let network = V.DefNetwork (V.DefNetworkInfo p ident networkBatchDimensions [] (input :| []) output)
+  (inputDecls, inputs) <- elabPorts Input networkInputs
+  (outputDecls, outputs) <- elabPorts Output networkOutputs
+  let network = V.DefNetwork (V.DefNetworkInfo p ident networkBatchDimensions [] inputs outputs)
   return $ inputDecls <> outputDecls <> [network]
   where
+    elabPorts io ports = do
+      (decls, typ) <- elabPortsType io (fmap (\port -> (portBlockName port, portBlockType port)) ports)
+      ports' <- V.NetworkPorts <$> elabDeclType typ <*> traverse elabPort ports
+      return (decls, ports')
+
+    elabPort port =
+      V.NetworkPort (tkSymbol (portBlockName port)) <$> traverse elabCoding (portBlockCoding port)
+
+    elabCoding coding = do
+      function <- elabExpr coding
+      return $
+        V.NetworkCoding
+          { codingFunction = function,
+            codedType = V.Hole (V.provenanceOf function) "_"
+          }
+
     elabPortsType io = \case
       (_, typ) :| [] -> return ([], typ)
       ports -> do
@@ -153,20 +166,6 @@ elabNetwork name NetworkBlock {..} = do
         fields <- traverse elabRecordFieldDef ports
         let record = V.DefRecord (V.DefRecordInfo p ident Nothing [] (NonEmpty.toList fields) mempty)
         return ([record], B.GeneratedVar (B.GeneratedName (tkLocation recordName, tkSymbol recordName)))
-
--- | If the network has a single input then its encoding may either be for the
--- whole input, or give the encodings of the input's fields. Otherwise each input
--- is a field of the network's input record.
-elabInputCoding ::
-  (MonadElab m, DesugarableBuiltin Builtin) =>
-  NonEmpty NetworkInput ->
-  m (Maybe (V.Coding (V.Expr Builtin)))
-elabInputCoding = \case
-  input :| [] -> traverse (uncurry elabInputEncoding) (inputEncoding input)
-  inputs -> do
-    let encodings = [(tkSymbol (inputName input), encoder) | input <- NonEmpty.toList inputs, Just (_, encoder) <- [inputEncoding input]]
-    fieldEncodings <- traverse (traverse elabExpr) encodings
-    return $ V.FieldCodings <$> NonEmpty.nonEmpty fieldEncodings
 
 elabTypeDef ::
   (MonadElab m, DesugarableBuiltin Builtin) =>
@@ -234,31 +233,6 @@ elabGenericDefFun p ident sort t' binders e = do
   e' <- elabDeclType body
   return $
     V.DefFunction (V.DefFunctionInfo p ident sort (length binders) t' e')
-
--- | A record literal gives the encoders of the fields of the input, as an
--- encoder of the whole input can't be a record.
-elabInputEncoding ::
-  (MonadElab m, DesugarableBuiltin Builtin) =>
-  B.Name ->
-  B.Expr ->
-  m (V.Coding (V.Expr Builtin))
-elabInputEncoding optionTk = \case
-  B.Record fieldAssigns -> case fieldAssigns of
-    [] -> do
-      p <- mkProvenance optionTk
-      throwError $ EmptyFieldEncodings p
-    firstField : otherFields -> do
-      foldM_ checkUnique mempty (firstField : otherFields)
-      V.FieldCodings <$> traverse elabFieldEncoder (firstField :| otherFields)
-  encoder -> V.WholeCoding <$> elabExpr encoder
-  where
-    elabFieldEncoder (B.FieldAssign field encoder) = (tkSymbol field,) <$> elabExpr encoder
-
-    checkUnique seen (B.FieldAssign field _)
-      | tkSymbol field `Set.member` seen = do
-          p <- mkProvenance field
-          throwError $ DuplicateFieldEncoding p (tkSymbol field)
-      | otherwise = return $ Set.insert (tkSymbol field) seen
 
 elabInstanceOptions ::
   (MonadElab m) =>

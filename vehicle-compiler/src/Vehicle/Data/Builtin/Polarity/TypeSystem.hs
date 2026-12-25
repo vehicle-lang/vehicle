@@ -88,14 +88,14 @@ checkDatasetDecl info =
       { defDatasetType = UnquantifiedPolarity
       }
 
--- | The inputs and output of a network are unquantified whatever their types.
+-- | The inputs and outputs of a network are unquantified whatever their types.
 checkNetworkDecl ::
   (MonadTypeChecker PolarityBuiltin m) =>
   DefNetworkInfo (ScopedExpr Builtin) ->
   m (DefNetworkInfo (CheckingExpr PolarityBuiltin))
 checkNetworkDecl info =
-  checkNetworkWithoutCodings info $ \inputs _output -> do
-    return ([], UnquantifiedPolarity <$ inputs, UnquantifiedPolarity)
+  checkNetworkWithoutCodings info $ \_inputType _outputType ->
+    return ([], UnquantifiedPolarity, UnquantifiedPolarity)
 
 restrictPolarityRecordAnnotatedAsTensor ::
   forall m.

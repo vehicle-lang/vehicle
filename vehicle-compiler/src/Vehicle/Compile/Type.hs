@@ -1,6 +1,7 @@
 module Vehicle.Compile.Type
   ( typeCheckModuleDecls,
     defaultArguments,
+    solveConstraintsWithoutDefaults,
   )
 where
 
@@ -344,7 +345,7 @@ solveConstraints :: forall builtin m. (TCM builtin m) => Proxy builtin -> m ()
 solveConstraints proxy = do
   logCompilerSection2 MaxDetail "constraint solving" $ do
     sortConstraints
-    loopOverConstraints 1
+    loopOverConstraints
   haltIfTypingErrorsRecorded @builtin
   where
     sortConstraints :: m ()
@@ -355,35 +356,18 @@ solveConstraints proxy = do
       let sortedInstanceConstraints = Seq.sortOn (not . isCastConstraint . goalHead . instanceGoal . objectIn) instanceConstraints
       setInstanceConstraints sortedInstanceConstraints
 
-    loopOverConstraints :: (TCM builtin m) => Int -> m ()
-    loopOverConstraints loopNumber = do
-      logUnsolvedUnknowns proxy
-
-      -- Try to solve the constraints pass
-      oldConstraintIDS <- getActiveConstraintIDs proxy
-      logCompilerSection2 MaxDetail ("constraint solving pass" <+> pretty loopNumber) runSolvers
-      newConstraintIDS <- getActiveConstraintIDs proxy
-
-      if IntSet.null newConstraintIDS
+    loopOverConstraints :: (TCM builtin m) => m ()
+    loopOverConstraints = do
+      solveConstraintsWithoutDefaults proxy
+      constraintIDs <- getActiveConstraintIDs proxy
+      if IntSet.null constraintIDs
         then return ()
-        else
-          if newConstraintIDS /= oldConstraintIDS
-            then loopOverConstraints (loopNumber + 1)
-            else do
-              -- If no constraints are unblocked then try generating new constraints using defaults.
-              logDebug MaxDetail $ "Temporarily stuck" <> line
-              success <- tryToUnstick
-              when success $
-                -- If new constraints generated then continue solving.
-                loopOverConstraints (loopNumber + 1)
-
-    runSolvers :: (TCM builtin m) => m ()
-    runSolvers = do
-      runApplicationSolver checkExprType proxy
-      runUnificationSolver proxy True
-      runCoercionSolver proxy
-      runInstanceSolver proxy
-      runAuxiliarySolver proxy
+        else do
+          -- If no constraints are unblocked then try generating new constraints using defaults.
+          logDebug MaxDetail $ "Temporarily stuck" <> line
+          success <- tryToUnstick
+          -- If new constraints generated then continue solving.
+          when success loopOverConstraints
 
     tryToUnstick :: (TCM builtin m) => m Bool
     tryToUnstick =
@@ -403,6 +387,29 @@ solveConstraints proxy = do
               Just aux -> generateDefaultAuxiliaryConstraint aux
               Nothing -> return False
         ]
+
+-- | Runs the solvers until they make no further progress, without resorting to
+-- defaults. Any errors found are recorded.
+solveConstraintsWithoutDefaults :: forall builtin m. (TCM builtin m) => Proxy builtin -> m ()
+solveConstraintsWithoutDefaults proxy = loop 1
+  where
+    loop :: Int -> m ()
+    loop loopNumber = do
+      logUnsolvedUnknowns proxy
+      oldConstraintIDs <- getActiveConstraintIDs proxy
+      logCompilerSection2 MaxDetail ("constraint solving pass" <+> pretty loopNumber) runSolvers
+      newConstraintIDs <- getActiveConstraintIDs proxy
+      if IntSet.null newConstraintIDs || newConstraintIDs == oldConstraintIDs
+        then return ()
+        else loop (loopNumber + 1)
+
+    runSolvers :: m ()
+    runSolvers = do
+      runApplicationSolver checkExprType proxy
+      runUnificationSolver proxy True
+      runCoercionSolver proxy
+      runInstanceSolver proxy
+      runAuxiliarySolver proxy
 
 -------------------------------------------------------------------------------
 -- Unsolved constraint checks

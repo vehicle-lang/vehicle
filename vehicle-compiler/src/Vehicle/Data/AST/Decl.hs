@@ -5,11 +5,10 @@ module Vehicle.Data.AST.Decl where
 import Control.DeepSeq (NFData)
 import Data.Hashable (Hashable)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.List.NonEmpty qualified as NonEmpty (toList)
 import Data.Serialize (Serialize)
 import Data.Set (Set)
 import GHC.Generics (Generic)
-import Prettyprinter (Pretty (..), (<+>))
+import Prettyprinter (Pretty (..))
 import Vehicle.Data.AST.Binder
 import Vehicle.Data.AST.Name
 import Vehicle.Data.AST.Provenance
@@ -94,10 +93,10 @@ traverseDeclUnderBinders ::
 traverseDeclUnderBinders underBinder f = \case
   DefPostulate info -> DefPostulate <$> traverse f info
   DefNetwork info -> do
-    (parameters, (inputs, output)) <-
+    (parameters, (inputs, outputs)) <-
       traverseTelescope underBinder f (defNetworkTypeParameters info) $
-        (,) <$> traverse (traverse f) (defNetworkInputs info) <*> traverse f (defNetworkOutput info)
-    return $ DefNetwork info {defNetworkTypeParameters = parameters, defNetworkInputs = inputs, defNetworkOutput = output}
+        (,) <$> traverse f (defNetworkInputs info) <*> traverse f (defNetworkOutputs info)
+    return $ DefNetwork info {defNetworkTypeParameters = parameters, defNetworkInputs = inputs, defNetworkOutputs = outputs}
   DefDataset info -> DefDataset <$> traverse f info
   DefParameter info -> DefParameter <$> traverse f info
   DefFunction info -> DefFunction <$> traverse f info
@@ -191,78 +190,70 @@ data DefNetworkInfo expr = DefNetworkInfo
     defNetworkIdentifier :: Identifier,
     -- | The number of batch dimensions that the network was declared to have.
     defNetworkBatchDimensions :: DeclaredBatchDimensions,
-    -- | Type parameters, which are in scope in the inputs and output. The user
+    -- | Type parameters, which are in scope in the inputs and outputs. The user
     -- cannot declare any, but some of the type subsystems add them, e.g. for the
     -- gradients of the inputs.
     defNetworkTypeParameters :: GenericTelescope expr,
-    -- | The inputs, which are not in scope in each other or in the output. There
-    -- is exactly one until the loss backends split it up (see
-    -- `Vehicle.Backend.Loss.NetworkCalls`), as if the user declares several then
-    -- they are the fields of a generated record.
-    defNetworkInputs :: NonEmpty (NetworkPort expr),
-    -- | The output. If the user declares several then they are also the fields of
-    -- a generated record.
-    defNetworkOutput :: NetworkPort expr
+    -- | The inputs, which are not in scope in the outputs.
+    defNetworkInputs :: NetworkPorts expr,
+    -- | The outputs.
+    defNetworkOutputs :: NetworkPorts expr
   }
   deriving stock (Show, Functor, Foldable, Traversable, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
 type DeclaredBatchDimensions = Maybe Int
 
--- | An input or output of a network.
-data NetworkPort expr = NetworkPort
-  { -- | The type that the specification sees.
-    portType :: expr,
-    -- | How values of that type are converted to or from the tensors of reals
-    -- that the network operates on, if they are not such tensors themselves.
-    portCoding :: Maybe (Coding expr)
+-- | All of the inputs, or all of the outputs, of a network.
+data NetworkPorts expr = NetworkPorts
+  { -- | The type that the specification sees. If there is a single port then it is
+    -- the type of that port, and otherwise it is the record generated for the
+    -- ports (see `networkPortName`), which has a field for each of them.
+    portsType :: expr,
+    -- | The ports in the order that the user declared them.
+    declaredPorts :: NonEmpty (NetworkPort expr)
   }
   deriving stock (Show, Functor, Foldable, Traversable, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
--- | The functions that convert the values of an input or output of a network, as
--- given by the `encode` options of the inputs. An encoder of a type `t`
--- also encodes tensors of `t` element-wise. Each is an expression,
--- which is checked as part of the declaration of the network.
-data Coding expr
-  = -- | The function for the whole value, e.g. `encode = oneHot`.
-    WholeCoding expr
-  | -- | The functions for some of the fields of a multi-modal value, e.g.
-    -- `encode = {colour = oneHot}`. The other fields are not converted.
-    FieldCodings (NonEmpty (Name, expr))
+-- | An input or output of a network, as declared by the user. Its type is given
+-- by the `NetworkPorts` that it belongs to.
+data NetworkPort expr = NetworkPort
+  { -- | The name that the user gave it.
+    portName :: Name,
+    -- | How its values are converted to or from the tensors of reals that the
+    -- network operates on, if they are not such tensors themselves.
+    portCoding :: Maybe (NetworkCoding expr)
+  }
   deriving stock (Show, Functor, Foldable, Traversable, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
--- | The identifier of the record type that is generated for the inputs (or
--- outputs) of a network if several are declared. Users cannot write names
--- containing apostrophes in declarations, so a type with this identifier is
--- always the generated one.
-networkPortIdentifier :: Identifier -> InputOrOutput -> Identifier
-networkPortIdentifier networkIdent io =
-  Identifier
-    (modulePath networkIdent)
-    (networkPortName (nameOf networkIdent) io)
+-- | The conversion between the type of a port that the specification sees, which
+-- must be of the form `Tensor t (outer ++ inner)`, and the tensor of reals that
+-- the network operates on. It converts the `inner` dimensions, whose number is
+-- determined by the type of the function, and is mapped over the `outer` ones.
+data NetworkCoding expr = NetworkCoding
+  { -- | The function that the user gave, i.e. for some `dims` an encoder of type
+    -- `Tensor t inner -> Tensor Real dims` or a decoder of type
+    -- `Tensor Real dims -> Tensor t inner`.
+    codingFunction :: expr,
+    -- | The type that the network operates on, i.e. `Tensor Real (outer ++ dims)`.
+    -- As it is inferred by the type-checker, it is a hole beforehand.
+    codedType :: expr
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
--- | The name of `networkPortIdentifier`, given the name of the network.
+-- | The name of the record type that is generated for the inputs (or outputs) of
+-- the network with the provided name if several are declared. Users cannot write
+-- names containing apostrophes in declarations, so a type with this name is
+-- always the generated one.
 networkPortName :: Name -> InputOrOutput -> Name
 networkPortName networkName io = case io of
   Input -> networkName <> "'Input"
   Output -> networkName <> "'Output"
 
-uncodedPort :: expr -> NetworkPort expr
-uncodedPort typ = NetworkPort {portType = typ, portCoding = Nothing}
-
-networkPorts :: DefNetworkInfo expr -> NonEmpty (NetworkPort expr)
-networkPorts info = defNetworkInputs info <> (defNetworkOutput info :| [])
-
--- | The only input of a network. Must not be used once the loss backends have
--- split up the inputs.
-singleNetworkInput :: DefNetworkInfo expr -> NetworkPort expr
-singleNetworkInput info = case defNetworkInputs info of
-  input :| [] -> input
-  _ -> developerError $ "Network" <+> pretty (defNetworkIdentifier info) <+> "unexpectedly has several inputs"
-
--- | Builds the type of a network, i.e. a function from its inputs to its output
+-- | Builds the type of a network, i.e. a function from its inputs to its outputs
 -- that is generalised over its type parameters.
 buildNetworkType ::
   (HasProvenance expr) =>
@@ -276,15 +267,11 @@ buildNetworkType mkPi liftUnder info =
   foldr (mkPi p) functionType (defNetworkTypeParameters info)
   where
     p = defNetworkProvenance info
-    inputTypes = fmap portType (defNetworkInputs info)
-    outputType = portType (defNetworkOutput info)
-    functionProv = fillInProvenance (p :| provenanceOf outputType : fmap provenanceOf (NonEmpty.toList inputTypes))
-
-    functionType =
-      foldr
-        (\(i, typ) -> mkPi functionProv (Binder (BinderDisplayForm OnlyType False) Explicit Relevant (liftUnder i typ)))
-        (liftUnder (length inputTypes) outputType)
-        (zip [0 ..] (NonEmpty.toList inputTypes))
+    inputType = portsType (defNetworkInputs info)
+    outputType = portsType (defNetworkOutputs info)
+    functionProv = fillInProvenance (p :| [provenanceOf outputType, provenanceOf inputType])
+    inputBinder = Binder (BinderDisplayForm OnlyType False) Explicit Relevant inputType
+    functionType = mkPi functionProv inputBinder (liftUnder 1 outputType)
 
 --------------------------------------------------------------------------------
 -- Datasets

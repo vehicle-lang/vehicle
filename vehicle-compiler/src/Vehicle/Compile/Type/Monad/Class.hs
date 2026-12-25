@@ -255,6 +255,17 @@ substMetaVariablesAt ctx x = do
 getUnsolvedMetas :: forall builtin m. (MonadTypeChecker builtin m) => Proxy builtin -> m MetaSet
 getUnsolvedMetas _proxy = MetaMap.keys . unsolvedMetaInfos <$> getMetaVariableCtx @builtin
 
+-- | Runs a computation that forces values, using the current solutions to the
+-- meta-variables. Also returns the unsolved meta-variables that blocked it.
+forceWithMetas ::
+  (MonadTypeChecker builtin m) =>
+  NamedBoundCtx ->
+  MetaSubstitution.ForceT builtin m a ->
+  m (a, MetaSet)
+forceWithMetas ctx action = do
+  metaCtx <- getMetaVariableCtx
+  MetaSubstitution.runForceT ctx metaCtx action
+
 forceThunkWithMetas ::
   (MonadTypeChecker builtin m) =>
   NamedBoundCtx ->

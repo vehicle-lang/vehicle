@@ -1,15 +1,19 @@
 module Vehicle.Backend.Loss.NetworkCalls
   ( makeNetworkCallsExplicit,
+    dropNetworkCodings,
+    rejectNetworkCodings,
   )
 where
 
+import Control.Monad.Except (MonadError (..))
 import Control.Monad.Identity (Identity (..))
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Void (Void)
+import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendly)
 import Vehicle.Data.Builtin.Interface (Accessor (..))
@@ -99,9 +103,9 @@ findAdaptedNetwork :: Map Identifier (RecordFields Builtin) -> Decl Builtin -> M
 findAdaptedNetwork records = \case
   DefNetwork info -> do
     let numBatchDims = fromMaybe 0 (defNetworkBatchDimensions info)
-    let inputType = networkInputType (portType (singleNetworkInput info))
+    let inputType = networkInputType (portsType (defNetworkInputs info))
     -- It is not a tensor if the network has several outputs.
-    outputType <- getExpr accessTensorType (portType (defNetworkOutput info))
+    outputType <- getExpr accessTensorType (portsType (defNetworkOutputs info))
     let network = AdaptedNetwork {..}
     case inputType of
       SingleInput {} | numBatchDims == 0 -> Nothing
@@ -133,13 +137,16 @@ adaptNetworksInDecl :: Map Identifier AdaptedNetwork -> Decl Builtin -> Decl Bui
 adaptNetworksInDecl networks decl = case decl of
   DefNetwork info
     | Just AdaptedNetwork {..} <- Map.lookup (defNetworkIdentifier info) networks -> do
-        let batchedPort typ = uncodedPort $ fromTensorType (iterate addBatchDim typ !! numBatchDims)
+        let batchedType typ = fromTensorType (iterate addBatchDim typ !! numBatchDims)
+        let firstInput :| otherInputs = fmap batchedType (inputTensorTypes inputType)
+        let addInput typ = Pi (defNetworkProvenance info) (mkExplicitBinder typ Nothing) . liftDBIndices 1
         DefNetwork
           info
             { -- The batch dimensions are now part of the types, so there are no additional ones.
               defNetworkBatchDimensions = Just 0,
-              defNetworkInputs = fmap batchedPort (inputTensorTypes inputType),
-              defNetworkOutput = batchedPort outputType
+              defNetworkInputs = (defNetworkInputs info) {portsType = firstInput},
+              -- The network is curried, so any other inputs are arguments of its result.
+              defNetworkOutputs = (defNetworkOutputs info) {portsType = foldr addInput (batchedType outputType) otherInputs}
             }
   _ -> fmap (runIdentity . traverseFreeVarsM (const id) updateFreeVar) decl
   where
@@ -207,3 +214,48 @@ unwrapFromBatch 0 _ batch = batch
 unwrapFromBatch n typ@(TensorTypeArgs tElem dims) batch = do
   let singletonBatch = unwrapFromBatch (n - 1) (addBatchDim typ) batch
   mkExpr accessAtTensor (AtTensorArgs tElem batchSize dims singletonBatch (IIndexLiteral 0 batchSize))
+
+--------------------------------------------------------------------------------
+-- Codings
+
+-- | Removes the codings of every network, so that all that remains is the type
+-- of the network that the specification sees.
+dropNetworkCodings :: Prog Builtin -> Prog Builtin
+dropNetworkCodings (Main decls) = Main (fmap dropInDecl decls)
+  where
+    dropInDecl :: Decl Builtin -> Decl Builtin
+    dropInDecl decl = case decl of
+      DefNetwork info ->
+        DefNetwork
+          info
+            { defNetworkInputs = dropInPorts (defNetworkInputs info),
+              defNetworkOutputs = dropInPorts (defNetworkOutputs info)
+            }
+      DefPostulate {} -> decl
+      DefDataset {} -> decl
+      DefParameter {} -> decl
+      DefFunction {} -> decl
+      DefRecord {} -> decl
+      DefEnum {} -> decl
+
+    dropInPorts :: NetworkPorts (Type Builtin) -> NetworkPorts (Type Builtin)
+    dropInPorts ports = ports {declaredPorts = fmap (\port -> port {portCoding = Nothing}) (declaredPorts ports)}
+
+-- | Throws an error if any of the networks have a coding.
+rejectNetworkCodings :: (MonadBackend m) => Prog Builtin -> m ()
+rejectNetworkCodings (Main decls) = case concatMap codedPorts decls of
+  [] -> return ()
+  err : errs -> throwError (err :| errs)
+  where
+    codedPorts :: Decl Builtin -> [BackendError]
+    codedPorts decl = case decl of
+      DefNetwork info -> do
+        (io, ports) <- [(Input, defNetworkInputs info), (Output, defNetworkOutputs info)]
+        port <- NonEmpty.toList (declaredPorts ports)
+        [UnsupportedNetworkCoding (declProvenanceOf decl) io (portName port) | isJust (portCoding port)]
+      DefPostulate {} -> []
+      DefDataset {} -> []
+      DefParameter {} -> []
+      DefFunction {} -> []
+      DefRecord {} -> []
+      DefEnum {} -> []

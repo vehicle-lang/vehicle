@@ -25,7 +25,7 @@ import Vehicle.Backend.ITP.Isabelle
 import Vehicle.Backend.ITP.Rocq
 import Vehicle.Backend.Loss.JSON (JSearchProg (..), convertToJSONSearchProg)
 import Vehicle.Backend.Loss.LogicCompilation (findLogicDeclaration)
-import Vehicle.Backend.Loss.NetworkCalls (makeNetworkCallsExplicit)
+import Vehicle.Backend.Loss.NetworkCalls (dropNetworkCodings, makeNetworkCallsExplicit, rejectNetworkCodings)
 import Vehicle.Backend.LossSearch (BooleanTree (..), convertToSearchTree)
 import Vehicle.Backend.LossTraining (convertToLossTensors)
 import Vehicle.Backend.Prelude
@@ -176,6 +176,7 @@ compileToTrainingLoss ::
   OutputAsJSON ->
   m ()
 compileToTrainingLoss roots TrainOptions {..} typedProg outputAsJSON = do
+  rejectNetworkCodings typedProg
   (_, expandedProg) <- expandLossResources specification parameterValues typedProg
   lossTensorProg <- convertToLossTensors roots differentiableLogicID expandedProg
   batchedProg <- makeNetworkCallsExplicit lossTensorProg
@@ -198,6 +199,7 @@ compileToSearch ::
   OutputAsJSON ->
   m ()
 compileToSearch roots SearchOptions {..} typedProg outputAsJSON = do
+  rejectNetworkCodings typedProg
   -- Prepare the cache before compiling, so that a cache that cannot be
   -- written to is reported straight away, as for verification.
   traverse_ (prepareCacheFolder SearchBackend) cache
@@ -227,6 +229,7 @@ compileToVNNLIB ::
   Prog Builtin ->
   m ()
 compileToVNNLIB QueryOptions {..} typedProg = do
+  rejectNetworkCodings typedProg
   logCompilerPass Solver $ do
     let resources = Resources specification networkLocations datasetLocations parameterValues
     compileToQueries typedProg resources cache
@@ -239,13 +242,18 @@ compileToITP ::
   m ()
 compileToITP roots ITPOptions {..} typedProg = do
   resources <- mkExternalResources specification networkLocations datasetLocations parameterValues
-  expandedResources@ExpandedResourcesResult {expandedProg = expandedProg} <- expandResources resources typedProg
+  expandedResources@ExpandedResourcesResult {expandedProg = codedProg} <- expandResources resources typedProg
 
   -- The ITP backends do not require all the resources to be provided, but any
   -- resources that are provided must have valid values.
   case resourceErrors expandedResources of
     err : errs -> throwError $ fmap ResourceError (err :| errs)
     [] -> return ()
+
+  -- The networks are exported with the types that the specification sees. This is
+  -- done after the resources are expanded, as the codings are needed to check the
+  -- types of the networks against their files.
+  let expandedProg = dropNetworkCodings codedProg
 
   checkNoCaseExpressions itp expandedProg
 

@@ -2,7 +2,6 @@
 
 module Vehicle.Data.Builtin.Linearity.TypeSystem () where
 
-import Data.List.NonEmpty (NonEmpty (..))
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.System
@@ -97,7 +96,7 @@ checkNetworkDecl ::
   DefNetworkInfo (ScopedExpr Builtin) ->
   m (DefNetworkInfo (CheckingExpr LinearityBuiltin))
 checkNetworkDecl info =
-  checkNetworkWithoutCodings info $ \_inputs _output ->
+  checkNetworkWithoutCodings info $ \_inputType _outputType ->
     return $ linearityNetworkTypes info
 
 -- | The linearity types of a network.
@@ -112,7 +111,7 @@ linearityNetworkTypes info =
       linearityBinder "l2" 1,
       mkInstanceBinder (beneath 2 (maxLinearity (toDSL networkOutputLin) inputLin outputLin)) Nothing Irrelevant
     ],
-    beneath 3 inputLin :| [],
+    beneath 3 inputLin,
     beneath 3 outputLin
   )
   where

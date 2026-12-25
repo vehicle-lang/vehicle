@@ -26,6 +26,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import System.Directory (doesFileExist)
 import System.FilePath (normalise, takeDirectory)
+import Vehicle.Backend.Loss.NetworkCalls (dropNetworkCodings, rejectNetworkCodings)
 import Vehicle.Backend.Prelude
 import Vehicle.Compile.Dependency (AdjacencyGraph, ProgramRoots, allUserDeclarations, builtinDependencies, emptyAdjacencyGraph, insertEdge, insertNode, isRequestedDecl, isRoot, pruneUnusedDeclarations, requestedUserDeclarations, requestsAllUserDeclarations, topologicalSort, withBackendDeclarations)
 import Vehicle.Compile.Erase.Instances (eraseInstancesAndCasts)
@@ -68,10 +69,16 @@ typeCheck loggingSettings outputAsJSON options@TypeCheckOptions {..} = do
   case secondaryTypeSystem of
     Nothing -> return ()
     Just typeSystem -> case typeSystem of
-      LinearityTypes -> runFrontend $ printPropertyTypes =<< linearityTypeCheck roots prog
-      PolarityTypes -> runFrontend $ printPropertyTypes =<< polarityTypeCheck roots prog
-      DecidabilityTypes -> runFrontend $ printPropertyTypes . Right =<< decidabilityTypeCheck roots prog
+      LinearityTypes -> do
+        rejectCodings prog
+        runFrontend $ printPropertyTypes =<< linearityTypeCheck roots prog
+      PolarityTypes -> do
+        rejectCodings prog
+        runFrontend $ printPropertyTypes =<< polarityTypeCheck roots prog
+      -- As in the ITP backend, the codings are irrelevant to decidability.
+      DecidabilityTypes -> runFrontend $ printPropertyTypes . Right =<< decidabilityTypeCheck roots (dropNetworkCodings prog)
       GradientCarryingTypes -> do
+        rejectCodings prog
         -- As in the loss backend, the gradient type-system is applied once the
         -- tensor records have been replaced by their underlying tensors.
         erasedProg <- runCompileMonad loggingSettings outputAsJSON $ eraseEnumsAndTensorRecordsAndRecordQuantifiers prog
@@ -79,6 +86,10 @@ typeCheck loggingSettings outputAsJSON options@TypeCheckOptions {..} = do
   where
     runFrontend :: ExceptT (NonEmpty FrontendError) (LoggerT IO) a -> IO a
     runFrontend = runCompileMonad loggingSettings outputAsJSON
+
+    -- As in the backends that use the other type systems.
+    rejectCodings :: Prog Builtin -> IO ()
+    rejectCodings = runCompileMonad loggingSettings outputAsJSON . rejectNetworkCodings
 
 --------------------------------------------------------------------------------
 -- Useful functions that apply to multiple compiler passes

@@ -13,7 +13,6 @@ where
 import Control.Monad (when)
 import Control.Monad.Reader (MonadReader (..), ReaderT (..))
 import Data.Data (Proxy (..))
-import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty (toList)
 import Data.Maybe (fromMaybe)
 import Vehicle.Compile.Error
@@ -76,25 +75,25 @@ checkDeclType ident declType = do
   return checkedType
 
 -- | Checks the type parameters of a network, and the types of its inputs and
--- output, which lie beneath them.
+-- outputs, which lie beneath them.
 checkNetworkTypes ::
   forall builtin m.
   (TCM builtin m) =>
   Identifier ->
   UncheckedTelescope builtin ->
-  NonEmpty (UncheckedType builtin) ->
+  UncheckedType builtin ->
   UncheckedType builtin ->
   m (NetworkTypes (CheckingType builtin))
-checkNetworkTypes ident parameters inputTypes outputType = do
-  let pass = bidirectionalPassDoc <+> "inputs and output of" <+> quotePretty ident
-  (checkedParameters, (checkedInputTypes, checkedOutputType)) <-
+checkNetworkTypes ident parameters inputType outputType = do
+  let pass = bidirectionalPassDoc <+> "inputs and outputs of" <+> quotePretty ident
+  (checkedParameters, (checkedInputType, checkedOutputType)) <-
     logCompilerSection2 MaxDetail pass $
       runMonadBidirectional @m @builtin emptyBoundCtx Relevant $
         checkTelescope parameters $
-          (,) <$> traverse checkType inputTypes <*> checkType outputType
+          (,) <$> checkType inputType <*> checkType outputType
   -- As in `checkDeclType`, don't check anything else against ill-formed types.
   haltIfTypingErrorsRecorded @builtin
-  return (checkedParameters, checkedInputTypes, checkedOutputType)
+  return (checkedParameters, checkedInputType, checkedOutputType)
   where
     checkType typ = checkExpr (TypeUniverse mempty 0) typ
 

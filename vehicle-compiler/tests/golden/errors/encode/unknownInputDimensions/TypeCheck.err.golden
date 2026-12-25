@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 13, Columns 16-28: unable to determine which dimensions the 'encoding' of the input 'x' of the network 'f' applies to, as the number of dimensions of the type 'Tensor Real ds' is not known.
+Fix: write out the dimensions of the type in full.

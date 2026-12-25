@@ -1,6 +1,6 @@
 network f:
   input x:
     type = Tensor Real [3]
-    encode = {colour = notDefined}
+    encoding = notDefined
   output y:
     type = Tensor Real [1]

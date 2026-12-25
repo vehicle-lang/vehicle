@@ -33,7 +33,7 @@ import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error.Property (propertyTraversalErrorDetails)
 import Vehicle.Compile.Print.Error.Typing
 import Vehicle.Compile.Resource (IOModality (..), NetworkBaseType, NetworkName, TensorRepresentation (..), TensorSlicePath (..))
-import Vehicle.Compile.Sugar.Core (pattern BatchDimensionsOption, pattern EncodeOption)
+import Vehicle.Compile.Sugar.Core (codingOption, pattern BatchDimensionsOption)
 import Vehicle.Compile.Type.Core (RestrictedDecl (..))
 import Vehicle.Data.Builtin.Linearity
 import Vehicle.Data.Builtin.Polarity
@@ -676,6 +676,20 @@ backendErrorDetails = \case
             <+> "not yet support such networks.",
         fix = Just "if the outputs can be combined into a single tensor, replace them with a single output whose type is that tensor or a tensor record."
       }
+  UnsupportedNetworkCoding (ident, p) io name ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "the"
+            <+> quotePretty (codingOption io)
+            <+> "of the"
+            <+> pretty io
+            <+> quotePretty name
+            <+> "of the network"
+            <+> quotePretty (nameOf ident)
+            <+> "is not yet supported, except when exporting to an interactive theorem prover.",
+        fix = Just $ "remove the option" <+> quotePretty (codingOption io) <> "."
+      }
   DuplicateQuantifierNames (identifier, p) name ->
     VehicleUserError
       { provenance = Just p,
@@ -1048,26 +1062,6 @@ parseErrorDetails = \case
             <+> "and"
             <+> quotePretty currentOrder,
         fix = Just "split chained orders into a conjunction"
-      }
-  EmptyFieldEncodings p ->
-    VehicleUserError
-      { provenance = Just p,
-        problem =
-          "the option"
-            <+> quotePretty EncodeOption
-            <+> "of the input gives no encodings of its fields.",
-        fix = Just $ "remove the option" <+> quotePretty EncodeOption <+> "or give the encoding of at least one field."
-      }
-  DuplicateFieldEncoding p field ->
-    VehicleUserError
-      { provenance = Just p,
-        problem =
-          "the option"
-            <+> quotePretty EncodeOption
-            <+> "of the input gives multiple encodings of the field"
-            <+> quotePretty field
-            <> ".",
-        fix = Just $ "remove all but one of the encodings of" <+> quotePretty field <> "."
       }
   UnknownBuiltin p symbol ->
     VehicleUserError

@@ -197,10 +197,10 @@ checkNetworkDecl ::
   (MonadTypeChecker DecidabilityBuiltin m) =>
   DefNetworkInfo (ScopedExpr Builtin) ->
   m (DefNetworkInfo (CheckingExpr DecidabilityBuiltin))
-checkNetworkDecl info = checkNetworkWithoutCodings info $ \inputs output -> do
-  inputs' <- traverse convertExpr inputs
-  output' <- convertExpr output
-  checkNetworkTypes (defNetworkIdentifier info) [] inputs' output'
+checkNetworkDecl info = checkNetworkWithoutCodings info $ \inputType outputType -> do
+  inputType' <- convertExpr inputType
+  outputType' <- convertExpr outputType
+  checkNetworkTypes (defNetworkIdentifier info) [] inputType' outputType'
 
 checkDecidabilityResourceType ::
   (MonadTypeChecker DecidabilityBuiltin m) =>

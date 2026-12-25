@@ -1,0 +1,5 @@
+Error in file 'spec.vcl' at Line 6, Columns 16-22: 'oneHot' cannot be used on a value of type 'Real' as it is not a finite type.
+Only values of the following types can be matched by a 'case':
+  1. Bool
+  2. Index n, where n is a constant
+  3. an enum

@@ -80,7 +80,7 @@ checkDatasetDecl info = do
   checkedType <- checkLossResourceType ValidDatasetType RestrictedDataset declProv (defDatasetType info)
   return info {defDatasetType = checkedType}
 
--- | Checks the types of the inputs and output of a network.
+-- | Checks the types of the inputs and outputs of a network.
 checkNetworkDecl ::
   (MonadTypeChecker (LossBuiltin mode) m, TypeSystem (LossBuiltin mode), KnownLossMode mode) =>
   DefNetworkInfo (ScopedExpr Builtin) ->
@@ -292,20 +292,20 @@ checkLossNetworkTypes ::
   forall m mode.
   (MonadTypeChecker (LossBuiltin mode) m, TypeSystem (LossBuiltin mode), KnownLossMode mode) =>
   DeclProvenance ->
-  NonEmpty (ScopedExpr Builtin) ->
+  ScopedExpr Builtin ->
   ScopedExpr Builtin ->
   m (NetworkTypes (CheckingType (LossBuiltin mode)))
-checkLossNetworkTypes (ident, p) inputTypes outputType = do
+checkLossNetworkTypes (ident, p) inputType outputType = do
   -- The i-th gradient of the input is first the free variable with index i,
   -- which is reindexed once the number of gradients, and hence of type
   -- parameters, is known.
-  (inputTypes', numGradients) <- flip runStateT 0 $ traverse (convertWith inputGradient . weakenMetas) inputTypes
+  (inputType', numGradients) <- flip runStateT 0 $ convertWith inputGradient (weakenMetas inputType)
   let (typeParameters, outputGradient) = gradientBinders numGradients
   let numTypeParameters = length typeParameters
   let inputGradientIndex i = Ix (numTypeParameters - 1 - unIx i)
-  let inputTypes'' = fmap (substituteDB 0 (Left . inputGradientIndex)) inputTypes'
+  let inputType'' = substituteDB 0 (Left . inputGradientIndex) inputType'
   outputType' <- flip evalStateT 0 $ convertWith (\d p' -> return $ outputGradient (Lv numTypeParameters + d) p') (weakenMetas outputType)
-  checkNetworkTypes ident typeParameters inputTypes'' outputType'
+  checkNetworkTypes ident typeParameters inputType'' outputType'
   where
     -- A fresh gradient of the input, at the provided depth beneath the input.
     inputGradient :: Lv -> Provenance -> StateT Int m (UncheckedExpr (LossBuiltin mode))

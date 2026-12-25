@@ -100,8 +100,6 @@ data ParseError
     MissingBlockOption Provenance Text Name Name
   | -- | The name of the option, and a description of the values it can have.
     InvalidBlockOptionValue Provenance Name Text
-  | EmptyFieldEncodings Provenance
-  | DuplicateFieldEncoding Provenance Name
   | -- Other
     UnknownBuiltin Provenance Text
   | MissingVariables Provenance Name
@@ -299,6 +297,8 @@ data BackendError
   | UnsupportedLossOperation DeclProvenance (Maybe Provenance) (Doc Void)
   | UnsupportedIfLossOperation Provenance
   | UnsupportedLossMultiOutputNetwork DeclProvenance
+  | -- | The network, and which of its inputs or outputs has a coding.
+    UnsupportedNetworkCoding DeclProvenance InputOrOutput Name
   | UnorderableDifferentiableLogic DeclProvenance (Thunk Builtin) (Either BlockingReason (ForcedValue Builtin))
   | BackwardsDifferentiableLogic DeclProvenance (Thunk Builtin)
   | UnableToLiftQuantifiersInProperty DeclProvenance

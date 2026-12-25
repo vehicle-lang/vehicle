@@ -11,13 +11,16 @@ module Vehicle.Compile.Resource.Extract
   )
 where
 
-import Control.Monad (filterM)
+import Control.Monad (filterM, (<=<))
 import Data.Bifunctor (first)
+import Data.Foldable (find)
+import Data.List.NonEmpty qualified as NonEmpty (head)
 import Data.Proxy (Proxy (..))
 import Data.Set qualified as Set
 import Data.Text (Text, pack)
 import Data.Void (Void)
 import Vehicle.Compile.Normalise.Force (deepEval, forceThunk)
+import Vehicle.Compile.Normalise.Simplify (simplifyDims)
 import Vehicle.Compile.Normalise.TypedValue (TypeValue (..), toTypeValue, pattern VTensorRecordType)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendlyEmptyCtx, prettyVerbose)
@@ -115,7 +118,8 @@ getDatasetElementType tElem = do
 --------------------------------------------------------------------------------
 -- Networks
 
--- | The structured type of a network. The provided function is used to calculate
+-- | The structured type of a network, i.e. of the tensors that it operates on
+-- rather than those that the specification sees if it has codings. The provided function is used to calculate
 -- the shapes of the input and output tensors.
 getNetworkType ::
   forall m dims.
@@ -125,29 +129,34 @@ getNetworkType ::
   m (NetworkType dims)
 getNetworkType tensorDimensions info =
   NetworkType
-    <$> ioType Input (Unforced emptyBoundEnv (portType (singleNetworkInput info)))
-    <*> ioType Output (Unforced emptyBoundEnv (portType (defNetworkOutput info)))
+    <$> ioType Input (defNetworkInputs info)
+    <*> ioType Output (defNetworkOutputs info)
   where
-    -- The type-checker guarantees that the input and output types of the network
+    -- The type-checker guarantees that the types that the network operates on
     -- are either a tensor, a tensor of tensor records (including a single
     -- record), or the record generated for several inputs (or outputs), whose
     -- fields are such tensors. In the last case, the network is multi-modal,
     -- with an input (or output) for each field of the record in the order in
     -- which the fields are declared. The name of a tensor record is scoped as
     -- a tensor, and so the type is only a free variable for a generated record.
-    ioType :: InputOrOutput -> UnforcedType Builtin -> m (NetworkIOType dims)
-    ioType io tElem = do
-      forcedType <- forceThunk tElem
+    ioType :: InputOrOutput -> NetworkPorts (Type Builtin) -> m (NetworkIOType dims)
+    ioType io NetworkPorts {..} = do
+      forcedType <- forceThunk (Unforced emptyBoundEnv portsType)
       case toTypeValue forcedType of
         VTypeFreeVar ident typeArgs -> do
           fields <- getInstantiatedRecordFields ident typeArgs
-          MultiModal ident <$> traverse (\(name, typ) -> (name,) <$> tensorRepresentation io typ) fields
-        _ -> UniModal <$> tensorRepresentation io tElem
+          MultiModal ident <$> traverse (\(name, typ) -> (name,) <$> tensorRepresentation io (codedTypeOr typ (find ((== name) . portName) declaredPorts))) fields
+        _ -> UniModal <$> tensorRepresentation io (codedTypeOr (Unforced emptyBoundEnv portsType) (Just (NonEmpty.head declaredPorts)))
+
+    -- The network operates on the type of the port, unless it has a coding.
+    codedTypeOr :: UnforcedType Builtin -> Maybe (NetworkPort (Type Builtin)) -> UnforcedType Builtin
+    codedTypeOr typ port = maybe typ (Unforced emptyBoundEnv . codedType) (portCoding =<< port)
 
     -- The representation of a tensor or of a tensor of tensor records.
     tensorRepresentation :: InputOrOutput -> UnforcedType Builtin -> m (TensorRepresentation NetworkBaseType dims)
     tensorRepresentation io typ = do
-      maybeRep <- getTensorRepresentation (tensorDimensions io) typ
+      -- The dimensions of a type with a coding are the result of an append.
+      maybeRep <- getTensorRepresentation (tensorDimensions io . Forced <=< simplifyDims) typ
       case maybeRep of
         Just rep -> return $ first (const NetworkRatType) rep
         Nothing -> do

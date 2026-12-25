@@ -1,0 +1,13 @@
+[
+  {
+    "name": "Agda",
+    "run": "vehicle compile itp -s spec.vcl -t Agda -n f:network.onnx -o Agda.agda",
+    "needs": ["spec.vcl", "network.onnx"],
+    "produces": ["Agda.agda"]
+  },
+  {
+    "name": "List",
+    "run": "vehicle list -s spec.vcl -n f:network.onnx -j",
+    "needs": ["spec.vcl", "network.onnx"]
+  }
+]

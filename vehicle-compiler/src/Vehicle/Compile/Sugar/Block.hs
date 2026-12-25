@@ -10,8 +10,7 @@ module Vehicle.Compile.Sugar.Block
   ( Block (..),
     RecordBlock (..),
     NetworkBlock (..),
-    NetworkInput (..),
-    NetworkOutput (..),
+    NetworkPortBlock (..),
     BlockHeader (..),
     checkBlock,
     checkOptions,
@@ -54,20 +53,17 @@ data Block
 
 data NetworkBlock = NetworkBlock
   { networkBatchDimensions :: DeclaredBatchDimensions,
-    networkInputs :: NonEmpty NetworkInput,
-    networkOutputs :: NonEmpty NetworkOutput
+    networkInputs :: NonEmpty NetworkPortBlock,
+    networkOutputs :: NonEmpty NetworkPortBlock
   }
 
-data NetworkInput = NetworkInput
-  { inputName :: B.Name,
-    inputType :: B.Expr,
-    -- | The value of the `encode` option, along with the name of the option.
-    inputEncoding :: Maybe (B.Name, B.Expr)
-  }
-
-data NetworkOutput = NetworkOutput
-  { outputName :: B.Name,
-    outputType :: B.Expr
+-- | An input or output of a network.
+data NetworkPortBlock = NetworkPortBlock
+  { portBlockName :: B.Name,
+    portBlockType :: B.Expr,
+    -- | The value of the `encoding` option of an input, or of the `decoding`
+    -- option of an output.
+    portBlockCoding :: Maybe B.Expr
   }
 
 data RecordBlock = RecordBlock
@@ -134,8 +130,8 @@ checkBlock keywords name parameters entries =
     checkNetworkPort (keyword, portName, portEntries) = do
       let portHeader = BlockHeader (tkSymbol keyword) portName
       case tkSymbol keyword of
-        InputKeyword -> Left <$> (checkNetworkInput portHeader =<< withoutNestedBlocks portHeader portEntries)
-        OutputKeyword -> Right <$> (checkNetworkOutput portHeader =<< withoutNestedBlocks portHeader portEntries)
+        InputKeyword -> Left <$> (checkNetworkPortBlock Input portHeader =<< withoutNestedBlocks portHeader portEntries)
+        OutputKeyword -> Right <$> (checkNetworkPortBlock Output portHeader =<< withoutNestedBlocks portHeader portEntries)
         _ -> unexpectedNestedBlock header keyword
 
     atLeastOne :: (MonadElab m) => Name -> [a] -> m (NonEmpty a)
@@ -145,16 +141,11 @@ checkBlock keywords name parameters entries =
         throwError $ MissingNetworkPort p (tkSymbol name) keyword
       x : xs -> return $ x :| xs
 
-checkNetworkInput :: (MonadElab m) => BlockHeader -> [B.BlockEntry] -> m NetworkInput
-checkNetworkInput header entries = do
-  options <- checkOptionsOnly header [TypeOption, EncodeOption] entries
+checkNetworkPortBlock :: (MonadElab m) => InputOrOutput -> BlockHeader -> [B.BlockEntry] -> m NetworkPortBlock
+checkNetworkPortBlock io header entries = do
+  options <- checkOptionsOnly header [TypeOption, codingOption io] entries
   typ <- requireOption header TypeOption options
-  return $ NetworkInput (headerName header) typ (lookupOption EncodeOption options)
-
-checkNetworkOutput :: (MonadElab m) => BlockHeader -> [B.BlockEntry] -> m NetworkOutput
-checkNetworkOutput header entries = do
-  options <- checkOptionsOnly header [TypeOption] entries
-  NetworkOutput (headerName header) <$> requireOption header TypeOption options
+  return $ NetworkPortBlock (headerName header) typ (snd <$> lookupOption (codingOption io) options)
 
 --------------------------------------------------------------------------------
 -- Entries

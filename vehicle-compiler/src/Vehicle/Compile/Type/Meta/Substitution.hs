@@ -6,6 +6,8 @@ module Vehicle.Compile.Type.Meta.Substitution
     HasMetas,
     metasIn,
     MetaSubstitution,
+    ForceT,
+    runForceT,
     forceThunkWithMetas,
     forceApplicationWithMetas,
     deepForceWithMetas,
@@ -88,11 +90,15 @@ deepForceWithUnsolvedMetas ::
 deepForceWithUnsolvedMetas ctx thunk =
   runForceTWith ctx (const Nothing) (deepEval thunk)
 
+-- | Adds the ability to force values that contain meta-variables, using their
+-- solutions and recording the unsolved ones that block evaluation.
+type ForceT builtin m = ReaderT (MetaID -> Maybe (GluedExprWithMetas builtin)) (WriterT MetaSet (NameBoundContextT m))
+
 runForceT ::
   (MonadFreeContext builtin m) =>
   NamedBoundCtx ->
   MetaVariableContext builtin ->
-  ReaderT (MetaID -> Maybe (GluedExprWithMetas builtin)) (WriterT MetaSet (NameBoundContextT m)) a ->
+  ForceT builtin m a ->
   m (a, MetaSet)
 runForceT ctx metaCtx = runForceTWith ctx (lookupMetaSolution metaCtx)
 
@@ -100,7 +106,7 @@ runForceTWith ::
   (MonadFreeContext builtin m) =>
   NamedBoundCtx ->
   (MetaID -> Maybe (GluedExprWithMetas builtin)) ->
-  ReaderT (MetaID -> Maybe (GluedExprWithMetas builtin)) (WriterT MetaSet (NameBoundContextT m)) a ->
+  ForceT builtin m a ->
   m (a, MetaSet)
 runForceTWith ctx lookupSolution action =
   runNameBoundContextT ctx $ runWriterT $ runReaderT action lookupSolution
@@ -471,4 +477,7 @@ instance RawMetaSubstitutable m builtin (TypingError builtin) where
     NonTypeClassInstanceHead {} -> return err
     QuantifiedIfCondition {} -> return err
     InvalidCaseExpression {} -> return err
-    NetworkEncodingNotYetSupported {} -> return err
+    InvalidNetworkCoding p port codingErr -> do
+      -- The type of a port is closed.
+      typ <- substMetasAt mempty s (codedPortType port)
+      return $ InvalidNetworkCoding p port {codedPortType = typ} codingErr
