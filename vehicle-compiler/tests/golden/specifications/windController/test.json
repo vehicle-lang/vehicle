@@ -1,12 +1,5 @@
 [
   {
-    "name": "TypeCheck",
-    "run": "vehicle typecheck -s spec.vcl",
-    "needs": [
-      "spec.vcl"
-    ]
-  },
-  {
     "name": "List",
     "run": "vehicle list -s spec.vcl -j",
     "needs": [

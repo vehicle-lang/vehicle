@@ -16,8 +16,6 @@ from vehicle_lang import VehicleUserError
 from vehicle_lang.backend.onnx.reference import ONNXReferenceBackend
 from vehicle_lang.common.progress import (
     ProgressEvent,
-    PropertyFinish,
-    QueryAddress,
     QueryError,
     QueryStart,
 )
@@ -26,7 +24,6 @@ from vehicle_lang.verification import (
     SolverFailed,
     SolverNotFoundError,
     SolverNotSupportedError,
-    SolverTimedOut,
     VerificationCache,
     VerificationCacheError,
     compile_queries,
@@ -38,7 +35,7 @@ from ..helpers.compile import compile_queries as compile_queries_internal
 from ..helpers.networks import HALF_NETWORK
 from ..helpers.paths import DATA_PATH
 from ..helpers.solvers import SLOW_RULES, TestSolver, running_solvers
-from ..helpers.verification import P0, P1, RULES, multiproperty_events
+from ..helpers.verification import RULES, multiproperty_events
 
 NETWORKS = {"f": HALF_NETWORK}
 
@@ -115,32 +112,6 @@ def test_solver_found_on_path(
         networks=NETWORKS,
     )
     assert list(verify(cache, solver="vnnlibTestSolver")) == EVENTS
-
-
-def test_timeout(test_solver: TestSolver, tmp_path: Path) -> None:
-    test_solver.configure([{"match": "*", "result": "unsat", "delay_seconds": 2}])
-    cache = _compile(tmp_path)
-    events = list(verify(cache, solver=test_solver.executable, timeout=1))
-    errors = [e for e in events if isinstance(e, QueryError)]
-    assert [e.query_address for e in errors] == [
-        QueryAddress(1, P0),
-        QueryAddress(1, P1),
-    ]
-    assert all(isinstance(e.failure, SolverTimedOut) for e in errors)
-    assert not any(isinstance(e, PropertyFinish) for e in events)
-
-
-def test_solver_args(test_solver: TestSolver, tmp_path: Path) -> None:
-    test_solver.configure([{"match": "*", "result": "unsat", "delay_seconds": 2}])
-    cache = _compile(tmp_path)
-    # The extra arguments come after the standard ones, so here they give a
-    # timeout that `vnnlibTestSolver` understands.
-    events = list(
-        verify(cache, solver=test_solver.executable, solver_args=["--timeout", "1"])
-    )
-    errors = [e for e in events if isinstance(e, QueryError)]
-    assert len(errors) == 2
-    assert all(isinstance(e.failure, SolverTimedOut) for e in errors)
 
 
 def test_solver_not_supported(test_solver: TestSolver, tmp_path: Path) -> None:

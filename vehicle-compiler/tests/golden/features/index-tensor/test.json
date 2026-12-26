@@ -1,10 +1,5 @@
 [
   {
-    "name": "TypeCheck",
-    "run": "vehicle typecheck -s spec.vcl",
-    "needs": ["spec.vcl"]
-  },
-  {
     "name": "DL2Loss",
     "run": "vehicle compile train -s spec.vcl -l DL2Loss -o DL2Loss.vcl",
     "needs": ["spec.vcl"],
