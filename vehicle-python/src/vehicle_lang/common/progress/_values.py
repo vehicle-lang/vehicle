@@ -21,8 +21,8 @@ from ..compiler.error import VehicleInternalError
 # the tensor type of the backend, e.g. `torch.Tensor`, for `search`.
 V = TypeVar("V")
 
-# The value of a variable whose type is a record annotated with `@tensor`,
-# given by the value of each field.
+# The value of a variable whose type is a tensor record, given by the
+# value of each field.
 RecordValue: TypeAlias = Dict[str, V]
 
 # The value of a variable: a tensor, of which a scalar is the zero-dimensional

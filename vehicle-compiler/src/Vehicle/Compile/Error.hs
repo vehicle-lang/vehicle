@@ -77,23 +77,29 @@ type MonadBackend m =
 
 -- | Errors thrown during parsing
 data ParseError
-  = RawParseError (Maybe Provenance) String
+  = -- | The error message, and a suggestion for how to fix it.
+    RawParseError (Maybe Provenance) String (Maybe String)
   | FunctionWithMismatchedNames Provenance Identifier Identifier
-  | -- Annotations
-    UnannotatedAbstractDef Provenance Identifier
-  | MultiplyAnnotatedDef Provenance Identifier (Doc Void) (Doc Void)
-  | TypeDefWithAnnotation Provenance Identifier (Doc Void)
-  | EnumDefWithAnnotation Provenance Identifier (Doc Void)
-  | FunctionDefWithRecordAnnotation Provenance Identifier (Doc Void)
-  | RecordDefWithFunctionAnnotation Provenance Identifier (Doc Void)
-  | AbstractDefWithNonAbstractAnnotation Provenance Identifier (Doc Void)
-  | NonAbstractDefWithAbstractAnnotation Provenance Identifier (Doc Void)
-  | AnnotationWithNoDef Provenance Name
-  | -- Annotation options
-    InvalidAnnotationOption Provenance Name Name [Name]
-  | InvalidAnnotationOptionValue Provenance Name Text
-  | MissingAnnotationOption Provenance Text Name
-  | DuplicateAnnotationOption Provenance Text Name
+  | FunctionWithoutDefinition Provenance Identifier
+  | AnnotationWithNoFunction Provenance Name
+  | -- | The keywords of the block and its name.
+    UnknownBlockKind Provenance Text Name
+  | -- | The kind of the block and its name.
+    BlockWithParameters Provenance Text Name
+  | -- | The kind of the block, its name, and the keyword of the nested block.
+    UnexpectedNestedBlock Provenance Text Name Name
+  | -- | The name of the network, and whether it is the input or output that is missing.
+    MissingNetworkPort Provenance Name Name
+  | -- | The kind of the block, and the name of the option.
+    FieldInsteadOfOption Provenance Text Name
+  | -- | The kind of the block, the name of the option, and the allowed options.
+    UnknownBlockOption Provenance Text Name [Name]
+  | -- | The kind of the block, and the name of the option.
+    DuplicateBlockOption Provenance Text Name
+  | -- | The kind of the block, its name, and the name of the option.
+    MissingBlockOption Provenance Text Name Name
+  | -- | The name of the option, and a description of the values it can have.
+    InvalidBlockOptionValue Provenance Name Text
   | EmptyFieldEncodings Provenance
   | DuplicateFieldEncoding Provenance Name
   | -- Other
@@ -136,7 +142,7 @@ data ScopeError
     -- and the records in different imported modules that it could refer to.
     AmbiguousRecord Provenance [FieldName] [Identifier]
   | UnmatchedRecord Provenance [FieldName] (Maybe (Identifier, RecordMatch))
-  | -- Unsupported @tensor records
+  | -- Unsupported tensor records
     ZeroFieldTensorLike DeclProvenance
   | ParameterisedTensorLike DeclProvenance
   deriving stock (Show)

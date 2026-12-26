@@ -16,6 +16,6 @@ normalise = \(x : Tensor Real) -> foreach {2} (\(i : Index) -> (x ! i + 4.0) / 8
 safeOutput : (Tensor Real -> Tensor Real) -> Tensor Real -> Tensor Real;
 safeOutput = \(controller : Tensor Real -> Tensor Real) (x : Tensor Real) -> let (y : Tensor Real) = controller (normalise x) ! velocity in DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseLessThan [] (- 1.25) (y + 2.0 * x ! currentSensor - x ! previousSensor)) (DL2Loss.pointwiseLessThan [] (y + 2.0 * x ! currentSensor - x ! previousSensor) 1.25)
 
-@property;
-safe : (Tensor Real -> Tensor Real) -> Tensor Real;
-safe = \(controller : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const -3.25 [2], const 3.25 [2]] -> DL2Loss.pointwiseNegation [] (safeOutput controller x))
+property safe:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(controller : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const -3.25 [2], const 3.25 [2]] -> DL2Loss.pointwiseNegation [] (safeOutput controller x))

@@ -485,7 +485,7 @@ etaReduceTensor typ dim dims tensor = do
   let mkAt i = Forced $ mkExpr accessAtTensor (mkAtArgs i)
   fmap mkAt [0 .. (dim - 1)]
 
--- | The type of the elements of the tensors of a `@tensor` record. The name of
+-- | The type of the elements of the tensors of a tensor record. The name of
 -- the record is scoped as the tensor of rank zero of them.
 pattern VTensorRecordType :: Identifier -> ForcedValue Builtin
 pattern VTensorRecordType ident = VBuiltin (BuiltinType (TensorRecordType ident)) []

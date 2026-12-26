@@ -7,6 +7,6 @@ app = \(f : Tensor Real -> Tensor Real) (x : Tensor Real) -> f x
 g : (Tensor Bool -> Tensor Real) -> Tensor Real;
 g = \(f : Tensor Bool -> Tensor Real) -> DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> f (i == 0)))
 
-@property;
-p : (Tensor Real -> Tensor Real) -> Tensor Real;
-p = \(net : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[]} in [-infinity, infinity] -> DL2Loss.pointwiseNegation [] (g (\(c : Tensor Bool) -> app (\(y : Tensor Real) -> where (DL2Loss.pointwiseGreaterEqualThan [] (net (stack{Real} [y]) ! 0) x) (not c) DL2Loss.trueElement) x)))
+property p:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(net : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[]} in [-infinity, infinity] -> DL2Loss.pointwiseNegation [] (g (\(c : Tensor Bool) -> app (\(y : Tensor Real) -> where (DL2Loss.pointwiseGreaterEqualThan [] (net (stack{Real} [y]) ! 0) x) (not c) DL2Loss.trueElement) x)))

@@ -1,3 +1,3 @@
-@property
-prop : Bool
-prop = forall (x : Real) . x >= 0
+property prop:
+  type = Bool
+  definition = forall (x : Real) . x >= 0

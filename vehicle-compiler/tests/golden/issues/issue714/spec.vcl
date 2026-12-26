@@ -127,20 +127,23 @@ normalise x = foreach i .
 -- Network --
 -------------
 
-@network
-classify : NormalisedInputVector -> OutputVector
+network classify:
+  input x:
+    type = NormalisedInputVector
+  output y:
+    type = OutputVector
 
 -------------
 -- Dataset --
 -------------
 
--- @parameter(infer=True)
+-- This could also be an inferable parameter
 datasetSize : Nat
 datasetSize = 8
 
-@dataset
-inputDataset : Vector InputVector datasetSize
+dataset inputDataset:
+  type = Vector InputVector datasetSize
 
-@property
-isSane : Bool
-isSane = classify (normalise (inputDataset ! 0)) ! 0 <= 10
+property isSane:
+  type = Bool
+  definition = classify (normalise (inputDataset ! 0)) ! 0 <= 10

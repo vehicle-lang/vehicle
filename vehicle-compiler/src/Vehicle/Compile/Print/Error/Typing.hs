@@ -69,46 +69,52 @@ typingErrorDetails = \case
             <> ".",
         fix = Nothing
       }
-  UnsolvedConstraints cs ->
-    VehicleUserError
-      { provenance = Just $ provenanceOf ctx,
-        problem = constraintOriginMessage,
-        fix = Just "try adding more type annotations"
-      }
+  UnsolvedConstraints cs -> case constraint of
+    UnificationConstraint (Unify origin _ _) -> case origin of
+      CheckingExprType CheckingExpr {..} -> do
+        let originNameCtx = toNamedBoundCtx checkedExprCtx
+        needsMoreAnnotations $
+          "expected"
+            <+> ( case checkedExpr of
+                    Left binder -> "variable" <+> quotePretty binder
+                    Right expr -> squotes (prettyFriendly $ WithContext expr originNameCtx)
+                )
+            <+> "to be of type"
+            <+> squotes (prettyFriendly $ WithContext checkedExprExpectedType originNameCtx)
+            <+> "but was unable to prove it."
+      CheckingInstanceType instanceOrigin ->
+        unsolvedInstanceError (instanceSource instanceOrigin)
+    InstanceConstraint (Resolve instanceOrigin _ _ _ _) ->
+      unsolvedInstanceError (instanceSource instanceOrigin)
+    -- AuxiliaryConstraint (Auxiliary auxiliaryOrigin _ _) -> auxiliaryOriginConstraintMessage auxiliaryOrigin
+    ApplicationConstraint {} ->
+      needsMoreAnnotations $
+        "unsolved application constraint: " <+> prettyFriendly (WithContext constraint ctx)
+    CoercionConstraint Coerce {..} -> do
+      let nameCtx = namedBoundCtxOf ctx
+      needsMoreAnnotations $
+        "expected"
+          <+> squotes (prettyFriendly $ WithContext coercionOriginalExpr nameCtx)
+          <+> "to be of type"
+          <+> squotes (prettyFriendly $ WithContext coercionExpectedType nameCtx)
+          <+> "but was unable to prove it."
     where
       WithContext constraint ctx = NonEmpty.head cs
 
-      constraintOriginMessage = case constraint of
-        UnificationConstraint (Unify origin _ _) -> case origin of
-          CheckingExprType CheckingExpr {..} -> do
-            let originNameCtx = toNamedBoundCtx checkedExprCtx
-            "expected"
-              <+> ( case checkedExpr of
-                      Left binder -> "variable" <+> quotePretty binder
-                      Right expr -> squotes (prettyFriendly $ WithContext expr originNameCtx)
-                  )
-              <+> "to be of type"
-              <+> squotes (prettyFriendly $ WithContext checkedExprExpectedType originNameCtx)
-              <+> "but was unable to prove it."
-          CheckingInstanceType instanceOrigin ->
-            instanceOriginConstraintMessage (instanceSource instanceOrigin)
-        InstanceConstraint (Resolve instanceOrigin _ _ _ _) -> instanceOriginConstraintMessage (instanceSource instanceOrigin)
-        -- AuxiliaryConstraint (Auxiliary auxiliaryOrigin _ _) -> auxiliaryOriginConstraintMessage auxiliaryOrigin
-        ApplicationConstraint {} ->
-          "unsolved application constraint: " <+> prettyFriendly (WithContext constraint ctx)
-        CoercionConstraint Coerce {..} -> do
-          let nameCtx = namedBoundCtxOf ctx
-          "expected"
-            <+> squotes (prettyFriendly $ WithContext coercionOriginalExpr nameCtx)
-            <+> "to be of type"
-            <+> squotes (prettyFriendly $ WithContext coercionExpectedType nameCtx)
-            <+> "but was unable to prove it."
+      needsMoreAnnotations problem =
+        VehicleUserError
+          { provenance = Just $ provenanceOf ctx,
+            problem = problem,
+            fix = Just "try adding more type annotations"
+          }
 
-      instanceOriginConstraintMessage = \case
+      unsolvedInstanceError = \case
         InstanceArgOrigin ArgOrigin {..} ->
-          "insufficient information to find a valid type for the overloaded expression"
-            <+> squotes (prettyTypeClassConstraintOriginExpr ctx checkedInstanceOp checkedInstanceOpArgs)
-        InstanceTypeRestrictionOrigin {} -> developerError "Unexpected type-restriction error"
+          needsMoreAnnotations $
+            "insufficient information to find a valid type for the overloaded expression"
+              <+> squotes (prettyTypeClassConstraintOriginExpr ctx checkedInstanceOp checkedInstanceOpArgs)
+        InstanceTypeRestrictionOrigin restriction ->
+          ambiguousDeclTypeError restriction
   UnsolvedMetas _ ms ->
     VehicleUserError
       { provenance = Just p,
@@ -138,9 +144,9 @@ typingErrorDetails = \case
             <+> "as an instance"
             <+> "as"
             <+> prettyIdentName typeClassIdent
-            <+> "is not annotated as a"
+            <+> "is not a"
             <+> pretty AnnTypeClass
-            <+> ".",
+            <> ".",
         fix = Just "add more type annotations"
       }
   NetworkEncodingNotYetSupported (ident, p) ->
@@ -378,7 +384,7 @@ instanceTypeMismatchError ctx origin e1 e2 = do
           "unable to find a consistent type for the overloaded expression"
             <+> squotes (prettyTypeClassConstraintOriginExpr ctx checkedInstanceOp checkedInstanceOpArgs)
         InstanceTypeRestrictionOrigin (TypeRestrictionOrigin _ _ (Right sort) _) ->
-          "All fields of record declarations annotated with" <+> quotePretty sort <+> "must have the same type"
+          "All fields of a" <+> pretty sort <+> "must have the same type"
         InstanceTypeRestrictionOrigin {} ->
           ""
 
@@ -408,7 +414,7 @@ instanceTypeMismatchError ctx origin e1 e2 = do
 
   let fixDescription = case instanceSource origin of
         InstanceTypeRestrictionOrigin (TypeRestrictionOrigin _ _ (Right (FieldTypesMatch f1 f2)) _) ->
-          "either remove the @tensor annotation or ensure"
+          "either remove the 'tensor' keyword from the record or ensure"
             <+> quotePretty (nameOf f1)
             <+> "and"
             <+> quotePretty (nameOf f2)
@@ -443,6 +449,21 @@ failedInstanceConstraintError (FailedInstanceConstraintError freeEnv (WithContex
     -- the constraints of another instance.
     failedGoal = unnormalise (contextDBLevel ctx) (goalExpr (instanceGoal constraint))
 
+-- | The type of a declaration that can only have certain types is not known, e.g.
+-- because it is a property without a `type` whose definition is overloaded.
+ambiguousDeclTypeError :: InstanceTypeRestrictionOrigin builtin -> VehicleError
+ambiguousDeclTypeError (TypeRestrictionOrigin _ (ident, p) sort _) =
+  VehicleUserError
+    { provenance = Just p,
+      problem = "unable to infer the type of" <+> description <> ".",
+      fix = Just suggestion
+    }
+  where
+    (description, suggestion) = case sort of
+      Left decl@RestrictedProperty -> (pretty decl <+> prettyIdentName ident, "add the type to the property, e.g. 'type = Vector Bool 10'.")
+      Left decl -> (pretty decl <+> prettyIdentName ident, "write out the type in full.")
+      Right field -> (pretty field <+> prettyIdentName ident, "write out the types of its fields in full.")
+
 typeRestrictionError ::
   forall builtin.
   (Eq builtin, NormalisableBuiltin builtin, PrintableBuiltin builtin) =>
@@ -474,8 +495,8 @@ typeRestrictionError freeCtx ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort
         }
   where
     -- An explanation specific to the type class of the failed constraint, if
-    -- the builtins provide one. The restrictions on the fields of records
-    -- annotated with `@tensor` are explained below.
+    -- the builtins provide one. The restrictions on the fields of tensor
+    -- records are explained below.
     typeClassExplanation :: Maybe (InstanceFailureExplanation Void)
     typeClassExplanation = case sort of
       Right {} -> Nothing
@@ -520,8 +541,8 @@ typeRestrictionError freeCtx ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort
           <> indent 2 (prettyFriendlyEmptyCtx $ unnormalised gluedType)
           <> line
           <> "is not supported."
-            <+> "All fields of a record declaration annotated with"
-            <+> quotePretty sort
+            <+> "All fields of a"
+            <+> pretty sort
             <+> "must have the same type and must be either:"
           <> line
           <> indent 2 (prettyAllowedTypes supportedTensorFieldTypes)
@@ -549,7 +570,7 @@ typeRestrictionError freeCtx ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort
     allowedTypes ts =
       " The possible valid types for"
         <+> quotePretty sort
-        <+> "annotated declarations are:"
+        <+> "declarations are:"
         <> line
         <> indent 2 (prettyAllowedTypes ts)
 

@@ -1,8 +1,9 @@
-@tensor
-record Pair where
-  { a : Real
-  , b : Real
-  }
+tensor record Pair:
+  a : Real
+  b : Real
 
-@network
-f : Pair -> Tensor Real [5]
+network f:
+  input x:
+    type = Pair
+  output y:
+    type = Tensor Real [5]

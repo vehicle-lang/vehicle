@@ -1,7 +1,6 @@
-record TwoReal where
-  { a : Real
-  , b : Real
-  }
+record TwoReal:
+  a : Real
+  b : Real
 
 
 p1 : TwoReal

@@ -69,10 +69,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          92,
-          1,
-          92,
-          7,
+          95,
+          10,
+          95,
+          16,
           "spec.vcl"
         ]
       },
@@ -97,10 +97,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          37,
-          1,
-          37,
-          8,
+          39,
+          11,
+          39,
+          18,
           "spec.vcl"
         ]
       },
@@ -119,10 +119,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          72,
-          1,
-          72,
-          2,
+          74,
+          11,
+          74,
+          12,
           "spec.vcl"
         ]
       },
@@ -143,10 +143,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          22,
-          1,
-          22,
-          11,
+          21,
+          9,
+          21,
+          19,
           "spec.vcl"
         ]
       },
@@ -240,10 +240,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          78,
-          1,
-          78,
-          15,
+          81,
+          9,
+          81,
+          23,
           "spec.vcl"
         ]
       },
@@ -293,10 +293,10 @@
       "provenance": {
         "tag": "Provenance",
         "contents": [
-          81,
-          1,
-          81,
-          15,
+          84,
+          9,
+          84,
+          23,
           "spec.vcl"
         ]
       },

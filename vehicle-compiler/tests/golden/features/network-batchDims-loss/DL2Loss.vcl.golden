@@ -7,10 +7,10 @@ low = \(r : Tensor Real) -> r ! 0
 apply : (Tensor Real -> Tensor Real) -> Tensor Real -> Tensor Real;
 apply = \(network : Tensor Real -> Tensor Real) (x : Tensor Real) -> network x ! 0
 
-@property;
-applied : (Tensor Real -> Tensor Real) -> (Tensor Real -> Tensor Real) -> (Tensor Real -> Tensor Real) -> (Tensor Real -> Tensor Real) -> Tensor Real;
-applied = \(f : Tensor Real -> Tensor Real) (g : Tensor Real -> Tensor Real) (h : Tensor Real -> Tensor Real) (k : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseLessEqualThan [] (low (f (stack{Real} [x]) ! 0)) (g (stack{Real} [stack{Real} [x]]) ! 0 ! 0 ! 0)) (DL2Loss.pointwiseLessEqualThan [] (h x ! 0) (k x ! 0))))
+property applied:
+  type = (Tensor Real -> Tensor Real) -> (Tensor Real -> Tensor Real) -> (Tensor Real -> Tensor Real) -> (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) (g : Tensor Real -> Tensor Real) (h : Tensor Real -> Tensor Real) (k : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseLessEqualThan [] (low (f (stack{Real} [x]) ! 0)) (g (stack{Real} [stack{Real} [x]]) ! 0 ! 0 ! 0)) (DL2Loss.pointwiseLessEqualThan [] (h x ! 0) (k x ! 0))))
 
-@property;
-unapplied : (Tensor Real -> Tensor Real) -> Tensor Real;
-unapplied = \(g : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (apply (\(x2 : Tensor Real) -> g (stack{Real} [stack{Real} [x2]]) ! 0 ! 0) x) 1.0))
+property unapplied:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(g : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (apply (\(x2 : Tensor Real) -> g (stack{Real} [stack{Real} [x2]]) ! 0 ! 0) x) 1.0))

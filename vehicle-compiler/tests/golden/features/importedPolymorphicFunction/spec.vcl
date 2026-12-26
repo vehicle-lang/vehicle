@@ -5,10 +5,10 @@ import Encodings
 
 enum Colour = Red | Green | Blue
 
-@property
-greenIndicator : Bool
-greenIndicator = indicator Green == [0, 1, 0]
+property greenIndicator:
+  type = Bool
+  definition = indicator Green == [0, 1, 0]
 
-@property
-indicators : Bool
-indicators = forall (c : Colour) . indicator c ! 0 <= 1
+property indicators:
+  type = Bool
+  definition = forall (c : Colour) . indicator c ! 0 <= 1

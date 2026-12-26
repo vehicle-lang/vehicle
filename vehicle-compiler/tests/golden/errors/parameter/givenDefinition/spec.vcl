@@ -1,3 +1,3 @@
-@parameter
-epsilon : Real
-epsilon = 0.1
+parameter epsilon:
+  type = Real
+  definition = 0.1

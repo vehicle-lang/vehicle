@@ -74,16 +74,19 @@ MULTIPROPERTY_SOURCE = MULTIPROPERTY_SPEC.read_text()
 # `t` is decided during compilation, and `c` is the conjunction of a negated
 # query (query 1) and a query (query 2).
 STRUCTURE_SPEC = """\
-@network
-f : Real -> Real
+network f:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
-@property
-t : Bool
-t = 1 > 0
+property t:
+  type = Bool
+  definition = 1 > 0
 
-@property
-c : Bool
-c = (forall x . 0 < x < 1 => f x <= 1) and (exists x . 0 < x < 1 and f x >= 3)
+property c:
+  type = Bool
+  definition = (forall x . 0 < x < 1 => f x <= 1) and (exists x . 0 < x < 1 and f x >= 3)
 """
 
 
@@ -231,13 +234,16 @@ def test_conjunction(
 
 # In `d`, the quantifiers are queries 1, 2 and 3.
 DISJUNCTION_SPEC = """\
-@network
-f : Real -> Real
+network f:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
-@property
-d : Bool
-d = ((exists x . 0 < x < 1 and f x >= 1) and (exists y . 0 < y < 1 and f y >= 2))
-  or (forall z . 0 < z < 1 => f z <= 3)
+property d:
+  type = Bool
+  definition = ((exists x . 0 < x < 1 and f x >= 1) and (exists y . 0 < y < 1 and f y >= 2))
+    or (forall z . 0 < z < 1 => f z <= 3)
 """
 D = PropertyAddress("d", ())
 
@@ -313,13 +319,16 @@ def test_counterexample_of_other_properties(result: Falsified[DenseTensor]) -> N
 def test_left_nested_conjunction(tmp_path: Path) -> None:
     # The conjuncts are verified in the order in which they are written.
     spec = """\
-@network
-f : Real -> Real
+network f:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
-@property
-n : Bool
-n = ((exists x . 0 < x < 1 and f x >= 1) and (exists y . 0 < y < 1 and f y >= 2))
-  and (exists z . 0 < z < 1 and f z >= 3)
+property n:
+  type = Bool
+  definition = ((exists x . 0 < x < 1 and f x >= 1) and (exists y . 0 < y < 1 and f y >= 2))
+    and (exists z . 0 < z < 1 and f z >= 3)
 """
     cache = compile_specification(tmp_path, spec).cache
     solver = FakeSolver({f"n/query{i}.txt": SAT for i in (1, 2, 3)})

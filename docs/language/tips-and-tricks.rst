@@ -20,8 +20,11 @@ each possible action.
 
 .. code-block:: agda
 
-   @network
-   action : Tensor Real [12] -> Tensor Real [5]
+   network action:
+     input x:
+       type = Tensor Real [12]
+     output y:
+       type = Tensor Real [5]
 
 Suppose the first and second outputs are the scores for staying still
 and moving up respectively, and that we would like to encode the constraint
@@ -63,8 +66,11 @@ a score between :code:`0` and :code:`1`
 
 .. code-block:: agda
 
-   @network
-   classify : Tensor Real [24, 24] -> Tensor Real [10]
+   network classify:
+     input x:
+       type = Tensor Real [24, 24]
+     output y:
+       type = Tensor Real [10]
 
 and wanted to encode that it did not answer confidently
 for some out-of-distribution input :code:`x`.
@@ -130,8 +136,11 @@ when applied to input ``x``:
 
 .. code-block:: agda
 
-   @network
-   classify : Tensor Real [24, 24] -> Tensor Real [10]
+   network classify:
+     input x:
+       type = Tensor Real [24, 24]
+     output y:
+       type = Tensor Real [10]
 
    advises : Index 10 -> Tensor Real [24, 24] -> Bool
    advises i x = forall j . i != j => classify x ! i < classify x ! j

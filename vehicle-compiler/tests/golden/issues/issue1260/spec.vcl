@@ -1,4 +1,4 @@
-@parameter
-x : Real
+parameter x:
+  type = Real
 
 a = 1

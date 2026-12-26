@@ -14,8 +14,11 @@ virginica = 2
 
 -- There is no embedding gap?
 
-@network
-iris : Input -> Output
+network iris:
+  input x:
+    type = Input
+  output y:
+    type = Output
 
 
 minimumInputValues : Input
@@ -44,6 +47,6 @@ isVirginica x = forall d . d != virginica => x ! virginica > x ! d
 
 
 -- Test property
-@property
-testProperty : Bool
-testProperty = forall x . validInput x => hasAns (iris x)
+property testProperty:
+  type = Bool
+  definition = forall x . validInput x => hasAns (iris x)

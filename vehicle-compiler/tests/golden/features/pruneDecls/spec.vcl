@@ -3,16 +3,22 @@
 add1 : Real -> Real
 add1 x = x + 1
 
-@network
-f : Real -> Real
+network f:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
-@property
-p1 : Bool
-p1 = forall x . 0 < x < 1 => f x >= add1 0
+property p1:
+  type = Bool
+  definition = forall x . 0 < x < 1 => f x >= add1 0
 
-@network
-g : Real -> Real
+network g:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
-@property
-p2 : Bool
-p2 = forall x . 0 < x < 1 => g x >= 0
+property p2:
+  type = Bool
+  definition = forall x . 0 < x < 1 => g x >= 0

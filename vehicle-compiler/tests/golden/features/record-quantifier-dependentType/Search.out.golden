@@ -1,13 +1,13 @@
 DL2Loss : DifferentiableTensorLogic;
 DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
 
-@network;
-f : Tensor Real -> Tensor Real
+network f:
+  type = Tensor Real -> Tensor Real
 
-@property;
-p_0 : Tensor Real;
-p_0 = search (q.first : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]], (q.second : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseLessEqualThan [] (f q.first ! 0) (f q.second ! 0)
+property p_0:
+  type = Tensor Real
+  definition = search (q.first : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]], (q.second : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseLessEqualThan [] (f q.first ! 0) (f q.second ! 0)
 
-@property;
-p_0_bool : Bool;
-p_0_bool = \(q.first : Tensor Real) (q.second : Tensor Real) -> (reduceAnd (foreach {2} (\(i : Index) -> <= {[]}{[]} 0.0 (q.first ! i) and <= {[]}{[]} (q.first ! i) 1.0)) and reduceAnd (foreach {2} (\(i : Index) -> <= {[]}{[]} 0.0 (q.second ! i) and <= {[]}{[]} (q.second ! i) 1.0))) and <= {[]}{[]} (f q.first ! 0) (f q.second ! 0)
+property p_0_bool:
+  type = Bool
+  definition = \(q.first : Tensor Real) (q.second : Tensor Real) -> (reduceAnd (foreach {2} (\(i : Index) -> <= {[]}{[]} 0.0 (q.first ! i) and <= {[]}{[]} (q.first ! i) 1.0)) and reduceAnd (foreach {2} (\(i : Index) -> <= {[]}{[]} 0.0 (q.second ! i) and <= {[]}{[]} (q.second ! i) 1.0))) and <= {[]}{[]} (f q.first ! 0) (f q.second ! 0)

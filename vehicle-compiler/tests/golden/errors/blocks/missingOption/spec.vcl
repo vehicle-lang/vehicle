@@ -1,0 +1,2 @@
+parameter p:
+  inferable = False

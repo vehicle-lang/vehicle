@@ -7,6 +7,6 @@ advises = \(classifier : Tensor Real -> Tensor Real) (x : Tensor Real) (i : Inde
 robustAround : (Tensor Real -> Tensor Real) -> Tensor Real -> Tensor Real -> Index -> Tensor Real;
 robustAround = \(classifier : Tensor Real -> Tensor Real) (epsilon : Tensor Real) (image : Tensor Real) (label : Index) -> DL2Loss.pointwiseNegation [] (search (perturbation : Tensor Real) {[28, 28]} in [max (image + const -1.0 [28, 28]) (const{Real} (- epsilon) [28, 28]), min image (const{Real} epsilon [28, 28])] -> DL2Loss.pointwiseNegation [] (advises classifier (image - perturbation) label))
 
-@property;
-robust : Nat -> (Tensor Real -> Tensor Real) -> Tensor Real -> (Nat -> Vector (Tensor Real)) -> (Nat -> Vector Index) -> Vector (Tensor Real);
-robust = \(n : Nat) (classifier : Tensor Real -> Tensor Real) (epsilon : Tensor Real) (trainingImages : Nat -> Vector (Tensor Real)) (trainingLabels : Nat -> Vector Index) -> foreachVector {n} (\(i : Index) -> robustAround classifier epsilon (atVector trainingImages i) (atVector trainingLabels i))
+property robust:
+  type = Nat -> (Tensor Real -> Tensor Real) -> Tensor Real -> (Nat -> Vector (Tensor Real)) -> (Nat -> Vector Index) -> Vector (Tensor Real)
+  definition = \(n : Nat) (classifier : Tensor Real -> Tensor Real) (epsilon : Tensor Real) (trainingImages : Nat -> Vector (Tensor Real)) (trainingLabels : Nat -> Vector Index) -> foreachVector {n} (\(i : Index) -> robustAround classifier epsilon (atVector trainingImages i) (atVector trainingLabels i))

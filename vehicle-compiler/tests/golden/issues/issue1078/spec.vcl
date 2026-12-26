@@ -6,6 +6,6 @@ smallIndex = variable
 bigIndex : Index 42
 bigIndex = variable
 
-@property
-p : Bool
-p = (smallIndex == smallIndex) and (bigIndex == bigIndex)
+property p:
+  type = Bool
+  definition = (smallIndex == smallIndex) and (bigIndex == bigIndex)

@@ -1,0 +1,4 @@
+Error in file 'spec.vcl' at Line 4, Columns 25-31: unknown record operation 'Modulo'
+Fix: Please use one of the supported operations:
+[ Addition , Multiplication
+]

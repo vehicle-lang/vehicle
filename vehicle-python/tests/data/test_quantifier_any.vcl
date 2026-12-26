@@ -1,3 +1,3 @@
-@property
-prop : Bool
-prop = exists (x : Real) . x >= 0
+property prop:
+  type = Bool
+  definition = exists (x : Real) . x >= 0

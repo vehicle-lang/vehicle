@@ -9,6 +9,7 @@ module Vehicle.Data.AST.Provenance
     Position (..),
     Range (..),
     isInSameFile,
+    startOf,
     zeroBasedToOneBased,
     oneBasedToZeroBased,
   )
@@ -180,6 +181,9 @@ expandProvenance w (Provenance range o) = Provenance (expandRange w range) o
 
 isInSameFile :: Provenance -> Provenance -> Bool
 isInSameFile p1 p2 = file p1 == file p2
+
+startOf :: Provenance -> Position
+startOf = start . range
 
 --------------------------------------------------------------------------------
 -- Type-classes

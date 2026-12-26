@@ -1,2 +1,6 @@
-@network(encode = oneHot)
-f : Tensor Real [3] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [3]
+    encode = oneHot
+  output y:
+    type = Tensor Real [1]

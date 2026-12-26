@@ -1,9 +1,7 @@
-record Test1 where
-  { f1 : Real
-  , f2 : Real
-  }
+record Test1:
+  f1 : Real
+  f2 : Real
 
-record Test2 where
-  { f1 : Real
-  , f2 : Real
-  }
+record Test2:
+  f1 : Real
+  f2 : Real

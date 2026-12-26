@@ -1,2 +1,6 @@
-@network(encode = {})
-f : Tensor Real [3] -> Tensor Real [5]
+network f:
+  input x:
+    type = Tensor Real [3]
+    encode = {}
+  output y:
+    type = Tensor Real [5]

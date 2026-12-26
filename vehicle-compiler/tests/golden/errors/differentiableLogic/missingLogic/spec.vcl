@@ -1,6 +1,9 @@
-@network
-f : Real -> Real
+network f:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
-@property
-g : Bool
-g = f 0 > 0
+property g:
+  type = Bool
+  definition = f 0 > 0

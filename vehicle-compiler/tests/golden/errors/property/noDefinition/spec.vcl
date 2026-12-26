@@ -1,2 +1,2 @@
-@property
-test : Bool
+property test:
+  type = Bool

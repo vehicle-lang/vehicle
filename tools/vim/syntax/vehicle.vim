@@ -12,10 +12,12 @@ endif
 
 " Keywords
 " Declaration keywords
-syn match vehicleDeclaration "\(^\(type\|record\)\|\(\<where\|supports\)\)\>"
+syn match vehicleDeclaration "^\(type\|enum\|record\|tensor record\|typeclass record\|network\|dataset\|parameter\|property\|differentiableLogic\)\>"
+" The inputs and outputs of a network
+syn match vehicleDeclaration "^\s\+\zs\(input\|output\)\ze\s\+[^:=]*:"
 
 " Annotation keywords
-syn match vehicleAnnotation "^@\(network\|dataset\|parameter\|property\|builtin\|noinline\|tensor\|typeclass\|instance\)\>"
+syn match vehicleAnnotation "^@instance\>"
 
 " Control keywords
 syn keyword vehicleControl forall exists foreach let in if then else

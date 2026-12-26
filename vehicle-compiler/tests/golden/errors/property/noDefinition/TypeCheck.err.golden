@@ -1,2 +1,2 @@
-Error in file 'spec.vcl' at Line 2, Columns 1-5: missing definition for @property 'test'.
-Fix: add a definition for 'test'.
+Error in file 'spec.vcl' at Line 1, Columns 10-14: the property 'test' is missing the option 'definition'.
+Fix: add a line of the form 'definition = ...'.

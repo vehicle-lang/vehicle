@@ -92,7 +92,7 @@ namesDeclaredBy decl =
     DefParameter {} -> []
     DefFunction {} -> []
 
--- | A record annotated with `@tensor` must have at least one field, and no
+-- | A tensor record must have at least one field, and no
 -- parameters.
 checkTensorRecordDefinition ::
   (MonadWriter [ScopeError] m) =>

@@ -1,8 +1,10 @@
-record R where
-  { field : Real
-  , func : Real -> Real
-  }
+record R:
+  field : Real
+  func : Real -> Real
 
 
-@network
-f : R -> Real
+network f:
+  input x:
+    type = R
+  output y:
+    type = Real

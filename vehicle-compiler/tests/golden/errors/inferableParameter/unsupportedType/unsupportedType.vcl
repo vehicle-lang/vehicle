@@ -1,2 +1,3 @@
-@parameter(infer=True)
-n : Real
+parameter n:
+  type = Real
+  inferable = True

@@ -1,11 +1,13 @@
-record Output where
-  { score  : Real
-  , labels : Tensor Real [3]
-  }
+record Output:
+  score  : Real
+  labels : Tensor Real [3]
 
-@network
-f : Tensor Real [2] -> Output
+network f:
+  input x:
+    type = Tensor Real [2]
+  output y:
+    type = Output
 
-@property
-p : Bool
-p = forall x . (f x).score >= 0
+property p:
+  type = Bool
+  definition = forall x . (f x).score >= 0

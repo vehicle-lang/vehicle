@@ -211,17 +211,20 @@ def test_search_logic_parameter(framework: Framework, tmp_path: Path) -> None:
 
 # `f` is the identity.
 UNDECIDED_SPEC = """\
-@network
-f : Tensor Real [1] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
-@property
-holds : Bool
-holds = forall x . 0 <= x <= 1 => f [x] ! 0 <= 2
+property holds:
+  type = Bool
+  definition = forall x . 0 <= x <= 1 => f [x] ! 0 <= 2
 
-@property
-conjunction : Bool
-conjunction = (exists x . 0 <= x <= 1 and f [x] ! 0 >= 5)
-  and (forall y . 0 <= y <= 1 => f [y] ! 0 <= 0.5)
+property conjunction:
+  type = Bool
+  definition = (exists x . 0 <= x <= 1 and f [x] ! 0 >= 5)
+    and (forall y . 0 <= y <= 1 => f [y] ! 0 <= 0.5)
 """
 
 
@@ -281,8 +284,9 @@ def test_search_undecided_witness(framework: Framework, tmp_path: Path) -> None:
     framework.seed(0)
     specification = tmp_path / "spec.vcl"
     specification.write_text(
-        UNDECIDED_SPEC.split("@property")[0]
-        + "@property\nfound : Bool\nfound = exists x . 0 <= x <= 1 and f [x] ! 0 >= 5\n"
+        UNDECIDED_SPEC.split("property")[0]
+        + "property found:\n"
+        + "  definition = exists x . 0 <= x <= 1 and f [x] ! 0 >= 5\n"
     )
     events = list(
         compile_and_search(
@@ -299,15 +303,18 @@ def test_search_undecided_witness(framework: Framework, tmp_path: Path) -> None:
 
 
 FOREACH_SPEC = """\
-@network
-f : Tensor Real [1] -> Tensor Real [1]
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
 
 bounds : Vector Real 2
 bounds = [0.5, 5]
 
-@property
-p : Vector Bool 2
-p = foreach i . exists x . 0 <= x <= 1 and f [x] ! 0 >= bounds ! i
+property p:
+  type = Vector Bool 2
+  definition = foreach i . exists x . 0 <= x <= 1 and f [x] ! 0 >= bounds ! i
 """
 
 
@@ -388,10 +395,10 @@ def test_search_unbounded_variable(framework: Framework, tmp_path: Path) -> None
     framework.seed(0)
     specification = tmp_path / "spec.vcl"
     specification.write_text(
-        UNDECIDED_SPEC.split("@property")[0]
-        + "@property\nfound : Bool\n"
-        + "found = exists x y . 0 <= x <= 1 and f [x] ! 0 >= 0.9\n"
-        + "  and 0.001 * f [x] ! 0 * f [y] ! 0 <= 1\n"
+        UNDECIDED_SPEC.split("property")[0]
+        + "property found:\n"
+        + "  definition = exists x y . 0 <= x <= 1 and f [x] ! 0 >= 0.9\n"
+        + "    and 0.001 * f [x] ! 0 * f [y] ! 0 <= 1\n"
     )
     events = list(
         compile_and_search(

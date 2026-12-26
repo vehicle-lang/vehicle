@@ -1,4 +1,4 @@
-"""Test that specifications using (non-`@tensor`) records can be used for training and search."""
+"""Test that specifications using (non-tensor) records can be used for training and search."""
 
 from pathlib import Path
 from typing import Any, List

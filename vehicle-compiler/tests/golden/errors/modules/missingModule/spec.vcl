@@ -1,5 +1,5 @@
 import Utils.Missing
 
-@property
-p : Bool
-p = True
+property p:
+  type = Bool
+  definition = True

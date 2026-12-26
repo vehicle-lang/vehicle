@@ -4,14 +4,14 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 shift : Tensor Real -> Tensor Real;
 shift = \(v : Tensor Real) -> 2.0 * v - 1.0
 
-@property;
-shiftedOutputBounded : (Tensor Real -> Tensor Real) -> Tensor Real;
-shiftedOutputBounded = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2, 3]} in [const 0.0 [2, 3], const 1.0 [2, 3]] -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.reduceConjunction [3] (foreach {3} (\(i2 : Index) -> DL2Loss.pointwiseLessEqualThan [] (mapTensor shift (f x) ! i ! i2) 1.0))))))
+property shiftedOutputBounded:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2, 3]} in [const 0.0 [2, 3], const 1.0 [2, 3]] -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.reduceConjunction [3] (foreach {3} (\(i2 : Index) -> DL2Loss.pointwiseLessEqualThan [] (mapTensor shift (f x) ! i ! i2) 1.0))))))
 
-@property;
-shiftedInput : (Tensor Real -> Tensor Real) -> Tensor Real;
-shiftedInput = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2, 3]} in [const 0.5 [2, 3], const 1.0 [2, 3]] -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.reduceConjunction [3] (foreach {3} (\(i2 : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f x ! i ! i2) (- 1.0)))))))
+property shiftedInput:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2, 3]} in [const 0.5 [2, 3], const 1.0 [2, 3]] -> DL2Loss.pointwiseNegation [] (DL2Loss.reduceConjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.reduceConjunction [3] (foreach {3} (\(i2 : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f x ! i ! i2) (- 1.0)))))))
 
-@property;
-scalar : (Tensor Real -> Tensor Real) -> Tensor Real;
-scalar = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2, 3]} in [const 0.0 [2, 3], const 1.0 [2, 3]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (mapTensor shift (f x ! 0 ! 0)) 1.0))
+property scalar:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2, 3]} in [const 0.0 [2, 3], const 1.0 [2, 3]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseLessEqualThan [] (mapTensor shift (f x ! 0 ! 0)) 1.0))

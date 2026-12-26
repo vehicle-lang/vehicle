@@ -25,8 +25,11 @@ bigDogs = [greatDane, germanShepherd]
 type Image = Tensor Real [4, 4]
 type Score = Real
 
-@network
-score : Image -> Tensor Score [numberOfDogs]
+network score:
+  input x:
+    type = Image
+  output y:
+    type = Tensor Score [numberOfDogs]
 
 validPixel : Real -> Bool
 validPixel p = 0 <= p <= 1
@@ -57,7 +60,7 @@ noConfusionWith x dogs1 dogs2 =
 -------------------------------------------------------------------------------
 -- Properties
 
-@property
-doesNotConfuseBigAndSmall : Bool
-doesNotConfuseBigAndSmall =
-  forall x . validImage x => noConfusionWith x bigDogs smallDogs
+property doesNotConfuseBigAndSmall:
+  type = Bool
+  definition =
+    forall x . validImage x => noConfusionWith x bigDogs smallDogs

@@ -4,14 +4,14 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 pos : Index;
 pos = 0
 
-@network;
-classifier : Tensor Real -> Tensor Real
+network classifier:
+  type = Tensor Real -> Tensor Real
 
-@parameter;
-n : Nat
+parameter n:
+  type = Nat
 
-@dataset;
-inputs : Tensor Real
+dataset inputs:
+  type = Tensor Real
 
 minList : Tensor Real -> Tensor Real;
 minList = \(v : Tensor Real) -> reduceMin v
@@ -22,10 +22,10 @@ maxList = \(v : Tensor Real) -> reduceMax v
 inputTranspose : Tensor Real;
 inputTranspose = foreach {30} (\(i : Index) -> foreach {n} (\(j : Index) -> inputs ! j ! i))
 
-@property;
-property_0 : Tensor Real;
-property_0 = search (x : Tensor Real) {[30]} in [foreach {30} (\(i : Index) -> minList (inputTranspose ! i)), foreach {30} (\(i : Index) -> maxList (inputTranspose ! i))] -> DL2Loss.reduceDisjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseGreaterThan [] (classifier x ! pos) (classifier x ! i)) (i != pos) DL2Loss.trueElement)))
+property property_0:
+  type = Tensor Real
+  definition = search (x : Tensor Real) {[30]} in [foreach {30} (\(i : Index) -> minList (inputTranspose ! i)), foreach {30} (\(i : Index) -> maxList (inputTranspose ! i))] -> DL2Loss.reduceDisjunction [2] (foreach {2} (\(i : Index) -> DL2Loss.pointwiseNegation [] (where (DL2Loss.pointwiseGreaterThan [] (classifier x ! pos) (classifier x ! i)) (i != pos) DL2Loss.trueElement)))
 
-@property;
-property_0_bool : Bool;
-property_0_bool = \(x : Tensor Real) -> reduceAnd (foreach {30} (\(i : Index) -> <= {[]}{[]} (vectorMin ! i) (x ! i) and <= {[]}{[]} (x ! i) (vectorMax ! i))) and reduceOr (foreach {2} (\(i : Index) -> not (i != pos => > {[]}{[]} (classifier x ! pos) (classifier x ! i))))
+property property_0_bool:
+  type = Bool
+  definition = \(x : Tensor Real) -> reduceAnd (foreach {30} (\(i : Index) -> <= {[]}{[]} (vectorMin ! i) (x ! i) and <= {[]}{[]} (x ! i) (vectorMax ! i))) and reduceOr (foreach {2} (\(i : Index) -> not (i != pos => > {[]}{[]} (classifier x ! pos) (classifier x ! i))))

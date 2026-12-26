@@ -1,7 +1,5 @@
--- Tests that the parser will accept the @tensor annotation.
+-- Tests that the parser will accept tensor records.
 
-@tensor
-record Test1 where
-  { f1 : Real
-  , f2 : Real
-  }
+tensor record Test1:
+  f1 : Real
+  f2 : Real

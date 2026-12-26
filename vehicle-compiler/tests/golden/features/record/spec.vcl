@@ -1,7 +1,6 @@
-record Pair t1 t2 where
-  { a : t1
-  , b : t2
-  }
+record Pair t1 t2:
+  a : t1
+  b : t2
 
 {-
 Elaborated to
@@ -23,10 +22,13 @@ RealPair = Pair Real Real
 pair : RealPair
 pair = { a = 1, b = 1 }
 
-@network
-f : Tensor Real [2] -> Tensor Real [2]
+network f:
+  input x:
+    type = Tensor Real [2]
+  output y:
+    type = Tensor Real [2]
 
-@property
-safe : Bool
-safe = f [pair.a, pair.b] ! 0 > 0
+property safe:
+  type = Bool
+  definition = f [pair.a, pair.b] ! 0 > 0
 -- Becomes f [a pair, b pair]

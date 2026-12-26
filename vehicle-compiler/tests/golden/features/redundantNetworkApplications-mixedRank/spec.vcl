@@ -4,9 +4,12 @@
 --   f₀[output] ! i == f₂[input] ! i  (individual elements)
 -- Once `f y` is identified with `f (f x)` the property is trivially true.
 
-@network
-f : Tensor Real [2] -> Tensor Real [2]
+network f:
+  input x:
+    type = Tensor Real [2]
+  output y:
+    type = Tensor Real [2]
 
-@property
-p : Bool
-p = forall x y . y ! 0 == f x ! 0 and y ! 1 == f x ! 1 => f (f x) ! 0 >= f y ! 0
+property p:
+  type = Bool
+  definition = forall x y . y ! 0 == f x ! 0 and y ! 1 == f x ! 1 => f (f x) ! 0 >= f y ! 0

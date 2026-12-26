@@ -55,8 +55,11 @@ strongRight     = 4
 -- neural network we are verifying. The implementation is passed to the compiler
 -- via a reference to the ONNX file at compile time.
 
-@network
-acasXu : InputVector -> OutputVector
+network acasXu:
+  input x:
+    type = InputVector
+  output y:
+    type = OutputVector
 
 --------------------------------------------------------------------------------
 -- Normalisation
@@ -130,10 +133,9 @@ intruderDistantAndSlower x =
   x ! speed              >= 1145      and
   x ! intruderSpeed      <= 60
 
-@property
-property1 : Bool
-property1 = forall x . validInput x and intruderDistantAndSlower x =>
-  normAcasXu x ! clearOfConflict <= scaleCOCOutput 1500
+property property1:
+  definition = forall x . validInput x and intruderDistantAndSlower x =>
+    normAcasXu x ! clearOfConflict <= scaleCOCOutput 1500
 
 --------------------------------------------------------------------------------
 -- Property 2
@@ -143,11 +145,10 @@ property1 = forall x . validInput x and intruderDistantAndSlower x =>
 
 -- Tested on: N_{x,y} for all x ≥ 2 and for all y
 
-@property
-property2 : Bool
-property2 = forall x .
-  validInput x and intruderDistantAndSlower x =>
-  not (maximalScore clearOfConflict x)
+property property2:
+  definition = forall x .
+    validInput x and intruderDistantAndSlower x =>
+    not (maximalScore clearOfConflict x)
 
 --------------------------------------------------------------------------------
 -- Property 3
@@ -168,11 +169,10 @@ movingTowards x =
   x ! speed           >= 980   and
   x ! intruderSpeed   >= 960
 
-@property
-property3 : Bool
-property3 = forall x .
-  validInput x and directlyAhead x and movingTowards x =>
-  not (minimalScore clearOfConflict x)
+property property3:
+  definition = forall x .
+    validInput x and directlyAhead x and movingTowards x =>
+    not (minimalScore clearOfConflict x)
 
 --------------------------------------------------------------------------------
 -- Property 4
@@ -189,11 +189,10 @@ movingAway x =
   1000 <= x ! speed                  and
   700  <= x ! intruderSpeed   <= 800
 
-@property
-property4 : Bool
-property4 = forall x .
-  validInput x and directlyAhead x and movingAway x =>
-  not (minimalScore clearOfConflict x)
+property property4:
+  definition = forall x .
+    validInput x and directlyAhead x and movingAway x =>
+    not (minimalScore clearOfConflict x)
 
 --------------------------------------------------------------------------------
 -- Property 5
@@ -211,11 +210,10 @@ nearAndApproachingFromLeft x =
   100 <= x ! speed              <= 400         and
   0   <= x ! intruderSpeed      <= 400
 
-@property
-property5 : Bool
-property5 = forall x .
-  validInput x and nearAndApproachingFromLeft x =>
-  minimalScore strongRight x
+property property5:
+  definition = forall x .
+    validInput x and nearAndApproachingFromLeft x =>
+    minimalScore strongRight x
 
 --------------------------------------------------------------------------------
 -- Property 6
@@ -232,11 +230,10 @@ intruderFarAway x =
   100   <= x ! speed              <= 1200                                   and
   0     <= x ! intruderSpeed      <= 1200
 
-@property
-property6 : Bool
-property6 = forall x .
-  validInput x and intruderFarAway x =>
-  minimalScore clearOfConflict x
+property property6:
+  definition = forall x .
+    validInput x and intruderFarAway x =>
+    minimalScore clearOfConflict x
 
 --------------------------------------------------------------------------------
 -- Property 7
@@ -253,11 +250,10 @@ largeVerticalSeparation x =
   100  <= x ! speed              <= 1200   and
   0    <= x ! intruderSpeed      <= 1200
 
-@property
-property7 : Bool
-property7 = forall x .
-  validInput x and largeVerticalSeparation x =>
-  not (minimalScore strongLeft x) and not (minimalScore strongRight x)
+property property7:
+  definition = forall x .
+    validInput x and largeVerticalSeparation x =>
+    not (minimalScore strongLeft x) and not (minimalScore strongRight x)
 
 --------------------------------------------------------------------------------
 -- Property 8
@@ -275,11 +271,10 @@ largeVerticalSeparationAndPreviousWeakLeft x =
   600  <= x ! speed              <= 1200     and
   600  <= x ! intruderSpeed      <= 1200
 
-@property
-property8 : Bool
-property8 = forall x .
-  validInput x and largeVerticalSeparationAndPreviousWeakLeft x =>
-  (minimalScore clearOfConflict x) or (minimalScore weakLeft x)
+property property8:
+  definition = forall x .
+    validInput x and largeVerticalSeparationAndPreviousWeakLeft x =>
+    (minimalScore clearOfConflict x) or (minimalScore weakLeft x)
 
 --------------------------------------------------------------------------------
 -- Property 9
@@ -297,11 +292,10 @@ previousWeakRightAndNearbyIntruder x =
   100  <= x ! speed              <= 150        and
   0    <= x ! intruderSpeed      <= 150
 
-@property
-property9 : Bool
-property9 = forall x .
-  validInput x and previousWeakRightAndNearbyIntruder x =>
-  minimalScore strongLeft x
+property property9:
+  definition = forall x .
+    validInput x and previousWeakRightAndNearbyIntruder x =>
+    minimalScore strongLeft x
 
 --------------------------------------------------------------------------------
 -- Property 10
@@ -318,8 +312,7 @@ intruderFarAway2 x =
   900   <= x ! speed              <= 1200        and
   600   <= x ! intruderSpeed      <= 1200
 
-@property
-property10 : Bool
-property10 = forall x .
-  validInput x and intruderFarAway2 x =>
-  minimalScore clearOfConflict x
+property property10:
+  definition = forall x .
+    validInput x and intruderFarAway2 x =>
+    minimalScore clearOfConflict x

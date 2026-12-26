@@ -2,12 +2,29 @@
 
 module Vehicle.Compile.Sugar.Core where
 
-import Data.Text (Text, pack)
-import Vehicle.Compile.Prelude (Provenance)
+import Control.Monad.Except (MonadError)
+import Control.Monad.Reader (MonadReader, asks)
+import Data.Text (Text, pack, unpack)
+import Vehicle.Compile.Error (ParseError, ParseLocation)
+import Vehicle.Compile.Prelude (ModulePath, Provenance, readNat, tkProvenance)
 import Vehicle.Data.AST.Expr.Desugared (Expr)
 import Vehicle.Data.Real
 import Vehicle.Syntax.External.Abs qualified as B
-import Vehicle.Syntax.Token (mkToken)
+import Vehicle.Syntax.Token (IsToken, Token (..), mkToken, tkSymbol)
+
+type MonadElab m =
+  ( MonadError ParseError m,
+    MonadReader ParseLocation m
+  )
+
+getModule :: (MonadElab m) => m ModulePath
+getModule = asks fst
+
+getFile :: (MonadElab m) => m FilePath
+getFile = asks snd
+
+mkProvenance :: (MonadElab m, IsToken tk) => tk -> m Provenance
+mkProvenance tk = tkProvenance tk <$> getFile
 
 class DesugarableBuiltin builtin where
   elabUnitLiteral :: Provenance -> Expr builtin
@@ -15,46 +32,47 @@ class DesugarableBuiltin builtin where
   elabNatLiteral :: Provenance -> Int -> Expr builtin
   elabDecimalLiteral :: Provenance -> ExtendedRational -> Expr builtin
 
+-- | The names of the options of declarations.
+pattern TypeOption :: Text
+pattern TypeOption = "type"
+
+pattern DefinitionOption :: Text
+pattern DefinitionOption = "definition"
+
 pattern InferableOption :: Text
-pattern InferableOption = "infer"
+pattern InferableOption = "inferable"
 
 pattern DefaultOption :: Text
 pattern DefaultOption = "default"
 
-pattern BatchDimsOption :: Text
-pattern BatchDimsOption = "batchDims"
+pattern BatchDimensionsOption :: Text
+pattern BatchDimensionsOption = "batchDimensions"
 
 pattern EncodeOption :: Text
 pattern EncodeOption = "encode"
 
+pattern SupportsOption :: Text
+pattern SupportsOption = "supports"
+
+-- | The keywords of the blocks nested in the declaration of a network.
+pattern InputKeyword :: Text
+pattern InputKeyword = "input"
+
+pattern OutputKeyword :: Text
+pattern OutputKeyword = "output"
+
+readNatLiteral :: B.Natural -> Int
+readNatLiteral t = readNat (tkSymbol t)
+
+readBoolLiteral :: B.Boolean -> Bool
+readBoolLiteral t = read (unpack $ tkSymbol t)
+
 tokType :: Int -> B.Expr
 tokType l = B.Type (mkToken B.TokType ("Type" <> pack (show l)))
 
-builtinAnn = mkToken B.TokAnnotation "@builtin"
-
-networkAnn = mkToken B.TokAnnotation "@network"
-
-datasetAnn = mkToken B.TokAnnotation "@dataset"
-
-parameterAnn = mkToken B.TokAnnotation "@parameter"
-
-propertyAnn = mkToken B.TokAnnotation "@property"
-
-differentiableLogicAnn = mkToken B.TokAnnotation "@differentiableLogic"
-
-tensorAnn = mkToken B.TokAnnotation "@tensor"
-
 instanceAnn = mkToken B.TokAnnotation "@instance"
 
-typeClassAnn = mkToken B.TokAnnotation "@typeclass"
-
 tokTypeDef = mkToken B.TokTypeDef "type"
-
-tokRecord = mkToken B.TokRecord "record"
-
-tokWhere = mkToken B.TokWhere "where"
-
-tokSupports = mkToken B.TokSupports "supports"
 
 tokImport = mkToken B.TokImport "import"
 

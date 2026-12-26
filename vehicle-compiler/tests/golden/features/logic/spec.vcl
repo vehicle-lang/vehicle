@@ -1,17 +1,16 @@
-record DifferentiableLogic where
-  { true        : Real
-  , false       : Real
-  , conjunction : Real -> Real -> Real
-  , disjunction : Real -> Real -> Real
-  , negation    : Real -> Real
-  , implication : Real -> Real -> Real
-  , lt          : Real -> Real -> Real
-  , le          : Real -> Real -> Real
-  , gt          : Real -> Real -> Real
-  , ge          : Real -> Real -> Real
-  , equals      : Real -> Real -> Real
-  , notEquals   : Real -> Real -> Real
-  }
+record DifferentiableLogic:
+  true        : Real
+  false       : Real
+  conjunction : Real -> Real -> Real
+  disjunction : Real -> Real -> Real
+  negation    : Real -> Real
+  implication : Real -> Real -> Real
+  lt          : Real -> Real -> Real
+  le          : Real -> Real -> Real
+  gt          : Real -> Real -> Real
+  ge          : Real -> Real -> Real
+  equals      : Real -> Real -> Real
+  notEquals   : Real -> Real -> Real
 
 myLogic : DifferentiableLogic
 myLogic =
@@ -29,9 +28,12 @@ myLogic =
   , notEquals   = \x y -> - (max (x - y) (y - x))
   }
 
-@network
-f : Real -> Real
+network f:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
-@property
-p : Bool
-p = forall x . f x >= myLogic.true
+property p:
+  type = Bool
+  definition = forall x . f x >= myLogic.true

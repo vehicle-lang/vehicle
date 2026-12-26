@@ -1,2 +1,2 @@
-Error in file 'spec.vcl' at Line 7, Columns 1-2: Cannot compile the network 'f' to a loss function, as it has multiple outputs (i.e. its output type is a record that is not annotated with @tensor), and loss functions do not yet support such networks.
-Fix: if the outputs can be combined into a single tensor, change the output type to that tensor or to a record annotated with @tensor.
+Error in file 'spec.vcl' at Line 5, Columns 9-10: Cannot compile the network 'f' to a loss function, as it has multiple outputs (i.e. its output type is a record but not a tensor record), and loss functions do not yet support such networks.
+Fix: if the outputs can be combined into a single tensor, change the output type to that tensor or to a tensor record.

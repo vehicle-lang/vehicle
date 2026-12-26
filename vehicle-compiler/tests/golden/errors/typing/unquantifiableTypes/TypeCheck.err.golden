@@ -1,14 +1,14 @@
-Error in file 'unquantifiableTypes.vcl' at Line 6, Columns 14-24: Cannot quantify over 'v' because it has type 'Vector Real 3'.
+Error in file 'unquantifiableTypes.vcl' at Line 6, Columns 24-34: Cannot quantify over 'v' because it has type 'Vector Real 3'.
 You may only quantify over variables of the following types:
   1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')
   2. Bool, Index n or an enum, or a tensor of one of them (e.g. 'Tensor Bool [2]')
   3. a record whose fields all have one of these types
-  4. a tensor of '@tensor' records whose fields all have one of these types
+  4. a tensor of tensor records whose fields all have one of these types
 Fix: change its type to 'Tensor Real [3]'.
-Error in file 'unquantifiableTypes.vcl' at Line 10, Columns 14-23: Cannot quantify over 'xs' because it has type 'List Real'.
+Error in file 'unquantifiableTypes.vcl' at Line 10, Columns 24-33: Cannot quantify over 'xs' because it has type 'List Real'.
 You may only quantify over variables of the following types:
   1. Real, or a tensor of Reals (e.g. 'Tensor Real [2, 3]')
   2. Bool, Index n or an enum, or a tensor of one of them (e.g. 'Tensor Bool [2]')
   3. a record whose fields all have one of these types
-  4. a tensor of '@tensor' records whose fields all have one of these types
+  4. a tensor of tensor records whose fields all have one of these types
 Fix: if 'xs' always has the same length 'n', change its type to 'Tensor Real [n]'.

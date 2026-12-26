@@ -55,7 +55,7 @@ class (Show builtin, Pretty builtin, ConvertableBuiltin builtin Builtin) => Prin
 
   -- | An explanation, specific to the type class, of why the type of a
   -- declaration does not satisfy the restrictions on the types of
-  -- declarations with its annotation (e.g. `@network`), if there is a more
+  -- declarations of its kind (e.g. networks), if there is a more
   -- helpful one than the generic explanation.
   explainTypeRestrictionFailure :: TypeRestrictionFailure builtin a -> Maybe (InstanceFailureExplanation a)
 

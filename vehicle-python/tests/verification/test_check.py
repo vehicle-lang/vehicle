@@ -178,9 +178,19 @@ def test_network_with_several_outputs(test_solver: TestSolver, tmp_path: Path) -
     )
     spec = tmp_path / "spec.vcl"
     spec.write_text(
-        "record Output where\n  { score : Real\n  , other : Real\n  }\n\n"
-        "@network\nf : Real -> Output\n\n"
-        "@property\np : Bool\np = forall x . 0 <= x <= 1 => (f x).score >= 0\n"
+        "record Output:\n"
+        "  score : Real\n"
+        "  other : Real\n"
+        "\n"
+        "network f:\n"
+        "  input x:\n"
+        "    type = Real\n"
+        "  output y:\n"
+        "    type = Output\n"
+        "\n"
+        "property p:\n"
+        "  type = Bool\n"
+        "  definition = forall x . 0 <= x <= 1 => (f x).score >= 0\n"
     )
     events = _compile_and_verify(
         test_solver, spec, tmp_path / "cache", networks={"f": HALF_NETWORK}
@@ -193,9 +203,15 @@ def test_network_with_several_outputs(test_solver: TestSolver, tmp_path: Path) -
 def _vector_spec(tmp_path: Path) -> Path:
     spec = tmp_path / "spec.vcl"
     spec.write_text(
-        "@network\nf : Tensor Real [2] -> Tensor Real [2]\n\n"
-        "@property\np : Bool\n"
-        "p = forall x . 0 <= x ! 0 <= 1 and 0 <= x ! 1 <= 1 => f x ! 1 <= 1\n"
+        "network f:\n"
+        "  input x:\n"
+        "    type = Tensor Real [2]\n"
+        "  output y:\n"
+        "    type = Tensor Real [2]\n"
+        "\n"
+        "property p:\n"
+        "  type = Bool\n"
+        "  definition = forall x . 0 <= x ! 0 <= 1 and 0 <= x ! 1 <= 1 => f x ! 1 <= 1\n"
     )
     return spec
 
@@ -447,8 +463,18 @@ def test_unknown_backend_cli(capsys: pytest.CaptureFixture[str]) -> None:
 def test_unknown_network_shape(tmp_path: Path) -> None:
     spec = tmp_path / "spec.vcl"
     spec.write_text(
-        "@parameter\nn : Nat\n\n@network\nf : Tensor Real [n] -> Tensor Real [1]\n\n"
-        "@property\np : Bool\np = forall x . f x ! 0 >= 0\n"
+        "parameter n:\n"
+        "  type = Nat\n"
+        "\n"
+        "network f:\n"
+        "  input x:\n"
+        "    type = Tensor Real [n]\n"
+        "  output y:\n"
+        "    type = Tensor Real [1]\n"
+        "\n"
+        "property p:\n"
+        "  type = Bool\n"
+        "  definition = forall x . f x ! 0 >= 0\n"
     )
     networks = {"f": onnx.load(HALF_NETWORK)}
     with pytest.raises(UnknownNetworkShapeError, match="'f'"):

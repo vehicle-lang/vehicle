@@ -1,2 +1,0 @@
-Error in file 'spec.vcl' at Line 2, Columns 6-12: cannot add a @tensor annotation to enum definition 'Colour'.
-Fix: remove the @tensor annotation.

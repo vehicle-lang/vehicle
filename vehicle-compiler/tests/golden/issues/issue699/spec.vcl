@@ -5,8 +5,11 @@ type Label = Index 10
 validImage : Image -> Bool
 validImage x = forall i j . 0 <= x ! i ! j <= 1
 
-@network
-classifier : Image -> Tensor Real [10]
+network classifier:
+  input x:
+    type = Image
+  output y:
+    type = Tensor Real [10]
 
 scaler : Image -> Real
 scaler x = classifier x ! 0 + classifier x ! 1
@@ -29,6 +32,6 @@ robustAround image label = forall pertubation .
   boundedByEpsilon pertubation and validImage perturbedImage =>
     advises perturbedImage label
 
-@property
-robust : Bool
-robust = robustAround [[0.5]] 0
+property robust:
+  type = Bool
+  definition = robustAround [[0.5]] 0

@@ -1,21 +1,22 @@
-@network
-f : Real -> Real
+network f:
+  input x:
+    type = Real
+  output y:
+    type = Real
 
 -- Cannot reduce `trueElement <= falseElement` and therefore cannot
 -- calculate the logic direction.
-CustomLoss : DifferentiableTensorLogic
-CustomLoss =
-  { trueElement                = f 0
-  , falseElement               = 1000000
-  , pointwiseNegation          = \x -> -x
-  , pointwiseConjunction       = \x y -> max x y
-  , pointwiseDisjunction       = \x y -> min x y
-  , pointwiseLessThan          = \x y -> x - y
-  , pointwiseLessEqualThan     = \x y -> x - y
-  , pointwiseGreaterThan       = \x y -> y - x
-  , pointwiseGreaterEqualThan  = \x y -> y - x
-  , pointwiseEqual             = \x y -> min (x - y) (y - x)
-  , pointwiseNotEqual          = \x y -> max (x - y) (y - x)
-  , reduceConjunction          = \xs -> reduceMax xs
-  , reduceDisjunction          = \xs -> reduceMin xs
-  }
+differentiableLogic CustomLoss:
+  trueElement                = f 0
+  falseElement               = 1000000
+  pointwiseNegation          = \x -> -x
+  pointwiseConjunction       = \x y -> max x y
+  pointwiseDisjunction       = \x y -> min x y
+  pointwiseLessThan          = \x y -> x - y
+  pointwiseLessEqualThan     = \x y -> x - y
+  pointwiseGreaterThan       = \x y -> y - x
+  pointwiseGreaterEqualThan  = \x y -> y - x
+  pointwiseEqual             = \x y -> min (x - y) (y - x)
+  pointwiseNotEqual          = \x y -> max (x - y) (y - x)
+  reduceConjunction          = \xs -> reduceMax xs
+  reduceDisjunction          = \xs -> reduceMin xs

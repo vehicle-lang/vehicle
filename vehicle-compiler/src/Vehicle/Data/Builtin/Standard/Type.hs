@@ -49,7 +49,7 @@ instance DesugarableBuiltin Builtin where
 
 -- | References to the stdlib declarations that define the derived builtins
 -- are scoped as the builtins themselves, so that later passes (e.g. the ITP
--- backends) can recognise them. The names of enums and `@tensor` records are
+-- backends) can recognise them. The names of enums and tensor records are
 -- shorthand for the types of tensors of rank zero of them.
 instance ScopableBuiltin Builtin where
   scopedReferenceTo p = \case

@@ -4,6 +4,6 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 boundedByOne : Tensor Real -> Tensor Real;
 boundedByOne = \(x : Tensor Real) -> DL2Loss.reduceConjunction [1] (foreach {1} (\(i : Index) -> DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseLessEqualThan [] (- 1.0) (x ! i)) (DL2Loss.pointwiseLessEqualThan [] (x ! i) 1.0)))
 
-@property;
-boundedRobust : (Tensor Real -> Tensor Real) -> Tensor Real;
-boundedRobust = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x_hat : Tensor Real) {[1]} in [const -infinity [1], const infinity [1]] -> DL2Loss.pointwiseNegation [] (boundedByOne (f x_hat)))
+property boundedRobust:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x_hat : Tensor Real) {[1]} in [const -infinity [1], const infinity [1]] -> DL2Loss.pointwiseNegation [] (boundedByOne (f x_hat)))

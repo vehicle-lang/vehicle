@@ -13,8 +13,11 @@ velocity = 0
 --------------------------------------------------------------------------------
 -- Network
 
-@network
-controller : InputVector -> OutputVector
+network controller:
+  input x:
+    type = InputVector
+  output y:
+    type = OutputVector
 
 -- Normalises the input values from the range [-4, 4] metres to the range [0,1]
 normalise : InputVector -> InputVector
@@ -30,6 +33,6 @@ safeOutput : InputVector -> Bool
 safeOutput x = let y = controller (normalise x) ! velocity in
   -1.25 < y + 2 * (x ! currentSensor) - (x ! previousSensor) < 1.25
 
-@property
-safe : Bool
-safe = forall x . safeInput x => safeOutput x
+property safe:
+  type = Bool
+  definition = forall x . safeInput x => safeOutput x

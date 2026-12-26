@@ -135,7 +135,7 @@ declDependencies d = execWriter (traverse_ go d)
 
 -- | The declarations that a builtin refers to. As well as the declarations in
 -- the standard library that it is defined in terms of, the types of the
--- elements of the tensors of enums and `@tensor` records refer to their
+-- elements of the tensors of enums and tensor records refer to their
 -- declarations, as the names of the declarations are scoped as these types.
 builtinDependencies :: Builtin -> [Identifier]
 builtinDependencies b = declaredBy b <> stdlibDependenciesOfBuiltin b

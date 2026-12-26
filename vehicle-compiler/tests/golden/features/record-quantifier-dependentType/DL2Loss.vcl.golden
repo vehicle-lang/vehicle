@@ -4,6 +4,6 @@ DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dim
 decreasingFor : (Tensor Real -> Tensor Real) -> Nat -> (Tensor Real -> Tensor Real) -> Tensor Real;
 decreasingFor = \(f : Tensor Real -> Tensor Real) (n : Nat) (g : Tensor Real -> Tensor Real) -> DL2Loss.pointwiseNegation [] (search (q.first : Tensor Real) {[n]} in [const{Real} 0.0 [n], const{Real} 1.0 [n]], (q.second : Tensor Real) {[n]} in [const{Real} 0.0 [n], const{Real} 1.0 [n]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterThan [] (f (g q.first) ! 0) (f (g q.second) ! 0)))
 
-@property;
-p : (Tensor Real -> Tensor Real) -> Tensor Real;
-p = \(f : Tensor Real -> Tensor Real) -> decreasingFor f 2 (\(x : Tensor Real) -> x)
+property p:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> decreasingFor f 2 (\(x : Tensor Real) -> x)

@@ -1,1 +1,1 @@
-Error in file 'invalidAnnotationParameterValue.vcl' at Line 1, Columns 20-21: syntax error before `xsd'
+Error in file 'invalidAnnotationParameterValue.vcl' at Line 3, Columns 3-12: the value of the option 'inferable' must be either 'True' or 'False'.

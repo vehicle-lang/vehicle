@@ -2,15 +2,17 @@
 -- as separate arguments, in the order in which the fields of the record are
 -- declared.
 
-record Input where
-  { a : Tensor Real [1]
-  , b : Tensor Real [2]
-  }
+record Input:
+  a : Tensor Real [1]
+  b : Tensor Real [2]
 
-@network
-f : Input -> Tensor Real [1]
+network f:
+  input x:
+    type = Input
+  output y:
+    type = Tensor Real [1]
 
 -- The fields of the record are given in a different order from the declaration.
-@property
-prop : Bool
-prop = f {b = [2, 3], a = [1]} ! 0 >= 4
+property prop:
+  type = Bool
+  definition = f {b = [2, 3], a = [1]} ! 0 >= 4

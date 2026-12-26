@@ -1,0 +1,218 @@
+{
+  "unknownResources": [],
+  "types": [],
+  "tag": "SpecificationSummary",
+  "properties": [
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          27,
+          10,
+          27,
+          23,
+          "spec.vcl"
+        ]
+      },
+      "name": "scorePositive",
+      "dimensions": [],
+      "dependencies": [
+        "f"
+      ]
+    },
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          31,
+          10,
+          31,
+          23,
+          "spec.vcl"
+        ]
+      },
+      "name": "labelsBounded",
+      "dimensions": [],
+      "dependencies": [
+        "f"
+      ]
+    }
+  ],
+  "parameters": [],
+  "networks": [
+    {
+      "typeText": "f'Input -> f'Output",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          8,
+          9,
+          8,
+          10,
+          "spec.vcl"
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "MultiModal",
+          "contents": [
+            {
+              "tag": "Identifier",
+              "modulePath": "User",
+              "identifierName": "f'Output"
+            },
+            [
+              [
+                "score",
+                {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    {
+                      "tag": "KnownDims",
+                      "contents": []
+                    }
+                  ]
+                }
+              ],
+              [
+                "labels",
+                {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    {
+                      "tag": "KnownDims",
+                      "contents": [
+                        {
+                          "tag": "KnownSize",
+                          "contents": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            ]
+          ]
+        },
+        "networkInputType": {
+          "tag": "MultiModal",
+          "contents": [
+            {
+              "tag": "Identifier",
+              "modulePath": "User",
+              "identifierName": "f'Input"
+            },
+            [
+              [
+                "image",
+                {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    {
+                      "tag": "KnownDims",
+                      "contents": [
+                        {
+                          "tag": "KnownSize",
+                          "contents": 2
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              [
+                "meta",
+                {
+                  "tag": "RecordTensor",
+                  "contents": [
+                    {
+                      "tag": "Identifier",
+                      "modulePath": "User",
+                      "identifierName": "Metadata"
+                    },
+                    [
+                      [
+                        "brightness",
+                        {
+                          "tag": "PlainTensor",
+                          "contents": [
+                            [],
+                            {
+                              "tag": "KnownDims",
+                              "contents": []
+                            }
+                          ]
+                        }
+                      ],
+                      [
+                        "contrast",
+                        {
+                          "tag": "PlainTensor",
+                          "contents": [
+                            [],
+                            {
+                              "tag": "KnownDims",
+                              "contents": []
+                            }
+                          ]
+                        }
+                      ]
+                    ]
+                  ]
+                }
+              ]
+            ]
+          ]
+        }
+      },
+      "name": "f",
+      "batchDimensions": 0
+    }
+  ],
+  "logics": [
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "VehicleLoss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "DL2Loss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [
+        {
+          "typeText": "Real",
+          "tag": "LogicParameterSummary",
+          "parameterType": {
+            "tag": "ParameterRealType"
+          },
+          "name": "qllTemperature",
+          "builtin": true
+        }
+      ],
+      "name": "QLLAdditive",
+      "builtin": true
+    }
+  ],
+  "datasets": []
+}

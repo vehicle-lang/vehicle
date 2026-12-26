@@ -1,24 +1,24 @@
 DL2Loss : DifferentiableTensorLogic;
 DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
 
-@network;
-encode : Tensor Real -> Tensor Real
+network encode:
+  type = Tensor Real -> Tensor Real
 
-@network;
-decode : Tensor Real -> Tensor Real
+network decode:
+  type = Tensor Real -> Tensor Real
 
-@property;
-identity_0 : Tensor Real;
-identity_0 = search (x : Tensor Real) {[5]} in [const -infinity [5], const infinity [5]] -> DL2Loss.reduceDisjunction [5] (DL2Loss.pointwiseGreaterThan [5] (x - foreach {5} (\(i : Index) -> 0.1)) (decode (encode x)))
+property identity_0:
+  type = Tensor Real
+  definition = search (x : Tensor Real) {[5]} in [const -infinity [5], const infinity [5]] -> DL2Loss.reduceDisjunction [5] (DL2Loss.pointwiseGreaterThan [5] (x - foreach {5} (\(i : Index) -> 0.1)) (decode (encode x)))
 
-@property;
-identity_1 : Tensor Real;
-identity_1 = search (x : Tensor Real) {[5]} in [const -infinity [5], const infinity [5]] -> DL2Loss.reduceDisjunction [5] (DL2Loss.pointwiseGreaterThan [5] (decode (encode x)) (x + foreach {5} (\(i : Index) -> 0.1)))
+property identity_1:
+  type = Tensor Real
+  definition = search (x : Tensor Real) {[5]} in [const -infinity [5], const infinity [5]] -> DL2Loss.reduceDisjunction [5] (DL2Loss.pointwiseGreaterThan [5] (decode (encode x)) (x + foreach {5} (\(i : Index) -> 0.1)))
 
-@property;
-identity_0_bool : Bool;
-identity_0_bool = \(x : Tensor Real) -> reduceOr (> {[5]}{[]} (x - foreach {5} (\(i : Index) -> 0.1)) (decode (encode x)))
+property identity_0_bool:
+  type = Bool
+  definition = \(x : Tensor Real) -> reduceOr (> {[5]}{[]} (x - foreach {5} (\(i : Index) -> 0.1)) (decode (encode x)))
 
-@property;
-identity_1_bool : Bool;
-identity_1_bool = \(x : Tensor Real) -> reduceOr (> {[5]}{[]} (decode (encode x)) (x + foreach {5} (\(i : Index) -> 0.1)))
+property identity_1_bool:
+  type = Bool
+  definition = \(x : Tensor Real) -> reduceOr (> {[5]}{[]} (decode (encode x)) (x + foreach {5} (\(i : Index) -> 0.1)))

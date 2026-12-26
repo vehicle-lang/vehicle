@@ -472,11 +472,11 @@ data RestrictedRecordField
 
 instance Pretty RestrictedRecordField where
   pretty = \case
-    _ -> "@tensor"
+    _ -> "tensor record"
 
 instance Pretty RestrictedDecl where
   pretty = \case
-    RestrictedParameter {} -> "@parameter"
-    RestrictedProperty {} -> "@property"
-    RestrictedNetwork {} -> "@network"
-    RestrictedDataset {} -> "@dataset"
+    RestrictedParameter {} -> "parameter"
+    RestrictedProperty {} -> "property"
+    RestrictedNetwork {} -> "network"
+    RestrictedDataset {} -> "dataset"

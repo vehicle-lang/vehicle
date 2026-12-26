@@ -1,3 +1,7 @@
 -- The file has a batch dimension.
-@network(batchDims=0)
-f : Tensor Real [3] -> Tensor Real [6]
+network f:
+  batchDimensions = 0
+  input x:
+    type = Tensor Real [3]
+  output y:
+    type = Tensor Real [6]

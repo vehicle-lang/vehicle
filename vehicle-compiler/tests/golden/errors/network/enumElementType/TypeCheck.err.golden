@@ -1,9 +1,9 @@
-Error in file 'enumElementType.vcl' at Line 4, Columns 20-46: The type of @network 'foldingAlgorithm':
+Error in file 'enumElementType.vcl' at Line 3 Column 9 - Line 7 Column 16: The type of network 'foldingAlgorithm':
   Tensor Residue [2] -> Real
-is not supported. The input of @network 'foldingAlgorithm' has type 'Tensor Residue [2]', but networks can only take and return tensors of Reals, not tensors of 'Residue'.
-A network must have a type of the form 'S -> T', where its input 'S' and its output 'T' are each either:
+is not supported. The input of network 'foldingAlgorithm' has type 'Tensor Residue [2]', but networks can only take and return tensors of Reals, not tensors of 'Residue'.
+The input and the output of a network must each be either:
   1. a tensor of Reals, e.g. 'Real' or 'Tensor Real [2, 3]',
-  2. a tensor of '@tensor' records whose fields are tensors of Reals, or
+  2. a tensor record whose fields are tensors of Reals, or a tensor of such records, or
   3. a record whose fields are of one of the above types, for a network with several inputs or outputs.
 The dimensions of the tensors must be constants at compile time.
 Fix: networks only operate on Reals, so encode other values as Reals before passing them to the network (or decode them afterwards), e.g. a value of an enum with k constructors as a one-hot 'Tensor Real [k]'.

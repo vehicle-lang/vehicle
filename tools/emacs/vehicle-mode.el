@@ -30,12 +30,14 @@
 	"Syntax table for Vehicle mode")
 
 (defconst vehicle-keywords
-	'( "@network"
-		 "@dataset"
-		 "@parameter"
-		 "@property"
-		 "@postulate"
-		 "@noinline"
+	'( "network" "input" "output"
+		 "dataset"
+		 "parameter"
+		 "property"
+		 "differentiableLogic"
+		 "record" "tensor" "typeclass"
+		 "enum"
+		 "@instance"
 		 "forallT"
 		 "let" "in"
 		 "type")

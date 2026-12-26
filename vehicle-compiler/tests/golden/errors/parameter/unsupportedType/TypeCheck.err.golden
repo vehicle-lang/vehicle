@@ -1,6 +1,6 @@
-Error in file 'unsupportedType.vcl' at Line 2, Columns 5-15: The type of @parameter 'n':
+Error in file 'unsupportedType.vcl' at Line 2, Columns 10-20: The type of parameter 'n':
   Nat -> Nat
-is not supported. The possible valid types for '@parameter' annotated declarations are:
+is not supported. The possible valid types for 'parameter' declarations are:
   1. Bool
   2. Index
   3. Nat

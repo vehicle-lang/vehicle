@@ -197,8 +197,15 @@ def test_witness_without_variables(
     )
     spec = tmp_path / "spec.vcl"
     spec.write_text(
-        "@network\nf : Tensor Real [1] -> Tensor Real [1]\n\n"
-        "@property\ntrivial : Bool\ntrivial = f [0] ! 0 > 0\n"
+        "network f:\n"
+        "  input x:\n"
+        "    type = Tensor Real [1]\n"
+        "  output y:\n"
+        "    type = Tensor Real [1]\n"
+        "\n"
+        "property trivial:\n"
+        "  type = Bool\n"
+        "  definition = f [0] ! 0 > 0\n"
     )
     cache = tmp_path / "cache"
     # The network gives `0 + 3 = 3` for the input found by the solver.
@@ -221,12 +228,18 @@ def test_multiple_quantifiers(
     test_solver.configure([sat(1, 0.5), sat(3, 5.5), {"match": "*", "result": "unsat"}])
     spec = tmp_path / "spec.vcl"
     spec.write_text(
-        "@network\nf : Real -> Real\n\n"
-        "@property\np : Bool\n"
-        "p = (exists x . 0 < x < 1 and f x >= 1) and\n"
-        "  (forall x . 0 < x < 1 => f x <= 2) and\n"
-        "  (exists x . 5 < x < 6 and f x >= 3) and\n"
-        "  (forall x . 0 < x < 1 => f x <= 4)\n"
+        "network f:\n"
+        "  input x:\n"
+        "    type = Real\n"
+        "  output y:\n"
+        "    type = Real\n"
+        "\n"
+        "property p:\n"
+        "  type = Bool\n"
+        "  definition = (exists x . 0 < x < 1 and f x >= 1) and\n"
+        "    (forall x . 0 < x < 1 => f x <= 2) and\n"
+        "    (exists x . 5 < x < 6 and f x >= 3) and\n"
+        "    (forall x . 0 < x < 1 => f x <= 4)\n"
     )
     # The network gives 9 for every input, as the solver says.
     network = affine_network(tmp_path / "f.onnx", 0.0, 9.0)
@@ -284,7 +297,7 @@ def test_compile_error(
     )
     assert (exit_code, out) == (1, "")
     assert err.startswith(
-        f"Error in file '{MULTIPROPERTY_SPEC.name}' at Line 2, Columns 1-2: "
+        f"Error in file '{MULTIPROPERTY_SPEC.name}' at Line 1, Columns 9-10: "
         "No file was provided for the network 'f'.\nFix: "
     )
 

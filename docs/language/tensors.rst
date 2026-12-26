@@ -56,8 +56,8 @@ specific to tensors:
 
    .. code-block:: agda
 
-     @dataset
-     myLargeTensor : Tensor Real [10000, 10000]
+     dataset myLargeTensor:
+       type = Tensor Real [10000, 10000]
 
    See the section on datasets for more details.
 

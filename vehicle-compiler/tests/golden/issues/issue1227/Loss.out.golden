@@ -1,6 +1,6 @@
 robustAround : Tensor Real -> Tensor Bool;
 robustAround = \(image : Tensor Real) -> True
 
-@property;
-robust : Vector (Tensor Real) -> Vector (Tensor Bool);
-robust = \(trainingImages : Vector (Tensor Real)) -> foreachVector {1} (\(i : Index) -> robustAround (atVector trainingImages i))
+property robust:
+  type = Vector (Tensor Real) -> Vector (Tensor Bool)
+  definition = \(trainingImages : Vector (Tensor Real)) -> foreachVector {1} (\(i : Index) -> robustAround (atVector trainingImages i))

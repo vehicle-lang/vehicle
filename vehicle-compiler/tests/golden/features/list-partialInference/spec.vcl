@@ -1,13 +1,18 @@
 -- Tests that a parameter can be inferred from a dataset even though the dataset
 -- itself cannot be checked, as the network that determines 'm' is not provided.
-@parameter(infer=True)
-n : Nat
+parameter n:
+  type = Nat
+  inferable = True
 
-@parameter(infer=True)
-m : Nat
+parameter m:
+  type = Nat
+  inferable = True
 
-@dataset
-d : Vector (Index m) n
+dataset d:
+  type = Vector (Index m) n
 
-@network
-f : Tensor Real [3] -> Tensor Real [m]
+network f:
+  input x:
+    type = Tensor Real [3]
+  output y:
+    type = Tensor Real [m]

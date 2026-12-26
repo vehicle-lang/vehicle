@@ -1,6 +1,6 @@
-Error in file 'invalidContainerType.vcl' at Line 2, Columns 19-22: The type of @dataset 'trainingDataset':
+Error in file 'invalidContainerType.vcl' at Line 2, Columns 10-13: The type of dataset 'trainingDataset':
   Nat
-is not supported. The possible valid types for '@dataset' annotated declarations are:
+is not supported. The possible valid types for 'dataset' declarations are:
   1. List A     (where A is either `Index n`, `Nat`, `Rat`, `List A`, `Vector A n`)
   2. Vector A n (where A is either `Index n`, `Nat`, `Rat`, `List A`, `Vector A n`)
 Fix: change the type of 'trainingDataset' to a supported type
