@@ -2,13 +2,16 @@ tensor record TensorLikeRecord:
   f1 : Real
   f2 : Real
 
-record R:
-  a : Real
-  b : Tensor Real [4]
-  c : TensorLikeRecord
-
 network f:
-  input x:
-    type = R
-  output y:
-    type = R
+  input a:
+    type = Real
+  input b:
+    type = Tensor Real [4]
+  input c:
+    type = TensorLikeRecord
+  output d:
+    type = Real
+  output e:
+    type = Tensor Real [4]
+  output g:
+    type = TensorLikeRecord

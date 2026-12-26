@@ -5,14 +5,12 @@ tensor record Metadata:
   brightness : Real
   contrast   : Real
 
-record Input:
-  image : Tensor Real [2]
-  meta  : Metadata
-
 network f:
   batchDimensions = 1
-  input x:
-    type = Input
+  input image:
+    type = Tensor Real [2]
+  input meta:
+    type = Metadata
   output y:
     type = Tensor Real [3]
 

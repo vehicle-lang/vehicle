@@ -21,7 +21,7 @@ import Vehicle.Data.Variable.Bound.Context.Generic (BoundCtx, HasBoundCtx (..))
 
 -- | Attempts to solve as many coercion constraints as possible.
 runCoercionSolver :: forall builtin m. (TCM builtin m) => Proxy builtin -> m ()
-runCoercionSolver proxy = case subtyping @builtin of
+runCoercionSolver proxy = case subtypingSystem @builtin of
   Nothing -> return ()
   Just sub ->
     logCompilerSection2 MaxDetail "coercion solver run" $
@@ -34,7 +34,7 @@ runCoercionSolver proxy = case subtyping @builtin of
 
 solveCoercionConstraint ::
   (TCM builtin m) =>
-  Subtyping builtin ->
+  SubtypingSystem builtin ->
   WithContext (CoercionConstraint builtin) ->
   m ()
 solveCoercionConstraint sub constraint@(WithContext Coerce {..} ctx) = do
@@ -73,7 +73,7 @@ applyCoercionDecision (WithContext Coerce {..} ctx) targetType decision = do
 -- returned in place of the expression.
 checkCoercion ::
   (TCM builtin m) =>
-  Subtyping builtin ->
+  SubtypingSystem builtin ->
   BoundCtx (CheckingType builtin) ->
   Relevance ->
   Provenance ->
@@ -114,7 +114,7 @@ checkCoercion sub ctx relevance p originalExpr checkedExpr actualType expectedTy
 -- where they are definitely needed. Types themselves are never coerced.
 decideCoercionInCtx ::
   (TCM builtin m) =>
-  Subtyping builtin ->
+  SubtypingSystem builtin ->
   BoundCtx (CheckingType builtin) ->
   CheckingType builtin ->
   CheckingType builtin ->
@@ -168,7 +168,7 @@ unifyCoercionTypes p ctx originalExpr targetType actualType = do
 addNewConstraintUsingCoercionDefaults :: forall builtin m. (TCM builtin m) => Proxy builtin -> m Bool
 addNewConstraintUsingCoercionDefaults _ = do
   constraints <- getActiveCoercionConstraints @builtin
-  case (subtyping @builtin, toList constraints) of
+  case (subtypingSystem @builtin, toList constraints) of
     (Nothing, _) -> return False
     (_, []) -> return False
     (Just sub, first@(WithContext Coerce {..} ctx) : others) -> do

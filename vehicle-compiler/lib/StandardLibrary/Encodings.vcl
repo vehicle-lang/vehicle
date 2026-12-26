@@ -2,7 +2,7 @@ import StandardLibrary.Core
 import StandardLibrary.Quantifiers
 
 -- Encodings of the elements of a finite type `t` as tensors of reals, for
--- example to give the inputs of a network that are not reals, via the `encode`
+-- example to give the inputs of a network that are not reals, via the `encoding`
 -- option of the inputs of a `network`.
 
 -- The one-hot encoding, i.e. the vector that is `1` at the index of the

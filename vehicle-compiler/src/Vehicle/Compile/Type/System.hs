@@ -1,6 +1,5 @@
 module Vehicle.Compile.Type.System where
 
-import Control.Monad.Except (MonadError (..))
 import Data.List.NonEmpty (NonEmpty)
 import Data.Proxy (Proxy)
 import Vehicle.Compile.Prelude
@@ -17,11 +16,11 @@ import Vehicle.Data.Variable.Free.Context (MonadFreeContext)
 -- | The type-checking monad.
 type TCM builtin m =
   ( MonadTypeChecker builtin m,
-    HasTypeSystem builtin
+    TypeSystem builtin
   )
 
--- | A class that provides an abstract interface for a set of builtins.
-class (TypableBuiltin builtin) => HasTypeSystem builtin where
+-- | A type system, identified by the set of builtins that it operates over.
+class (TypableBuiltin builtin) => TypeSystem builtin where
   -- | Converts the builtins of an expression to those of the type system.
   convertExpr ::
     (MonadTypeChecker builtin m) =>
@@ -73,7 +72,7 @@ class (TypableBuiltin builtin) => HasTypeSystem builtin where
     m ()
 
   -- | The auxiliary instance constraints of the type system, if it has any.
-  auxiliaryConstraints :: Maybe (AuxiliaryConstraints builtin)
+  additionalConstraintSystem :: Maybe (AdditionalConstraintSystem builtin)
 
   -- | Whether unsolved meta-variables in the fields of a record declaration
   -- should be generalised over by adding them as implicit parameters to the
@@ -87,7 +86,7 @@ class (TypableBuiltin builtin) => HasTypeSystem builtin where
   -- subtyping. If it does, then when an expression is checked against an
   -- expected type that is not equal to its actual type, a coercion may be
   -- inserted around it. If not, then the two types are always unified.
-  subtyping :: Maybe (Subtyping builtin)
+  subtypingSystem :: Maybe (SubtypingSystem builtin)
 
   -- | Performs the checks of the declaration that can only be done once it
   -- has been type-checked and its meta-variables have been substituted, e.g.
@@ -104,12 +103,15 @@ class (TypableBuiltin builtin) => HasTypeSystem builtin where
   -- it has been type-checked. Only the standard type system generates them, as
   -- the other type systems check programs that have already been checked by
   -- the standard type system, and that therefore already contain them.
-  auxiliaryDeclarations :: Proxy builtin -> ScopedDecl Builtin -> [ScopedDecl Builtin]
+  generateAdditionalDeclarations ::
+    Proxy builtin ->
+    ScopedDecl Builtin ->
+    [ScopedDecl Builtin]
 
 -- | A subtyping relation, along with the coercions between the types that are
 -- related by it. The relation should form a join-semilattice, and the
 -- coercions should compose along it.
-data Subtyping builtin = Subtyping
+data SubtypingSystem builtin = SubtypingSystem
   { -- | Given the actual type of an expression and the type it is expected to
     -- have, both forced as far as possible and each paired with the
     -- meta-variables that block them from being forced any further, decides
@@ -147,7 +149,7 @@ data CoercionDecision builtin
 -- | A structure that bundles all auxiliary instance constraint methods together,
 -- i.e. instance constraints that are not solved by the standard generic
 -- constraint resolution mechanisms but by a solver specific to the type system.
-data AuxiliaryConstraints builtin = AuxiliaryConstraints
+data AdditionalConstraintSystem builtin = AdditionalConstraintSystem
   { -- | Whether an instance constraint with the provided goal is auxiliary.
     isAuxiliaryConstraint :: CheckingExpr builtin -> Bool,
     -- | Solves an auxiliary instance constraint.
@@ -171,21 +173,35 @@ data AuxiliaryConstraints builtin = AuxiliaryConstraints
       m (CheckingDecl builtin)
   }
 
--- | Type-checks a network declaration by checking its type with the provided
--- function.
---
--- TODO: check the encoders against the input of the network. Until then, a
--- network with encoders is rejected.
-checkNetworkWithoutEncoding ::
+-- | The type parameters of a network, and the types of its inputs and of its
+-- outputs (see `portsType`), which lie beneath them.
+type NetworkTypes expr = (GenericTelescope expr, expr, expr)
+
+-- | Type-checks a network declaration by checking the types of its inputs and
+-- outputs with the provided function. Used by the type subsystems, none of which
+-- support the codings of networks, which must therefore have been removed.
+checkNetworkWithoutCodings ::
+  forall builtin m.
   (MonadTypeChecker builtin m) =>
-  (expr1 -> m expr2) ->
-  DefNetworkInfo expr1 ->
-  m (DefNetworkInfo expr2)
-checkNetworkWithoutEncoding checkType info = case defNetworkEncoding info of
-  Just {} -> throwError $ NetworkEncodingNotYetSupported (defNetworkIdentifier info, defNetworkProvenance info)
-  Nothing -> do
-    checkedType <- checkType (defNetworkType info)
-    return info {defNetworkEncoding = Nothing, defNetworkType = checkedType}
+  DefNetworkInfo (ScopedExpr Builtin) ->
+  (ScopedExpr Builtin -> ScopedExpr Builtin -> m (NetworkTypes (CheckingExpr builtin))) ->
+  m (DefNetworkInfo (CheckingExpr builtin))
+checkNetworkWithoutCodings info checkTypes
+  | not (null (defNetworkTypeParameters info)) =
+      developerError $ "Network" <+> quotePretty (defNetworkIdentifier info) <+> "unexpectedly has type parameters before type-checking"
+  | otherwise = do
+      (parameters, inputType, outputType) <- checkTypes (portsType (defNetworkInputs info)) (portsType (defNetworkOutputs info))
+      return
+        info
+          { defNetworkTypeParameters = parameters,
+            defNetworkInputs = NetworkPorts inputType (uncodedPort <$> declaredPorts (defNetworkInputs info)),
+            defNetworkOutputs = NetworkPorts outputType (uncodedPort <$> declaredPorts (defNetworkOutputs info))
+          }
+  where
+    uncodedPort :: NetworkPort (ScopedExpr Builtin) -> NetworkPort (CheckingExpr builtin)
+    uncodedPort port = case portCoding port of
+      Nothing -> NetworkPort {portName = portName port, portCoding = Nothing}
+      Just {} -> developerError $ "Network" <+> quotePretty (defNetworkIdentifier info) <+> "unexpectedly has codings in a type subsystem"
 
 extractElementType :: (PrintableBuiltin builtin1, PrintableBuiltin builtin2) => builtin1 -> [UncheckedArg builtin2] -> UncheckedExpr builtin2
 extractElementType b args = case args of

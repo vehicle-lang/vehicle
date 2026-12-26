@@ -1,24 +1,54 @@
-module Vehicle.Data.Builtin.Standard.IndexSolver
-  ( solveIndexConstraint,
-    solveDefaultIndexConstraints,
+module Vehicle.Data.Builtin.Standard.SizeSolver
+  ( sizeConstraintSystem,
   )
 where
 
 import Control.Monad (forM)
+import Data.Foldable qualified as Foldable
 import Data.Maybe (mapMaybe)
+import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Error
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Constraint.Core
+import Vehicle.Compile.Type.Constraint.InstanceDefaultSolver (getDefaultableConstraints)
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Meta (MetaSet)
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Monad.Class
+import Vehicle.Compile.Type.System (AdditionalConstraintSystem (..))
 import Vehicle.Data.Builtin.Interface (Accessor (..))
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Builtin.Standard.Normalise ()
+import Vehicle.Data.Builtin.Standard.Type ()
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
 import Vehicle.Data.Variable.Bound.Context.Generic (namedBoundCtxOf)
+
+--------------------------------------------------------------------------------
+-- Size constraints
+--------------------------------------------------------------------------------
+
+sizeConstraintSystem :: AdditionalConstraintSystem Builtin
+sizeConstraintSystem =
+  AdditionalConstraintSystem
+    { isAuxiliaryConstraint = \case
+        App (Builtin _ NatInDomainConstraint) _ -> True
+        _ -> False,
+      solveAuxiliaryInstanceConstraint = solveIndexConstraint,
+      generateDefaultAuxiliaryConstraint = addNewStandardAuxiliaryConstraintUsingDefaults Proxy,
+      addAuxiliaryInputOutputConstraints = return
+    }
+
+-- | Tries to add new unification constraints using default values.
+addNewStandardAuxiliaryConstraintUsingDefaults ::
+  (MonadTypeChecker Builtin m) =>
+  Proxy Builtin ->
+  m Bool
+addNewStandardAuxiliaryConstraintUsingDefaults proxy = do
+  -- Calculate the set of candidate constraints
+  activeConstraints <- getActiveAuxiliaryInstanceConstraints
+  defaultableConstraints <- getDefaultableConstraints proxy (Foldable.toList activeConstraints)
+  solveDefaultIndexConstraints defaultableConstraints
 
 --------------------------------------------------------------------------------
 -- Solve index constraints

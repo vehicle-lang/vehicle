@@ -6,12 +6,12 @@ where
 import Control.Monad (forM)
 import Control.Monad.IO.Unlift (MonadUnliftIO)
 import Control.Monad.Reader (MonadReader, ask, runReaderT)
-import Data.Foldable (toList)
 import Data.Functor ((<&>))
 import Data.List
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map qualified as Map
-import Data.Maybe (catMaybes)
+import Data.Maybe (catMaybes, mapMaybe)
 import Data.Proxy (Proxy (..))
 import Language.LSP.Protocol.Types as Lsp
   ( SemanticTokenAbsolute,
@@ -137,22 +137,21 @@ collectDeclTokens decl = do
       headClass <- classifyDeclHead decl
       traverse (`emitAt` headClass) headProvs
 
-    -- The type of a network with several inputs (or outputs) is a reference to the
-    -- record generated for them. The user did not write that reference, so it is
-    -- given the position of the network's name and must not be highlighted. Types
-    -- that the user did write always start after the network's name.
-    collectNetworkTypeToks typ = case typ of
-      Pi _ binder output -> concat <$> traverse collectExprTokens (filter isUserWritten [typeOf binder, output])
-      _ -> collectExprTokens typ
-
-    isUserWritten expr = startOf (provenanceOf expr) /= startOf (provenanceOf decl)
+    -- The type of several inputs (or outputs) is a reference to the record
+    -- generated for them. The user did not write that reference, and so it must
+    -- not be highlighted.
+    collectPortsToks ports = do
+      typeToks <- case declaredPorts ports of
+        _ :| [] -> collectExprTokens (portsType ports)
+        _ -> return []
+      let codings = mapMaybe portCoding (NonEmpty.toList (declaredPorts ports))
+      codingToks <- traverse (collectExprTokens . codingFunction) codings
+      return $ typeToks <> concat codingToks
 
     getBodyToks = case decl of
       DefPostulate info -> collectExprTokens (defPostulateType info)
-      DefNetwork info ->
-        (<>)
-          <$> collectNetworkTypeToks (defNetworkType info)
-          <*> (concat <$> traverse collectExprTokens (concatMap toList (defNetworkEncoding info)))
+      -- The user cannot declare type parameters for a network.
+      DefNetwork info -> (<>) <$> collectPortsToks (defNetworkInputs info) <*> collectPortsToks (defNetworkOutputs info)
       DefDataset info -> collectExprTokens (defDatasetType info)
       DefParameter info -> collectExprTokens (defParameterType info)
       DefFunction info -> concat <$> traverse collectExprTokens ([defFunctionType info, defFunctionBody info] :: [Expr Builtin])
@@ -274,7 +273,7 @@ classifyTokenOfType depth = \case
 classifyDeclHead :: (MonadCollectTokens m) => GenericDecl (Expr Builtin) -> m (Maybe TokenClass)
 classifyDeclHead = \case
   DefPostulate info -> classifyTokenOfType 0 (defPostulateType info)
-  DefNetwork info -> classifyTokenOfType 0 (defNetworkType info)
+  DefNetwork info -> classifyTokenOfType 0 (networkFunctionType info)
   DefDataset info -> classifyTokenOfType 0 (defDatasetType info)
   DefParameter info -> classifyTokenOfType 0 (defParameterType info)
   DefFunction (DefFunctionInfo _ _ s _ t _) -> do

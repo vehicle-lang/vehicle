@@ -4,20 +4,24 @@ module Vehicle.Data.AST.Decl where
 
 import Control.DeepSeq (NFData)
 import Data.Hashable (Hashable)
-import Data.List.NonEmpty (NonEmpty)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Serialize (Serialize)
+import Data.Set (Set)
 import GHC.Generics (Generic)
 import Prettyprinter (Pretty (..))
-import Vehicle.Data.AST.Binder (GenericTelescope)
+import Vehicle.Data.AST.Binder
 import Vehicle.Data.AST.Name
 import Vehicle.Data.AST.Provenance
 import Vehicle.Data.AST.Provenance.Traversable
-import Vehicle.Data.AST.Record (GenericRecordFields)
+import Vehicle.Data.AST.Record (GenericRecordFields, traverseRecordFields)
+import Vehicle.Data.AST.Relevance (Relevance (..))
+import Vehicle.Data.AST.Visibility (Visibility (..))
 import Vehicle.Prelude.Error (developerError)
-import Vehicle.Prelude.Misc ()
+import Vehicle.Prelude.Misc (InputOrOutput (..))
 
 --------------------------------------------------------------------------------
 -- Declarations
+--------------------------------------------------------------------------------
 
 -- | Type of top-level declarations.
 data GenericDecl expr
@@ -39,102 +43,6 @@ data GenericDecl expr
   | -- | A declaration of a new enumerated type, e.g. `enum Colour = Red | Green`.
     DefEnum DefEnumInfo
   deriving stock (Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
-
-data DefPostulateInfo expr = DefPostulateInfo
-  { -- | Location in source file.
-    defPostulateProvenance :: Provenance,
-    -- | Name of definition.
-    defPostulateIdentifier :: Identifier,
-    -- | Type of the definition.
-    defPostulateType :: expr
-  }
-  deriving stock (Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
-
-data DefNetworkInfo expr = DefNetworkInfo
-  { -- | Location in source file.
-    defNetworkProvenance :: Provenance,
-    -- | Name of definition.
-    defNetworkIdentifier :: Identifier,
-    -- | The number of batch dimensions that the network was declared to have.
-    defNetworkBatchDimensions :: DeclaredBatchDimensions,
-    -- | How the input of the network is encoded, as given by the `encode`
-    -- options of its inputs.
-    defNetworkEncoding :: Maybe (InputEncoding expr),
-    -- | Type of the definition.
-    defNetworkType :: expr
-  }
-  deriving stock (Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
-
-data DefDatasetInfo expr = DefDatasetInfo
-  { -- | Location in source file.
-    defDatasetProvenance :: Provenance,
-    -- | Name of definition.
-    defDatasetIdentifier :: Identifier,
-    -- | Type of the definition.
-    defDatasetType :: expr
-  }
-  deriving stock (Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
-
-data DefParameterInfo expr = DefParameterInfo
-  { -- | Location in source file.
-    defParameterProvenance :: Provenance,
-    -- | Name of definition.
-    defParameterIdentifier :: Identifier,
-    -- | Whether the value of the parameter is inferred.
-    defParameterSort :: ParameterSort,
-    -- | Type of the definition.
-    defParameterType :: expr
-  }
-  deriving stock (Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
-
-data DefFunctionInfo expr = DefFunctionInfo
-  { -- | Location in source file.
-    defFunctionProvenance :: Provenance,
-    -- | Name of definition.
-    defFunctionIdentifier :: Identifier,
-    -- | How the function was declared.
-    defFunctionSort :: DefFunctionSort,
-    -- | How many arguments the function is expecting on the LHS.
-    defFunctionLHSBinderCount :: LHSBinderCount,
-    -- | Type of the definition.
-    defFunctionType :: expr,
-    -- | Body of the definition.
-    defFunctionBody :: expr
-  }
-  deriving stock (Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
-
-data DefRecordInfo expr = DefRecordInfo
-  { -- | Location in source file.
-    defRecordProvenance :: Provenance,
-    -- | Name of definition.
-    defRecordIdentifier :: Identifier,
-    -- | The special kind of the record, if any.
-    defRecordSort :: Maybe DefRecordSort,
-    -- | Type parameters.
-    defRecordParameters :: GenericTelescope expr,
-    -- | Fields.
-    defRecordFields :: GenericRecordFields expr,
-    -- | The operations derived for the record.
-    defRecordOperations :: [DerivableRecordOperation]
-  }
-  deriving stock (Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
-
-data DefEnumInfo = DefEnumInfo
-  { -- | Location in source file.
-    defEnumProvenance :: Provenance,
-    -- | Name of definition.
-    defEnumIdentifier :: Identifier,
-    -- | The constructors, in order.
-    defEnumConstructors :: [(Provenance, Name)]
-  }
-  deriving stock (Show, Generic)
   deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
 instance HasProvenance (GenericDecl expr) where
@@ -173,6 +81,32 @@ mapIdentifier f = \case
   DefRecord info -> DefRecord info {defRecordIdentifier = f (defRecordIdentifier info)}
   DefEnum info -> DefEnum info {defEnumIdentifier = f (defEnumIdentifier info)}
 
+-- | Traverses the expressions in a declaration. Unlike `traverse`, the first
+-- argument is used to go beneath each of the type parameters that an expression
+-- is in the scope of, e.g. by adding them to the context.
+traverseDeclUnderBinders ::
+  (Monad m) =>
+  (forall a. GenericBinder expr2 -> m a -> m a) ->
+  (expr1 -> m expr2) ->
+  GenericDecl expr1 ->
+  m (GenericDecl expr2)
+traverseDeclUnderBinders underBinder f = \case
+  DefPostulate info -> DefPostulate <$> traverse f info
+  DefNetwork info -> do
+    (parameters, (inputs, outputs)) <-
+      traverseTelescope underBinder f (defNetworkTypeParameters info) $
+        (,) <$> traverse f (defNetworkInputs info) <*> traverse f (defNetworkOutputs info)
+    return $ DefNetwork info {defNetworkTypeParameters = parameters, defNetworkInputs = inputs, defNetworkOutputs = outputs}
+  DefDataset info -> DefDataset <$> traverse f info
+  DefParameter info -> DefParameter <$> traverse f info
+  DefFunction info -> DefFunction <$> traverse f info
+  DefRecord info -> do
+    (parameters, fields) <-
+      traverseTelescope underBinder f (defRecordParameters info) $
+        traverseRecordFields f (defRecordFields info)
+    return $ DefRecord info {defRecordParameters = parameters, defRecordFields = fields}
+  DefEnum info -> return $ DefEnum info
+
 isPropertyDecl :: GenericDecl expr -> Bool
 isPropertyDecl = isFunctionDeclWithSort isPropertySort
 
@@ -192,7 +126,7 @@ isTypeClassDecl = \case
   DefDataset {} -> False
   DefParameter {} -> False
   DefFunction {} -> False
-  DefRecord info -> isTypeClassSort (defRecordSort info)
+  DefRecord info -> isTypeClass info
   DefEnum {} -> False
 
 isEnumDecl :: GenericDecl expr -> Bool
@@ -215,46 +149,6 @@ isFunctionDeclWithSort isSort = \case
   DefRecord {} -> False
   DefEnum {} -> False
 
-getRecordFieldsFromDecl :: GenericDecl expr -> GenericRecordFields expr
-getRecordFieldsFromDecl = \case
-  DefRecord info -> defRecordFields info
-  _ -> developerError "Record declaration is not of expected format."
-
---------------------------------------------------------------------------------
--- Resources
-
-type DeclaredBatchDimensions = Maybe Int
-
--- | How the input of a network is encoded as tensors of reals, as given by
--- the `encode` options of its inputs. An encoder of a type `t`
--- also encodes tensors of `t` element-wise. Each encoder is an expression,
--- which is checked as part of the declaration of the network.
-data InputEncoding expr
-  = -- | The encoder of the whole input, e.g. `encode = oneHot`.
-    EncodeInput expr
-  | -- | The encoders of some of the fields of a multi-modal input, e.g.
-    -- `encode = {colour = oneHot}`. The other fields are not
-    -- encoded.
-    EncodeFields (NonEmpty (Name, expr))
-  deriving stock (Show, Functor, Foldable, Traversable, Generic)
-  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
-
-data ParameterSort
-  = Inferable
-  | NonInferable
-  deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData, Serialize, Hashable, ProvenanceTraversable)
-
-instance Pretty ParameterSort where
-  pretty = \case
-    Inferable -> "inferable"
-    NonInferable -> ""
-
-isInferable :: ParameterSort -> Bool
-isInferable = \case
-  Inferable -> True
-  NonInferable -> False
-
 -- | Whether the declaration is of a resource supplied from outside the
 -- specification (including parameters whose values can be inferred).
 isExternalResourceDecl :: GenericDecl expr -> Bool
@@ -267,8 +161,167 @@ isExternalResourceDecl = \case
   DefRecord {} -> False
   DefEnum {} -> False
 
+getRecordFieldsFromDecl :: GenericDecl expr -> GenericRecordFields expr
+getRecordFieldsFromDecl = \case
+  DefRecord info -> defRecordFields info
+  _ -> developerError "Record declaration is not of expected format."
+
 --------------------------------------------------------------------------------
--- DefFunction
+-- Postulates
+
+data DefPostulateInfo expr = DefPostulateInfo
+  { -- | Location in source file.
+    defPostulateProvenance :: Provenance,
+    -- | Name of definition.
+    defPostulateIdentifier :: Identifier,
+    -- | Type of the definition.
+    defPostulateType :: expr
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+--------------------------------------------------------------------------------
+-- Networks
+
+data DefNetworkInfo expr = DefNetworkInfo
+  { -- | Location in source file.
+    defNetworkProvenance :: Provenance,
+    -- | Name of definition.
+    defNetworkIdentifier :: Identifier,
+    -- | The number of batch dimensions that the network was declared to have.
+    defNetworkBatchDimensions :: DeclaredBatchDimensions,
+    -- | Type parameters, which are in scope in the inputs and outputs. The user
+    -- cannot declare any, but some of the type subsystems add them, e.g. for the
+    -- gradients of the inputs.
+    defNetworkTypeParameters :: GenericTelescope expr,
+    -- | The inputs, which are not in scope in the outputs.
+    defNetworkInputs :: NetworkPorts expr,
+    -- | The outputs.
+    defNetworkOutputs :: NetworkPorts expr
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+type DeclaredBatchDimensions = Maybe Int
+
+-- | All of the inputs, or all of the outputs, of a network.
+data NetworkPorts expr = NetworkPorts
+  { -- | The type that the specification sees. If there is a single port then it is
+    -- the type of that port, and otherwise it is the record generated for the
+    -- ports (see `networkPortName`), which has a field for each of them.
+    portsType :: expr,
+    -- | The ports in the order that the user declared them.
+    declaredPorts :: NonEmpty (NetworkPort expr)
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+-- | An input or output of a network, as declared by the user. Its type is given
+-- by the `NetworkPorts` that it belongs to.
+data NetworkPort expr = NetworkPort
+  { -- | The name that the user gave it.
+    portName :: Name,
+    -- | How its values are converted to or from the tensors of reals that the
+    -- network operates on, if they are not such tensors themselves.
+    portCoding :: Maybe (NetworkCoding expr)
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+-- | The conversion between the type of a port that the specification sees, which
+-- must be of the form `Tensor t (outer ++ inner)`, and the tensor of reals that
+-- the network operates on. It converts the `inner` dimensions, whose number is
+-- determined by the type of the function, and is mapped over the `outer` ones.
+data NetworkCoding expr = NetworkCoding
+  { -- | The function that the user gave, i.e. for some `dims` an encoder of type
+    -- `Tensor t inner -> Tensor Real dims` or a decoder of type
+    -- `Tensor Real dims -> Tensor t inner`.
+    codingFunction :: expr,
+    -- | The type that the network operates on, i.e. `Tensor Real (outer ++ dims)`.
+    -- As it is inferred by the type-checker, it is a hole beforehand.
+    codedType :: expr
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+-- | The name of the record type that is generated for the inputs (or outputs) of
+-- the network with the provided name if several are declared. Users cannot write
+-- names containing apostrophes in declarations, so a type with this name is
+-- always the generated one.
+networkPortName :: Name -> InputOrOutput -> Name
+networkPortName networkName io = case io of
+  Input -> networkName <> "'Input"
+  Output -> networkName <> "'Output"
+
+-- | Builds the type of a network, i.e. a function from its inputs to its outputs
+-- that is generalised over its type parameters.
+buildNetworkType ::
+  (HasProvenance expr) =>
+  -- | Constructs a function type.
+  (Provenance -> GenericBinder expr -> expr -> expr) ->
+  -- | Moves an expression beneath the provided number of additional binders.
+  (Int -> expr -> expr) ->
+  DefNetworkInfo expr ->
+  expr
+buildNetworkType mkPi liftUnder info =
+  foldr (mkPi p) functionType (defNetworkTypeParameters info)
+  where
+    p = defNetworkProvenance info
+    inputType = portsType (defNetworkInputs info)
+    outputType = portsType (defNetworkOutputs info)
+    functionProv = fillInProvenance (p :| [provenanceOf outputType, provenanceOf inputType])
+    inputBinder = Binder (BinderDisplayForm OnlyType False) Explicit Relevant inputType
+    functionType = mkPi functionProv inputBinder (liftUnder 1 outputType)
+
+--------------------------------------------------------------------------------
+-- Datasets
+
+data DefDatasetInfo expr = DefDatasetInfo
+  { -- | Location in source file.
+    defDatasetProvenance :: Provenance,
+    -- | Name of definition.
+    defDatasetIdentifier :: Identifier,
+    -- | Type of the definition.
+    defDatasetType :: expr
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+--------------------------------------------------------------------------------
+-- Parameters
+
+data DefParameterInfo expr = DefParameterInfo
+  { -- | Location in source file.
+    defParameterProvenance :: Provenance,
+    -- | Name of definition.
+    defParameterIdentifier :: Identifier,
+    -- | Whether the value of the parameter is inferred.
+    defParameterSort :: ParameterSort,
+    -- | Type of the definition.
+    defParameterType :: expr
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+--------------------------------------------------------------------------------
+-- Functions
+
+data DefFunctionInfo expr = DefFunctionInfo
+  { -- | Location in source file.
+    defFunctionProvenance :: Provenance,
+    -- | Name of definition.
+    defFunctionIdentifier :: Identifier,
+    -- | How the function was declared.
+    defFunctionSort :: DefFunctionSort,
+    -- | How many arguments the function is expecting on the LHS.
+    defFunctionLHSBinderCount :: LHSBinderCount,
+    -- | Type of the definition.
+    defFunctionType :: expr,
+    -- | Body of the definition.
+    defFunctionBody :: expr
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
 
 -- | How many arguments the function declaration is expecting
 -- on the LHS.
@@ -358,7 +411,34 @@ isEnumConstructorSort = \case
   EnumConstructorDecl -> True
 
 --------------------------------------------------------------------------------
--- DefRecord
+-- Records
+
+data DefRecordInfo expr = DefRecordInfo
+  { -- | Location in source file.
+    defRecordProvenance :: Provenance,
+    -- | Name of definition.
+    defRecordIdentifier :: Identifier,
+    -- | The special kind of the record, if any.
+    defRecordSort :: Maybe DefRecordSort,
+    -- | Type parameters.
+    defRecordParameters :: GenericTelescope expr,
+    -- | Fields.
+    defRecordFields :: GenericRecordFields expr,
+    -- | The operations derived for the record.
+    defRecordOperations :: Set DerivableRecordOperation
+  }
+  deriving stock (Show, Functor, Foldable, Traversable, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+isTensorRecord :: DefRecordInfo expr -> Bool
+isTensorRecord info = case defRecordSort info of
+  Just AnnTensor -> True
+  _ -> False
+
+isTypeClass :: DefRecordInfo expr -> Bool
+isTypeClass info = case defRecordSort info of
+  Just AnnTypeClass -> True
+  _ -> False
 
 -- | The possible kinds of records with a special meaning.
 data DefRecordSort
@@ -374,21 +454,6 @@ instance Pretty DefRecordSort where
     AnnTensor -> "tensor"
     AnnTypeClass -> "typeclass"
 
-isTensorRecordSort :: Maybe DefRecordSort -> Bool
-isTensorRecordSort = \case
-  Just AnnTensor -> True
-  Just AnnTypeClass -> False
-  Nothing -> False
-
-isTypeClassSort :: Maybe DefRecordSort -> Bool
-isTypeClassSort = \case
-  Just AnnTensor -> False
-  Just AnnTypeClass -> True
-  Nothing -> False
-
---------------------------------------------------------------------------------
--- Supports operation
-
 data DerivableRecordOperation
   = Addition
   | Multiplication
@@ -397,6 +462,39 @@ data DerivableRecordOperation
 
 instance Pretty DerivableRecordOperation where
   pretty = pretty . show
+
+--------------------------------------------------------------------------------
+-- Enums
+
+data DefEnumInfo = DefEnumInfo
+  { -- | Location in source file.
+    defEnumProvenance :: Provenance,
+    -- | Name of definition.
+    defEnumIdentifier :: Identifier,
+    -- | The constructors, in order.
+    defEnumConstructors :: [(Provenance, Name)]
+  }
+  deriving stock (Show, Generic)
+  deriving anyclass (NFData, Serialize, ProvenanceTraversable)
+
+--------------------------------------------------------------------------------
+-- Resources
+
+data ParameterSort
+  = Inferable
+  | NonInferable
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData, Serialize, Hashable, ProvenanceTraversable)
+
+instance Pretty ParameterSort where
+  pretty = \case
+    Inferable -> "inferable"
+    NonInferable -> ""
+
+isInferable :: ParameterSort -> Bool
+isInferable = \case
+  Inferable -> True
+  NonInferable -> False
 
 --------------------------------------------------------------------------------
 -- Type synonyms

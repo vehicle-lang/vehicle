@@ -66,11 +66,11 @@ checkNoMultiOutputNetworks :: (MonadBackend m) => Prog Builtin -> m ()
 checkNoMultiOutputNetworks prog =
   void $ traverseProgDecls prog $ \decl -> do
     case decl of
-      DefNetwork (DefNetworkInfo p ident _ _ typ) -> do
+      DefNetwork info -> do
         NetworkType _ outputType <-
-          runFreshNameBoundContextT $ getNetworkType (\_ _ -> return ()) typ
+          runFreshNameBoundContextT $ getNetworkType (\_ _ -> return ()) info
         when (isMultiModal outputType) $
-          throwError [UnsupportedLossMultiOutputNetwork (ident, p)]
+          throwError [UnsupportedLossMultiOutputNetwork (declProvenanceOf decl)]
       DefPostulate {} -> return ()
       DefDataset {} -> return ()
       DefParameter {} -> return ()

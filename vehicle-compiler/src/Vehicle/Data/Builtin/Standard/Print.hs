@@ -7,13 +7,13 @@ where
 
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NonEmpty
+import Data.Maybe (fromMaybe)
 import Data.Text qualified as Text
-import Vehicle.Compile.Type.Core (RestrictedDecl (..))
 import Vehicle.Data.AST.Expr.Scoped (CheckingExpr, GenericExpr (..), normAppList, pattern App)
 import Vehicle.Data.Builtin.Interface.Print
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.Interface (pattern ICons, pattern IDimNil, pattern IListType, pattern INatLiteral, pattern INatType, pattern IRatType, pattern ITensorType, pattern IVectorType)
-import Vehicle.Libraries.Stdlib (hasQuantifierIdent, isFiniteIdent, validNetworkFieldTypeIdent, validNetworkIOTypeIdent)
+import Vehicle.Libraries.Stdlib (hasQuantifierIdent, isFiniteIdent, validNetworkFieldTypeIdent)
 import Vehicle.Prelude
 
 instance PrintableBuiltin Builtin where
@@ -221,47 +221,16 @@ explainStandardInstanceFailure InstanceFailure {..} = case (failedTypeClass, exp
 explainStandardTypeRestrictionFailure :: forall a. TypeRestrictionFailure Builtin a -> Maybe (InstanceFailureExplanation a)
 explainStandardTypeRestrictionFailure TypeRestrictionFailure {..} =
   case (restrictionFailedTypeClass, explicitArgExprs restrictionFailedTypeClassArgs) of
-    -- The input or output of the network is not valid.
+    -- The input or output of a network is not valid.
     (Left tc, [failedType])
-      | tc == validNetworkIOTypeIdent,
-        Pi _ inputBinder _ <- restrictedType -> do
-          let io = if typeOf inputBinder == failedType then "input" else "output"
-          Just $ case failedType of
-            Pi {} -> networkExplanation (functionType io failedType) (Just functionTypeFix)
-            _ ->
-              networkExplanation
-                ( "The"
-                    <+> io
-                    <+> "of"
-                    <+> networkDoc
-                    <+> "has type"
-                    <+> squotes (prettyExpr failedType)
-                    <> invalidTensorReason failedType
-                    <> "."
-                )
-                (invalidTensorFix failedType)
-    -- A field of a record that is the input or output of the network is not
-    -- valid.
-    (Left tc, [failedType])
-      | tc == validNetworkFieldTypeIdent,
-        Just (recordIdent, fieldPath) <- restrictionFailedRecordField ->
-          Just $
-            networkExplanation
-              ( recordDescription recordIdent
-                  <+> "field"
-                  <+> squotes (prettyFieldPath fieldPath)
-                  <+> "has type"
-                  <+> squotes (prettyExpr failedType)
-                  <> invalidTensorReason failedType
-                  <> "."
-              )
-              (invalidTensorFix failedType)
+      | tc == validNetworkFieldTypeIdent ->
+          Just $ case restrictionFailedRecordField of
+            Nothing -> networkExplanation (invalidPortReason failedType) (invalidPortFix failedType)
+            -- The type is a tensor record, one of whose fields is not valid.
+            Just (_, fieldPath) -> networkExplanation (invalidFieldReason fieldPath failedType) (invalidTensorFix failedType)
     _ -> Nothing
   where
     prettyExpr = prettyRestrictionExpr
-
-    networkDoc :: Doc a
-    networkDoc = pretty RestrictedNetwork <+> squotes (pretty (nameOf restrictedIdent :: Name))
 
     networkExplanation :: Doc a -> Maybe (Doc a) -> InstanceFailureExplanation a
     networkExplanation reason fix =
@@ -269,36 +238,57 @@ explainStandardTypeRestrictionFailure TypeRestrictionFailure {..} =
         { explanationProvenance = Nothing,
           explanationProblem =
             "The type of"
-              <+> networkDoc
+              <+> restrictedDeclDoc
               <> ":"
               <> line
               <> indent 2 (prettyExpr restrictedType)
               <> line
-              <> "is not supported."
+              <> "is not supported, as"
                 <+> reason
+              <> "."
               <> line
               <> supportedNetworkTypes,
           explanationFix = fix
         }
 
-    functionType :: Doc a -> CheckingExpr Builtin -> Doc a
-    functionType io typ =
-      "The" <+> io <+> "of" <+> networkDoc <+> "is a function of type" <+> squotes (prettyExpr typ) <> "."
+    invalidPortReason :: CheckingExpr Builtin -> Doc a
+    invalidPortReason = \case
+      Pi {} -> "it is a function"
+      typ -> fromMaybe "it is not a tensor of Reals" (invalidElementReason typ)
 
-    functionTypeFix :: Doc a
-    functionTypeFix = "if the network has several inputs, then add an 'input' to the network for each of them."
+    invalidPortFix :: CheckingExpr Builtin -> Maybe (Doc a)
+    invalidPortFix = \case
+      Pi {} -> Just "if the network has several inputs, then add an 'input' to the network for each of them."
+      FreeVar {} -> Just recordFix
+      App FreeVar {} _ -> Just recordFix
+      typ -> invalidTensorFix typ
 
-    -- Why a type, which is either the input or output of the network, or
-    -- one of the fields of a record that is, is not a valid tensor.
-    invalidTensorReason :: CheckingExpr Builtin -> Doc a
-    invalidTensorReason = \case
+    recordFix :: Doc a
+    recordFix =
+      "declare a separate input (or output) of the network for each field of the record,"
+        <+> "or, if the fields are stored together in a single tensor, declare the record as a 'tensor record'."
+
+    invalidFieldReason :: NonEmpty Name -> CheckingExpr Builtin -> Doc a
+    invalidFieldReason fieldPath typ =
+      "its field"
+        <+> squotes (pretty (Text.intercalate "." (NonEmpty.toList fieldPath)))
+        <+> "has type"
+        <+> squotes (prettyExpr typ)
+        <> maybe ", which is not a tensor of Reals" (", but" <+>) (invalidElementReason typ)
+
+    -- Why a type is not a valid tensor, if it is a tensor but its elements are
+    -- not valid.
+    invalidElementReason :: CheckingExpr Builtin -> Maybe (Doc a)
+    invalidElementReason = \case
       ITensorType tElem IDimNil ->
-        ", but networks can only take and return Reals and tensors of Reals, not"
-          <+> squotes (prettyExpr tElem)
+        Just $
+          "networks can only take and return Reals and tensors of Reals, not"
+            <+> squotes (prettyExpr tElem)
       ITensorType tElem _ ->
-        ", but networks can only take and return tensors of Reals, not tensors of"
-          <+> squotes (prettyExpr tElem)
-      _ -> ", which is not a tensor of Reals"
+        Just $
+          "networks can only take and return tensors of Reals, not tensors of"
+            <+> squotes (prettyExpr tElem)
+      _ -> Nothing
 
     -- A suggestion of how to fix a type that is not a valid tensor.
     invalidTensorFix :: CheckingExpr Builtin -> Maybe (Doc a)
@@ -319,39 +309,16 @@ explainStandardTypeRestrictionFailure TypeRestrictionFailure {..} =
       "networks only operate on Reals, so encode other values as Reals before passing them to the network"
         <+> "(or decode them afterwards), e.g. a value of an enum with k constructors as a one-hot 'Tensor Real [k]'."
 
-    -- A description of the record whose field is invalid, in terms of whether
-    -- it is the input or output of the network.
-    recordDescription :: Identifier -> Doc a
-    recordDescription recordIdent = case restrictedType of
-      Pi _ inputBinder outputType
-        | isRecordType recordIdent (typeOf inputBinder) -> ioDescription "input" (typeOf inputBinder)
-        | isRecordType recordIdent outputType -> ioDescription "output" outputType
-      _ -> "The record" <+> squotes (pretty (nameOf recordIdent :: Name)) <> "'s"
-      where
-        ioDescription io typ = "The" <+> io <+> "of" <+> networkDoc <+> "has type" <+> squotes (prettyExpr typ) <> ", whose"
-
-    -- Whether the type is the record or a tensor of the record.
-    isRecordType :: Identifier -> CheckingExpr Builtin -> Bool
-    isRecordType recordIdent = \case
-      FreeVar _ ident -> ident == recordIdent
-      App (FreeVar _ ident) _ -> ident == recordIdent
-      ITensorType (Builtin _ (BuiltinType (TensorRecordType ident))) _ -> ident == recordIdent
-      _ -> False
-
-    prettyFieldPath :: NonEmpty Name -> Doc a
-    prettyFieldPath path = pretty (Text.intercalate "." (NonEmpty.toList path))
-
 -- | A description of the types that networks may have.
 supportedNetworkTypes :: forall a. Doc a
 supportedNetworkTypes =
-  "The input and the output of a network must each be either:"
+  "The type of each input and output of a network must be either:"
     <> line
     <> indent
       2
       ( vsep
-          ( [ "1. a tensor of Reals, e.g. 'Real' or 'Tensor Real [2, 3]',",
-              "2. a tensor record whose fields are tensors of Reals, or a tensor of such records, or",
-              "3. a record whose fields are of one of the above types, for a network with several inputs or outputs."
+          ( [ "1. a tensor of Reals, e.g. 'Real' or 'Tensor Real [2, 3]', or",
+              "2. a tensor record whose fields are tensors of Reals, or a tensor of such records."
             ] ::
               [Doc a]
           )

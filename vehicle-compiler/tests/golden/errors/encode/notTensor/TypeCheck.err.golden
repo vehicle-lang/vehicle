@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 6, Columns 12-15: the type 'Nat' of the input 'x' of the network 'f' must be a tensor in order to use the option 'encoding', as the option is applied to its elements or to its trailing dimensions.
+Fix: change the type to a tensor whose elements are Reals, Bools, indices, an enum or a tensor record, or to a single such element.

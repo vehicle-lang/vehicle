@@ -1,1 +1,1 @@
-Error in file 'spec.vcl' at Line 4, Columns 24-34: the name 'notDefined' is not in scope.
+Error in file 'spec.vcl' at Line 4, Columns 16-26: the name 'notDefined' is not in scope.

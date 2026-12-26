@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 1, Columns 9-10: the 'encoding' of the input 'x' of the network 'f' is not yet supported, except when exporting to an interactive theorem prover.
+Fix: remove the option 'encoding'.

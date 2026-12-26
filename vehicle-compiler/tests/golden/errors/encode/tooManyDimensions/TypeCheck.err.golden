@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 9, Columns 16-28: the 'encoding' of the input 'x' of the network 'f' must take a tensor with at most as many dimensions as the type 'Tensor Real [3]', which has 1 dimension, but it takes a tensor with 2 dimensions.
+Fix: use a function that takes a tensor with fewer dimensions.

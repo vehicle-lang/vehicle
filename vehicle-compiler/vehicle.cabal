@@ -244,6 +244,7 @@ library
     Vehicle.Compile.Sugar.Resugar.External
     Vehicle.Compile.Sugar.Resugar.Internal
     Vehicle.Compile.Type.Auxiliary.Enums
+    Vehicle.Compile.Type.Auxiliary.Instances
     Vehicle.Compile.Type.Auxiliary.Records
     Vehicle.Compile.Type.Bidirectional
     Vehicle.Compile.Type.Case
@@ -292,23 +293,28 @@ library
     Vehicle.Data.Builtin.Decidability
     Vehicle.Data.Builtin.Decidability.Instances
     Vehicle.Data.Builtin.Decidability.Type
+    Vehicle.Data.Builtin.Decidability.TypeSystem
     Vehicle.Data.Builtin.Interface.InputOutputInsertion
     Vehicle.Data.Builtin.Interface.Print
     Vehicle.Data.Builtin.Interface.Type
     Vehicle.Data.Builtin.Linearity
     Vehicle.Data.Builtin.Linearity.Solver
     Vehicle.Data.Builtin.Linearity.Type
+    Vehicle.Data.Builtin.Linearity.TypeSystem
     Vehicle.Data.Builtin.Loss.Instances
     Vehicle.Data.Builtin.Loss.Type
+    Vehicle.Data.Builtin.Loss.TypeSystem
     Vehicle.Data.Builtin.Polarity
     Vehicle.Data.Builtin.Polarity.Solver
     Vehicle.Data.Builtin.Polarity.Type
+    Vehicle.Data.Builtin.Polarity.TypeSystem
     Vehicle.Data.Builtin.Standard.Core
-    Vehicle.Data.Builtin.Standard.IndexSolver
     Vehicle.Data.Builtin.Standard.Instances
     Vehicle.Data.Builtin.Standard.Normalise
     Vehicle.Data.Builtin.Standard.Print
+    Vehicle.Data.Builtin.Standard.SizeSolver
     Vehicle.Data.Builtin.Standard.Type
+    Vehicle.Data.Builtin.Standard.TypeSystem
     Vehicle.Data.Code.Interface.Args
     Vehicle.Data.Code.Interface.Operations
     Vehicle.Data.Code.Interface.Patterns

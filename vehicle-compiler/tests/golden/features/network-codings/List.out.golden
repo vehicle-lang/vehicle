@@ -1,0 +1,551 @@
+{
+  "unknownResources": [],
+  "types": [
+    {
+      "typeText": "Red | Green | Blue",
+      "tensorRepresentation": null,
+      "tag": "TypeSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          5,
+          6,
+          5,
+          12,
+          "spec.vcl"
+        ]
+      },
+      "name": "Colour"
+    },
+    {
+      "typeText": "Tensor Colour [2]",
+      "tensorRepresentation": {
+        "tag": "PlainTensor",
+        "contents": [
+          [],
+          {
+            "tag": "KnownDims",
+            "contents": [
+              {
+                "tag": "KnownSize",
+                "contents": 2
+              }
+            ]
+          }
+        ]
+      },
+      "tag": "TypeSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          7,
+          6,
+          7,
+          9,
+          "spec.vcl"
+        ]
+      },
+      "name": "Row"
+    },
+    {
+      "typeText": "Tensor Real [28, 28]",
+      "tensorRepresentation": {
+        "tag": "PlainTensor",
+        "contents": [
+          [],
+          {
+            "tag": "KnownDims",
+            "contents": [
+              {
+                "tag": "KnownSize",
+                "contents": 28
+              },
+              {
+                "tag": "KnownSize",
+                "contents": 28
+              }
+            ]
+          }
+        ]
+      },
+      "tag": "TypeSummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          35,
+          6,
+          35,
+          11,
+          "spec.vcl"
+        ]
+      },
+      "name": "Image"
+    }
+  ],
+  "tag": "SpecificationSummary",
+  "properties": [
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          77,
+          10,
+          77,
+          18,
+          "spec.vcl"
+        ]
+      },
+      "name": "allFlags",
+      "dimensions": [],
+      "dependencies": [
+        "f"
+      ]
+    },
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          81,
+          10,
+          81,
+          18,
+          "spec.vcl"
+        ]
+      },
+      "name": "someFlag",
+      "dimensions": [],
+      "dependencies": [
+        "g"
+      ]
+    }
+  ],
+  "parameters": [],
+  "networks": [
+    {
+      "typeText": "Row -> Tensor Bool [4]",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          13,
+          9,
+          13,
+          10,
+          "spec.vcl"
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 4
+                  },
+                  {
+                    "tag": "KnownSize",
+                    "contents": 1
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 2
+                  },
+                  {
+                    "tag": "KnownSize",
+                    "contents": 3
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "name": "f",
+      "batchDimensions": 0
+    },
+    {
+      "typeText": "g'Input -> g'Output",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          23,
+          9,
+          23,
+          10,
+          "spec.vcl"
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "MultiModal",
+          "contents": [
+            {
+              "tag": "Identifier",
+              "modulePath": "User",
+              "identifierName": "g'Output"
+            },
+            [
+              [
+                "flag",
+                {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    {
+                      "tag": "KnownDims",
+                      "contents": [
+                        {
+                          "tag": "KnownSize",
+                          "contents": 1
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              [
+                "y",
+                {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    {
+                      "tag": "KnownDims",
+                      "contents": [
+                        {
+                          "tag": "KnownSize",
+                          "contents": 2
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            ]
+          ]
+        },
+        "networkInputType": {
+          "tag": "MultiModal",
+          "contents": [
+            {
+              "tag": "Identifier",
+              "modulePath": "User",
+              "identifierName": "g'Input"
+            },
+            [
+              [
+                "colour",
+                {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    {
+                      "tag": "KnownDims",
+                      "contents": []
+                    }
+                  ]
+                }
+              ],
+              [
+                "x",
+                {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    {
+                      "tag": "KnownDims",
+                      "contents": []
+                    }
+                  ]
+                }
+              ]
+            ]
+          ]
+        }
+      },
+      "name": "g",
+      "batchDimensions": 0
+    },
+    {
+      "typeText": "Tensor Real [10, 28, 28] -> Tensor Bool [2]",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          48,
+          9,
+          48,
+          17,
+          "spec.vcl"
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 3
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 10
+                  },
+                  {
+                    "tag": "KnownSize",
+                    "contents": 28
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "name": "perImage",
+      "batchDimensions": 0
+    },
+    {
+      "typeText": "Tensor Real [10, 28, 28] -> Real",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          58,
+          9,
+          58,
+          15,
+          "spec.vcl"
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": []
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 10
+                  },
+                  {
+                    "tag": "KnownSize",
+                    "contents": 28
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "name": "perRow",
+      "batchDimensions": 0
+    },
+    {
+      "typeText": "lambdas'Input -> Real",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          67,
+          9,
+          67,
+          16,
+          "spec.vcl"
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": []
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "MultiModal",
+          "contents": [
+            {
+              "tag": "Identifier",
+              "modulePath": "User",
+              "identifierName": "lambdas'Input"
+            },
+            [
+              [
+                "scaled",
+                {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    {
+                      "tag": "KnownDims",
+                      "contents": [
+                        {
+                          "tag": "KnownSize",
+                          "contents": 10
+                        },
+                        {
+                          "tag": "KnownSize",
+                          "contents": 28
+                        },
+                        {
+                          "tag": "KnownSize",
+                          "contents": 28
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              [
+                "first",
+                {
+                  "tag": "PlainTensor",
+                  "contents": [
+                    [],
+                    {
+                      "tag": "KnownDims",
+                      "contents": [
+                        {
+                          "tag": "KnownSize",
+                          "contents": 10
+                        },
+                        {
+                          "tag": "KnownSize",
+                          "contents": 28
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            ]
+          ]
+        }
+      },
+      "name": "lambdas",
+      "batchDimensions": 0
+    }
+  ],
+  "logics": [
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "VehicleLoss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "DL2Loss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [
+        {
+          "typeText": "Real",
+          "tag": "LogicParameterSummary",
+          "parameterType": {
+            "tag": "ParameterRealType"
+          },
+          "name": "qllTemperature",
+          "builtin": true
+        }
+      ],
+      "name": "QLLAdditive",
+      "builtin": true
+    }
+  ],
+  "datasets": []
+}

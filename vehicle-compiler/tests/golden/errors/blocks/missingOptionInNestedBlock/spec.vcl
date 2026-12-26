@@ -1,5 +1,5 @@
 network f:
   input x:
-    encode = oneHot
+    encoding = oneHot
   output y:
     type = Real

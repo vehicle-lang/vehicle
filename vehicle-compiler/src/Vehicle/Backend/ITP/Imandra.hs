@@ -343,7 +343,7 @@ isTypeLevelDecl = \case
 gatherModuleNetworks :: (MonadImandraCompile m) => ImandraOptions -> Decl DecidabilityBuiltin -> m [ModuleDef]
 gatherModuleNetworks _opts = \case
   DefPostulate (DefPostulateInfo _ ident typ) -> compileModuleNetwork ident typ
-  DefNetwork (DefNetworkInfo _ ident _ _ typ) -> compileModuleNetwork ident typ
+  DefNetwork info -> compileModuleNetwork (defNetworkIdentifier info) (networkFunctionType info)
   DefDataset (DefDatasetInfo _ ident typ) -> compileModuleNetwork ident typ
   DefParameter (DefParameterInfo _ ident _ typ) -> compileModuleNetwork ident typ
   DefFunction {} -> pure []

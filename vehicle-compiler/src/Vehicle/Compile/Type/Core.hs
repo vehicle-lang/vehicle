@@ -431,8 +431,29 @@ data TypingError builtin
   | NonTypeClassInstanceHead (Proxy builtin) DeclProvenance Identifier
   | QuantifiedIfCondition (ConstraintContext builtin)
   | InvalidCaseExpression Provenance CaseExpressionError
-  | -- | Checking the encoders of the input of a network is not yet supported.
-    NetworkEncodingNotYetSupported DeclProvenance
+  | InvalidNetworkCoding Provenance (CodedPort builtin) NetworkCodingError
+  deriving stock (Show)
+
+-- | An input or output of a network that has a coding.
+data CodedPort builtin = CodedPort
+  { codedPortNetwork :: Identifier,
+    codedPortIO :: InputOrOutput,
+    codedPortName :: Name,
+    codedPortType :: CheckingType builtin
+  }
+  deriving stock (Show)
+
+-- | The reasons why it may be impossible to work out which dimensions of the
+-- type of an input or output of a network its coding applies to.
+data NetworkCodingError
+  = -- | The type of the port is not a tensor.
+    CodedPortNotTensor
+  | -- | The type of the coding does not fix its number of dimensions.
+    CodingOfUnknownDimensions
+  | -- | The number of dimensions of the type of the port is not known.
+    PortOfUnknownDimensions
+  | -- | The coding has more dimensions (given first) than the port.
+    CodingOfTooManyDimensions Int Int
   deriving stock (Show)
 
 -- | The reasons why the alternatives of a case expression may be invalid. The
@@ -461,9 +482,22 @@ data CaseExpressionError
 data RestrictedDecl
   = RestrictedParameter ParameterSort
   | RestrictedProperty
-  | RestrictedNetwork
+  | -- | The type of a single input or output of a network.
+    RestrictedNetwork RestrictedNetworkPort
   | RestrictedDataset
   deriving stock (Show)
+
+-- | An input or output of a network, as declared by the user.
+data RestrictedNetworkPort = RestrictedNetworkPort
+  { declaredPortIO :: InputOrOutput,
+    -- | The name of the port, if the network declares several inputs (or
+    -- outputs). Otherwise it is identified by being the only one.
+    declaredPortName :: Maybe Name
+  }
+  deriving stock (Show)
+
+instance Pretty RestrictedNetworkPort where
+  pretty RestrictedNetworkPort {..} = pretty declaredPortIO <> maybe "" (\name -> " " <> quotePretty name) declaredPortName
 
 data RestrictedRecordField
   = FieldTypeIsAllowed FieldName
@@ -478,5 +512,5 @@ instance Pretty RestrictedDecl where
   pretty = \case
     RestrictedParameter {} -> "parameter"
     RestrictedProperty {} -> "property"
-    RestrictedNetwork {} -> "network"
+    RestrictedNetwork port -> "the" <+> pretty port <+> "of network"
     RestrictedDataset {} -> "dataset"

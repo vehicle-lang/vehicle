@@ -1,6 +1,7 @@
 module Vehicle.Compile.Type
   ( typeCheckModuleDecls,
     defaultArguments,
+    solveConstraintsWithoutDefaults,
   )
 where
 
@@ -31,7 +32,7 @@ import Vehicle.Compile.Type.Generalise
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.Monad.Class
-import Vehicle.Compile.Type.System (AuxiliaryConstraints (..), HasTypeSystem (..), TCM)
+import Vehicle.Compile.Type.System (AdditionalConstraintSystem (..), TCM, TypeSystem (..))
 import Vehicle.Data.Builtin.Interface.Type (TypableBuiltin (..))
 import Vehicle.Data.Builtin.Standard
 import Vehicle.Data.Code.ModuleInterface
@@ -41,7 +42,7 @@ import Vehicle.Data.Code.ModuleInterface
 
 -- | Type-checks the declarations of a module.
 typeCheckModuleDecls ::
-  (MonadFrontend m, HasTypeSystem builtin) =>
+  (MonadFrontend m, TypeSystem builtin) =>
   InstanceDatabase builtin ->
   ImportedModuleContext builtin ->
   [ScopedDecl Builtin] ->
@@ -92,7 +93,7 @@ typeCheckDecls failedDecls = \case
           Right typedDecl -> do
             -- The auxiliary declarations (e.g. the projection functions of a
             -- record) are checked next, as later declarations may refer to them.
-            let remainingDecls = auxiliaryDeclarations (Proxy @builtin) d <> ds
+            let remainingDecls = generateAdditionalDeclarations (Proxy @builtin) d <> ds
             (checkedDecls, errs) <-
               addTypedDeclToContext typedDecl $
                 typeCheckDecls failedDecls remainingDecls
@@ -208,7 +209,7 @@ typeCheckFunctionDef info@(DefFunctionInfo p ident anns _ typ body) = do
     else do
       checkedDecl1 <-
         if isUserCode ident
-          then case auxiliaryConstraints @builtin of
+          then case additionalConstraintSystem @builtin of
             Just aux -> addAuxiliaryInputOutputConstraints aux substDecl
             Nothing -> return substDecl
           else return substDecl
@@ -221,14 +222,14 @@ typeCheckRecordDef ::
   (TCM builtin m) =>
   DefRecordInfo (UncheckedExpr builtin) ->
   m (CheckingDecl builtin)
-typeCheckRecordDef info@(DefRecordInfo p ident anns uncheckedTelescope uncheckedFields _) = do
+typeCheckRecordDef info@(DefRecordInfo p ident _ uncheckedTelescope uncheckedFields _) = do
   -- Type check the body.
   let pass = bidirectionalPassDoc <+> "fields of" <+> quotePretty ident
   (checkedTelescope, checkedFields) <-
     logCompilerSection2 MaxDetail pass $
       checkRecordDefinition uncheckedTelescope uncheckedFields
 
-  when (isTensorRecordSort anns) $
+  when (isTensorRecord info) $
     logCompilerSection2 MaxDetail "checking suitability of type as a tensor record" $ do
       restrictRecordAnnotatedAsTensor (ident, p) checkedFields
 
@@ -299,7 +300,7 @@ recoverDecl action = do
 -- nothing determines the type of `x`).
 defaultArguments ::
   forall builtin m.
-  (MonadLogger m, HasTypeSystem builtin) =>
+  (MonadLogger m, TypeSystem builtin) =>
   -- | The instances of the builtin type-classes.
   InstanceDatabase builtin ->
   -- | The context of the declaration, including the declaration itself.
@@ -344,7 +345,7 @@ solveConstraints :: forall builtin m. (TCM builtin m) => Proxy builtin -> m ()
 solveConstraints proxy = do
   logCompilerSection2 MaxDetail "constraint solving" $ do
     sortConstraints
-    loopOverConstraints 1
+    loopOverConstraints
   haltIfTypingErrorsRecorded @builtin
   where
     sortConstraints :: m ()
@@ -355,35 +356,18 @@ solveConstraints proxy = do
       let sortedInstanceConstraints = Seq.sortOn (not . isCastConstraint . goalHead . instanceGoal . objectIn) instanceConstraints
       setInstanceConstraints sortedInstanceConstraints
 
-    loopOverConstraints :: (TCM builtin m) => Int -> m ()
-    loopOverConstraints loopNumber = do
-      logUnsolvedUnknowns proxy
-
-      -- Try to solve the constraints pass
-      oldConstraintIDS <- getActiveConstraintIDs proxy
-      logCompilerSection2 MaxDetail ("constraint solving pass" <+> pretty loopNumber) runSolvers
-      newConstraintIDS <- getActiveConstraintIDs proxy
-
-      if IntSet.null newConstraintIDS
+    loopOverConstraints :: (TCM builtin m) => m ()
+    loopOverConstraints = do
+      solveConstraintsWithoutDefaults proxy
+      constraintIDs <- getActiveConstraintIDs proxy
+      if IntSet.null constraintIDs
         then return ()
-        else
-          if newConstraintIDS /= oldConstraintIDS
-            then loopOverConstraints (loopNumber + 1)
-            else do
-              -- If no constraints are unblocked then try generating new constraints using defaults.
-              logDebug MaxDetail $ "Temporarily stuck" <> line
-              success <- tryToUnstick
-              when success $
-                -- If new constraints generated then continue solving.
-                loopOverConstraints (loopNumber + 1)
-
-    runSolvers :: (TCM builtin m) => m ()
-    runSolvers = do
-      runApplicationSolver checkExprType proxy
-      runUnificationSolver proxy True
-      runCoercionSolver proxy
-      runInstanceSolver proxy
-      runAuxiliarySolver proxy
+        else do
+          -- If no constraints are unblocked then try generating new constraints using defaults.
+          logDebug MaxDetail $ "Temporarily stuck" <> line
+          success <- tryToUnstick
+          -- If new constraints generated then continue solving.
+          when success loopOverConstraints
 
     tryToUnstick :: (TCM builtin m) => m Bool
     tryToUnstick =
@@ -399,10 +383,33 @@ solveConstraints proxy = do
             addNewConstraintUsingCoercionDefaults proxy,
           -- Then if that fails try to use default auxiliary instances
           logCompilerSection2 MaxDetail "trying to generate a new constraint using auxiliary instance defaults" $
-            case auxiliaryConstraints @builtin of
+            case additionalConstraintSystem @builtin of
               Just aux -> generateDefaultAuxiliaryConstraint aux
               Nothing -> return False
         ]
+
+-- | Runs the solvers until they make no further progress, without resorting to
+-- defaults. Any errors found are recorded.
+solveConstraintsWithoutDefaults :: forall builtin m. (TCM builtin m) => Proxy builtin -> m ()
+solveConstraintsWithoutDefaults proxy = loop 1
+  where
+    loop :: Int -> m ()
+    loop loopNumber = do
+      logUnsolvedUnknowns proxy
+      oldConstraintIDs <- getActiveConstraintIDs proxy
+      logCompilerSection2 MaxDetail ("constraint solving pass" <+> pretty loopNumber) runSolvers
+      newConstraintIDs <- getActiveConstraintIDs proxy
+      if IntSet.null newConstraintIDs || newConstraintIDs == oldConstraintIDs
+        then return ()
+        else loop (loopNumber + 1)
+
+    runSolvers :: m ()
+    runSolvers = do
+      runApplicationSolver checkExprType proxy
+      runUnificationSolver proxy True
+      runCoercionSolver proxy
+      runInstanceSolver proxy
+      runAuxiliarySolver proxy
 
 -------------------------------------------------------------------------------
 -- Unsolved constraint checks

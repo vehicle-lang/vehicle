@@ -10,8 +10,7 @@ module Vehicle.Compile.Sugar.Block
   ( Block (..),
     RecordBlock (..),
     NetworkBlock (..),
-    NetworkInput (..),
-    NetworkOutput (..),
+    NetworkPortBlock (..),
     BlockHeader (..),
     checkBlock,
     checkOptions,
@@ -26,6 +25,8 @@ import Data.Either (partitionEithers)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
 import Data.Map qualified as Map
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text, unpack)
 import Data.Text qualified as Text
 import Vehicle.Compile.Error
@@ -52,27 +53,24 @@ data Block
 
 data NetworkBlock = NetworkBlock
   { networkBatchDimensions :: DeclaredBatchDimensions,
-    networkInputs :: NonEmpty NetworkInput,
-    networkOutputs :: NonEmpty NetworkOutput
+    networkInputs :: NonEmpty NetworkPortBlock,
+    networkOutputs :: NonEmpty NetworkPortBlock
   }
 
-data NetworkInput = NetworkInput
-  { inputName :: B.Name,
-    inputType :: B.Expr,
-    -- | The value of the `encode` option, along with the name of the option.
-    inputEncoding :: Maybe (B.Name, B.Expr)
-  }
-
-data NetworkOutput = NetworkOutput
-  { outputName :: B.Name,
-    outputType :: B.Expr
+-- | An input or output of a network.
+data NetworkPortBlock = NetworkPortBlock
+  { portBlockName :: B.Name,
+    portBlockType :: B.Expr,
+    -- | The value of the `encoding` option of an input, or of the `decoding`
+    -- option of an output.
+    portBlockCoding :: Maybe B.Expr
   }
 
 data RecordBlock = RecordBlock
   { recordSort :: Maybe DefRecordSort,
     recordParameters :: [B.NameBinder],
     recordFields :: [(B.Name, B.Expr)],
-    recordOperations :: [DerivableRecordOperation]
+    recordOperations :: Set DerivableRecordOperation
   }
 
 -- | Checks that the block is of a known kind and has the entries that it should.
@@ -120,7 +118,7 @@ checkBlock keywords name parameters entries =
       flatEntries <- withoutNestedBlocks header entries
       let recordFields = [(n, e) | B.BlockField n _ e <- flatEntries]
       options <- checkOptions header [SupportsOption] [(n, e) | B.BlockOption n e <- flatEntries]
-      recordOperations <- maybe (return []) readOperations (lookupOption SupportsOption options)
+      recordOperations <- maybe (return mempty) readOperations (lookupOption SupportsOption options)
       return $ RecordDecl $ RecordBlock {recordSort = sort, recordParameters = parameters, ..}
 
     withoutParameters result = case parameters of
@@ -132,8 +130,8 @@ checkBlock keywords name parameters entries =
     checkNetworkPort (keyword, portName, portEntries) = do
       let portHeader = BlockHeader (tkSymbol keyword) portName
       case tkSymbol keyword of
-        InputKeyword -> Left <$> (checkNetworkInput portHeader =<< withoutNestedBlocks portHeader portEntries)
-        OutputKeyword -> Right <$> (checkNetworkOutput portHeader =<< withoutNestedBlocks portHeader portEntries)
+        InputKeyword -> Left <$> (checkNetworkPortBlock Input portHeader =<< withoutNestedBlocks portHeader portEntries)
+        OutputKeyword -> Right <$> (checkNetworkPortBlock Output portHeader =<< withoutNestedBlocks portHeader portEntries)
         _ -> unexpectedNestedBlock header keyword
 
     atLeastOne :: (MonadElab m) => Name -> [a] -> m (NonEmpty a)
@@ -143,16 +141,11 @@ checkBlock keywords name parameters entries =
         throwError $ MissingNetworkPort p (tkSymbol name) keyword
       x : xs -> return $ x :| xs
 
-checkNetworkInput :: (MonadElab m) => BlockHeader -> [B.BlockEntry] -> m NetworkInput
-checkNetworkInput header entries = do
-  options <- checkOptionsOnly header [TypeOption, EncodeOption] entries
+checkNetworkPortBlock :: (MonadElab m) => InputOrOutput -> BlockHeader -> [B.BlockEntry] -> m NetworkPortBlock
+checkNetworkPortBlock io header entries = do
+  options <- checkOptionsOnly header [TypeOption, codingOption io] entries
   typ <- requireOption header TypeOption options
-  return $ NetworkInput (headerName header) typ (lookupOption EncodeOption options)
-
-checkNetworkOutput :: (MonadElab m) => BlockHeader -> [B.BlockEntry] -> m NetworkOutput
-checkNetworkOutput header entries = do
-  options <- checkOptionsOnly header [TypeOption] entries
-  NetworkOutput (headerName header) <$> requireOption header TypeOption options
+  return $ NetworkPortBlock (headerName header) typ (snd <$> lookupOption (codingOption io) options)
 
 --------------------------------------------------------------------------------
 -- Entries
@@ -246,19 +239,20 @@ readNatOption (name, value) = case value of
   B.Literal (B.NatLiteral n) -> return $ readNatLiteral n
   _ -> invalidValue name "a natural number, e.g. '1'"
 
-readOperations :: (MonadElab m) => (B.Name, B.Expr) -> m [DerivableRecordOperation]
+readOperations :: (MonadElab m) => (B.Name, B.Expr) -> m (Set DerivableRecordOperation)
 readOperations (name, value) = case value of
-  B.VecLiteral _ operations _ -> traverse readOperation operations
+  B.VecLiteral _ operations _ -> foldM addOperation mempty operations
   _ -> invalid
   where
-    readOperation = \case
+    addOperation found = \case
       B.Var operation -> do
+        p <- mkProvenance operation
         let operationName = unpack $ tkSymbol operation
         case lookupEnumerable show operationName of
-          Just op -> return op
-          Nothing -> do
-            p <- mkProvenance operation
-            throwError $ UnknownSupportsOperation p operationName
+          Nothing -> throwError $ UnknownSupportsOperation p operationName
+          Just op
+            | op `Set.member` found -> throwError $ DuplicateSupportsOperation p op
+            | otherwise -> return $ Set.insert op found
       _ -> invalid
 
     invalid :: (MonadElab m) => m a

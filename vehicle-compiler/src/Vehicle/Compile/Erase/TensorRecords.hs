@@ -194,8 +194,8 @@ eliminateTensorRecordsInDecl ::
 eliminateTensorRecordsInDecl table decl = case decl of
   -- The declaration of a tensor record is removed, and so is left as it is
   -- (it refers to the type of the elements of its own tensors).
-  DefRecord (DefRecordInfo _ ident sort _ fields _)
-    | isTensorRecordSort sort -> do
+  DefRecord info@(DefRecordInfo _ ident _ _ fields _)
+    | isTensorRecord info -> do
         table' <- addTensorRecord table ident fields
         return (decl, False, table')
   _ -> do

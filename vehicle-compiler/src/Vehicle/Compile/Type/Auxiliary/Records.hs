@@ -12,10 +12,11 @@ module Vehicle.Compile.Type.Auxiliary.Records
   )
 where
 
+import Control.Monad (forM_, when)
+import Control.Monad.Writer.Strict (MonadWriter (..), execWriter)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Set qualified as Set
-import Data.Text qualified as Text
 import Vehicle.Compile.Prelude
+import Vehicle.Compile.Type.Auxiliary.Instances (createInstance)
 import Vehicle.Data.Builtin.Core.StdlibTypeClassOp
 import Vehicle.Data.Builtin.Standard.Core
 import Vehicle.Data.Code.DSL (dimNil, tDims, tTensorRecord, tTensorRecordTensor)
@@ -30,45 +31,30 @@ import Prelude hiding (pi)
 generateAuxiliaryRecordDeclarations ::
   DefRecordInfo (ScopedExpr Builtin) ->
   [ScopedDecl Builtin]
-generateAuxiliaryRecordDeclarations
-  (DefRecordInfo p ident sort telescope fields derivedOps) = do
-    -- Create the projection functions for the record
-    let visibility = if isTypeClassSort sort then Instance True else Explicit
-    let recordRef = recordReference sort ident
-    let recordProjectionFunctions = fmap (createRecordProjectionFn p ident recordRef telescope visibility) fields
+generateAuxiliaryRecordDeclarations info = execWriter $ do
+  let isUserRecord = isUserCode (defRecordIdentifier info)
 
-    -- All records can be used as inputs and outputs to networks
-    -- so generate the marker instances that allow them to pass type-checking.
-    -- For a tensor record the instance is instead for all tensors of the
-    -- record (see `createTensorRecordInstances`).
-    let validNetworkIOInstances
-          | isStdlibIdent ident = []
-          | otherwise =
-              [createRecordHasValidIOTypeInstance p ident telescope fields | not (isTensorRecordSort sort)]
-                <> [ createRecordComparisonInstance hasEqIdent [Eq, Ne] p ident recordRef telescope fields,
-                     createRecordComparisonInstance hasOrderIdent [Le, Lt, Ge, Gt] p ident recordRef telescope fields
-                   ]
+  forM_ (defRecordFields info) $ \field ->
+    -- Create the projection function to support field accesses
+    tell [createProjectionFn info field]
 
-    -- Generate the instances for tensor records
-    let tensorInstances
-          | isTensorRecordSort sort = createTensorRecordInstances p ident telescope fields
-          | otherwise = []
+  when isUserRecord $ do
+    -- Add support for `==` and `!=`
+    tell [createEqualityInstance info]
+    -- Add support for `<`, `>`, `<=` and `>=`
+    tell [createInequalityInstance info]
+    -- Add support for `forall` and `exists`
+    tell [createHasQuantifierInstance info]
 
-    -- Records can be quantified over if all their fields can be quantified over.
-    -- For a tensor record the instance is instead for all tensors of the
-    -- record (see `createTensorRecordInstances`).
-    let quantifierInstances
-          | isStdlibIdent ident || isTypeClassSort sort || isTensorRecordSort sort = []
-          | otherwise = [createRecordHasQuantifierInstance p ident recordRef telescope fields]
+  when (isTensorRecord info) $ do
+    -- Add support for being used as a network input or output
+    tell [createTensorRecordValidNetworkFieldTypeInstance info]
+    -- Add support for being used as a dataset element
+    tell [createValidDatasetTensorElementTypeInstance info]
 
-    -- Generate the instances for the supports
-    let derivedInstances = generateDerivedInstances p ident recordRef telescope fields derivedOps
-
-    recordProjectionFunctions
-      <> validNetworkIOInstances
-      <> tensorInstances
-      <> quantifierInstances
-      <> derivedInstances
+  forM_ (defRecordOperations info) $ \derivedOp ->
+    -- Add support for the operation specified by the user
+    tell $ generateDerivedInstances info derivedOp
 
 generateAuxiliaryRecordScopingDecls ::
   Provenance ->
@@ -78,20 +64,6 @@ generateAuxiliaryRecordScopingDecls ::
   [GenericDecl ()]
 generateAuxiliaryRecordScopingDecls p ident telescope fields = do
   fmap (\field -> createGenericRecordProjectionFn p ident telescope field () ()) fields
-
--- | The expression that the generated declarations use to refer to the record,
--- before it is applied to the arguments for its parameters. References to a
--- tensor record, which has no parameters, are scoped as the type of its
--- tensors of rank zero (see `Vehicle.Compile.Scope`), and so the generated
--- declarations refer to it in the same way.
-recordReference :: Maybe DefRecordSort -> Identifier -> DSLExpr Builtin
-recordReference sort ident
-  | isTensorRecordSort sort = tTensorRecordTensor ident dimNil
-  | otherwise = freeVar ident
-
--- | The record applied to the arguments for its parameters.
-appliedRecordType :: Provenance -> DSLExpr Builtin -> [ScopedArg Builtin] -> ScopedType Builtin
-appliedRecordType p recordRef = normAppList (fromDSL p recordRef)
 
 --------------------------------------------------------------------------------
 -- Record projections
@@ -109,19 +81,18 @@ appliedRecordType p recordRef = normAppList (fromDSL p recordRef)
 --    f : forall {t1} ... {tn} -> [ X t1 ... tn ] -> t / [t1 ... tn]
 --    f {p1} ... {pn} [r] = r.f
 --
--- where `[ ... ]` represents the provided visibility.
-createRecordProjectionFn ::
-  Provenance ->
-  Identifier ->
-  DSLExpr Builtin ->
-  ScopedTelescope Builtin ->
-  Visibility ->
+-- where `[ ... ]` is an instance argument if the record is a type-class, and
+-- an explicit argument otherwise.
+createProjectionFn ::
+  DefRecordInfo (ScopedExpr Builtin) ->
   ScopedRecordField Builtin ->
   ScopedDecl Builtin
-createRecordProjectionFn p ident recordRef telescope visibility (field, fieldType) = do
+createProjectionFn info@(DefRecordInfo p ident _ telescope _ _) (field, fieldType) = do
+  let visibility = if isTypeClass info then Instance True else Explicit
+
   -- Change any explicit binders to implicit and create parameters
-  let parameterArgs = createArgsForTelescope p telescope
-  let parameterisedRecordType = appliedRecordType p recordRef parameterArgs
+  let parameterArgs = createArgsForTelescope p (Lv (length telescope)) telescope
+  let parameterisedRecordType = appliedRecordType info parameterArgs
   let fnRecordBinder namingForm =
         Binder
           { binderDisplayForm = BinderDisplayForm namingForm True,
@@ -160,74 +131,43 @@ createGenericRecordProjectionFn p ident telescope (field, _fieldType) typ body =
   DefFunction (DefFunctionInfo p fnIdent ProjectionDecl (length telescope + 1) typ body)
 
 --------------------------------------------------------------------------------
--- ValidNetworkIOType instance generation
+-- Comparison instance generation
 --------------------------------------------------------------------------------
 
-createRecordHasValidIOTypeInstance ::
-  Provenance ->
-  Identifier ->
-  ScopedTelescope Builtin ->
-  ScopedRecordFields Builtin ->
+-- | Creates the instance of `HasEq` for a record. Two records are equal if all
+-- of their fields are equal, and are not equal if any of their fields differ.
+createEqualityInstance ::
+  DefRecordInfo (ScopedExpr Builtin) ->
   ScopedDecl Builtin
-createRecordHasValidIOTypeInstance p recordIdent telescope fields = do
-  -- For each record R we want to create a function that looks like:
-  --
-  --   @instance
-  --   recordRHasValidNetworkIOType :
-  --     {t1} ->
-  --     ...
-  --     {tn} ->
-  --     {{HasValidNetworkFieldType f1}} ->
-  --     ...
-  --     {{HasValidNetworkFieldType fn}} ->
-  --     HasValidNetworkIOType (R t1 ... tn)
-  --   recordRHasValidNetworkIOType t1 ... tn = {}
-  --
-  -- ... where t1 through tn are the types in the telescope,
-  -- and f1 through fn are the types of R's fields.
+createEqualityInstance =
+  createComparisonInstance
+    hasEqIdent
+    [(Eq, AllFields), (Ne, AnyField)]
 
-  -- Create the name
-  let instanceName = Text.pack "record" <> nameOf recordIdent <> "HasValidNetworkIOType"
-  let instanceIdent = Identifier (modulePath recordIdent) instanceName
-
-  let mkConstraint (FieldName pf n, fieldType) k = flip mkInstanceBinder (Just (pf, n)) $ normAppList target [argument]
-        where
-          target = FreeVar mempty validNetworkFieldTypeIdent
-          argument = explicit (liftDBIndices (Lv k) fieldType)
-
-  -- Construct both the telescope and the typeclass constraints
-  let implicitTelescope = fmap (flip setBinderVisibility $ Implicit True) telescope
-  let constraintBinders = zipWith mkConstraint fields [0 .. length fields]
-  let binderList = implicitTelescope ++ constraintBinders
-
-  -- Create the type arguments for the fully applied record type
-  let mkArg (binder, ix) = argFromBinder binder (BoundVar p ix)
-  let binderIndices = reverse $ fmap Ix [0 .. (length binderList - 1)]
-  let args = fmap mkArg (zip telescope binderIndices)
-
-  -- Create the applied record and result type
-  let parameterisedRecordType = normAppList (FreeVar p recordIdent) args
-  let resultType = normAppList (FreeVar mempty validNetworkIOTypeIdent) [explicit parameterisedRecordType]
-
-  let instanceMethods = []
-
-  -- Create the function
-  let functionType = foldr (Pi p) resultType binderList
-  let functionBody = foldr (Lam p) (Record p resultType instanceMethods) binderList
-  DefFunction (DefFunctionInfo p instanceIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 functionType functionBody)
-
--- | Creates the instance of the given comparison type-class (i.e. `HasEq` or
--- `HasOrder`), whose methods are the given comparison operations, for a record.
-createRecordComparisonInstance ::
-  Identifier ->
-  [ComparisonOp] ->
-  Provenance ->
-  Identifier ->
-  DSLExpr Builtin ->
-  ScopedTelescope Builtin ->
-  ScopedRecordFields Builtin ->
+-- | Creates the instance of `HasOrder` for a record. The records are compared
+-- pointwise, i.e. a comparison holds if it holds for all of their fields.
+createInequalityInstance ::
+  DefRecordInfo (ScopedExpr Builtin) ->
   ScopedDecl Builtin
-createRecordComparisonInstance classIdent ops p recordIdent recordRef telescope fields = do
+createInequalityInstance =
+  createComparisonInstance
+    hasOrderIdent
+    [(op, AllFields) | op <- [Le, Lt, Ge, Gt]]
+
+-- | Which of the fields of two records a comparison must hold for in order to
+-- hold for the records themselves.
+data ComparedFields
+  = AllFields
+  | AnyField
+
+-- | Creates the instance of the given comparison type-class for a record, whose
+-- methods are the given comparison operations.
+createComparisonInstance ::
+  Identifier ->
+  [(ComparisonOp, ComparedFields)] ->
+  DefRecordInfo (ScopedExpr Builtin) ->
+  ScopedDecl Builtin
+createComparisonInstance classIdent ops info@(DefRecordInfo p _ _ telescope _ _) = do
   --
   -- For a record like:
   --
@@ -253,88 +193,76 @@ createRecordComparisonInstance classIdent ops p recordIdent recordRef telescope 
   -- ... with methods for each of the comparison ops of the type-class.
   --
 
-  let instanceName = Text.pack "record" <> nameOf recordIdent <> nameOf classIdent
-  let instanceIdent = Identifier (modulePath recordIdent) instanceName
+  let comparable typ = normAppList (FreeVar mempty classIdent) [explicit typ, explicit typ]
+  let parameters = createImplicitTelescope telescope
+  let binderList = parameters <> createFieldConstraints info parameters comparable
 
-  let mkConstraint (FieldName pf n, fieldType) k = flip mkInstanceBinder (Just (pf, n)) $ normAppList target [argument, argument]
-        where
-          target = FreeVar mempty classIdent
-          argument = explicit (liftDBIndices (Lv k) fieldType)
+  let parameterisedRecordType = appliedRecordType info (createArgsForTelescope p (Lv (length binderList)) telescope)
+  let resultType = comparable parameterisedRecordType
 
-  let implicitTelescope = fmap (flip setBinderVisibility $ Implicit True) telescope
-  let constraintBinders = zipWith mkConstraint fields [0 .. length fields]
-  let binderList = implicitTelescope ++ constraintBinders
+  let instanceMethods = fmap (createComparisonMethod info comparable binderList parameterisedRecordType) ops
+  createRecordInstance info classIdent binderList resultType instanceMethods
 
-  let mkArg (binder, ix) = argFromBinder binder (BoundVar p ix)
-  let binderIndices = reverse $ fmap Ix [0 .. (length binderList - 1)]
-  let args = fmap mkArg (zip telescope binderIndices)
+-- | Creates the method of a comparison instance for the given operation, as the
+-- name of the method and its implementation. The method is beneath the provided
+-- binders of the instance, which are the parameters of the record followed by a
+-- constraint for each of its fields.
+createComparisonMethod ::
+  DefRecordInfo (ScopedExpr Builtin) ->
+  (ScopedType Builtin -> ScopedType Builtin) -> -- the comparison constraint on a type
+  ScopedTelescope Builtin -> -- the binders of the instance
+  ScopedType Builtin -> -- the type of the record beneath the binders
+  (ComparisonOp, ComparedFields) ->
+  (Name, ScopedExpr Builtin)
+createComparisonMethod (DefRecordInfo _ _ _ telescope fields _) comparable binderList parameterisedRecordType (op, comparedFields) = do
+  let methodName = stdlibTypeClassOpName (ComparisonTC op)
+  -- Create two new binders, for the records that we are testing and use them to recalculate our indices:
+  --    \(r1 : Pair T1 T2) (r2 : Pair T1 T2) -> <body>
+  let lhsRecord = mkExplicitBinder parameterisedRecordType (Just (mempty, "r1"))
+  let rhsRecord = mkExplicitBinder (liftDBIndices (Lv 1) parameterisedRecordType) (Just (mempty, "r2"))
+  let newBinderList = binderList ++ [lhsRecord, rhsRecord]
+  let newBinderIndicies = reverse $ fmap Ix [0 .. length newBinderList - 1]
 
-  let parameterisedRecordType = appliedRecordType p recordRef args
-  let resultType = normAppList (FreeVar mempty classIdent) [explicit parameterisedRecordType, explicit parameterisedRecordType]
-
-  let for = flip map
+  -- Generate all the comparions operations that need to take place for our method:
+  --    [ compT1.method r1.f1 r2.f1
+  --    , compT2.method r1.f2 r2.f2
+  --    ]
+  let comparisonIndicies = take (length fields) $ drop (length telescope) newBinderIndicies
   let for2 a b f = zipWith f a b
-  let finalRecordType = parameterisedRecordType
+  let individualComparisons = for2 fields comparisonIndicies $ \(fieldName, fieldTy) ix -> do
+        -- Project out the comparison method from the instance
+        let liftedFieldType = liftDBIndices (Lv $ length newBinderList - length telescope) fieldTy
+        let comparisonMethod = RecordProj mempty (comparable liftedFieldType) (BoundVar mempty ix) (FieldName mempty methodName)
 
-  let instanceMethods = for ops $ \op -> do
-        let methodName = stdlibTypeClassOpName (ComparisonTC op)
-        -- Create two new binders, for the records that we are testing and use them to recalculate our indices:
-        --    \(r1 : Pair T1 T2) (r2 : Pair T1 T2) -> <body>
-        let lhsRecord = mkExplicitBinder (liftDBIndices (Lv 0) finalRecordType) (Just (mempty, "r1"))
-        let rhsRecord = mkExplicitBinder (liftDBIndices (Lv 1) finalRecordType) (Just (mempty, "r2"))
-        let newBinderList = binderList ++ [lhsRecord, rhsRecord]
-        let newBinderIndicies = reverse $ fmap Ix [0 .. length newBinderList - 1]
+        -- Project out the fields from the records
+        let liftedRecordType = liftDBIndices (Lv 2) parameterisedRecordType
+        let lhsRecordField = RecordProj mempty liftedRecordType (BoundVar mempty 1) fieldName
+        let rhsRecordField = RecordProj mempty liftedRecordType (BoundVar mempty 0) fieldName
 
-        -- Generate all the comparions operations that need to take place for our method:
-        --    [ compT1.method r1.f1 r2.f2
-        --    , compT2.method r1.f2 r2.f2
-        --    ]
-        let comparisonIndicies = take (length fields) $ drop (length telescope) newBinderIndicies
-        let individualComparisons = for2 fields comparisonIndicies $ \(fieldName, fieldTy) ix -> do
-              -- Project out the comparison method from the instance
-              let liftedFieldType = liftDBIndices (Lv $ length newBinderList - length telescope) fieldTy
-              let comparisonInstanceType = normAppList (FreeVar mempty classIdent) [explicit liftedFieldType, explicit liftedFieldType]
-              let comparisonMethod = RecordProj mempty comparisonInstanceType (BoundVar mempty ix) (FieldName mempty methodName)
+        -- Apply the method to the fields
+        normAppList comparisonMethod [explicit lhsRecordField, explicit rhsRecordField]
 
-              -- Project out the fields from the records
-              let liftedRecordType = liftDBIndices (Lv 2) finalRecordType
-              let lhsRecordField = RecordProj mempty liftedRecordType (BoundVar mempty 1) fieldName
-              let rhsRecordField = RecordProj mempty liftedRecordType (BoundVar mempty 0) fieldName
-
-              -- Apply the method to the fields
-              normAppList comparisonMethod [explicit lhsRecordField, explicit rhsRecordField]
-
-        -- Join all of our comparisons together and use the resulting expression as our method body:
-        --    \(r1 : Pair T1 T2) (r2 : Pair T1 T2) -> (compT1.method r1.f1 r2.f1) and (compT2.method r1.f2 r2.f2)
-        -- Every comparison is joined with logical 'and', except for '!=' which holds if
-        -- any of the fields differ and so is joined with logical 'or'. Records with no
-        -- fields are always equal, and so fall back to the corresponding unit.
-        let (joinOp, unit) = case op of
-              Ne -> (Or, False)
-              _ -> (And, True)
-        let join l r = normAppList (Builtin mempty $ BuiltinFunction joinOp) [explicit l, explicit r]
-        let combined = case individualComparisons of
-              [] -> IBoolLiteral unit
-              c : cs -> foldr1 join (c :| cs)
-        let methodFn = Lam mempty lhsRecord $ Lam mempty rhsRecord combined
-        (FieldName mempty methodName, methodFn)
-
-  let functionType = foldr (Pi p) resultType binderList
-  let functionBody = foldr (Lam p) (Record p resultType instanceMethods) binderList
-  DefFunction (DefFunctionInfo p instanceIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 functionType functionBody)
+  -- Join all of our comparisons together and use the resulting expression as our method body:
+  --    \(r1 : Pair T1 T2) (r2 : Pair T1 T2) -> (compT1.method r1.f1 r2.f1) and (compT2.method r1.f2 r2.f2)
+  -- If there are no fields then fall back to the unit of the operation.
+  let (joinOp, unit) = case comparedFields of
+        AllFields -> (And, True)
+        AnyField -> (Or, False)
+  let join l r = normAppList (Builtin mempty $ BuiltinFunction joinOp) [explicit l, explicit r]
+  let combined = case individualComparisons of
+        [] -> IBoolLiteral unit
+        c : cs -> foldr1 join (c :| cs)
+  let methodFn = Lam mempty lhsRecord $ Lam mempty rhsRecord combined
+  (methodName, methodFn)
 
 --------------------------------------------------------------------------------
 -- HasQuantifier instance generation
 --------------------------------------------------------------------------------
 
-createRecordHasQuantifierInstance ::
-  Provenance ->
-  Identifier ->
-  DSLExpr Builtin ->
-  ScopedTelescope Builtin ->
-  ScopedRecordFields Builtin ->
+createHasQuantifierInstance ::
+  DefRecordInfo (ScopedExpr Builtin) ->
   ScopedDecl Builtin
-createRecordHasQuantifierInstance p recordIdent recordRef telescope fields = do
+createHasQuantifierInstance info = do
   -- For a record like:
   --
   --    record Pair t1 t2
@@ -356,229 +284,220 @@ createRecordHasQuantifierInstance p recordIdent recordRef telescope fields = do
   --      , existsTC = QuantifyRecord Exists
   --      }
   --
+  -- For a tensor record the instance is instead for tensors of the record of
+  -- any dimensions (see `quantifiableRecordType`).
+  --
   -- The constraints on the fields are not used in the body of the instance,
   -- but ensure that the record can only be quantified over if all of its
   -- fields can be. The quantifier is kept as a single `QuantifyRecord` so
   -- that the backends can still refer to the user's variable.
 
-  let instanceName = Text.pack "record" <> nameOf recordIdent <> "HasQuantifier"
-  let instanceIdent = Identifier (modulePath recordIdent) instanceName
+  let p = defRecordProvenance info
+  let (parameters, recordTypeAt) = quantifiableRecordType info
+  let hasQuantifier typ = normAppList (FreeVar p hasQuantifierIdent) [explicit typ]
+  let binders = parameters <> createFieldConstraints info parameters hasQuantifier
 
-  let telescopeSize = length telescope
-  let quantifierInstanceType fieldType = normAppList (FreeVar p hasQuantifierIdent) [explicit fieldType]
+  let resultType = hasQuantifier (recordTypeAt (Lv (length binders)))
+  let mkMethod q = (stdlibTypeClassOpName (QuantifierTC q), Builtin p (BuiltinFunction (QuantifyRecord q)))
+  createRecordInstance info hasQuantifierIdent binders resultType (fmap mkMethod [Forall, Exists])
 
-  -- The types of the fields refer to the telescope, so need lifting over the
-  -- previous constraints.
-  let mkConstraint (FieldName pf n, fieldType) k =
-        mkInstanceBinder (quantifierInstanceType (liftDBIndices (Lv k) fieldType)) (Just (pf, n))
-
-  let implicitTelescope = createImplicitTelescope telescope
-  let constraintBinders = zipWith mkConstraint fields [0 ..]
-  let binderList = implicitTelescope ++ constraintBinders
-  let instanceDepth = length binderList
-
-  let mkArg (binder, ix) = argFromBinder binder (BoundVar p ix)
-  let binderIndices = reverse $ fmap Ix [(instanceDepth - telescopeSize) .. (instanceDepth - 1)]
-  let args = fmap mkArg (zip telescope binderIndices)
-
-  -- The type of the record at the depth of the body of the instance.
-  let recordType = appliedRecordType p recordRef args
-  let resultType = normAppList (FreeVar p hasQuantifierIdent) [explicit recordType]
-
-  let mkMethod q = (FieldName p (stdlibTypeClassOpName (QuantifierTC q)), Builtin p (BuiltinFunction (QuantifyRecord q)))
-  let instanceMethods = fmap mkMethod [Forall, Exists]
-
-  let functionType = foldr (Pi p) resultType binderList
-  let functionBody = foldr (Lam p) (Record p resultType instanceMethods) binderList
-  DefFunction (DefFunctionInfo p instanceIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 functionType functionBody)
+-- | The most general type of the values that can be quantified over for a
+-- record, as the implicit parameters that it depends on, and the type itself
+-- when at the provided depth beneath them:
+--
+--   * for an ordinary record `R t1 ... tn`, the parameters are `t1 ... tn`.
+--   * for a tensor record `R`, which has no parameters of its own, the type is
+--     `Tensor R ds` and the parameter is `ds`. This includes `R` itself, which
+--     is a tensor of rank zero.
+quantifiableRecordType ::
+  DefRecordInfo (ScopedExpr Builtin) ->
+  (ScopedTelescope Builtin, Lv -> ScopedType Builtin)
+quantifiableRecordType (DefRecordInfo p ident sort telescope _ _) = case sort of
+  Just AnnTensor -> ([tensorDimsBinder p], \depth -> fromDSLAt p depth (tTensorRecordTensor ident (boundVar (Lv 0))))
+  Just AnnTypeClass -> ordinaryRecord
+  Nothing -> ordinaryRecord
+  where
+    ordinaryRecord = (createImplicitTelescope telescope, \depth -> normAppList (FreeVar p ident) (createArgsForTelescope p depth telescope))
 
 --------------------------------------------------------------------------------
 -- Tensor records
 --------------------------------------------------------------------------------
 
--- | The scope-checker reports an error for a tensor record with parameters
--- or without fields (see `Vehicle.Compile.Scope`), and so no instances are
--- generated for them.
-createTensorRecordInstances ::
-  Provenance ->
-  Identifier ->
-  ScopedTelescope Builtin ->
-  ScopedRecordFields Builtin ->
-  [ScopedDecl Builtin]
-createTensorRecordInstances p ident telescope fields
-  | not (null telescope) || null fields = []
-  | otherwise =
-      [ createTensorOfRecordsInstance validNetworkFieldTypeIdent validNetworkIOTypeIdent [] p ident fields,
-        createTensorOfRecordsInstance validNetworkFieldTypeIdent validNetworkFieldTypeIdent [] p ident fields,
-        createTensorOfRecordsInstance hasQuantifierIdent hasQuantifierIdent quantifierMethods p ident fields,
-        createValidDatasetTensorElementTypeInstance p ident
-      ]
-  where
-    -- The quantifiers are kept as a single `QuantifyRecord`, as for other
-    -- records (see `createRecordHasQuantifierInstance`).
-    quantifierMethods =
-      [ (FieldName p (stdlibTypeClassOpName (QuantifierTC q)), Builtin p (BuiltinFunction (QuantifyRecord q)))
-        | q <- [Forall, Exists]
-      ]
-
--- | For a tensor record `R` with fields of types `t1`, ..., `tn`, a
--- type-class `C` required of the fields and a type-class `D` with the
--- provided methods, generates the instance:
+-- | For a tensor record `R` whose fields have type `t`, generates the instance:
 --
 --   @instance
---   _RD :
+--   recordRHasValidNetworkFieldType :
 --     {ds : List Nat} ->
---     {{C t1}} ->
---     ...
---     {{C tn}} ->
---     D (Tensor R ds)
---   _RD = { methods }
+--     {{HasValidNetworkFieldType t}} ->
+--     HasValidNetworkFieldType (Tensor R ds)
+--   recordRHasValidNetworkFieldType = {}
 --
--- which provides `D` for tensors of the record, including the record itself
--- as a tensor of rank zero, if all of its fields satisfy `C`. For example,
--- with `C = HasValidNetworkFieldType` and `D = HasValidNetworkIOType` it
--- allows tensors of the record to be the input or output of a network, and
--- with `C = D = HasQuantifier` it allows them to be quantified over. As a
--- tensor record has no parameters, the types of its fields are closed.
-createTensorOfRecordsInstance ::
-  Identifier ->
-  Identifier ->
-  [(FieldName, ScopedExpr Builtin)] ->
-  Provenance ->
-  Identifier ->
-  ScopedRecordFields Builtin ->
+-- which allows tensors of the record, including the record itself as a tensor
+-- of rank zero, to be the input or output of a network. The constraint is
+-- needed as the fields of a tensor record can be tensors of any type of element.
+createTensorRecordValidNetworkFieldTypeInstance ::
+  DefRecordInfo (ScopedExpr Builtin) ->
   ScopedDecl Builtin
-createTensorOfRecordsInstance fieldClassIdent classIdent methods p recordIdent fields = do
-  let dimsBinder = Binder (BinderDisplayForm (OnlyName "ds" p) True) (Implicit True) Irrelevant (fromDSL p tDims)
-  let mkConstraint (FieldName pf n, fieldType) =
-        mkInstanceBinder (normAppList (FreeVar mempty fieldClassIdent) [explicit fieldType]) (Just (pf, n))
-  let binders = dimsBinder : fmap mkConstraint fields
+createTensorRecordValidNetworkFieldTypeInstance info = do
+  let p = defRecordProvenance info
+  let parameters = [tensorDimsBinder p]
+  let binders = parameters <> createTensorRecordFieldConstraint info parameters validNetworkFieldTypeIdent
 
   -- The dimensions are bound by the outermost binder.
   let dims = boundVar (Lv 0)
-  let resultType = fromDSLAt p (Lv (length binders)) $ freeVar classIdent @@ [tTensorRecordTensor recordIdent dims]
+  let resultType =
+        fromDSLAt p (Lv (length binders)) $
+          freeVar validNetworkFieldTypeIdent @@ [tTensorRecordTensor (defRecordIdentifier info) dims]
 
-  let functionName = Text.pack "_" <> nameOf recordIdent <> nameOf classIdent
-  let functionIdent = Identifier (modulePath recordIdent) functionName
-  let functionType = foldr (Pi p) resultType binders
-  let functionBody = foldr (Lam p) (Record p resultType methods) binders
-  DefFunction (DefFunctionInfo p functionIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 functionType functionBody)
+  createRecordInstance info validNetworkFieldTypeIdent binders resultType []
 
--- | For a tensor record `R`, generates the instance:
+-- | For a tensor record `R` whose fields have type `t`, generates the instance:
 --
 --   @instance
---   _RHasValidDatasetTensorElementType : HasValidDatasetTensorElementType <R>
---   _RHasValidDatasetTensorElementType = {}
+--   recordRHasValidDatasetTensorElementType :
+--     {{HasValidDatasetType t}} ->
+--     HasValidDatasetTensorElementType <R>
+--   recordRHasValidDatasetTensorElementType = {}
 --
 -- where `<R>` is the type of the elements of the tensors of the record. The
 -- instances in the standard library for tensors then allow the record itself,
--- which is a tensor of rank zero, to be (or be the element of) a dataset.
+-- which is a tensor of rank zero, to be (or be the element of) a dataset. As
+-- `t` is a tensor, the constraint holds if its elements can be in a dataset.
 createValidDatasetTensorElementTypeInstance ::
-  Provenance ->
-  Identifier ->
+  DefRecordInfo (ScopedExpr Builtin) ->
   ScopedDecl Builtin
-createValidDatasetTensorElementTypeInstance p recordIdent = do
-  let instanceType = fromDSL p $ freeVar validDatasetTensorElementTypeIdent @@ [tTensorRecord recordIdent]
-  let functionBody = Record p instanceType []
+createValidDatasetTensorElementTypeInstance info = do
+  let binders = createTensorRecordFieldConstraint info [] validDatasetTypeIdent
+  let elementType = tTensorRecord (defRecordIdentifier info)
+  let instanceType =
+        fromDSLAt (defRecordProvenance info) (Lv (length binders)) $
+          freeVar validDatasetTensorElementTypeIdent @@ [elementType]
+  createRecordInstance info validDatasetTensorElementTypeIdent binders instanceType []
 
-  let functionName = Text.pack "_" <> nameOf recordIdent <> "HasValidDatasetTensorElementType"
-  let functionIdent = Identifier (modulePath recordIdent) functionName
-
-  DefFunction (DefFunctionInfo p functionIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 instanceType functionBody)
+-- | Creates an instance argument that requires the type of the fields of a
+-- tensor record to belong to the given type-class. As the fields all have the
+-- same type (see `restrictRecordAnnotatedAsTensor`), only the first is
+-- constrained, so that a failure is only reported once.
+createTensorRecordFieldConstraint ::
+  DefRecordInfo (ScopedExpr Builtin) ->
+  ScopedTelescope Builtin ->
+  Identifier ->
+  ScopedTelescope Builtin
+createTensorRecordFieldConstraint info parameters classIdent =
+  take 1 $ createFieldConstraints info parameters $ \typ ->
+    normAppList (FreeVar mempty classIdent) [explicit typ]
 
 --------------------------------------------------------------------------------
 -- Derivable operations
 --------------------------------------------------------------------------------
 
 generateDerivedInstances ::
-  Provenance ->
-  Identifier ->
-  DSLExpr Builtin ->
-  ScopedTelescope Builtin ->
-  ScopedRecordFields Builtin ->
-  [DerivableRecordOperation] ->
+  DefRecordInfo (ScopedExpr Builtin) ->
+  DerivableRecordOperation ->
   [ScopedDecl Builtin]
-generateDerivedInstances p ident recordRef telescope fields ops = do
-  let uniqueOps = Set.toList $ Set.fromList ops
-  flip concatMap uniqueOps $ \case
-    Addition ->
-      [ deriveArithmeticOp2 hasAddIdent addTCProj p ident recordRef telescope fields,
-        deriveArithmeticOp2 hasSubIdent subTCProj p ident recordRef telescope fields
-      ]
-    Multiplication ->
-      [ deriveArithmeticOp2 hasMulIdent mulTCProj p ident recordRef telescope fields,
-        deriveArithmeticOp2 hasDivIdent divTCProj p ident recordRef telescope fields
-      ]
+generateDerivedInstances info = \case
+  Addition ->
+    [ deriveArithmeticOp2 hasAddIdent addTCProj info,
+      deriveArithmeticOp2 hasSubIdent subTCProj info
+    ]
+  Multiplication ->
+    [ deriveArithmeticOp2 hasMulIdent mulTCProj info,
+      deriveArithmeticOp2 hasDivIdent divTCProj info
+    ]
 
 deriveArithmeticOp2 ::
   Identifier -> -- standard library identifier for the typeclass, e.g. hasAddIdent
   Identifier -> -- name of the field for the operation in text e.g. addTC
-  Provenance ->
-  Identifier ->
-  DSLExpr Builtin ->
-  ScopedTelescope Builtin ->
-  ScopedRecordFields Builtin ->
+  DefRecordInfo (ScopedExpr Builtin) ->
   ScopedDecl Builtin
-deriveArithmeticOp2 typeclassIdent typeclassOp p recordIdent recordRef telescope fields = do
-  -- Create the name of the instance
-  let instanceName = Text.pack "_" <> nameOf recordIdent <> nameOf typeclassIdent
-  let instanceIdent = Identifier (modulePath recordIdent) instanceName
-
-  -- Helper function to make the record type.
-  -- TODO: generalise `@@` etc. to take lists instead of non-empty lists.
-  let mkRecordType = \case
-        [] -> recordRef
-        (a : as) -> recordRef @@ (a :| as)
-  let mkInstanceType args = do
-        let recordType = mkRecordType args
-        freeVar typeclassIdent @@ [recordType, recordType, recordType]
+deriveArithmeticOp2 typeclassIdent typeclassOp info@(DefRecordInfo p _ _ telescope fields _) = do
+  let parameters = createImplicitTelescope telescope
+  let beneathParameters = fromDSLAt p (Lv (length parameters))
 
   -- Create the applied type of the record
-  let implicitTelescope = createImplicitTelescope telescope
-  let instanceType = bindTelescope (Pi p) p implicitTelescope mkInstanceType
+  -- TODO: generalise `@@` etc. to take lists instead of non-empty lists.
+  let recordRef = recordType info
+  let fullRecordType = case fmap (boundVar . Lv) [0 .. length parameters - 1] of
+        [] -> recordRef
+        (a : as) -> recordRef @@ (a :| as)
+  let instanceType = freeVar typeclassIdent @@ [fullRecordType, fullRecordType, fullRecordType]
 
-  -- Create the body of the type
-  let instanceBody =
-        bindTelescope (Lam p) p implicitTelescope $ \args -> do
-          let recordType = mkRecordType args
-          let operation =
-                explLam "x" recordType $ \x ->
-                  explLam "y" recordType $ \y -> do
-                    let mkField (fieldName, _fieldType) =
-                          ( fieldName,
-                            freeVar typeclassOp
-                              @@ [ recordProj recordType x fieldName,
-                                   recordProj recordType y fieldName
-                                 ]
-                          )
-                    record recordType $ fmap mkField fields
+  -- Create the operation, which is applied to each of the fields
+  let operation =
+        explLam "x" fullRecordType $ \x ->
+          explLam "y" fullRecordType $ \y -> do
+            let mkField (fieldName, _fieldType) =
+                  ( fieldName,
+                    freeVar typeclassOp
+                      @@ [ recordProj fullRecordType x fieldName,
+                           recordProj fullRecordType y fieldName
+                         ]
+                  )
+            record fullRecordType $ fmap mkField fields
 
-          record (mkInstanceType args) [(FieldName p (nameOf typeclassOp), operation)]
-
-  DefFunction (DefFunctionInfo p instanceIdent (FunctionDecl (Just (AnnInstance Nothing))) 1 instanceType instanceBody)
+  createRecordInstance
+    info
+    typeclassIdent
+    parameters
+    (beneathParameters instanceType)
+    [(nameOf typeclassOp, beneathParameters operation)]
 
 -- -----------------------------------------------------------------------------------------------
--- Record/Tensorisable util functions
+-- Utility functions
+
+-- | The expression that the generated declarations use to refer to the record,
+-- before it is applied to the arguments for its parameters. References to a
+-- tensor record, which has no parameters, are scoped as the type of its
+-- tensors of rank zero (see `Vehicle.Compile.Scope`), and so the generated
+-- declarations refer to it in the same way.
+recordType :: DefRecordInfo (ScopedExpr Builtin) -> DSLExpr Builtin
+recordType info
+  | isTensorRecord info = tTensorRecordTensor (defRecordIdentifier info) dimNil
+  | otherwise = freeVar (defRecordIdentifier info)
+
+-- | The record applied to the arguments for its parameters.
+appliedRecordType :: DefRecordInfo (ScopedExpr Builtin) -> [ScopedArg Builtin] -> ScopedType Builtin
+appliedRecordType info = normAppList (fromDSL (defRecordProvenance info) (recordType info))
+
+-- | The binder `{ds : List Nat}` for the dimensions of a tensor of records.
+tensorDimsBinder :: Provenance -> ScopedBinder Builtin
+tensorDimsBinder p = Binder (BinderDisplayForm (OnlyName "ds" p) True) (Implicit True) Irrelevant (fromDSL p tDims)
 
 createImplicitTelescope :: ScopedTelescope Builtin -> ScopedTelescope Builtin
 createImplicitTelescope = fmap (flip setBinderVisibility $ Implicit True)
 
-createArgsForTelescope :: Provenance -> ScopedTelescope Builtin -> [ScopedArg Builtin]
-createArgsForTelescope p telescope = do
-  let mkArg (binder, ix) = argFromBinder binder (BoundVar p ix)
-  let binderIndices = reverse $ fmap Ix [0 .. (length telescope - 1)]
-  fmap mkArg (zip telescope binderIndices)
+-- | The arguments that instantiate the telescope with its own variables, when
+-- at the provided depth beneath the start of the telescope.
+createArgsForTelescope :: Provenance -> Lv -> ScopedTelescope Builtin -> [ScopedArg Builtin]
+createArgsForTelescope p (Lv depth) telescope =
+  [argFromBinder binder (BoundVar p (Ix (depth - 1 - level))) | (binder, level) <- zip telescope [0 ..]]
 
--- | Binds the parameters of a record using the provided constructor (e.g.
--- `Pi`) around the expression built by the continuation, which is given the
--- variables bound to the parameters.
-bindTelescope ::
-  (ScopedBinder Builtin -> ScopedExpr Builtin -> ScopedExpr Builtin) ->
-  Provenance ->
+-- | Creates an instance argument for each field of the record, whose type is
+-- the provided constraint on the type of the field. The arguments come
+-- immediately after the provided parameters of the instance, which must either
+-- be those of the record or, if the record has none, can be any others.
+createFieldConstraints ::
+  DefRecordInfo (ScopedExpr Builtin) ->
   ScopedTelescope Builtin ->
-  ([DSLExpr Builtin] -> DSLExpr Builtin) ->
-  ScopedExpr Builtin
-bindTelescope bind p telescope continuation = do
-  let parameterVars = fmap (boundVar . Lv) [0 .. length telescope - 1]
-  let body = fromDSLAt p (Lv (length telescope)) (continuation parameterVars)
-  foldr bind body telescope
+  (ScopedType Builtin -> ScopedType Builtin) ->
+  ScopedTelescope Builtin
+createFieldConstraints (DefRecordInfo _ _ _ telescope fields _) parameters constraint =
+  zipWith mkConstraint fields [additionalParameters ..]
+  where
+    -- The types of the fields refer to the parameters of the record, so need
+    -- lifting over any other parameters and the previous constraints.
+    additionalParameters = length parameters - length telescope
+
+    mkConstraint (FieldName p name, fieldType) depth =
+      mkInstanceBinder (constraint (liftDBIndices (Lv depth) fieldType)) (Just (p, name)) Relevant
+
+-- | Creates an instance of a type-class for the record. The type of the
+-- instance and its methods are beneath the provided binders.
+createRecordInstance ::
+  DefRecordInfo (ScopedExpr Builtin) ->
+  Identifier ->
+  ScopedTelescope Builtin ->
+  ScopedType Builtin ->
+  [(Name, ScopedExpr Builtin)] ->
+  ScopedDecl Builtin
+createRecordInstance info = createInstance (defRecordProvenance info) "record" (defRecordIdentifier info)

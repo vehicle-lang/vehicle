@@ -21,7 +21,7 @@ import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Normalise.Quote (unnormalise)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print
-import Vehicle.Compile.Sugar.Core (pattern EncodeOption)
+import Vehicle.Compile.Sugar.Core (codingOption)
 import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Meta.Set qualified as MetaSet
 import Vehicle.Compile.Type.Meta.Substitution qualified as MetaSubstitution
@@ -149,17 +149,6 @@ typingErrorDetails = \case
             <> ".",
         fix = Just "add more type annotations"
       }
-  NetworkEncodingNotYetSupported (ident, p) ->
-    VehicleUserError
-      { provenance = Just p,
-        problem =
-          "the option"
-            <+> quotePretty EncodeOption
-            <+> "of the network"
-            <+> prettyIdentName ident
-            <+> "is not yet supported.",
-        fix = Just $ "remove the option" <+> quotePretty EncodeOption <> "."
-      }
   QuantifiedIfCondition ctx ->
     VehicleUserError
       { provenance = Just $ provenanceOf ctx,
@@ -167,6 +156,7 @@ typingErrorDetails = \case
         fix = Just $ implementationLimitation Nothing
       }
   InvalidCaseExpression p err -> invalidCaseExpressionError p err
+  InvalidNetworkCoding p port err -> invalidNetworkCodingError p port err
 
 invalidCaseExpressionError :: Provenance -> CaseExpressionError -> VehicleError
 invalidCaseExpressionError p err =
@@ -293,6 +283,74 @@ failedUnificationConstraintsError (FailedUnificationConstraintsError freeCtx (Wi
   case origin of
     CheckingExprType checkingExpr -> typeMismatchError freeCtx ctx checkingExpr e1 e2
     CheckingInstanceType instanceOrigin -> instanceTypeMismatchError ctx instanceOrigin e1 e2
+
+invalidNetworkCodingError :: (PrintableBuiltin builtin) => Provenance -> CodedPort builtin -> NetworkCodingError -> VehicleError
+invalidNetworkCodingError p CodedPort {..} err =
+  VehicleUserError
+    { provenance = Just p,
+      problem = problem,
+      fix = Just fix
+    }
+  where
+    option = quotePretty (codingOption codedPortIO)
+    port = "the" <+> pretty codedPortIO <+> quotePretty codedPortName <+> "of the network" <+> prettyIdentName codedPortNetwork
+    portType = squotes (prettyFriendlyEmptyCtx codedPortType)
+    side = case codedPortIO of
+      Input -> "take"
+      Output -> "return"
+    dimensions n = pretty n <+> if n == 1 then "dimension" else "dimensions"
+
+    (problem, fix) = case err of
+      CodedPortNotTensor ->
+        ( "the type"
+            <+> portType
+            <+> "of"
+            <+> port
+            <+> "must be a tensor in order to use the option"
+            <+> option
+            <> ", as the option is applied to its elements or to its trailing dimensions.",
+          "change the type to a tensor whose elements are Reals, Bools, indices, an enum or a tensor record, or to a single such element."
+        )
+      CodingOfUnknownDimensions ->
+        ( "unable to determine which dimensions of the type"
+            <+> portType
+            <+> "the"
+            <+> option
+            <+> "of"
+            <+> port
+            <+> "applies to, as the function can"
+            <+> side
+            <+> "tensors with any number of dimensions.",
+          "use a function that" <+> side <> "s a tensor with a fixed number of dimensions."
+        )
+      PortOfUnknownDimensions ->
+        ( "unable to determine which dimensions the"
+            <+> option
+            <+> "of"
+            <+> port
+            <+> "applies to, as the number of dimensions of the type"
+            <+> portType
+            <+> "is not known.",
+          "write out the dimensions of the type in full."
+        )
+      CodingOfTooManyDimensions codingDims portDims ->
+        ( "the"
+            <+> option
+            <+> "of"
+            <+> port
+            <+> "must"
+            <+> side
+            <+> "a tensor with at most as many dimensions as the type"
+            <+> portType
+            <> ", which has"
+              <+> dimensions portDims
+            <> ", but it"
+              <+> side
+            <> "s a tensor with"
+              <+> dimensions codingDims
+            <> ".",
+          "use a function that" <+> side <> "s a tensor with fewer dimensions."
+        )
 
 -- | The error for when an expression (or a binder) does not have the type
 -- expected of it. The whole expected and actual types are shown first. Only
@@ -500,7 +558,7 @@ typeRestrictionError freeCtx ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort
     typeClassExplanation :: Maybe (InstanceFailureExplanation Void)
     typeClassExplanation = case sort of
       Right {} -> Nothing
-      Left {} -> do
+      Left decl -> do
         typeClass <- case failedGoal of
           App (Builtin _ b) _ -> Just (Right b)
           App (FreeVar _ ident') _ -> Just (Left ident')
@@ -508,7 +566,7 @@ typeRestrictionError freeCtx ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort
         explainTypeRestrictionFailure
           TypeRestrictionFailure
             { prettyRestrictionExpr = \e -> prettyFriendly (WithContext e (toNamedBoundCtx (boundContextOf ctx))),
-              restrictedIdent = ident,
+              restrictedDeclDoc = pretty decl <+> prettyIdentName ident,
               -- The type of the declaration is closed.
               restrictedType = normaliseExprIn emptyBoundCtx typ,
               restrictionFailedTypeClass = typeClass,
@@ -565,7 +623,7 @@ typeRestrictionError freeCtx ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort
       RestrictedParameter Inferable -> allowedTypes [pretty NatType]
       RestrictedParameter NonInferable -> allowedTypes (map pretty [BoolType, IndexType, NatType, RatType])
       RestrictedDataset -> allowedTypes ["List A    " <+> datasetElementTypes, "Vector A n" <+> datasetElementTypes]
-      RestrictedNetwork -> line <> supportedNetworkTypes
+      RestrictedNetwork {} -> line <> supportedNetworkTypes
 
     allowedTypes ts =
       " The possible valid types for"

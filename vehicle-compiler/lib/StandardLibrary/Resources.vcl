@@ -41,26 +41,12 @@ typeclass record HasValidTensorLikeType (t : Type):
 tensorHasValidTensorLikeType : HasValidTensorLikeType (NonCastingTensor t dims)
 tensorHasValidTensorLikeType = {}
 
--- Network IO
-typeclass record HasValidNetworkIOType (t : Type):
-
-@instance
-realTensorHasValidNetworkIOType : HasValidNetworkIOType (Tensor Real dims)
-realTensorHasValidNetworkIOType = {}
-
--- Network Fields
+-- The inputs and outputs of networks
 typeclass record HasValidNetworkFieldType (t : Type):
 
 @instance
 realTensorHasValidNetworkFieldType : HasValidNetworkFieldType (Tensor Real dims)
 realTensorHasValidNetworkFieldType = {}
-
--- Network types
-typeclass record HasValidNetworkType (t : Type):
-
-@instance
-tensorToTensorHasValidNetworkType : {{ HasValidNetworkIOType t1 }} -> {{ HasValidNetworkIOType t2 }} -> HasValidNetworkType ( t1 -> t2 )
-tensorToTensorHasValidNetworkType = {}
 
 -- Dataset tensor element types
 typeclass record HasValidDatasetTensorElementType (t : Type):

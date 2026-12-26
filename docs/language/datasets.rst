@@ -29,7 +29,8 @@ grammar:
    r ::= t | Index n | Nat | Real
 
 where :code:`n` is a known constant, :code:`ns` is a list of known constants
-and :code:`p` is a :ref:`tensor record <tensor-records>`.
+and :code:`p` is a :ref:`tensor record <tensor-records>` whose fields could
+themselves be datasets.
 Note that tensors in datasets must contain real numbers, whereas lists and
 vectors may also contain natural numbers and indices.
 

@@ -616,7 +616,7 @@
                                   {
                                     "tag": "Identifier",
                                     "modulePath": "User",
-                                    "identifierName": "Output"
+                                    "identifierName": "f'Output"
                                   },
                                   [
                                     [
@@ -650,7 +650,7 @@
                                   {
                                     "tag": "Identifier",
                                     "modulePath": "User",
-                                    "identifierName": "Input"
+                                    "identifierName": "f'Input"
                                   },
                                   [
                                     [

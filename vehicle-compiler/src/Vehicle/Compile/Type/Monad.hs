@@ -37,6 +37,7 @@ module Vehicle.Compile.Type.Monad
     logUnsolvedUnknowns,
     findFirstConstraint,
     checkAllConstraintsSolved,
+    forceWithMetas,
     forceThunkWithMetas,
     forceApplicationHeadType,
     forceApplicationWithMetas,

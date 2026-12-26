@@ -1,4 +1,4 @@
 Error in file 'spec.vcl' at Line 1, Columns 9-10: The type of network 'f':
   Tensor Real [5] -> Tensor Real [1]
 does not match the file 'network.onnx', as the specification has 1 input tensor but the file has 2.
-Fix: provide a different file, or change the input type of the network so that it has the same number of tensors as the file. The type of several tensors is a record with one field for each of them.
+Fix: provide a different file, or change the declared inputs of the network so that there is one for each tensor in the file.
