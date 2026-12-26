@@ -473,6 +473,7 @@ compileBoolValue value = logEntryAndExit value $ do
     VBoolTensorAt {} -> unblock forcedValue
     VBoolVectorAt {} -> unblock forcedValue
     VBoolParameter {} -> unblock forcedValue
+    VBoolRecordAcc {} -> unblock forcedValue
     VBoolFoldList {} -> unblock forcedValue
     VBoolIf args -> compileBoolValue =<< unfoldIf args
     VNot args -> unblockWith (lowerNot (unblockBoolExpr unblockingActions) args) (Forced forcedValue)

@@ -8,7 +8,6 @@ from typing import Any, List
 
 import pytest
 import vehicle_lang.common as vcl
-from vehicle_lang.common.compiler.error import VehicleInternalError
 from vehicle_lang.training import load_loss_functions
 
 from ..helpers.frameworks import Framework
@@ -23,22 +22,11 @@ UNSUPPORTED = {
     "test_resource_status.vcl": "It has no properties",
 }
 
-# The specifications whose compilation to loss functions fails with an
-# internal error, rather than the user error that it should.
-INTERNAL_ERRORS = {
-    "test_trivial.vcl": "'fromBoolTensorTC' is given a type with gradients",
-}
-
 
 def _param(spec: Path) -> Any:
     marks = []
     if spec.name in UNSUPPORTED:
         marks.append(pytest.mark.skip(reason=UNSUPPORTED[spec.name]))
-    if spec.name in INTERNAL_ERRORS:
-        reason = INTERNAL_ERRORS[spec.name]
-        marks.append(
-            pytest.mark.xfail(raises=VehicleInternalError, strict=True, reason=reason)
-        )
     return pytest.param(spec, id=spec.name, marks=marks)
 
 

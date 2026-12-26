@@ -4,7 +4,7 @@ module Vehicle.Data.Builtin.Loss.Instances
 where
 
 import Data.Void (Void)
-import Vehicle.Compile.Prelude (HasName (..), Identifier, Relevance (Irrelevant))
+import Vehicle.Compile.Prelude (HasName (..), Identifier, Relevance (Irrelevant), Visibility (..))
 import Vehicle.Compile.Type.Constraint.Core
 import Vehicle.Compile.Type.Core (InstanceCandidate, InstanceDatabase (..))
 import Vehicle.Data.AST.Decl (InstancePriority)
@@ -74,16 +74,20 @@ allInstances dl =
       -----------
       <> maxGradientInstances
 
+-- | A boolean literal may be converted to a loss either with or without
+-- gradients, as it is a constant and so its gradient is always zero, e.g. the
+-- `True` in `fold (\x y -> x and y) True xs` where `xs` is a list of losses.
 booleanLiteralCandidates :: Identifier -> [TempCandidate mode]
 booleanLiteralCandidates dl =
   [ ( hasBoolLiterals tBool,
       lossCast FromBoolTensorToBoolTensor,
       Just 0
     ),
-    ( hasBoolLiterals tRatWithoutGradients,
-      lamDims $ \ds ->
-        explLam "bs" (tBoolTensor ds) $ \bs ->
-          whereTensor withoutGradients ds (constTensor (tRat .@@ [withoutGradients]) ds (logicField dl TruthityElement)) bs (logicField dl FalsityElement),
+    ( forAllGradients $ \g -> hasBoolLiterals (tRat .@@ [g]),
+      lam "g" (Implicit False) Irrelevant tGradient $ \g ->
+        lamDims $ \ds ->
+          explLam "bs" (tBoolTensor ds) $ \bs ->
+            whereTensor g ds (constTensor (tRat .@@ [g]) (logicField dl TruthityElement) ds) bs (logicField dl FalsityElement),
       Nothing
     )
   ]

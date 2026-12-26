@@ -250,6 +250,7 @@ compileQueries expr = do
     VCompareIndex {} -> unblock forcedValue
     VCompareNat {} -> unblock forcedValue
     VBoolParameter {} -> unblock forcedValue
+    VBoolRecordAcc {} -> unblock forcedValue
     VBoolBoundVar {} -> developerError "No bound variables should exist at top-level"
     -----------------
     -- Mixed cases --

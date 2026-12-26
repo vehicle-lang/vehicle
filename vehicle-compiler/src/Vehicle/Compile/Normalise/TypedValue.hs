@@ -110,6 +110,7 @@ data BoolValue
     -- already forced variable are recognised, which is the form produced by
     -- `lowerNot`.
     VBoolBoundVar IsNegated Lv (UnforcedSpine Builtin)
+  | VBoolRecordAcc (Thunk Builtin) (Thunk Builtin) FieldName (UnforcedSpine Builtin)
 
 builtinToBoolValue :: Builtin -> UnforcedSpine Builtin -> BoolValue
 builtinToBoolValue b spine = case VBuiltin b spine of
@@ -136,6 +137,7 @@ toBoolValue expr = case expr of
   VBuiltin b spine -> builtinToBoolValue b spine
   VFreeVar ident [] -> VBoolParameter ident
   VBoundVar v spine -> VBoolBoundVar False v spine
+  VRecordAcc typ record field spine -> VBoolRecordAcc typ record field spine
   _ -> developerError $ "ill-typed Bool expression:" <+> prettyVerbose expr
 
 -------------------------------------------------------------------------------
@@ -165,6 +167,7 @@ data BoolTensorValue
   | VBoolTensorFoldList (FoldListArgs (Thunk Builtin))
   | VBoolTensorParameter Identifier
   | VBoolTensorBoundVar Lv (UnforcedSpine Builtin)
+  | VBoolTensorRecordAcc (Thunk Builtin) (Thunk Builtin) FieldName (UnforcedSpine Builtin)
 
 builtinToBoolTensorValue :: Builtin -> UnforcedSpine Builtin -> BoolTensorValue
 builtinToBoolTensorValue b spine = case VBuiltin b spine of
@@ -195,7 +198,7 @@ toBoolTensorValue = \case
   VBoundVar v spine -> VBoolTensorBoundVar v spine
   VFreeVar ident [] -> VBoolTensorParameter ident
   VFreeVar {} -> illTyped "VFreeVar"
-  VRecordAcc {} -> illTyped "VRecordAcc"
+  VRecordAcc typ record field spine -> VBoolTensorRecordAcc typ record field spine
   VPi {} -> illTyped "VPi"
   VLam {} -> illTyped "VLam"
   VRecord {} -> illTyped "VRecord"
@@ -313,7 +316,7 @@ toListValue = \case
   VFreeVar ident spine -> case spine of
     [] -> VListDataset ident
     _ -> illTyped "VFreeVar"
-  VBoundVar {} -> illTyped "VBoundVar"
+  VBoundVar v spine -> VListBoundVar v spine
   VPi {} -> illTyped "VPi"
   VLam {} -> illTyped "VLam"
   VRecord {} -> illTyped "VRecord"

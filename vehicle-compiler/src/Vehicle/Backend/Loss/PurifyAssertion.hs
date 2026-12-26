@@ -368,7 +368,9 @@ tryAndUnblock dims expr = do
       logDebug MaxDetail $ "contains network" <+> quotePretty ident <+> "so cannot be constraint"
       return $ IfLeaf $ Result expr Nothing
     Left BlockingDatasetOrParameter {} -> compileAsConstantExpr dims expr
-    Left (BlockingVar _) -> developerError "should not be possible to be blocked on a var in quantifier lifting"
+    -- As in `compileRatTensorVar`, variables that are not being quantified over
+    -- are constants, and so is anything that is blocked on one.
+    Left BlockingVar {} -> compileAsConstantExpr dims expr
     Right unblocked -> forIfTreeM unblocked $ \unblockedExpr -> do
       forcedExpr <- forceThunk unblockedExpr
       case toRatTensorValue forcedExpr of
@@ -390,8 +392,10 @@ unblockingActions =
       unblockDatasetOrParameter = \_ ident -> throwError $ BlockingDatasetOrParameter ident
     }
 
+-- | Variables that are not being quantified over, e.g. the parameters of a
+-- function, have no known value and so anything that depends on one is blocked.
 purifyBoundVar ::
-  (MonadPurifyAssertion m) =>
+  (MonadPurifyAssertion m, MonadError BlockingReason m) =>
   TypeUnblockingFunction (Thunk Builtin) m ->
   Lv ->
   UnforcedSpine Builtin ->
@@ -401,7 +405,7 @@ purifyBoundVar unblock lv spine = case spine of
   [] -> do
     maybeSliceVar <- lookupSliceVariableInNestedCtx lv
     case maybeSliceVar of
-      Nothing -> return $ IfLeaf $ Forced $ VBoundVar lv []
+      Nothing -> throwError $ BlockingVar lv
       Just sliceVar -> unblockSliceVariable unblock sliceVar
 
 --------------------------------------------------------------------------------

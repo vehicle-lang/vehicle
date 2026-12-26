@@ -175,6 +175,10 @@ In the definition of `advises` in the MNIST robustness example, `forall j . j !=
 
 * Fixed internal error thrown during loss function execution when a declaration in the specification had the name of a Python keyword.
 
+* Fixed the compiler looping forever, or throwing an internal error, when a function that contains a quantifier used part of one of its parameters, e.g. `robust e = forall x . f x ! 0 >= e.weight` or `robust xs = forall x . f x ! 0 >= xs ! 0`.
+
+* Fixed an internal error when using `forall .. in` or `exists .. in` to quantify over a list when the body of the quantifier uses a network.
+
 ### Search backend changes
 
 * **Soundness**: fixed a bug where `search` could miss counter-examples to comparisons between tensors, e.g. for `forall x . f x <= [1, 2]` it only searched for an `x` that violated the comparison for every element of the tensor, rather than for any element.

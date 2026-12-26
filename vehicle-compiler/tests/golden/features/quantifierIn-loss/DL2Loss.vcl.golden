@@ -1,0 +1,28 @@
+DL2Loss : DifferentiableTensorLogic;
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
+
+points : List (Tensor Real);
+points = [[ 0.0, 1.0 ], const 1.0 [2]]
+
+property forallIn:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> fold (\(x : Tensor Real) (y : Tensor Real) -> DL2Loss.pointwiseConjunction [] x y) (where (const{Real} DL2Loss.trueElement []) True DL2Loss.falseElement) (map (\(e : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f e ! 0) 0.0) points)
+
+property existsIn:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> fold (\(x : Tensor Real) (y : Tensor Real) -> DL2Loss.pointwiseDisjunction [] x y) (where (const{Real} DL2Loss.trueElement []) False DL2Loss.falseElement) (map (\(e : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f e ! 0) 0.0) points)
+
+property forallInAroundPoint:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> fold (\(x : Tensor Real) (y : Tensor Real) -> DL2Loss.pointwiseConjunction [] x y) (where (const{Real} DL2Loss.trueElement []) True DL2Loss.falseElement) (map (\(e : Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [e + const -1.0 [2], e + const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! 0) (f e ! 0)))) points)
+
+property forallInWithoutNetwork:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> where (DL2Loss.pointwiseGreaterEqualThan [] (f (const 0.0 [2]) ! 0) 0.0) (fold (\(x : Tensor Bool) (y : Tensor Bool) -> x and y) True (map (\(e : Tensor Real) -> >= {[]}{[]} (e ! 0) 0.0) points)) DL2Loss.falseElement
+
+allAbove : (Tensor Real -> Tensor Real) -> List (Tensor Real) -> Tensor Real;
+allAbove = \(f : Tensor Real -> Tensor Real) (xs : List (Tensor Real)) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (fold (\(x2 : Tensor Real) (y : Tensor Real) -> DL2Loss.pointwiseConjunction [] x2 y) (where (const{Real} DL2Loss.trueElement []) True DL2Loss.falseElement) (map (\(e : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f x ! 0) (e ! 0)) xs)))
+
+property forallInParameter:
+  type = (Tensor Real -> Tensor Real) -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) -> allAbove f points

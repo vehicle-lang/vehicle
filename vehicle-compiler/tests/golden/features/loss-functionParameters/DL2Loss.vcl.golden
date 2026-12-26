@@ -1,0 +1,46 @@
+DL2Loss : DifferentiableTensorLogic;
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
+
+image : Example -> Tensor Real;
+image = \(r : Example) -> r.image
+
+weight : Example -> Tensor Real;
+weight = \(r : Example) -> r.weight
+
+label : Example -> Index;
+label = \(r : Example) -> r.label
+
+active : Example -> Tensor Bool;
+active = \(r : Example) -> r.active
+
+recordInBody : (Tensor Real -> Tensor Real) -> Example -> Tensor Real;
+recordInBody = \(f : Tensor Real -> Tensor Real) (e : Example) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! label e) (image e ! 0 + weight e)))
+
+recordInBounds : (Tensor Real -> Tensor Real) -> Example -> Tensor Real;
+recordInBounds = \(f : Tensor Real -> Tensor Real) (e : Example) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [e.image + const -1.0 [2], e.image + const{Real} (weight e) [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! 0) 0.0))
+
+recordInExtrema : (Tensor Real -> Tensor Real) -> Example -> Tensor Real;
+recordInExtrema = \(f : Tensor Real -> Tensor Real) (e : Example) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseLessEqualThan [] (max (x ! 0) (weight e)) 1.0) (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! 0) (reduceMax (image e)))))
+
+recordInCondition : (Tensor Real -> Tensor Real) -> Example -> Tensor Real;
+recordInCondition = \(f : Tensor Real -> Tensor Real) (e : Example) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> where (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (if active e then f x ! 0 else f x ! 1) 0.0)) (not (active e)) DL2Loss.falseElement)
+
+tensorAt : (Tensor Real -> Tensor Real) -> Tensor Real -> Tensor Real;
+tensorAt = \(f : Tensor Real -> Tensor Real) (xs : Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! 0) (xs ! 0)))
+
+vectorAt : (Tensor Real -> Tensor Real) -> Vector (Tensor Real) -> Tensor Real;
+vectorAt = \(f : Tensor Real -> Tensor Real) (xs : Vector (Tensor Real)) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! 0) (atVector xs 0)))
+
+indexInto : (Tensor Real -> Tensor Real) -> Index -> Tensor Real;
+indexInto = \(f : Tensor Real -> Tensor Real) (i : Index) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], const 1.0 [2]] -> DL2Loss.pointwiseConjunction [] (DL2Loss.pointwiseLessEqualThan [] (x ! i) 0.5) (DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! 0) 0.0)))
+
+example : Example;
+example = {image = [ 0.0, 1.0 ], weight = 0.5, label = 1, active = True}
+
+property records:
+  type = (Tensor Real -> Tensor Real) -> Vector (Tensor Real)
+  definition = \(f : Tensor Real -> Tensor Real) -> vector [recordInBody f example, recordInBounds f example, recordInExtrema f example, recordInCondition f example]
+
+property tensors:
+  type = (Tensor Real -> Tensor Real) -> Vector (Tensor Real)
+  definition = \(f : Tensor Real -> Tensor Real) -> vector [tensorAt f [ 0.0, 1.0 ], vectorAt f (vector [0.0, 1.0]), indexInto f 1]

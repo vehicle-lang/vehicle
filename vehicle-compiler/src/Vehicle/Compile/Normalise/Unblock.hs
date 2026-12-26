@@ -170,6 +170,7 @@ unblockBoolTensorValue actions value = showEntry value $ do
     VBoolTensorFoldList args -> unblockFoldList actions args
     VBoolTensorParameter ident -> unblockDatasetOrParameter actions unblock ident
     VBoolTensorBoundVar v spine -> unblockBoundVar actions unblock v spine
+    VBoolTensorRecordAcc typ record field spine -> unblockRecordAcc actions unblock typ record field spine
   where
     unblock = unblockBoolTensorValue actions
 

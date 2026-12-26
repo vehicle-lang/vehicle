@@ -77,6 +77,7 @@ compileHardBooleanTree value = do
     VReduceOrTensor {} -> unblock
     VBoolTensorAt {} -> unblock
     VBoolParameter {} -> unblock
+    VBoolRecordAcc {} -> unblock
     VBoolBoundVar {} -> unblock
   where
     unblock :: m (Property (DisjunctAll LiftedData))
@@ -126,6 +127,7 @@ liftQuantifiers (value, liftedBinders) = logEntryAndExit value $ do
     VReduceOrTensor {} -> unblock
     VBoolTensorAt {} -> unblock
     VBoolParameter {} -> unblock
+    VBoolRecordAcc {} -> unblock
   where
     unblock :: m LeafDisjunction
     unblock = do
