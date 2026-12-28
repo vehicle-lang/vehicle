@@ -8,6 +8,7 @@ from .._haskell.decode import decode
 from .._haskell.resource import (
     DatasetElementType,
     DatasetElementTypeBase,
+    DatasetFilePerField,
     DatasetIndexType,
     DatasetListType,
     DatasetNatType,
@@ -151,6 +152,7 @@ __all__ = [
     "DatasetListType",
     "DatasetTensorType",
     "DatasetRecordType",
+    "DatasetFilePerField",
     "DatasetElementType",
     "DatasetElementTypeBase",
     "DatasetRealType",

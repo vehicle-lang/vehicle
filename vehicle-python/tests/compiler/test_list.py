@@ -5,8 +5,10 @@ import pytest
 from vehicle_lang.common._cache import VerificationCache
 from vehicle_lang.common.compiler._haskell.verification import multi_property_leaves
 from vehicle_lang.common.compiler.list import (
+    DatasetFilePerField,
     DatasetIndexType,
     DatasetListType,
+    DatasetRealType,
     DatasetRecordType,
     DatasetTensorType,
     DatasetVectorType,
@@ -145,6 +147,38 @@ def test_resource_types() -> None:
     assert parameters["label"] == ParameterIndexType(
         OpaqueSize("numClasses", ("numClasses",))
     )
+
+
+def test_dataset_file_per_field() -> None:
+    """
+    Tests that the type of a dataset of records is decoded, and that the files
+    for its fields can be provided.
+    """
+    spec = DATA_PATH / "test_dataset_records.vcl"
+    [dataset] = list_entities(spec).datasets
+    size = OpaqueSize("n", ("n",))
+    point = DatasetTensorType(DatasetRealType(), KnownDims((KnownSize(2),)))
+    label = DatasetTensorType(DatasetIndexType(KnownSize(4)), KnownDims(()))
+    assert dataset.datasetType == DatasetVectorType(
+        DatasetFilePerField(
+            Identifier("User", "Example"), (("point", point), ("label", label))
+        ),
+        size,
+    )
+
+    # The points have the wrong number of dimensions, but the labels are valid.
+    summary = list_entities(
+        spec,
+        datasets={
+            "examples.point": DATA_PATH / "dataset-nat-4.idx",
+            "examples.label": DATA_PATH / "dataset-nat-4.idx",
+        },
+    )
+    assert not summary.unknownResources
+    [dataset] = summary.datasets
+    assert isinstance(dataset.status, Invalid)
+    [error] = dataset.status.problems
+    assert "Mismatch in the dimensions of dataset 'examples'" in error.problem
 
 
 def test_resource_types_known_sizes() -> None:

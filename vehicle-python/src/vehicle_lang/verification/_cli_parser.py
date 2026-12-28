@@ -84,7 +84,9 @@ def parser() -> argparse.ArgumentParser:
             "NAME:FILE",
             "Provide a dataset declared in the specification. Its value should "
             "consist of a colon-separated pair of the name of the dataset in "
-            "the specification and a file path.",
+            "the specification and a file path. If the dataset contains records "
+            "whose fields have different types, then provide a file for each "
+            "field using a name of the form DATASET.FIELD.",
         ),
         (
             "-p",

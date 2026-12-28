@@ -8,6 +8,7 @@ import Control.DeepSeq (NFData)
 import Data.Aeson (ToJSON (..), genericToJSON)
 import Data.Aeson.Types (FromJSON)
 import Data.Bifunctor (Bifunctor (..))
+import Data.List.NonEmpty (NonEmpty)
 import Data.Text (Text)
 import GHC.Generics
 import Prettyprinter
@@ -70,13 +71,13 @@ instance (ToJSON nat) => ToJSON (ParameterType nat) where
 --------------------------------------------------------------------------------
 -- Dataset
 
--- | The types that a dataset may have, where `nat` is the representation of
--- the size of a single dimension and `dims` the representation of the
--- dimensions of a tensor.
+-- | The types of the individual values stored in the files of a dataset, i.e.
+-- without any containers that they are nested within, where `nat` is the
+-- representation of the size of a single dimension and `dims` the
+-- representation of the dimensions of a tensor. The only records are tensor
+-- records, as the fields of the others may have different types.
 data DatasetType nat dims
-  = DatasetVectorType (DatasetType nat dims) nat
-  | DatasetListType (DatasetType nat dims)
-  | DatasetTensorType (DatasetElementType nat) dims
+  = DatasetTensorType (DatasetElementType nat) dims
   | DatasetRecordType Identifier [(Name, DatasetType nat dims)]
   | DatasetElementType (DatasetElementType nat)
   deriving stock (Show, Generic)
@@ -91,11 +92,71 @@ traverseDatasetType ::
   DatasetType nat1 dims1 ->
   f (DatasetType nat2 dims2)
 traverseDatasetType f g = \case
-  DatasetVectorType tElem n -> DatasetVectorType <$> traverseDatasetType f g tElem <*> f n
-  DatasetListType tElem -> DatasetListType <$> traverseDatasetType f g tElem
   DatasetTensorType tElem dims -> DatasetTensorType <$> traverse f tElem <*> g dims
   DatasetRecordType ident fields -> DatasetRecordType ident <$> traverse (traverse (traverseDatasetType f g)) fields
   DatasetElementType tElem -> DatasetElementType <$> traverse f tElem
+
+-- | How the values of a dataset are divided between files. This follows the
+-- structure of the dataset's type, with a file at each of the leaves, where
+-- `file` is the representation of each of the files. Each file contains the
+-- values at that leaf for every element of the containers above it.
+data DatasetLayout nat file
+  = DatasetVectorType (DatasetLayout nat file) nat
+  | DatasetListType (DatasetLayout nat file)
+  | -- | A record that is not a tensor record. As the fields may have different
+    -- types, each is provided separately.
+    DatasetFilePerField Identifier (NonEmpty (Name, DatasetLayout nat file))
+  | DatasetSingleFile file
+  deriving stock (Show, Generic, Functor, Foldable, Traversable)
+
+-- | The leaves are represented by the files themselves.
+instance (ToJSON nat, ToJSON file) => ToJSON (DatasetLayout nat file) where
+  toJSON layout = case layout of
+    DatasetVectorType {} -> genericToJSON jsonOptions layout
+    DatasetListType {} -> genericToJSON jsonOptions layout
+    DatasetFilePerField {} -> genericToJSON jsonOptions layout
+    DatasetSingleFile file -> toJSON file
+
+traverseDatasetLayout ::
+  (Applicative f) =>
+  (nat1 -> f nat2) ->
+  (file1 -> f file2) ->
+  DatasetLayout nat1 file1 ->
+  f (DatasetLayout nat2 file2)
+traverseDatasetLayout f g = \case
+  DatasetVectorType elements size -> DatasetVectorType <$> traverseDatasetLayout f g elements <*> f size
+  DatasetListType elements -> DatasetListType <$> traverseDatasetLayout f g elements
+  DatasetFilePerField ident fields -> DatasetFilePerField ident <$> traverse (traverse (traverseDatasetLayout f g)) fields
+  DatasetSingleFile file -> DatasetSingleFile <$> g file
+
+-- | One of the files that a dataset is divided between.
+data DatasetFile nat dims = DatasetFile
+  { -- | The name that the file is provided under, e.g. `trainingData.image` for
+    -- the field `image` of the records in the dataset `trainingData`.
+    fileName :: Name,
+    -- | The sizes of the containers that the values are nested within, outermost
+    -- first, which are `Nothing` for lists. These are the first dimensions of
+    -- the file.
+    containerSizes :: [Maybe nat],
+    -- | The type of each of the values.
+    valueType :: DatasetType nat dims
+  }
+
+-- | The layout of the files that need to be provided for the dataset with the
+-- provided name.
+datasetFileLayout ::
+  Name ->
+  DatasetLayout nat (DatasetType nat dims) ->
+  DatasetLayout nat (DatasetFile nat dims)
+datasetFileLayout = go []
+  where
+    go sizes name = \case
+      DatasetVectorType elements size -> DatasetVectorType (go (sizes <> [Just size]) name elements) size
+      DatasetListType elements -> DatasetListType (go (sizes <> [Nothing]) name elements)
+      DatasetFilePerField ident fields -> do
+        let goField (field, layout) = (field, go sizes (name <> "." <> field) layout)
+        DatasetFilePerField ident (fmap goField fields)
+      DatasetSingleFile typ -> DatasetSingleFile (DatasetFile name sizes typ)
 
 data DatasetElementType nat
   = DatasetRealType

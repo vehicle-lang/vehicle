@@ -122,8 +122,6 @@ typeLossTypeClass = \case
   HasIfRatTensor -> type0 ~> type0
   HasIfNonRatTensor -> type0 ~> type0
   MaxGradients {} -> tGradient ~> tGradient ~> tGradient ~> tGradient
-  ValidDatasetType -> type0 ~> type0
-  ValidParamType -> type0 ~> type0
 
 typeLossTypeClassOp :: LossBuiltinTypeClassOp -> DSLExpr (LossBuiltin mode)
 typeLossTypeClassOp = \case

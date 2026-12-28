@@ -5,9 +5,10 @@ import Control.Monad.Except (MonadError (..))
 import Control.Monad.State
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as ByteString
-import Data.List.NonEmpty (NonEmpty)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map (Map)
 import Data.Map qualified as Map
+import Data.Maybe (isJust)
 import Data.Proxy (Proxy (..))
 import Vehicle.Compile.Error
 import Vehicle.Compile.Normalise.Force (forceThunk)
@@ -126,11 +127,29 @@ findResourceValue ::
   DeclProvenance ->
   m (Maybe String)
 findResourceValue resourceType decl@(ident, _) = do
-  maybeValue <- gets (lookupResource resourceType (nameOf ident) . unusedResources)
-  modify $ \ExpandResourcesState {..} -> case maybeValue of
-    Nothing -> ExpandResourcesState {missingResources = (resourceType, decl) : missingResources, ..}
-    Just _ -> ExpandResourcesState {unusedResources = deleteResource resourceType (nameOf ident) unusedResources, ..}
+  let name = nameOf ident
+  maybeValue <- takeProvidedValue resourceType name
+  unless (isJust maybeValue) $
+    noteMissingResource (MissingResource resourceType decl (name :| []))
   return maybeValue
+
+-- | Finds the value provided under the given name, if any, and records that it
+-- has been used.
+takeProvidedValue ::
+  (MonadExpandResources m) =>
+  ExternalResource ->
+  Name ->
+  m (Maybe String)
+takeProvidedValue resourceType name = do
+  maybeValue <- gets (lookupResource resourceType name . unusedResources)
+  modify $ \ExpandResourcesState {..} ->
+    ExpandResourcesState {unusedResources = deleteResource resourceType name unusedResources, ..}
+  return maybeValue
+
+noteMissingResource :: (MonadExpandResources m) => MissingResource -> m ()
+noteMissingResource resource =
+  modify $ \ExpandResourcesState {..} ->
+    ExpandResourcesState {missingResources = resource : missingResources, ..}
 
 -- | Records that the value provided for the resource is invalid. Note that the
 -- value was provided, and so is not recorded as an unused resource.
@@ -198,20 +217,22 @@ noteNetwork ident details =
 
 -- | Reads the contents of the file provided for a network or dataset,
 -- recording the resulting integrity information so that the file does not
--- need to be read a second time in order to generate its hash.
+-- need to be read a second time in order to generate its hash. The name is the
+-- one that the file was provided under.
 readResourceFile ::
   (MonadExpandResources m, MonadIO m) =>
   DeclProvenance ->
   ExternalResource ->
+  Name ->
   FilePath ->
   m ByteString
-readResourceFile decl@(ident, _) resourceType file = do
+readResourceFile decl resourceType name file = do
   result <- liftIO $ try @IOException (ByteString.readFile file)
   case result of
     Left ioExcept -> throwError [ResourceIOError decl resourceType ioExcept]
     Right contents -> do
-      info <- mkResourceIntegrityInfo (nameOf ident) file contents
-      let record = Map.insert (nameOf ident) info
+      info <- mkResourceIntegrityInfo name file contents
+      let record = Map.insert name info
       modify $ \ExpandResourcesState {..} -> case resourceType of
         Network -> ExpandResourcesState {networkIntegrityInfo = record networkIntegrityInfo, ..}
         Dataset -> ExpandResourcesState {datasetIntegrityInfo = record datasetIntegrityInfo, ..}
@@ -220,8 +241,6 @@ readResourceFile decl@(ident, _) resourceType file = do
 
 fromDatasetType :: DatasetType (Thunk Builtin) (Thunk Builtin) -> Thunk Builtin
 fromDatasetType typ = case typ of
-  DatasetVectorType tElem n -> Forced $ IVectorType (fromDatasetType tElem) n
-  DatasetListType tElem -> Forced $ IListType (fromDatasetType tElem)
   DatasetTensorType tElem sizeType -> Forced $ ITensorType (fromDatasetElementType tElem) sizeType
   DatasetRecordType ident _fields -> Forced $ VFreeVar ident []
   DatasetElementType t -> fromDatasetElementType t

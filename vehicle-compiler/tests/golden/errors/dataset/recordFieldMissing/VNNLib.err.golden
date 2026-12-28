@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 6, Columns 9-21: Files were provided for only some of the fields of dataset 'trainingData'.
+Fix: also provide '--dataset trainingData.label:FILEPATH'.

@@ -85,6 +85,8 @@ for the ``verify`` command when ``specification`` is a ``.vcl`` file.
       --dataset NAME:FILEPATH
 
     Can be used multiple times if the specification involves more than one dataset.
+    If the dataset contains :ref:`records whose fields have different types <record-datasets>`
+    then a file must be provided for each field, using a name of the form ``DATASET.FIELD``.
 
 .. option:: --parameter, -p
 

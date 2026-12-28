@@ -18,6 +18,7 @@ import Vehicle.Data.Tensor
 data RecordValue builtin
   = VRecordRecord (Thunk builtin) !(UnforcedRecordFields builtin)
   | VRecordNetworkApp Identifier (NetworkAppArgs (Thunk builtin))
+  | VRecordDataset Identifier
   | VRecordMeta MetaID (UnforcedSpine builtin)
   | VRecordBuiltin builtin (UnforcedSpine builtin)
   | VRecordBoundVar Lv (UnforcedSpine builtin)
@@ -28,6 +29,7 @@ toRecordValue = \case
   VRecord typ fields -> VRecordRecord typ fields
   VBuiltin b spine -> VRecordBuiltin b spine
   VFreeVar ident spine -> case spine of
+    [] -> VRecordDataset ident
     (getExpr accessSpine -> Just args) -> VRecordNetworkApp ident args
     _ -> illTyped "VFreeVar"
   VBoundVar v spine -> VRecordBoundVar v spine

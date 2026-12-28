@@ -1,11 +1,14 @@
 module Vehicle.Compile.ExpandResources.Dataset.IDX
   ( decodeIDXFile,
     idxShape,
-    readIDX,
+    IDXSlice,
+    openIDX,
+    splitIDXSlice,
+    parseIDXSlice,
   )
 where
 
-import Control.Monad (unless, zipWithM)
+import Control.Monad (forM_, unless, zipWithM)
 import Control.Monad.Except (MonadError (throwError))
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as LazyByteString
@@ -25,6 +28,7 @@ import Data.Vector.Unboxed qualified as Vector
 import Vehicle.Compile.Error
 import Vehicle.Compile.ExpandResources.Core
 import Vehicle.Compile.Normalise.Force
+import Vehicle.Compile.Normalise.Quote (unnormalise)
 import Vehicle.Compile.Normalise.TypedValue (DimensionsValue (..), NatValue (..), toDimensionsValue, toNatValue)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Resource (DatasetElementType (..), DatasetType (..))
@@ -61,41 +65,49 @@ decodeIDXFile decl file contents =
 idxShape :: IDXData -> TensorShape
 idxShape = Vector.toList . idxDimensions
 
--- | Reads the data from an IDX file, checking that the user type matches the
--- type of the stored data.
-readIDX ::
+-- | A contiguous part of the data in an IDX file.
+data IDXSlice m = forall a. (Vector.Unbox a) => IDXSlice (ParseContext m a) CurrentDimension TensorShape (Vector a)
+
+-- | All of the data in an IDX file, which is expected to be of the given type.
+openIDX ::
   (MonadExpandResources m) =>
-  FilePath ->
-  IDXData ->
   DeclProvenance ->
-  Type Builtin ->
-  DatasetType (Thunk Builtin) (Thunk Builtin) ->
-  m (Thunk Builtin)
-readIDX file idxData decl rawDatasetType expectedType = do
-  let actualDimensions = idxShape idxData
-  let gluedType = Glued rawDatasetType (fromDatasetType expectedType)
-  let mkCtx :: ElemParser m a -> ParseContext m a
-      mkCtx = ParseContext decl file gluedType actualDimensions
+  FilePath ->
+  Thunk Builtin ->
+  IDXData ->
+  IDXSlice m
+openIDX decl file expectedType idxData = do
+  let shape = idxShape idxData
+  let gluedType = Glued (unnormalise 0 expectedType) expectedType
+  let wholeFile :: (Vector.Unbox a) => ElemParser m a -> Vector a -> IDXSlice m
+      wholeFile parser = IDXSlice (ParseContext decl file gluedType shape parser) 0 shape
   if isIDXIntegral idxData
-    then do
-      let elems = idxIntContent idxData
-      let parser = intElemParser decl gluedType file
-      parseIDX (mkCtx parser) expectedType elems
-    else do
-      let elems = idxDoubleContent idxData
-      let parser = doubleElemParser decl gluedType file
-      parseIDX (mkCtx parser) expectedType elems
+    then wholeFile (intElemParser decl gluedType file) (idxIntContent idxData)
+    else wholeFile (doubleElemParser decl gluedType file) (idxDoubleContent idxData)
 
-parseIDX ::
-  (MonadExpandResources m, Vector.Unbox a) =>
-  ParseContext m a ->
+-- | Splits the data into that of each of the elements of a container, whose
+-- expected size is provided if it has one, i.e. if it is not a list.
+splitIDXSlice ::
+  (MonadExpandResources m) =>
+  Maybe (Thunk Builtin) ->
+  IDXSlice m ->
+  m [IDXSlice m]
+splitIDXSlice expectedSize (IDXSlice ctx currentDim shape elems) = case shape of
+  [] -> dimensionMismatchError ctx
+  d : ds -> do
+    forM_ expectedSize $ \size -> checkDimension ctx currentDim size d
+    return $ IDXSlice ctx (currentDim + 1) ds <$> partitionData d ds elems
+
+-- | Converts the data to a value, checking that it matches the expected type.
+parseIDXSlice ::
+  (MonadExpandResources m) =>
   DatasetType (Thunk Builtin) (Thunk Builtin) ->
-  Vector a ->
+  IDXSlice m ->
   m (Thunk Builtin)
-parseIDX ctx datasetType elems =
-  parseContainer ctx 0 (actualDims ctx) elems datasetType
+parseIDXSlice expectedType (IDXSlice ctx currentDim shape elems) =
+  parseValue ctx currentDim shape elems expectedType
 
-parseContainer ::
+parseValue ::
   (MonadExpandResources m, Vector.Unbox a) =>
   ParseContext m a ->
   CurrentDimension ->
@@ -103,11 +115,7 @@ parseContainer ::
   Vector a ->
   DatasetType (Thunk Builtin) (Thunk Builtin) ->
   m (Thunk Builtin)
-parseContainer ctx currentDim actualDims elems expectedType = case expectedType of
-  DatasetListType expectedElemType ->
-    parseList ctx currentDim expectedElemType actualDims elems
-  DatasetVectorType expectedElemType dim ->
-    parseVector ctx currentDim expectedElemType dim actualDims elems
+parseValue ctx currentDim actualDims elems expectedType = case expectedType of
   DatasetTensorType tElem expectedDims ->
     parseTensor ctx currentDim actualDims elems tElem expectedDims
   DatasetRecordType ident fields ->
@@ -140,7 +148,7 @@ parseRecord ctx currentDim actualDims actualElems ident fields = do
       (Name, DatasetType (Thunk Builtin) (Thunk Builtin)) ->
       m (FieldName, Thunk Builtin)
     parseField elemShape elems (fieldName, fieldType) = do
-      fieldValue <- parseContainer ctx (currentDim + 1) elemShape elems fieldType
+      fieldValue <- parseValue ctx (currentDim + 1) elemShape elems fieldType
       return (FieldName (snd $ declProv ctx) fieldName, fieldValue)
 
 parseTensor ::
@@ -189,45 +197,11 @@ checkDimension ctx currentDim expectedDimValue actualDim = do
     VNatParameter dimIdent -> do
       -- If the value of an inferable parameter could not be inferred from this
       -- dimension then the shape of the dataset is not compatible with its type
-      -- (see `inferDatasetSizes`). The error for the dimension that is the
+      -- (see `loadDataset`). The error for the dimension that is the
       -- actual cause will be more useful than one about the parameter.
       inferable <- isInferableParameter dimIdent
       unless inferable $ variableSizeError ctx expectedDimValue
     _ -> variableSizeError ctx expectedDimValue
-
-parseList ::
-  (MonadExpandResources m, Vector.Unbox a) =>
-  ParseContext m a ->
-  CurrentDimension ->
-  DatasetType (Thunk Builtin) (Thunk Builtin) ->
-  TensorShape ->
-  Vector a ->
-  m (Thunk Builtin)
-parseList ctx currentDim expectedElemType actualDims actualElems =
-  case actualDims of
-    [] -> dimensionMismatchError ctx
-    d : ds -> do
-      let splitElems = partitionData d ds actualElems
-      exprs <- traverse (\es -> parseContainer ctx (currentDim + 1) ds es expectedElemType) splitElems
-      return $ Forced $ mkListExpr (fromDatasetType expectedElemType) exprs
-
-parseVector ::
-  (MonadExpandResources m, Vector.Unbox a) =>
-  ParseContext m a ->
-  CurrentDimension ->
-  DatasetType (Thunk Builtin) (Thunk Builtin) ->
-  Thunk Builtin ->
-  TensorShape ->
-  Vector a ->
-  m (Thunk Builtin)
-parseVector ctx currentDim expectedElemType expectedDim actualDims actualElems =
-  case actualDims of
-    [] -> dimensionMismatchError ctx
-    d : ds -> do
-      checkDimension ctx currentDim expectedDim d
-      let splitElems = partitionData d ds actualElems
-      exprs <- traverse (\es -> parseContainer ctx (currentDim + 1) ds es expectedElemType) splitElems
-      return $ Forced $ IVecLiteral (fromDatasetType expectedElemType) expectedDim exprs
 
 type ElemParser m a =
   TensorShape ->

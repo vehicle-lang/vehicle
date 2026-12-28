@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 6, Columns 9-21: The single file 'images.idx' was provided for dataset 'trainingData', but it contains records whose fields may have different types.
+Fix: provide a separate file for each of the fields using '--dataset trainingData.image:FILEPATH --dataset trainingData.label:FILEPATH', or if the fields all have the same type then declare the record as a 'tensor record'.

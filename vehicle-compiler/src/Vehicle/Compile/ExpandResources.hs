@@ -8,7 +8,6 @@ where
 import Control.Monad
 import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.IO.Class
-import Data.IDX (IDXData)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map (Map)
 import Data.Map qualified as Map
@@ -122,8 +121,7 @@ resourceErrors ExpandedResourcesResult {..} =
 data LoadedValue
   = -- | The string value of the parameter.
     LoadedParameter String
-  | -- | The filepath and contents of the dataset.
-    LoadedDataset FilePath IDXData
+  | LoadedDatasetFiles LoadedDataset
   | LoadedNetworkFile LoadedNetwork
 
 -- | A resource that has been loaded, along with its declared type.
@@ -153,22 +151,32 @@ loadResourceInDecl decl = case decl of
         else -- The types of the networks and datasets may depend on the values of
         -- these parameters, and so they must be substituted in immediately.
           loadAndExpandParameter decl typ
-  DefDataset (DefDatasetInfo p ident typ) -> load Dataset (ident, p) typ $ \file -> do
-    idxData <- readDatasetFile (ident, p) file
-    inferDatasetSizes (ident, p) typ idxData
-    return $ LoadedDataset file idxData
+  DefDataset (DefDatasetInfo p ident typ) -> do
+    maybeFiles <- findDatasetFiles (ident, p) typ
+    loadValue Dataset (ident, p) typ maybeFiles $ fmap LoadedDatasetFiles . loadDataset (ident, p) typ
   DefNetwork info -> do
     let declProv = declProvenanceOf decl
     load Network declProv (networkFunctionType info) $ \file -> do
-      contents <- readResourceFile declProv Network file
+      contents <- readResourceFile declProv Network (nameOf declProv) file
       LoadedNetworkFile <$> loadNetwork info file contents
   DefFunction {} -> return (decl, Nothing)
   DefRecord {} -> return (decl, Nothing)
   DefEnum {} -> return (decl, Nothing)
   where
-    load resourceType declProv typ loadValue = do
+    load resourceType declProv typ loadFn = do
       maybeValue <- findResourceValue resourceType declProv
-      maybeLoadedValue <- recoverFromErrors resourceType declProv $ traverse loadValue maybeValue
+      loadValue resourceType declProv typ maybeValue loadFn
+
+    loadValue ::
+      (MonadExpandResources m) =>
+      ExternalResource ->
+      DeclProvenance ->
+      Type Builtin ->
+      Maybe value ->
+      (value -> m LoadedValue) ->
+      m LoadedDecl
+    loadValue resourceType declProv typ maybeValue loadFn = do
+      maybeLoadedValue <- recoverFromErrors resourceType declProv $ traverse loadFn maybeValue
       return (decl, (declProv,typ,) <$> maybeLoadedValue)
 
 loadAndExpandParameter ::
@@ -220,9 +228,9 @@ expandLoadedResource (decl@(ident, p), typ, value) = case value of
   LoadedParameter string ->
     recoverFromErrors Parameter decl $
       Just <$> expandParameter decl typ string
-  LoadedDataset file idxData ->
+  LoadedDatasetFiles files ->
     recoverFromErrors Dataset decl $
-      Just . mkFunctionDefFromResource p ident typ <$> parseDataset decl typ file idxData
+      Just . mkFunctionDefFromResource p ident typ <$> parseDataset decl typ files
   LoadedNetworkFile network ->
     recoverFromErrors Network decl $ do
       noteNetwork ident =<< checkNetwork network

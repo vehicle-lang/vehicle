@@ -1,0 +1,28 @@
+DL2Loss : DifferentiableTensorLogic;
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
+
+weight : Metadata -> Tensor Real;
+weight = \(r : Metadata) -> r.weight
+
+image : Example -> Tensor Real;
+image = \(r : Example) -> r.image
+
+label : Example -> Index;
+label = \(r : Example) -> r.label
+
+metadata : Example -> Metadata;
+metadata = \(r : Example) -> r.metadata
+
+scale : Normalisation -> Tensor Real;
+scale = \(r : Normalisation) -> r.scale
+
+robustAround : (Tensor Real -> Tensor Real) -> Tensor Real -> Index -> Tensor Real -> Tensor Real;
+robustAround = \(f : Tensor Real -> Tensor Real) (centre : Tensor Real) (class : Index) (minimum : Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [centre + const -0.125 [2], centre + const 0.125 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! class) minimum))
+
+property robust:
+  type = (Tensor Real -> Tensor Real) -> Vector Example -> Vector (Tensor Real)
+  definition = \(f : Tensor Real -> Tensor Real) (trainingData : Vector Example) -> foreachVector {2} (\(i : Index) -> robustAround f (image (atVector trainingData i)) (label (atVector trainingData i)) (weight (metadata (atVector trainingData i))))
+
+property normalised:
+  type = (Tensor Real -> Tensor Real) -> Normalisation -> Tensor Real
+  definition = \(f : Tensor Real -> Tensor Real) (normalisation : Normalisation) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [const 0.0 [2], normalisation.mean] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! 0) (scale normalisation)))

@@ -31,6 +31,7 @@ module Vehicle.Libraries.Stdlib
     hasEqIdent,
     hasOrderIdent,
     validDatasetTypeIdent,
+    validDatasetListElementTypeIdent,
     validDatasetTensorElementTypeIdent,
     differentiableTensorLogicIdent,
   )
@@ -81,6 +82,7 @@ stdlibReferencedIdentifiers =
          validTensorLikeTypeIdent,
          validNetworkFieldTypeIdent,
          validDatasetTypeIdent,
+         validDatasetListElementTypeIdent,
          validDatasetTensorElementTypeIdent,
          hasQuantifierIdent,
          isFiniteIdent,
@@ -143,6 +145,9 @@ validNetworkFieldTypeIdent = stdlibIdentifier StdResources "HasValidNetworkField
 
 validDatasetTypeIdent :: Identifier
 validDatasetTypeIdent = stdlibIdentifier StdResources "HasValidDatasetType"
+
+validDatasetListElementTypeIdent :: Identifier
+validDatasetListElementTypeIdent = stdlibIdentifier StdResources "HasValidDatasetListElementType"
 
 validDatasetTensorElementTypeIdent :: Identifier
 validDatasetTensorElementTypeIdent = stdlibIdentifier StdResources "HasValidDatasetTensorElementType"

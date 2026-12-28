@@ -2,7 +2,7 @@
 
 module Vehicle.Data.Builtin.Loss.TypeSystem () where
 
-import Control.Monad.Reader (ReaderT, ask, local, runReaderT)
+import Control.Monad.Reader (ask, local, runReaderT)
 import Control.Monad.State (StateT, evalStateT, get, put, runStateT)
 import Control.Monad.Trans (lift)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -11,7 +11,6 @@ import Data.Text (pack)
 import Vehicle.Backend.ITP.Core (ComparisonType (..), decideIfPointwiseOrReductionComparison)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Type.Bidirectional (checkDeclType, checkNetworkTypes)
-import Vehicle.Compile.Type.Core
 import Vehicle.Compile.Type.Monad
 import Vehicle.Compile.Type.Monad.Class (getDeclType, prependMissingFreeVarImplicitArgs)
 import Vehicle.Compile.Type.System
@@ -29,7 +28,6 @@ import Vehicle.Data.Code.Interface.Args (IfArgs (..), IsArgs (..), StackTensorAr
 import Vehicle.Data.Code.Interface.Patterns
 import Vehicle.Data.DifferentiableLogic (TensorDifferentiableLogicField (..))
 import Vehicle.Data.Variable.Bound.Level (dbLevelToIndex)
-import Vehicle.Data.Variable.Free.Context (MonadFreeContext (..))
 import Vehicle.Libraries.Stdlib (differentiableTensorLogicIdent)
 import Prelude hiding (iterate, pi)
 
@@ -59,25 +57,22 @@ instance (TypableBuiltin (LossBuiltin mode), KnownLossMode mode) => TypeSystem (
 -- Resources
 --------------------------------------------------------------------------------
 
--- | Checks the type of a parameter, and that it is valid for a parameter.
+-- | Checks the type of a parameter.
 checkParameterDecl ::
   (MonadTypeChecker (LossBuiltin mode) m, TypeSystem (LossBuiltin mode)) =>
   DefParameterInfo (ScopedExpr Builtin) ->
   m (DefParameterInfo (CheckingExpr (LossBuiltin mode)))
 checkParameterDecl info = do
-  let declSort = RestrictedParameter (defParameterSort info)
-  let declProv = (defParameterIdentifier info, defParameterProvenance info)
-  checkedType <- checkLossResourceType ValidParamType declSort declProv (defParameterType info)
+  checkedType <- checkLossResourceType (defParameterIdentifier info) (defParameterType info)
   return info {defParameterType = checkedType}
 
--- | Checks the type of a dataset, and that it is valid for a dataset.
+-- | Checks the type of a dataset.
 checkDatasetDecl ::
   (MonadTypeChecker (LossBuiltin mode) m, TypeSystem (LossBuiltin mode)) =>
   DefDatasetInfo (ScopedExpr Builtin) ->
   m (DefDatasetInfo (CheckingExpr (LossBuiltin mode)))
 checkDatasetDecl info = do
-  let declProv = (defDatasetIdentifier info, defDatasetProvenance info)
-  checkedType <- checkLossResourceType ValidDatasetType RestrictedDataset declProv (defDatasetType info)
+  checkedType <- checkLossResourceType (defDatasetIdentifier info) (defDatasetType info)
   return info {defDatasetType = checkedType}
 
 -- | Checks the types of the inputs and outputs of a network.
@@ -248,28 +243,20 @@ convertLossBuiltins underBinder mkRatTypeArg mkBoolTypeExpr =
         castWith f original = normAppList (Builtin p $ LossBuiltinTypeClassOp f) [explicit original]
         convertTo n f = return $ normAppList (Builtin p f) (prependHoles n args)
 
--- | Checks the type of a dataset or parameter, and that it is valid for the
--- resource, which fixes the gradients of its `Real`s.
+-- | Checks the type of a dataset or parameter. Its value is supplied from
+-- outside, so none of its `Real`s have gradients, and its `Bool`s are data
+-- rather than propositions. That the type is valid for the resource has already
+-- been checked by the standard type system.
 checkLossResourceType ::
   forall m mode.
   (MonadTypeChecker (LossBuiltin mode) m, TypeSystem (LossBuiltin mode)) =>
-  LossBuiltinTypeClass ->
-  RestrictedDecl ->
-  DeclProvenance ->
+  Identifier ->
   ScopedExpr Builtin ->
   m (CheckingType (LossBuiltin mode))
-checkLossResourceType validType declSort (ident, p) uncheckedType = do
-  -- The gradients of the `Real`s are left to be inferred, and a `Bool` is
-  -- data supplied from outside rather than a proposition, so it stays a
-  -- `Bool`.
-  convertedType <- convertLossBuiltins id (return . lossHole) lossBoolType (weakenMetas uncheckedType)
-  checkedType <- checkDeclType ident =<< prependMissingFreeVarImplicitArgs convertedType
-
-  freeEnv <- getFreeCtx (Proxy @(LossBuiltin mode))
-  let expr = App (Builtin p (LossBuiltinTypeClass validType)) [explicit checkedType]
-  let origin = freshInstanceOrigin $ InstanceTypeRestrictionOrigin $ TypeRestrictionOrigin freeEnv (ident, provenanceOf checkedType) (Left declSort) checkedType
-  _ <- createFreshInstanceConstraint False mempty p origin Irrelevant expr
-  return checkedType
+checkLossResourceType ident uncheckedType = do
+  let noGradient p = return $ Builtin p (LossBuiltinConstructor WithoutGradients)
+  convertedType <- convertLossBuiltins id noGradient lossBoolType (weakenMetas uncheckedType)
+  checkDeclType ident =<< traverseFreeVarsM (const id) (supplyGradientArgs id noGradient) convertedType
 
 -- | Checks the types of a network, which is polymorphic in the gradients of
 -- its input. In train mode, where we differentiate with respect to the
@@ -359,20 +346,23 @@ checkLossNetworkTypes (ident, p) inputType outputType = do
     convertWith mkGradient expr = flip runReaderT 0 $ do
       let gradient p' = ask >>= \depth -> lift (mkGradient depth p')
       convertedExpr <- convertLossBuiltins (local (+ 1)) gradient lossBoolType expr
-      traverseFreeVarsM (const (local (+ 1))) (supplyGradientArgs gradient) convertedExpr
+      traverseFreeVarsM (const (local (+ 1))) (supplyGradientArgs (lift . lift) gradient) convertedExpr
 
-    -- Supplies the gradients that the declaration has been generalised over,
-    -- which are its leading implicit binders that were inserted by the
-    -- compiler and that are of type `Gradient`.
-    supplyGradientArgs ::
-      (Provenance -> ReaderT Lv (StateT Int m) (UncheckedExpr (LossBuiltin mode))) ->
-      FreeVarUpdate (ReaderT Lv (StateT Int m)) Name MetaID (LossBuiltin mode)
-    supplyGradientArgs gradient recurse p' freeIdent args = do
-      declType <- lift $ lift $ getDeclType (Proxy @(LossBuiltin mode)) freeIdent
-      args' <- traverse (traverse recurse) args
-      gradientArgs <- traverse (\binder -> Arg (visibilityOf binder) (relevanceOf binder) <$> gradient p') (generalisedGradientBinders declType)
-      return $ normAppList (FreeVar p' freeIdent) (gradientArgs <> args')
-
+-- | Supplies the gradients that a declaration has been generalised over, which
+-- are its leading implicit binders that were inserted by the compiler and that
+-- are of type `Gradient`.
+supplyGradientArgs ::
+  forall m n mode.
+  (MonadTypeChecker (LossBuiltin mode) m, Monad n) =>
+  (forall a. m a -> n a) ->
+  (Provenance -> n (UncheckedExpr (LossBuiltin mode))) ->
+  FreeVarUpdate n Name MetaID (LossBuiltin mode)
+supplyGradientArgs liftChecker gradient recurse p freeIdent args = do
+  declType <- liftChecker $ getDeclType (Proxy @(LossBuiltin mode)) freeIdent
+  args' <- traverse (traverse recurse) args
+  gradientArgs <- traverse (\binder -> Arg (visibilityOf binder) (relevanceOf binder) <$> gradient p) (generalisedGradientBinders declType)
+  return $ normAppList (FreeVar p freeIdent) (gradientArgs <> args')
+  where
     generalisedGradientBinders :: CheckingType (LossBuiltin mode) -> [CheckingBinder (LossBuiltin mode)]
     generalisedGradientBinders = \case
       Pi _ binder result

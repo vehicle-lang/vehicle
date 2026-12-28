@@ -1,0 +1,465 @@
+{
+  "unknownResources": [],
+  "types": [],
+  "tag": "SpecificationSummary",
+  "properties": [
+    {
+      "typeText": "Vector Bool n",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          40,
+          10,
+          40,
+          24,
+          "spec.vcl"
+        ]
+      },
+      "name": "trainingRobust",
+      "dimensions": [
+        2
+      ],
+      "dependencies": [
+        "n",
+        "trainingData",
+        "f"
+      ]
+    },
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          44,
+          10,
+          44,
+          20,
+          "spec.vcl"
+        ]
+      },
+      "name": "testRobust",
+      "dimensions": [],
+      "dependencies": [
+        "testData",
+        "f"
+      ]
+    },
+    {
+      "typeText": "Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          48,
+          10,
+          48,
+          20,
+          "spec.vcl"
+        ]
+      },
+      "name": "normalised",
+      "dimensions": [],
+      "dependencies": [
+        "normalisation",
+        "f"
+      ]
+    }
+  ],
+  "parameters": [
+    {
+      "typeText": "Nat",
+      "tag": "ParameterSummary",
+      "status": {
+        "tag": "Inferred",
+        "contents": 2
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          15,
+          11,
+          15,
+          12,
+          "spec.vcl"
+        ]
+      },
+      "parameterType": {
+        "tag": "ParameterNatType"
+      },
+      "name": "n",
+      "inferable": true
+    }
+  ],
+  "networks": [
+    {
+      "typeText": "Tensor Real [2] -> Tensor Real [3]",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          29,
+          9,
+          29,
+          10,
+          "spec.vcl"
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 3
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 2
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "name": "f",
+      "batchDimensions": 0
+    }
+  ],
+  "logics": [
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "VehicleLoss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "DL2Loss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [
+        {
+          "typeText": "Real",
+          "tag": "LogicParameterSummary",
+          "parameterType": {
+            "tag": "ParameterRealType"
+          },
+          "name": "qllTemperature",
+          "builtin": true
+        }
+      ],
+      "name": "QLLAdditive",
+      "builtin": true
+    }
+  ],
+  "datasets": [
+    {
+      "typeText": "Vector Example n",
+      "tag": "DatasetSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          19,
+          9,
+          19,
+          21,
+          "spec.vcl"
+        ]
+      },
+      "name": "trainingData",
+      "datasetType": {
+        "tag": "DatasetVectorType",
+        "contents": [
+          {
+            "tag": "DatasetFilePerField",
+            "contents": [
+              {
+                "tag": "Identifier",
+                "modulePath": "User",
+                "identifierName": "Example"
+              },
+              [
+                [
+                  "image",
+                  {
+                    "tag": "DatasetTensorType",
+                    "contents": [
+                      {
+                        "tag": "DatasetRealType"
+                      },
+                      {
+                        "tag": "KnownDims",
+                        "contents": [
+                          {
+                            "tag": "KnownSize",
+                            "contents": 2
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                [
+                  "label",
+                  {
+                    "tag": "DatasetTensorType",
+                    "contents": [
+                      {
+                        "tag": "DatasetIndexType",
+                        "contents": {
+                          "tag": "KnownSize",
+                          "contents": 3
+                        }
+                      },
+                      {
+                        "tag": "KnownDims",
+                        "contents": []
+                      }
+                    ]
+                  }
+                ],
+                [
+                  "metadata",
+                  {
+                    "tag": "DatasetFilePerField",
+                    "contents": [
+                      {
+                        "tag": "Identifier",
+                        "modulePath": "User",
+                        "identifierName": "Metadata"
+                      },
+                      [
+                        [
+                          "weight",
+                          {
+                            "tag": "DatasetTensorType",
+                            "contents": [
+                              {
+                                "tag": "DatasetRealType"
+                              },
+                              {
+                                "tag": "KnownDims",
+                                "contents": []
+                              }
+                            ]
+                          }
+                        ]
+                      ]
+                    ]
+                  }
+                ]
+              ]
+            ]
+          },
+          {
+            "tag": "KnownSize",
+            "contents": 2
+          }
+        ]
+      }
+    },
+    {
+      "typeText": "List Example",
+      "tag": "DatasetSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          22,
+          9,
+          22,
+          17,
+          "spec.vcl"
+        ]
+      },
+      "name": "testData",
+      "datasetType": {
+        "tag": "DatasetListType",
+        "contents": {
+          "tag": "DatasetFilePerField",
+          "contents": [
+            {
+              "tag": "Identifier",
+              "modulePath": "User",
+              "identifierName": "Example"
+            },
+            [
+              [
+                "image",
+                {
+                  "tag": "DatasetTensorType",
+                  "contents": [
+                    {
+                      "tag": "DatasetRealType"
+                    },
+                    {
+                      "tag": "KnownDims",
+                      "contents": [
+                        {
+                          "tag": "KnownSize",
+                          "contents": 2
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              [
+                "label",
+                {
+                  "tag": "DatasetTensorType",
+                  "contents": [
+                    {
+                      "tag": "DatasetIndexType",
+                      "contents": {
+                        "tag": "KnownSize",
+                        "contents": 3
+                      }
+                    },
+                    {
+                      "tag": "KnownDims",
+                      "contents": []
+                    }
+                  ]
+                }
+              ],
+              [
+                "metadata",
+                {
+                  "tag": "DatasetFilePerField",
+                  "contents": [
+                    {
+                      "tag": "Identifier",
+                      "modulePath": "User",
+                      "identifierName": "Metadata"
+                    },
+                    [
+                      [
+                        "weight",
+                        {
+                          "tag": "DatasetTensorType",
+                          "contents": [
+                            {
+                              "tag": "DatasetRealType"
+                            },
+                            {
+                              "tag": "KnownDims",
+                              "contents": []
+                            }
+                          ]
+                        }
+                      ]
+                    ]
+                  ]
+                }
+              ]
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "typeText": "Normalisation",
+      "tag": "DatasetSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          26,
+          9,
+          26,
+          22,
+          "spec.vcl"
+        ]
+      },
+      "name": "normalisation",
+      "datasetType": {
+        "tag": "DatasetFilePerField",
+        "contents": [
+          {
+            "tag": "Identifier",
+            "modulePath": "User",
+            "identifierName": "Normalisation"
+          },
+          [
+            [
+              "mean",
+              {
+                "tag": "DatasetTensorType",
+                "contents": [
+                  {
+                    "tag": "DatasetRealType"
+                  },
+                  {
+                    "tag": "KnownDims",
+                    "contents": [
+                      {
+                        "tag": "KnownSize",
+                        "contents": 2
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              "scale",
+              {
+                "tag": "DatasetTensorType",
+                "contents": [
+                  {
+                    "tag": "DatasetRealType"
+                  },
+                  {
+                    "tag": "KnownDims",
+                    "contents": []
+                  }
+                ]
+              }
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}
