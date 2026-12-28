@@ -923,9 +923,6 @@ compileBuiltin isOutType localeAssms p b args = case b of
     PropQuantifyInList q -> case q of
       Forall -> annotateApp localeAssms [RequireImport VehicleUtils] "forallInList" args
       Exists -> annotateApp localeAssms [RequireImport VehicleUtils] "existsInList" args
-    PropNaryProduct -> unsupportedError
-    PropNaryProductForeach -> unsupportedError
-    PropNaryProductAt -> unsupportedError
   DecidabilityBuiltinTypeClass {} -> monoError
   DecidabilityBuiltinTypeClassOp {} -> monoError
   StandardBuiltinDerivedFunction f -> compileDerivedFunction localeAssms p f args

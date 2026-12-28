@@ -12,7 +12,6 @@ open import Data.Sum
 open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_; not; _∧_; _∨_)
 open import Data.Fin as Fin using (Fin; #_)
 open import Data.List.Base
-open import Data.Product.Nary.NonDependent
 open import Relation.Nullary
 
 module Agda-record where
@@ -24,4 +23,4 @@ record Flags : Set where
 
 open Flags
 
-postulate flags : ∀ (q : Flags) → projₙ (𝔹.T (a q)) (# 0) ⊎ ¬ projₙ (𝔹.T (b q)) (# 1)
+postulate flags : ∀ (q : Flags) → 𝔹.T (a q ! # 0) ⊎ ¬ 𝔹.T (b q ! # 1)

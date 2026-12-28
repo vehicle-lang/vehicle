@@ -7,7 +7,6 @@
 {-# OPTIONS --allow-exec #-}
 
 open import Vehicle
-open import Vehicle.Utils
 open import Vehicle.Data.Tensor as 𝕋
 open import Data.Product
 open import Data.Sum
@@ -84,4 +83,4 @@ OneOrOther image a b = Predicts image a ⊎ Predicts image b
 OppositeFaces : UnnormalisedImage → Set
 OppositeFaces image = ∀ (perturbation : UnnormalisedImage) → let perturbedImage = image 𝕋.- perturbation in BoundedByEpsilon perturbation × ValidImage perturbedImage → (NotBoth perturbedImage face1 face6 × OneOrOther perturbedImage face1 face6) × ((NotBoth perturbedImage face2 face5 × OneOrOther perturbedImage face2 face5) × (NotBoth perturbedImage face3 face4 × OneOrOther perturbedImage face3 face4))
 
-postulate robust : foreachNary (λ i → OppositeFaces (images $ i))
+postulate robust : ∀ i → OppositeFaces (images $ i)

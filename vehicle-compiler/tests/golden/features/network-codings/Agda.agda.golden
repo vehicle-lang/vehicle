@@ -13,7 +13,6 @@ open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_; not; _∧
 open import Data.Fin as Fin using (Fin; #_)
 open import Data.List.Base
 open import Data.Vec.Functional renaming ([] to []ᵥ; _∷_ to _∷ᵥ_)
-open import Data.Product.Nary.NonDependent
 
 module Agda where
 
@@ -81,7 +80,7 @@ open lambdas'Input
 
 postulate lambdas : lambdas'Input → Tensor ℚ []
 
-postulate allFlags : ∀ (c : Colour) → projₙ (𝔹.T (f (stack (c ∷ᵥ Red ∷ᵥ []ᵥ)))) (# 0)
+postulate allFlags : ∀ (c : Colour) → 𝔹.T (f (stack (c ∷ᵥ Red ∷ᵥ []ᵥ)) ! # 0)
 
 postulate someFlag : ∀ (c : Colour) → 𝔹.T (flag (g record
                        { colour = c

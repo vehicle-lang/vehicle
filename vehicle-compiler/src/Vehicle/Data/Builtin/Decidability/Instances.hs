@@ -17,6 +17,7 @@ import Vehicle.Data.Builtin.Core (BuiltinFunction (..), DerivedFunction (..))
 import Vehicle.Data.Builtin.Decidability
 import Vehicle.Data.Code.DSL
 import Vehicle.Data.DSL
+import Vehicle.Prelude (Relevance (..), Visibility (..))
 
 decidabilityBuiltinInstances :: InstanceDatabase DecidabilityBuiltin
 decidabilityBuiltinInstances = makeInstanceDatabase allInstances
@@ -57,8 +58,7 @@ allInstances =
       <> tensorTypeClassCandidate FieldImplies (builtinFunction Implies) PropImplies
       <> tensorTypeClassCandidate FieldReduceAnd (builtinFunction ReduceAndTensor) PropAnd
       <> tensorTypeClassCandidate FieldReduceOr (builtinFunction ReduceOrTensor) PropOr
-      <> tensorTypeClassCandidate FieldAtTensor (builtinFunction AtTensor) PropNaryProductAt
-      <> tensorTypeClassCandidate FieldForeachTensor (builtinFunction ForeachTensor) PropNaryProductForeach
+      <> tensorTypeClassCandidates FieldForeachTensor (builtinFunction ForeachTensor) foreachTensorToProp
       <> comparisonCandidates Le
       <> comparisonCandidates Lt
       <> comparisonCandidates Ge
@@ -79,9 +79,8 @@ allInstances =
              Nothing
            )
          ]
-      <> vectorTypeClassCandidate FieldFromVectorLiteral vectorToVector BoolVectorToProp
-      <> vectorTypeClassCandidate FieldAtVector (builtinFunction AtVector) PropNaryProductAt
-      <> vectorTypeClassCandidate FieldForeachVector (builtinFunction ForeachVector) PropNaryProductForeach
+      <> vectorTypeClassCandidates FieldFromVectorLiteral vectorToVector (decFunction BoolVectorToProp)
+      <> vectorTypeClassCandidates FieldForeachVector (\tElem -> builtinFunction ForeachVector @@@ [tElem]) foreachToProp
 
 type TempCandidate =
   ( DSLExpr DecidabilityBuiltin,
@@ -92,24 +91,42 @@ type TempCandidate =
 decTypeClass :: DecidabilityBuiltinTypeClass -> NonEmpty (DSLExpr DecidabilityBuiltin) -> DSLExpr DecidabilityBuiltin
 decTypeClass tc args = builtin (DecidabilityBuiltinTypeClass tc) @@ args
 
-vectorToVector :: DSLExpr DecidabilityBuiltin
-vectorToVector =
-  lamType $ \tElem ->
-    lamDim $ \d ->
-      explLam "bs" (tVector tElem d) $ \bs -> bs
+vectorToVector :: DSLExpr DecidabilityBuiltin -> DSLExpr DecidabilityBuiltin
+vectorToVector tElem =
+  lamDim $ \d ->
+    explLam "bs" (tVector tElem d) $ \bs -> bs
 
-vectorTypeClassCandidate ::
+-- | A `foreach` over an index whose elements are propositions, and whose result
+-- is itself required to be a proposition, holds if all of its elements do.
+foreachToProp :: DSLExpr DecidabilityBuiltin
+foreachToProp =
+  lam "d" (Implicit False) Relevant tDim $ \d ->
+    decFunction (PropQuantifyFinite Forall) @@@ [tIndexTensor d dimNil]
+
+foreachTensorToProp :: DSLExpr DecidabilityBuiltin
+foreachTensorToProp =
+  implLam "t" type0 $ \_t ->
+    lam "d" (Implicit False) Relevant tDim $ \d ->
+      lamDims $ \_ds ->
+        decFunction (PropQuantifyFinite Forall) @@@ [tIndexTensor d dimNil]
+
+-- | The candidates for an operation that constructs a vector. The class is
+-- indexed by the type of the elements as well as by the vector type, as a
+-- vector can only be converted to a `Prop` if its elements are `Prop`s.
+vectorTypeClassCandidates ::
   VectorTypeClassField ->
+  -- | The operation for vectors with the provided type of elements.
+  (DSLExpr DecidabilityBuiltin -> DSLExpr DecidabilityBuiltin) ->
+  -- | The operation for `Prop`.
   DSLExpr DecidabilityBuiltin ->
-  DecidabilityBuiltinFunction ->
   [TempCandidate]
-vectorTypeClassCandidate field standardOp typeOp =
-  [ ( decTypeClass (HasVectorTypeClassField field) [tVectorRaw],
-      standardOp,
+vectorTypeClassCandidates field standardOp propOp =
+  [ ( forAllTypes $ \tElem -> decTypeClass (HasVectorTypeClassField field) [tVectorRaw, tElem],
+      implLam "t" type0 standardOp,
       Nothing
     ),
-    ( decTypeClass (HasVectorTypeClassField field) [propVector],
-      decFunction typeOp,
+    ( decTypeClass (HasVectorTypeClassField field) [propVector, tProp],
+      propOp,
       Nothing
     )
   ]
@@ -120,12 +137,20 @@ tensorTypeClassCandidate ::
   DecidabilityBuiltinFunction ->
   [TempCandidate]
 tensorTypeClassCandidate field standardOp typeOp =
+  tensorTypeClassCandidates field standardOp (decFunction typeOp)
+
+tensorTypeClassCandidates ::
+  TensorTypeClassField ->
+  DSLExpr DecidabilityBuiltin ->
+  DSLExpr DecidabilityBuiltin ->
+  [TempCandidate]
+tensorTypeClassCandidates field standardOp propOp =
   [ ( decTypeClass (HasTensorTypeClassField field) [tTensorRaw],
       standardOp,
       Nothing
     ),
     ( decTypeClass (HasTensorTypeClassField field) [propTensor],
-      decFunction typeOp,
+      propOp,
       Nothing
     )
   ]

@@ -61,7 +61,7 @@ typeDecidableTypeClass = \case
   IsTensorType -> type0
   IsVectorType -> type0
   HasTensorTypeClassField _f -> absTensorType ~> type0
-  HasVectorTypeClassField _f -> absVectorType ~> type0
+  HasVectorTypeClassField _f -> absVectorType ~> type0 ~> type0
   ValidPropertyType -> type0 ~> type0
 
 typeDecidableTypeClassOp :: DecidabilityBuiltinTypeClassOp -> DSLExpr DecidabilityBuiltin
@@ -70,22 +70,17 @@ typeDecidableTypeClassOp = \case
   VectorTypeTC -> isVectorType ~~~> absVectorType
   VectorTypeClassFieldTC field ->
     forAll "vector" absVectorType $ \vectorSol ->
-      let vector e d = vectorSol @@ [e] .@@ [d]
-       in builtinDecidableTypeClass (HasVectorTypeClassField field)
-            @@ [vectorSol]
-            ~~~> case field of
-              FieldFromVectorLiteral ->
-                forAllTypes $ \tElem ->
+      forAllTypes $ \tElem ->
+        let vector d = vectorSol @@ [tElem] .@@ [d]
+         in builtinDecidableTypeClass (HasVectorTypeClassField field)
+              @@ [vectorSol, tElem]
+              ~~~> case field of
+                FieldFromVectorLiteral ->
                   forAllDim Irrelevant $ \d ->
-                    tVector tElem d ~> vector tElem d
-              FieldForeachVector ->
-                forAllTypes $ \tElem ->
+                    tVector tElem d ~> vector d
+                FieldForeachVector ->
                   forAllDim Relevant $ \d ->
-                    (tIndexTensor d dimNil ~> tElem) ~> vector tElem d
-              FieldAtVector ->
-                forAllTypes $ \tElem ->
-                  forAllDim Relevant $ \d ->
-                    vector tElem d ~> (tIndexTensor d dimNil ~> tElem)
+                    (tIndexTensor d dimNil ~> tElem) ~> vector d
   TensorTypeClassFieldTC field ->
     forAll "tensor" absTensorType $ \tensorSol ->
       let tensor e ds = tensorSol @@ [e] .@@ [ds]
@@ -99,7 +94,6 @@ typeDecidableTypeClassOp = \case
               FieldReduceAnd -> forAllDims $ \ds -> tensor tBool ds ~> tensor tBool dimNil
               FieldReduceOr -> forAllDims $ \ds -> tensor tBool ds ~> tensor tBool dimNil
               FieldForeachTensor -> forAllTypes $ \tElem -> forAllDim Relevant $ \d -> forAllDims $ \ds -> (tIndexTensor d dimNil ~> tensor tElem ds) ~> tensor tElem (dimCons d ds)
-              FieldAtTensor -> forAllTypes $ \tElem -> forAllDim Relevant $ \d -> forAllDims $ \ds -> tensor tElem (dimCons d ds) ~> (tIndexTensor d dimNil ~> tensor tElem ds)
               FieldCompareIndex {} -> typeOfCompareIndex (tensor tBool dimNil)
               FieldCompareNat {} -> typeOfCompareNat (tensor tBool dimNil)
               FieldCompareRatTensor {} ->
@@ -138,9 +132,6 @@ typeDecidableFunction = \case
           ~> tProp
   PropQuantifyFinite _q -> typeOfQuantifyFinite propTensor
   PropQuantifyInList _q -> typeOfQuantifyInList propTensor
-  PropNaryProduct -> developerError "PropNaryProduct not supported"
-  PropNaryProductAt -> developerError "PropNaryProduct not supported"
-  PropNaryProductForeach -> developerError "PropNaryProduct not supported"
 
 typeOfCompareIndex :: DSLExpr DecidabilityBuiltin -> DSLExpr DecidabilityBuiltin
 typeOfCompareIndex tRes =

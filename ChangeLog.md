@@ -238,6 +238,12 @@ network f:
 
 * Fixed an internal error when compiling specifications that use a `Bool` value as a proposition, e.g. `o.flag and (forall x . f x ! 0 > 0)` where `flag` is a record field of type `Bool`. The value is now converted where the backend requires it (e.g. `is_true` in Rocq, `T` in Agda).
 
+* Properties that are vectors or tensors of booleans, e.g. `foreach i . f x ! i >= 0`, are now supported by the Rocq, Isabelle and Imandra backends, and are exported as universal quantifiers over the index by all the ITP backends. This also fixes the Agda backend generating ill-typed code for some of these properties.
+
+* Fixed an internal error when exporting a property that is a vector literal, e.g. `[f x ! 0 >= 0, f x ! 1 >= 0]`.
+
+* Fixed indexing into a tensor of booleans, e.g. `bs ! 0`, being exported to Agda as a projection from a proposition, and failing in the other ITP backends.
+
 #### Agda backend
 
 * Fixed a bug where `not`, `and`, and `or` had the wrong precedences in the generated Agda code.

@@ -620,9 +620,6 @@ compileBuiltin p b args = case b of
     PropQuantifyInList q -> case q of
       Forall -> compileApplication [VehicleImport VehicleUtils] "forallInList" args
       Exists -> compileApplication [VehicleImport VehicleUtils] "existsInList" args
-    PropNaryProduct -> unsupportedError
-    PropNaryProductForeach -> unsupportedError
-    PropNaryProductAt -> unsupportedError
   DecidabilityBuiltinTypeClass {} -> monoError
   DecidabilityBuiltinTypeClassOp {} -> monoError
   StandardBuiltinDerivedFunction f -> compileDerivedFunction p f args

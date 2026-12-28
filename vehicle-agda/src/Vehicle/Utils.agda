@@ -93,30 +93,5 @@ instance
 -- Tensor
 ------------------------------------------------------------------------
 
-foreachVector : ∀ {n} {A : Set} → (Fin n → A) → Vector A n
+foreachVector : ∀ {n a} {A : Set a} → (Fin n → A) → Vector A n
 foreachVector v = v
-
-
-open import Function.Nary.NonDependent
-open import Data.Product.Nary.NonDependent
-open import Data.Unit.Polymorphic using (tt)
-open import Function using (const; _∘′_; _∘_)
-
-uniformLevels : ∀ n (l : Level) → Levels n
-uniformLevels n l = ltabulate n (const l)
-
-uniformSets : ∀ n {a} → Set a → Sets n (uniformLevels n a)
-uniformSets ℕ.zero A = tt
-uniformSets (suc n) A = A , uniformSets n A
-
-open import Relation.Binary.PropositionalEquality
-
-substLevel : ∀ {a b} → a ≡ b → Set a → Set b
-substLevel refl t = t
-
-tabulate[0ℓ]≡0ℓ : ∀ n → ⨆ n (ltabulate n (const 0ℓ)) ≡ 0ℓ
-tabulate[0ℓ]≡0ℓ ℕ.zero = refl
-tabulate[0ℓ]≡0ℓ (suc n) = tabulate[0ℓ]≡0ℓ n
-
-foreachNary : ∀ {n} → (Fin n → Set) → Set (⨆ n (ltabulate n (const 0ℓ)))
-foreachNary {n} f = Product n (stabulate n (const 0ℓ) f)

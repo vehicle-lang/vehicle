@@ -5,6 +5,7 @@ module Vehicle.Data.Builtin.Decidability
 where
 
 import Data.Hashable (Hashable)
+import Data.List.NonEmpty (NonEmpty (..))
 import GHC.Generics (Generic)
 import Vehicle.Compile.Normalise.Core
 import Vehicle.Compile.Normalise.Evaluate
@@ -36,14 +37,12 @@ data TensorTypeClassField
   | FieldQuantifyFinite Quantifier
   | FieldQuantifyInList Quantifier
   | FieldForeachTensor
-  | FieldAtTensor
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (Hashable)
 
 data VectorTypeClassField
   = FieldFromVectorLiteral
   | FieldForeachVector
-  | FieldAtVector
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (Hashable)
 
@@ -79,9 +78,6 @@ data DecidabilityBuiltinFunction
   | PropCompareNat ComparisonOp
   | PropCompareIndex ComparisonOp
   | PropCompareRatTensor ComparisonOp
-  | PropNaryProduct
-  | PropNaryProductAt
-  | PropNaryProductForeach
   | -- Taken from DerivedFunctions
     PropQuantifyFinite Quantifier
   | PropQuantifyInList Quantifier
@@ -240,9 +236,6 @@ instance Pretty DecidabilityBuiltinFunction where
     PropCompareRatTensor op -> pretty (CompareRatTensor op) <> symbol
     PropQuantifyFinite q -> pretty (QuantifyFinite q) <> symbol
     PropQuantifyInList q -> pretty (QuantifyInList q) <> symbol
-    PropNaryProduct -> pretty VectorType <> symbol
-    PropNaryProductForeach -> pretty ForeachVector <> symbol
-    PropNaryProductAt -> pretty AtVector <> symbol
     where
       symbol = "ᵖ"
 
@@ -305,7 +298,7 @@ evalBoolVectorToProp args = return $ case args of
     [] -> Evaluated $ mkExpr accessBuiltinC (DecidabilityBuiltinFunction PropTrue, [])
     (v : vs) -> do
       let andFn a b = normAppList (Builtin mempty (DecidabilityBuiltinFunction PropAnd)) (explicit <$> [a, b])
-      Evaluated $ foldr andFn v vs
+      Evaluated $ foldr1 andFn (v :| vs)
   _ -> developerError $ "Should not be possible to have non-literal" <+> pretty BoolTensorToProp <+> "args"
 
 instance NormalisableBuiltin DecidabilityBuiltin where

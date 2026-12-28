@@ -767,9 +767,6 @@ compileBuiltin _isOutType moduleDefs p b args = case b of
     PropQuantifyInList q -> case q of
       Forall -> annotateApp moduleDefs [RequireImport ImlVehicle] "forall_in_list" args
       Exists -> annotateApp moduleDefs [RequireImport ImlVehicle] "exists_in_list" args
-    PropNaryProduct -> unsupportedError
-    PropNaryProductForeach -> unsupportedError
-    PropNaryProductAt -> unsupportedError
   DecidabilityBuiltinTypeClass {} -> monoError
   DecidabilityBuiltinTypeClassOp {} -> monoError
   StandardBuiltinDerivedFunction f -> compileDerivedFunction moduleDefs p f args

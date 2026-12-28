@@ -14,7 +14,6 @@ open import Data.Bool as 𝔹 using (Bool; true; false; if_then_else_; not; _∧
 open import Data.Fin as Fin using (Fin; #_)
 open import Data.List.Base
 open import Data.Vec.Functional renaming ([] to []ᵥ; _∷_ to _∷ᵥ_)
-open import Data.Product.Nary.NonDependent
 open import Relation.Nullary
 
 module Agda where
@@ -36,7 +35,7 @@ fromIndexColour (Fin.suc (Fin.suc Fin.zero)) = Blue
 
 postulate f : Tensor ℚ (1 ∷ []) → Tensor ℚ (3 ∷ [])
 
-postulate boolTensor : ∀ x → (natScalar 0) ≤ x × x ≤ (natScalar 1) → ∀ (bs : Tensor 𝔹.Bool (2 ∷ [])) → projₙ (𝔹.T bs) (# 0) × ¬ projₙ (𝔹.T bs) (# 1) → (f (stack (x ∷ᵥ []ᵥ)) ! # 0) ≥ (natScalar 0)
+postulate boolTensor : ∀ x → (natScalar 0) ≤ x × x ≤ (natScalar 1) → ∀ (bs : Tensor 𝔹.Bool (2 ∷ [])) → 𝔹.T (bs ! # 0) × ¬ 𝔹.T (bs ! # 1) → (f (stack (x ∷ᵥ []ᵥ)) ! # 0) ≥ (natScalar 0)
 
 postulate indexTensor : ∀ x → (natScalar 0) ≤ x × x ≤ (natScalar 1) → ∀ (is : Tensor (Fin 3) (2 ∷ [])) → (f (stack (x ∷ᵥ []ᵥ)) ! (is ! # 0)) ≥ (f (stack (x ∷ᵥ []ᵥ)) ! (is ! # 1))
 

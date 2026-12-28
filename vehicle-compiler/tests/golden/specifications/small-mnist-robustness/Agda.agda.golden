@@ -7,7 +7,6 @@
 {-# OPTIONS --allow-exec #-}
 
 open import Vehicle
-open import Vehicle.Utils
 open import Vehicle.Data.Tensor as 𝕋
 open import Data.Product
 open import Data.Nat as ℕ using (ℕ)
@@ -52,4 +51,4 @@ trainingImages = stack (stack (natScalar 1 ∷ᵥ natScalar 2 ∷ᵥ []ᵥ) ∷�
 trainingLabels : Vector Label n
 trainingLabels = # 0 ∷ᵥ []ᵥ
 
-postulate robust : foreachNary (λ i → RobustAround (trainingImages $ i) (trainingLabels $ i))
+postulate robust : ∀ i → RobustAround (trainingImages $ i) (trainingLabels $ i)

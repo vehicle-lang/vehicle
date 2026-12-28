@@ -67,11 +67,14 @@ convertToDecidabilityBuiltins p b args = return $
         ReduceAndTensor -> insertTypeArgumentAndConvertTo (TensorTypeClassFieldTC FieldReduceAnd)
         ReduceOrTensor -> insertTypeArgumentAndConvertTo (TensorTypeClassFieldTC FieldReduceOr)
         ForeachVector -> insertTypeArgumentAndConvertTo (VectorTypeClassFieldTC FieldForeachVector)
-        AtVector -> insertTypeArgumentAndConvertTo (VectorTypeClassFieldTC FieldAtVector)
-        AtTensor -> insertTypeArgumentAndConvertTo (TensorTypeClassFieldTC FieldAtTensor)
         CompareIndex op -> insertTypeArgumentAndConvertTo (TensorTypeClassFieldTC $ FieldCompareIndex op)
         CompareNat op -> insertTypeArgumentAndConvertTo (TensorTypeClassFieldTC $ FieldCompareNat op)
         QuantifyRatTensor q d -> quantifier q d
+        -- Indexing needs the elements of the container, and a container that has
+        -- been converted to a single `Prop` no longer has any. Therefore the
+        -- container must always be data, although its elements may be `Prop`.
+        AtVector -> sameFunction f
+        AtTensor -> sameFunction f
         -- Nothing needs to change
         QuantifyRecord {} -> sameFunction f
         QuantifyFiniteTensor {} -> sameFunction f
