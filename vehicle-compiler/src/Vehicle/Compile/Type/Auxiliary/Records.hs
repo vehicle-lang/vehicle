@@ -52,6 +52,11 @@ generateAuxiliaryRecordDeclarations info = execWriter $ do
     -- Add support for being used as a dataset element
     tell [createValidDatasetTensorElementTypeInstance info]
 
+  when (isUserRecord && supportsFilePerField info) $ do
+    -- Add support for being, and being contained within, a dataset
+    tell [createValidDatasetRecordInstance info validDatasetTypeIdent]
+    tell [createValidDatasetRecordInstance info validDatasetListElementTypeIdent]
+
   forM_ (defRecordOperations info) $ \derivedOp ->
     -- Add support for the operation specified by the user
     tell $ generateDerivedInstances info derivedOp
@@ -373,6 +378,38 @@ createValidDatasetTensorElementTypeInstance info = do
         fromDSLAt (defRecordProvenance info) (Lv (length binders)) $
           freeVar validDatasetTensorElementTypeIdent @@ [elementType]
   createRecordInstance info validDatasetTensorElementTypeIdent binders instanceType []
+
+-- | Whether each of the fields of the record could be read from a separate file
+-- of a dataset. This is not the case for tensor records, which are stored in a
+-- single file like any other tensor. Records without any fields are excluded as
+-- there would be nothing to determine how many of them there are.
+supportsFilePerField :: DefRecordInfo (ScopedExpr Builtin) -> Bool
+supportsFilePerField info = case defRecordSort info of
+  Just AnnTensor -> False
+  Just AnnTypeClass -> False
+  Nothing -> null (defRecordParameters info) && not (null (defRecordFields info))
+
+-- | For a record `R` whose fields have types `t1 ... tn`, and the provided type
+-- class `C` for the types that datasets can contain, generates the instance:
+--
+--   @instance
+--   recordRC :
+--     {{HasValidDatasetListElementType t1}} ->
+--     ...
+--     {{HasValidDatasetListElementType tn}} ->
+--     C R
+--   recordRC = {}
+--
+-- The constraints are on the types of the elements of lists even if the record
+-- is not itself in one, so that fields can be single numbers.
+createValidDatasetRecordInstance ::
+  DefRecordInfo (ScopedExpr Builtin) ->
+  Identifier ->
+  ScopedDecl Builtin
+createValidDatasetRecordInstance info classIdent = do
+  let classOf ident typ = normAppList (FreeVar mempty ident) [explicit typ]
+  let binders = createFieldConstraints info [] (classOf validDatasetListElementTypeIdent)
+  createRecordInstance info classIdent binders (classOf classIdent (appliedRecordType info [])) []
 
 -- | Creates an instance argument that requires the type of the fields of a
 -- tensor record to belong to the given type-class. As the fields all have the

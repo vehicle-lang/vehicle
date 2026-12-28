@@ -1,0 +1,8 @@
+{
+  "name": "VNNLib",
+  "run": "vehicle compile queries -s spec.vcl -d trainingData.image:images.idx",
+  "needs": [
+    "spec.vcl",
+    "images.idx"
+  ]
+}

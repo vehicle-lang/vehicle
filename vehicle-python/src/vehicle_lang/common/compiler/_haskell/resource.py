@@ -328,3 +328,21 @@ class DatasetRecordType(DatasetType):
 @dataclass(frozen=True)
 class DatasetElementType(DatasetType):
     elementType: DatasetElementTypeBase
+
+
+@haskell
+@dataclass(frozen=True)
+class DatasetFilePerField(DatasetType):
+    """
+    The type of a record that is not a tensor record. As the fields may have
+    different types, the values of each are provided in a separate file, under
+    the name of the dataset followed by that of the field, e.g.
+    `trainingData.image`.
+
+    This, `DatasetVectorType` and `DatasetListType` correspond to the
+    constructors of the Haskell type `DatasetLayout`. The other subclasses of
+    `DatasetType` are the types of the values in a single file.
+    """
+
+    identifier: Identifier
+    fields: Tuple[Tuple[str, DatasetType], ...]

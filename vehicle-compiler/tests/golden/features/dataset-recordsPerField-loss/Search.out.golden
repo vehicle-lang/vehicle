@@ -1,0 +1,35 @@
+DL2Loss : DifferentiableTensorLogic;
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
+
+network f:
+  type = Tensor Real -> Tensor Real
+
+dataset trainingData:
+  type = Vector Example
+
+dataset normalisation:
+  type = Normalisation
+
+property robust-0_0:
+  type = Tensor Real
+  definition = search (x : Tensor Real) {[2]} in [(atVector trainingData 0).image + const -0.125 [2], (atVector trainingData 0).image + const 0.125 [2]] -> DL2Loss.pointwiseLessThan [] (f x ! (atVector trainingData 0).label) (atVector trainingData 0).metadata.weight
+
+property robust-1_0:
+  type = Tensor Real
+  definition = search (x : Tensor Real) {[2]} in [(atVector trainingData 1).image + const -0.125 [2], (atVector trainingData 1).image + const 0.125 [2]] -> DL2Loss.pointwiseLessThan [] (f x ! (atVector trainingData 1).label) (atVector trainingData 1).metadata.weight
+
+property normalised_0:
+  type = Tensor Real
+  definition = search (x : Tensor Real) {[2]} in [const 0.0 [2], normalisation.mean] -> DL2Loss.pointwiseLessThan [] (f x ! 0) normalisation.scale
+
+property robust-0_0_bool:
+  type = Bool
+  definition = \(x : Tensor Real) -> reduceAnd (foreach {2} (\(i : Index) -> <= {[]}{[]} (image (atVector trainingData 0) ! i - 0.125) (x ! i) and <= {[]}{[]} (x ! i) (image (atVector trainingData 0) ! i + 0.125))) and < {[]}{[]} (f x ! (atVector trainingData 0).label) (atVector trainingData 0).metadata.weight
+
+property robust-1_0_bool:
+  type = Bool
+  definition = \(x : Tensor Real) -> reduceAnd (foreach {2} (\(i : Index) -> <= {[]}{[]} (image (atVector trainingData 1) ! i - 0.125) (x ! i) and <= {[]}{[]} (x ! i) (image (atVector trainingData 1) ! i + 0.125))) and < {[]}{[]} (f x ! (atVector trainingData 1).label) (atVector trainingData 1).metadata.weight
+
+property normalised_0_bool:
+  type = Bool
+  definition = \(x : Tensor Real) -> reduceAnd (foreach {2} (\(i : Index) -> <= {[]}{[]} 0.0 (x ! i) and <= {[]}{[]} (x ! i) (mean normalisation ! i))) and < {[]}{[]} (f x ! 0) normalisation.scale

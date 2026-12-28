@@ -17,7 +17,7 @@ module Vehicle.Compile.Error
     FunctionTypeMismatchError (..),
     FailedInstanceConstraintError (..),
     FailedUnificationConstraintsError (..),
-    MissingResource,
+    MissingResource (..),
     InvalidResource,
     UninferableParameter,
     NetworkSizeInferenceFailure (..),
@@ -158,7 +158,14 @@ data MultiPropertyTraveralError
   | UnreducableType (Thunk Builtin)
   deriving stock (Show)
 
-type MissingResource = (ExternalResource, DeclProvenance)
+data MissingResource = MissingResource
+  { missingResourceType :: ExternalResource,
+    missingDeclaration :: DeclProvenance,
+    -- | The names that values need to be provided under. There may only be
+    -- several for a dataset, if its fields are provided separately.
+    missingNames :: NonEmpty Name
+  }
+  deriving stock (Show)
 
 type UninferableParameter = DeclProvenance
 
@@ -266,6 +273,15 @@ data ResourceError
   | DatasetDimensionsMismatch DeclProvenance FilePath (Forced.GluedType Builtin) TensorShape
   | DatasetTypeVariableSizeIndex DeclProvenance (Forced.GluedType Builtin) (ForcedValue Builtin)
   | DatasetTypeMismatch DeclProvenance FilePath (Forced.GluedType Builtin) (Thunk Builtin) (Doc Void)
+  | -- | Only some of the files for the fields of the dataset's records were
+    -- provided. The names are those that the missing files are provided under.
+    DatasetFieldsNotProvided DeclProvenance (NonEmpty Name)
+  | -- | A single file was provided for a dataset whose fields must be provided
+    -- separately, under the given names.
+    DatasetNeedsFilePerField DeclProvenance FilePath (NonEmpty Name)
+  | -- | The files for two of the fields contain different numbers of values. The
+    -- number is the index of the dimension.
+    DatasetFieldSizesMismatch DeclProvenance Int (Name, Int) (Name, Int)
   | DatasetInvalidIndex DeclProvenance FilePath Int Int
   | DatasetInvalidNat DeclProvenance FilePath Int
   | -- Unsupported parameters

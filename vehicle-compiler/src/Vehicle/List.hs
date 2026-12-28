@@ -21,7 +21,7 @@ import Data.Text qualified as Text
 import GHC.Generics
 import Vehicle.Backend.Loss.LogicCompilation (findAvailableLogics)
 import Vehicle.Compile.Dependency (createAdjacencyGraph, topologicalSort)
-import Vehicle.Compile.Error (BackendError (MultiPropertyTraveralError), MultiPropertyTraveralError (..), VehicleError)
+import Vehicle.Compile.Error (BackendError (MultiPropertyTraveralError), MissingResource (..), MultiPropertyTraveralError (..), VehicleError)
 import Vehicle.Compile.ExpandResources (ExpandedResourcesResult (..), expandResources)
 import Vehicle.Compile.Normalise.Evaluate
 import Vehicle.Compile.Normalise.Force (forceThunk)
@@ -29,8 +29,8 @@ import Vehicle.Compile.Normalise.TypedValue (TypeValue (..), toTypeValue)
 import Vehicle.Compile.Prelude hiding (Dataset, Network, Parameter, datasets, name, networks, parameters)
 import Vehicle.Compile.Print
 import Vehicle.Compile.Print.Error (FormattableError (..), prettyCompileErrors)
-import Vehicle.Compile.Resource (DatasetType, DimsSummary, NetworkType, ParameterType, SizeSummary, TensorRepresentation, traverseDatasetType)
-import Vehicle.Compile.Resource.Extract (getDatasetType, getNetworkType, getParameterType, getTensorRepresentation, summariseDims, summariseSize)
+import Vehicle.Compile.Resource (DatasetLayout, DatasetType, DimsSummary, NetworkType, ParameterType, SizeSummary, TensorRepresentation, traverseDatasetLayout, traverseDatasetType)
+import Vehicle.Compile.Resource.Extract (getDatasetLayout, getNetworkType, getParameterType, getTensorRepresentation, summariseDims, summariseSize)
 import Vehicle.Data.Builtin.Standard (Builtin (..))
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Tensor (TensorShape)
@@ -122,7 +122,7 @@ data DatasetSummary = DatasetSummary
   { provenance :: Provenance,
     name :: Text,
     typeText :: Text,
-    datasetType :: DatasetType SizeSummary DimsSummary,
+    datasetType :: DatasetLayout SizeSummary (DatasetType SizeSummary DimsSummary),
     status :: ResourceStatus
   }
   deriving stock (Generic)
@@ -245,7 +245,7 @@ type ResourceStatuses = Map Identifier ResourceStatus
 
 resourceStatuses :: ExpandedResourcesResult -> ResourceStatuses
 resourceStatuses ExpandedResourcesResult {..} = do
-  let missingStatuses = [(ident, NotProvided) | (_, (ident, _)) <- missingResources]
+  let missingStatuses = [(ident, NotProvided) | MissingResource {missingDeclaration = (ident, _)} <- missingResources]
   let inferredStatuses = [(ident, Inferred value) | (ident, value) <- Map.toList inferredParameters]
   let uninferableStatuses = [(ident, NotProvided) | (ident, _) <- uninferableParameters]
   let invalidStatuses =
@@ -428,7 +428,7 @@ addNetwork info = do
 
 addDataset :: (MonadList m) => Provenance -> Identifier -> UnforcedType Builtin -> m ()
 addDataset p ident typ = do
-  structuredType <- traverseDatasetType summariseSize summariseDims =<< getDatasetType typ
+  structuredType <- traverseDatasetLayout summariseSize (traverseDatasetType summariseSize summariseDims) =<< getDatasetLayout typ
   status <- asks $ \ListEnv {..} -> lookupResourceStatus statuses ident
   let summary =
         DatasetSummary

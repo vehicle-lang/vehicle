@@ -1,0 +1,52 @@
+[
+  {
+    "name": "TypeCheck",
+    "run": "vehicle typecheck -s spec.vcl",
+    "needs": [
+      "spec.vcl"
+    ]
+  },
+  {
+    "name": "List",
+    "run": "vehicle list -s spec.vcl -d trainingData.image:images.idx -d trainingData.label:labels.idx -d trainingData.metadata.weight:weights.idx -d testData.image:images.idx -d testData.label:labels.idx -d testData.metadata.weight:weights.idx -d normalisation.mean:mean.idx -d normalisation.scale:scale.idx -j",
+    "needs": [
+      "spec.vcl",
+      "images.idx",
+      "labels.idx",
+      "weights.idx",
+      "mean.idx",
+      "scale.idx"
+    ]
+  },
+  {
+    "name": "VNNLib",
+    "run": "vehicle compile queries -s spec.vcl --cache VNNLib.queries/ -n f:fake.onnx -d trainingData.image:images.idx -d trainingData.label:labels.idx -d trainingData.metadata.weight:weights.idx -d testData.image:images.idx -d testData.label:labels.idx -d testData.metadata.weight:weights.idx -d normalisation.mean:mean.idx -d normalisation.scale:scale.idx",
+    "needs": [
+      "spec.vcl",
+      "fake.onnx",
+      "images.idx",
+      "labels.idx",
+      "weights.idx",
+      "mean.idx",
+      "scale.idx"
+    ],
+    "produces": [
+      "VNNLib.queries/*/*.txt",
+      "VNNLib.queries/*/plan.vcl-plan"
+    ],
+    "ignore": {
+      "lines": ".*\"fileHash\".*"
+    },
+    "sizeOnly": ".vcl-plan"
+  },
+  {
+    "name": "Agda",
+    "run": "vehicle compile itp -s spec.vcl -t Agda -o Agda.agda",
+    "needs": [
+      "spec.vcl"
+    ],
+    "produces": [
+      "Agda.agda"
+    ]
+  }
+]

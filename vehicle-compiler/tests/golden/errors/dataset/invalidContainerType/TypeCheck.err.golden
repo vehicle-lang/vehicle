@@ -1,6 +1,6 @@
 Error in file 'invalidContainerType.vcl' at Line 2, Columns 10-13: The type of dataset 'trainingDataset':
   Nat
 is not supported. The possible valid types for 'dataset' declarations are:
-  1. List A     (where A is either `Index n`, `Nat`, `Rat`, `List A`, `Vector A n`)
-  2. Vector A n (where A is either `Index n`, `Nat`, `Rat`, `List A`, `Vector A n`)
+  1. List A     (where A is either `Index n`, `Nat`, `Rat`, `List A`, `Vector A n`, or a record whose fields have such types)
+  2. Vector A n (where A is either `Index n`, `Nat`, `Rat`, `List A`, `Vector A n`, or a record whose fields have such types)
 Fix: change the type of 'trainingDataset' to a supported type

@@ -634,7 +634,7 @@ typeRestrictionError freeCtx ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort
 
     supportedTensorFieldTypes = ["The element of a tensor (e.g. Real), or", "A tensor (e.g. Tensor Real [...])"]
 
-    datasetElementTypes = "(where A is either `Index n`, `Nat`, `Rat`, `List A`, `Vector A n`)"
+    datasetElementTypes = "(where A is either `Index n`, `Nat`, `Rat`, `List A`, `Vector A n`, or a record whose fields have such types)"
 
     prettyAllowedTypes :: [Doc a] -> Doc a
     prettyAllowedTypes ts = vsep ((\(t, no) -> pretty no <> "." <+> t) <$> zip ts [1 :: Int ..])

@@ -19,7 +19,10 @@ Available options:
   -d,--dataset NAME:FILE   Provide a dataset declared in the specification. Its
                            value should consist of a colon-separated pair of the
                            name of the dataset in the specification and a file
-                           path. Can be provided multiple times.
+                           path. If the dataset contains records whose fields
+                           have different types, then provide a file for each
+                           field using a name of the form DATASET.FIELD. Can be
+                           provided multiple times.
   -p,--parameter NAME:VALUE
                            Provide a value for a parameter referenced in the
                            specification. Its value should consist of a

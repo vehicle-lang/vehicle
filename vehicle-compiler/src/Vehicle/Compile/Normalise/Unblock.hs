@@ -224,9 +224,11 @@ unblockRecordValue actions@UnblockingActions {..} expr = showEntry expr $ do
     VRecordRecord {} -> return $ IfLeaf expr
     VRecordBoundVar v spine -> unblockBoundVar unblockRecord v spine
     VRecordNetworkApp n args -> unblockNetworkApp (unblockRatTensorValue actions) unblockRecord n args
+    VRecordDataset ident -> unblockDatasetOrParameter unblockRecord ident
     VRecordMeta {} -> unexpectedExprError currentPass "record meta"
     VRecordBuiltin b spine -> case VBuiltin b spine of
       (getExpr accessIf -> Just args) -> unblockIf unblockRecord args
+      (getExpr accessAtVector -> Just args) -> unblockAtVector unblockRecord (unblockVectorValue actions) (unblockIndexTensorValue actions) args
       _ -> unexpectedExprError currentPass (pretty b <+> "record")
     VRecordRecordAcc typ record field spine -> unblockRecordAcc actions unblockRecord typ record field spine
   where

@@ -88,7 +88,7 @@ instance FormattableError ResourceError where
 
 resourceErrorDetails :: ResourceError -> VehicleError
 resourceErrorDetails = \case
-  ResourcesNotProvided ((resourceType, (ident, p)) :| _) ->
+  ResourcesNotProvided (MissingResource resourceType (ident, p) names :| _) ->
     VehicleUserError
       { provenance = Just p,
         problem =
@@ -98,20 +98,12 @@ resourceErrorDetails = \case
             <+> prettyResource resourceType ident
             <> ".",
         fix =
-          Just $
-            "provide it via the command line using"
-              <+> squotes
-                ( "--"
-                    <> pretty resourceType
-                      <+> pretty (nameOf ident :: Name)
-                    <> ":"
-                    <> var
-                )
+          Just $ "provide it via the command line using" <+> squotes (resourceArguments resourceType names)
       }
     where
-      (entity, var) = case resourceType of
-        Parameter -> ("value", "VALUE")
-        _ -> ("file", "FILEPATH")
+      entity = case resourceType of
+        Parameter -> "value"
+        _ -> "file"
   UnsupportedResourceFormat (ident, p) resourceType fileExtension ->
     VehicleUserError
       { provenance = Just p,
@@ -383,6 +375,53 @@ resourceErrorDetails = \case
               <+> quotePretty file
             <> ".",
         fix = Just $ datasetDimensionsFix "type" ident file
+      }
+  DatasetFieldsNotProvided (ident, p) names ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "Files were provided for only some of the fields of"
+            <+> prettyResource Dataset ident
+            <> ".",
+        fix = Just $ "also provide" <+> squotes (resourceArguments Dataset names) <> "."
+      }
+  DatasetNeedsFilePerField (ident, p) file names ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "The single file"
+            <+> quotePretty file
+            <+> "was provided for"
+            <+> prettyResource Dataset ident
+            <> ", but it contains records whose fields may have different types.",
+        fix =
+          Just $
+            "provide a separate file for each of the fields using"
+              <+> squotes (resourceArguments Dataset names)
+              <> ", or if the fields all have the same type then declare the record as a"
+                <+> squotes "tensor record"
+              <> "."
+      }
+  DatasetFieldSizesMismatch (ident, p) dimension (name1, size1) (name2, size2) ->
+    VehicleUserError
+      { provenance = Just p,
+        problem =
+          "The files provided for the fields of"
+            <+> prettyResource Dataset ident
+            <+> "contain different numbers of values."
+            <> line
+            <> "The size of"
+              <+> prettyOrdinal "dimension" (dimension + 1) Nothing
+              <+> "of"
+              <+> quotePretty name1
+              <+> "is"
+              <+> quotePretty size1
+            <> ", whereas that of"
+              <+> quotePretty name2
+              <+> "is"
+              <+> quotePretty size2
+            <> ".",
+        fix = Just "check that the files contain the values of the same records."
       }
   DatasetTypeVariableSizeIndex (ident, p) datasetType size ->
     VehicleUserError
@@ -799,6 +838,16 @@ backendErrorDetails = \case
             <+> "has no constraints that will generate useful gradients.",
         fix = Nothing
       }
+
+-- | The command line arguments that provide values under the given names.
+resourceArguments :: ExternalResource -> NonEmpty Name -> Doc a
+resourceArguments resourceType names =
+  hsep $ fmap (\name -> "--" <> pretty resourceType <+> pretty name <> ":" <> value) (NonEmpty.toList names)
+  where
+    value = case resourceType of
+      Parameter -> "VALUE"
+      Network -> "FILEPATH"
+      Dataset -> "FILEPATH"
 
 datasetDimensionsFix :: Doc a -> Identifier -> FilePath -> Doc a
 datasetDimensionsFix feature ident file =

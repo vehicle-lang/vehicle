@@ -2,7 +2,7 @@
 -- `Vehicle.Compile.Resource`) from the types of their declarations.
 module Vehicle.Compile.Resource.Extract
   ( getParameterType,
-    getDatasetType,
+    getDatasetLayout,
     getNetworkType,
     getTensorRepresentation,
     resourceTypingError,
@@ -11,9 +11,10 @@ module Vehicle.Compile.Resource.Extract
   )
 where
 
-import Control.Monad (filterM, (<=<))
+import Control.Monad (filterM, forM, (<=<))
 import Data.Bifunctor (first)
 import Data.Foldable (find)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NonEmpty (head)
 import Data.Proxy (Proxy (..))
 import Data.Set qualified as Set
@@ -73,35 +74,50 @@ getParameterType typ = do
 --------------------------------------------------------------------------------
 -- Datasets
 
-getDatasetType ::
+-- | Finds the types of the files that the values of a dataset are divided
+-- between. A tensor record is a tensor, and so is stored in a single file,
+-- whereas each field of any other record has a file of its own.
+getDatasetLayout ::
   (MonadExtract m) =>
   UnforcedType Builtin ->
-  m (DatasetType (Thunk Builtin) (Thunk Builtin))
-getDatasetType typ = do
+  m (DatasetLayout (Thunk Builtin) (DatasetType (Thunk Builtin) (Thunk Builtin)))
+getDatasetLayout typ = do
   forcedType <- runFreshNameBoundContextT $ forceThunk typ
   case toTypeValue forcedType of
-    VListType tElem -> DatasetListType <$> getDatasetType tElem
-    VVectorType tElem dim -> DatasetVectorType <$> getDatasetType tElem <*> pure dim
-    VTensorType tElem dims -> do
-      forcedTElem <- runFreshNameBoundContextT $ forceThunk tElem
-      forcedDims <- runFreshNameBoundContextT $ forceThunk dims
-      case (forcedTElem, forcedDims) of
-        -- The name of a tensor record is scoped as a tensor of rank zero.
-        (VTensorRecordType ident, IDimNil) -> getDatasetRecordType ident
-        _ -> DatasetTensorType <$> getDatasetElementType tElem <*> pure dims
-    VTypeFreeVar ident spine -> case spine of
-      _ : _ -> developerError "Parameterised dataset types not yet supported"
-      [] -> getDatasetRecordType ident
-    _ -> DatasetElementType <$> getDatasetElementType (Forced forcedType)
+    VListType tElem -> DatasetListType <$> getDatasetLayout tElem
+    VVectorType tElem dim -> (`DatasetVectorType` dim) <$> getDatasetLayout tElem
+    VTensorType tElem dims -> DatasetSingleFile <$> getDatasetTensorType tElem dims
+    VTypeFreeVar ident [] -> do
+      fieldDeclarations <- getRecordFields (Proxy @Builtin) ident
+      fields <- forM fieldDeclarations $ \(field, fieldType) ->
+        (nameOf field,) <$> getDatasetLayout (Unforced emptyBoundEnv fieldType)
+      case fields of
+        f : fs -> return $ DatasetFilePerField ident (f :| fs)
+        [] -> resourceTypingError "dataset" forcedType
+    VTypeFreeVar _ (_ : _) -> resourceTypingError "dataset" forcedType
+    _ -> DatasetSingleFile . DatasetElementType <$> getDatasetElementType (Forced forcedType)
 
-getDatasetRecordType ::
+getDatasetTensorType ::
   (MonadExtract m) =>
-  Identifier ->
+  UnforcedType Builtin ->
+  UnforcedDims Builtin ->
   m (DatasetType (Thunk Builtin) (Thunk Builtin))
-getDatasetRecordType ident = do
-  fieldDeclarations <- getRecordFields (Proxy @Builtin) ident
-  fieldTypes <- traverse (\(field, fieldType) -> (nameOf field,) <$> getDatasetType (Unforced emptyBoundEnv fieldType)) fieldDeclarations
-  return $ DatasetRecordType ident fieldTypes
+getDatasetTensorType tElem dims = do
+  forcedTElem <- runFreshNameBoundContextT $ forceThunk tElem
+  forcedDims <- runFreshNameBoundContextT $ forceThunk dims
+  case (forcedTElem, forcedDims) of
+    -- The name of a tensor record is scoped as a tensor of rank zero.
+    (VTensorRecordType ident, IDimNil) -> do
+      fields <- getRecordFields (Proxy @Builtin) ident
+      DatasetRecordType ident <$> traverse (\(field, fieldType) -> (nameOf field,) <$> getFieldType fieldType) fields
+    _ -> DatasetTensorType <$> getDatasetElementType tElem <*> pure dims
+  where
+    -- The fields of a tensor record are always tensors.
+    getFieldType fieldType = do
+      forcedType <- runFreshNameBoundContextT $ forceThunk (Unforced emptyBoundEnv fieldType)
+      case toTypeValue forcedType of
+        VTensorType tFieldElem fieldDims -> getDatasetTensorType tFieldElem fieldDims
+        _ -> resourceTypingError "tensor record field" forcedType
 
 getDatasetElementType ::
   (MonadExtract m) =>

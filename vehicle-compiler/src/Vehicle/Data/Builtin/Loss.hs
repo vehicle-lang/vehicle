@@ -143,8 +143,6 @@ data LossBuiltinTypeClass
   | HasReducedRatTensorCompare ComparisonOp
   | HasExists
   | MaxGradients
-  | ValidDatasetType
-  | ValidParamType
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (Hashable)
 
@@ -163,8 +161,6 @@ instance Pretty LossBuiltinTypeClass where
     HasIfNonRatTensor -> "HasIfNonRatTensor"
     HasExists -> "HasExists"
     MaxGradients -> "MaxGradients"
-    ValidDatasetType -> "ValidDatasetType"
-    ValidParamType -> "ValidParamType"
 
 --------------------------------------------------------------------------------
 -- Type-classes
@@ -657,12 +653,6 @@ hasPointwiseRatTensorComparison op t1 t2 t3 = lossTypeClass (HasPointwiseRatTens
 
 hasReducedRatTensorComparison :: ComparisonOp -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)
 hasReducedRatTensorComparison op t1 t2 t3 = lossTypeClass (HasReducedRatTensorCompare op) @@ [t1, t2, t3]
-
-validParameterType :: DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)
-validParameterType t = lossTypeClass ValidParamType @@ [t]
-
-validDatasetType :: DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)
-validDatasetType t = lossTypeClass ValidDatasetType @@ [t]
 
 maxGradients :: DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode) -> DSLExpr (LossBuiltin mode)
 maxGradients g1 g2 g3 = lossTypeClass MaxGradients @@ [g1, g2, g3]

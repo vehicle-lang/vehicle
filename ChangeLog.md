@@ -123,6 +123,22 @@ property robust:
   definition = foreach image in testData . robustAround image
 ```
 
+#### Datasets of records
+
+* Datasets can now contain records whose fields have different types, e.g. an image and its label:
+```
+record Example:
+  image : Tensor Real [28, 28]
+  label : Index 10
+
+dataset trainingData:
+  type = Vector Example n
+```
+
+* The values of each field are provided in a separate file, e.g. `--dataset trainingData.image:images.idx --dataset trainingData.label:labels.idx`. An error is reported if the files contain different numbers of values. When training or searching from Python, the dataset is instead a sequence of dictionaries from the names of the fields to their values.
+
+* Fixed an internal error when a vector of records is indexed into using a quantified variable.
+
 #### Improvements to quantification
 
 * Quantification over `Bool` is now allowed.
