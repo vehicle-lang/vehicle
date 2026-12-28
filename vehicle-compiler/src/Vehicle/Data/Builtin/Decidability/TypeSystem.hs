@@ -126,6 +126,7 @@ convertToDecidabilityBuiltins p b args = return $
           normAppList (Builtin p $ DecidabilityBuiltinTypeClassOp (TensorTypeClassFieldTC $ FieldQuantifyFinite q)) [implicit (Hole p "_"), finiteDomain tElem dims, predicate]
         _ -> developerError $ "Malformed" <+> quotePretty (QuantifyFinite q) <+> "with" <+> pretty (length args) <+> "arguments"
       QuantifyInList q -> insertTypeArgumentAndConvertTo (TensorTypeClassFieldTC $ FieldQuantifyInList q)
+      ForeachInList -> sameDerivedFunction f
     _ -> monomorphisationError b args
   where
     -- Nothing changes

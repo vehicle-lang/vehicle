@@ -276,8 +276,9 @@ elabExpr expr = case expr of
   B.RecordAcc e n -> elabRecordAcc e n
   B.Forall tk1 ns e -> stdlibQuantifier tk1 (stdlibTypeClassOpName (QuantifierTC V.Forall)) ns e
   B.Exists tk1 ns e -> stdlibQuantifier tk1 (stdlibTypeClassOpName (QuantifierTC V.Exists)) ns e
-  B.ForallIn tk1 ns e1 e2 -> elabQuantifierIn tk1 V.Forall ns e1 e2
-  B.ExistsIn tk1 ns e1 e2 -> elabQuantifierIn tk1 V.Exists ns e1 e2
+  B.ForallIn tk1 n e1 e2 -> elabOverContainer (V.QuantifyInList V.Forall) tk1 n e1 e2
+  B.ExistsIn tk1 n e1 e2 -> elabOverContainer (V.QuantifyInList V.Exists) tk1 n e1 e2
+  B.ForeachIn tk1 n e1 e2 -> elabOverContainer V.ForeachInList tk1 n e1 e2
   B.Foreach tk1 ns e -> elabForeach tk1 ns e
   B.Unit tk -> builtinType V.UnitType tk []
   B.Index tk -> elabUnappliedIndexType tk
@@ -794,17 +795,19 @@ stdlibQuantifier tk name binders body = do
           ]
   return $ foldr mkQuantifier body' binders'
 
-elabQuantifierIn ::
+-- | Elaborates the binding of each element of a container in a body, e.g.
+-- `forall x in xs . e`, to a derived function applied to the body, as a lambda, and
+-- the container.
+elabOverContainer ::
   (MonadElab m, IsToken token, DesugarableBuiltin Builtin) =>
+  V.DerivedFunction ->
   token ->
-  V.Quantifier ->
   B.NameBinder ->
   B.Expr ->
   B.Expr ->
   m (V.Expr Builtin)
-elabQuantifierIn tk q binder container body = do
+elabOverContainer function tk binder container body = do
   p <- mkProvenance tk
-  let quantBuiltin = V.DerivedFunction $ V.QuantifyInList q
   binder' <- elabSingleNameBinder binder
   checkQuantifiedBinderIsExplicit tk binder'
   container' <- elabExpr container
@@ -812,7 +815,7 @@ elabQuantifierIn tk q binder container body = do
 
   return $
     V.normAppList
-      (V.Builtin p quantBuiltin)
+      (V.Builtin p (V.DerivedFunction function))
       [ mkArg mempty V.Explicit (V.Lam p binder' body'),
         mkArg mempty V.Explicit container'
       ]

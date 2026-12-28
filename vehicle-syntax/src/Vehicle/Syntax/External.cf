@@ -301,6 +301,7 @@ Case.      Expr18 ::= TokCase Expr "of" "{" [CaseAlternative] "}";
 internal Foreach.   Expr2 ::= TokForeach [NameBinder] "." Expr2;
 internal Forall.    Expr2 ::= TokForall [NameBinder] "." Expr2;
 internal Exists.    Expr2 ::= TokExists [NameBinder] "." Expr2;
+internal ForeachIn. Expr2 ::= TokForeach NameBinder "in" Expr3 "." Expr2;
 internal ForallIn.  Expr2 ::= TokForall NameBinder "in" Expr3 "." Expr2;
 internal ExistsIn.  Expr2 ::= TokExists NameBinder "in" Expr3 "." Expr2;
 
@@ -400,6 +401,7 @@ _.         Expr27 ::= Expr28;
 Foreach.   Expr28 ::= TokForeach [NameBinder] "." Expr2;
 Forall.    Expr28 ::= TokForall [NameBinder] "." Expr2;
 Exists.    Expr28 ::= TokExists [NameBinder] "." Expr2;
+ForeachIn. Expr28 ::= TokForeach NameBinder "in" Expr3 "." Expr2;
 ForallIn.  Expr28 ::= TokForall NameBinder "in" Expr3 "." Expr2;
 ExistsIn.  Expr28 ::= TokExists NameBinder "in" Expr3 "." Expr2;
 If.        Expr28 ::= TokIf Expr TokThen Expr TokElse Expr2;

@@ -618,6 +618,7 @@ compileDerivedFunction p fn args = case fn of
   QuantifyInList q -> case q of
     Exists -> annotateApp [DataList] (Just listQualifier) "any" args
     Forall -> annotateApp [DataList] (Just listQualifier) "all" args
+  ForeachInList -> annotateApp [VehicleUtils] Nothing "foreachInList" args
   TypeAnn -> annotateInfixApp [FunctionBase] 0 Nothing "_∋_" args
 
 --------------------------------------------------------------------------------

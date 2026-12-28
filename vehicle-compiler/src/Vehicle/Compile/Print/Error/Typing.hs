@@ -619,7 +619,7 @@ typeRestrictionError freeCtx ctx (TypeRestrictionOrigin _freeEnv (ident, p) sort
       unsupportedAnnotationTypeDescription (pretty sort) ident gluedType'
 
     supportedDeclTypes declSort = case declSort of
-      RestrictedProperty -> allowedTypes ["Bool", "Vector Bool n", "Tensor Bool ns"]
+      RestrictedProperty -> allowedTypes ["Bool", "List Bool", "Vector Bool n", "Tensor Bool ns"]
       RestrictedParameter Inferable -> allowedTypes [pretty NatType]
       RestrictedParameter NonInferable -> allowedTypes (map pretty [BoolType, IndexType, NatType, RatType])
       RestrictedDataset -> allowedTypes ["List A    " <+> datasetElementTypes, "Vector A n" <+> datasetElementTypes]

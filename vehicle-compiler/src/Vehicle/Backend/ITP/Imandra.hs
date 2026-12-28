@@ -810,6 +810,7 @@ compileDerivedFunction moduleDefs p fn args = case fn of
         Forall -> annotateApp moduleDefs [RequireImport ImlVehicle] "forall_index" predicate
       Nothing -> unsupported
   QuantifyInList {} -> unsupported
+  ForeachInList -> annotateApp moduleDefs [] "List.map" args
   TypeAnn -> annotateNotation moduleDefs [] minPrecedence "($1 : $0)" Nothing args
   where
     unsupported = throwError [UnimplementedFeature p (unsupportedBuiltinFeature fn "Imandra")]

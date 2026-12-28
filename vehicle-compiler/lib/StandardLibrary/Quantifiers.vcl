@@ -73,3 +73,10 @@ forallInList f xs = fold (\x y -> x and y) True (map f xs)
 
 existsInList : (a -> Bool) -> List a -> Bool
 existsInList f xs = fold (\x y -> x or y) False (map f xs)
+
+--------------------------------------------------------------------------------
+-- Foreach over lists
+--------------------------------------------------------------------------------
+
+foreachInList : (a -> b) -> List a -> List b
+foreachInList f xs = map f xs

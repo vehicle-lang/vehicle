@@ -249,7 +249,12 @@ delabDerivedFunction fun args = case fun of
   -- Reverse the arguments to make it un-well typed again
   V.TypeAnn -> delabInfixOp2 B.Ann tokElemOf (reverse args)
   V.QuantifyFinite q -> delabQuantifier q (rawHead fun) args
-  V.QuantifyInList q -> delabQuantifierIn q (rawHead fun) args
+  V.QuantifyInList q -> do
+    let mkIn = case q of
+          V.Forall -> B.ForallIn tokForall
+          V.Exists -> B.ExistsIn tokExists
+    delabOverContainer mkIn (rawHead fun) args
+  V.ForeachInList -> delabOverContainer (B.ForeachIn tokForeach) (rawHead fun) args
 
 delabBuiltinFunction :: (MonadDelab m) => V.BuiltinFunction -> [V.Arg V.Builtin] -> m B.Expr
 delabBuiltinFunction fun args = case fun of
@@ -552,19 +557,16 @@ delabQuantifier q fallbackHead args = case args of
     return $ mkTk binders' body'
   _ -> delabApp fallbackHead args
 
--- | Displays a quantifier over a container using the quantifier syntax if its
--- only arguments are the container and the lambda being quantified over, and
--- otherwise using the provided head.
-delabQuantifierIn :: (MonadDelab m) => V.Quantifier -> B.Expr -> [V.Arg V.Builtin] -> m B.Expr
-delabQuantifierIn q fallbackHead args = case args of
-  [V.RelevantExplicitArg container, V.RelevantExplicitArg (V.Lam _ binder body)] -> do
+-- | Displays a function over a container, e.g. `forallInList`, using the
+-- provided `... in ...` syntax if its only arguments are a lambda and the
+-- container, and otherwise using the provided head.
+delabOverContainer :: (MonadDelab m) => (B.NameBinder -> B.Expr -> B.Expr -> B.Expr) -> B.Expr -> [V.Arg V.Builtin] -> m B.Expr
+delabOverContainer mkIn fallbackHead args = case args of
+  [V.RelevantExplicitArg (V.Lam _ binder body), V.RelevantExplicitArg container] -> do
     binder' <- delabNameBinder binder
     body' <- delabM body
     container' <- delabM container
-    let mkTk = case q of
-          V.Forall -> B.ForallIn tokForall
-          V.Exists -> B.ExistsIn tokExists
-    return $ mkTk binder' container' body'
+    return $ mkIn binder' container' body'
   _ -> delabApp fallbackHead args
 
 -- | Displays a foreach using the foreach syntax if its only argument is the

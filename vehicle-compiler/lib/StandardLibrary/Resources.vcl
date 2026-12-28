@@ -9,6 +9,10 @@ boolTensorHasValidPropertyType = {}
 vectorHasValidPropertyType : {{HasValidPropertyType t}} -> HasValidPropertyType (Vector t dim)
 vectorHasValidPropertyType = {}
 
+@instance
+listHasValidPropertyType : {{HasValidPropertyType t}} -> HasValidPropertyType (List t)
+listHasValidPropertyType = {}
+
 -- Parameter types
 typeclass record HasValidInferableParameterType (t : Type):
 

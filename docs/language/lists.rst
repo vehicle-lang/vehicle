@@ -31,6 +31,10 @@ The following operations over lists are currently supported:
      - :code:`map f xs`
      - :code:`(A → B) → List A → List B`
      - |backendall_full|
+   * - Foreach
+     - :code:`foreach x in xs . e`
+     - :code:`List B`, where :code:`e : B` for each :code:`x : A` in :code:`xs : List A`
+     - |backendall_full|
    * - Fold
      - :code:`fold f e xs`
      - :code:`(A → B → B) → B → List A → B`

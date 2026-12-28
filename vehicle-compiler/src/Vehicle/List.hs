@@ -5,7 +5,6 @@ module Vehicle.List
 where
 
 import Control.Monad (unless)
-import Control.Monad.Except (MonadError (..), runExceptT)
 import Control.Monad.Reader (MonadReader, asks, runReaderT)
 import Control.Monad.State (MonadState, execStateT, modify)
 import Data.Aeson (ToJSON (..), genericToJSON)
@@ -484,36 +483,22 @@ addProperty p ident typ = do
           }
   modifySummary $ \s -> s {properties = summary : properties s}
 
+-- | Finds the dimensions of a property, or `Nothing` if they are not known until
+-- the specification is provided with its resources, as is always so for lists.
 searchPropertyDecl :: (MonadList m) => DeclProvenance -> UnforcedType Builtin -> m (Maybe TensorShape)
-searchPropertyDecl prov declType = do
-  traversalErrorOrResult <- runFreshNameBoundContextT $ runExceptT $ go declType
-
-  case traversalErrorOrResult of
-    Right result -> return $ Just result
-    Left err -> do
-      let mkActualError = fatalError $ prettyCompileErrors True [MultiPropertyTraveralError prov err]
-      case err of
-        UnsupportedVectorDimension {} -> return Nothing
-        UnsupportedTensorDimensions {} -> return Nothing
-        UnsupportedVectorValue {} -> mkActualError
-        UnreducableTensorValue {} -> mkActualError
-        UnreducableType {} -> mkActualError
+searchPropertyDecl prov declType = runFreshNameBoundContextT $ go declType
   where
-    go :: (MonadNameContext m, MonadError MultiPropertyTraveralError m, MonadFreeContext Builtin m) => UnforcedType Builtin -> m [Int]
+    go :: (MonadNameContext m, MonadFreeContext Builtin m, MonadStdIO m) => UnforcedType Builtin -> m (Maybe TensorShape)
     go typ = do
       forcedType <- forceThunk typ
       case toTypeValue forcedType of
         VVectorType elemType dimValue -> do
           maybeDim <- getDim dimValue
-          case maybeDim of
-            Nothing -> throwError $ UnsupportedVectorDimension dimValue
-            Just dim -> (dim :) <$> go elemType
-        VTensorType _elemType dimsValue -> do
-          maybeDims <- getDims dimsValue
-          case maybeDims of
-            Nothing -> throwError $ UnsupportedTensorDimensions dimsValue
-            Just dims -> return dims
-        _ -> throwError $ UnreducableType typ
+          maybeDims <- go elemType
+          return $ (:) <$> maybeDim <*> maybeDims
+        VTensorType _elemType dimsValue -> getDims dimsValue
+        VListType elemType -> Nothing <$ go elemType
+        _ -> fatalError $ prettyCompileErrors True [MultiPropertyTraveralError prov (UnreducableType typ)]
 
 -- | Calculates the structured type of a network.
 summariseNetworkType :: (MonadList m) => DefNetworkInfo (Type Builtin) -> m (NetworkType DimsSummary)

@@ -318,14 +318,34 @@ property p:
 """
 
 
-def test_search_foreach(framework: Framework, tmp_path: Path) -> None:
+FOREACH_IN_SPEC = """\
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
+
+property p:
+  type = List Bool
+  definition = foreach b in [0.5, 5] . exists x . 0 <= x <= 1 and f [x] ! 0 >= b
+"""
+
+
+@pytest.mark.parametrize(  # type: ignore[untyped-decorator]
+    "source",
+    [
+        pytest.param(FOREACH_SPEC, id="vector"),
+        pytest.param(FOREACH_IN_SPEC, id="list"),
+    ],
+)
+def test_search_foreach(framework: Framework, tmp_path: Path, source: str) -> None:
     """
     Tests that each element of a property declared with `foreach` is searched
     as a separate individual property, as for verification.
     """
     framework.seed(0)
     specification = tmp_path / "spec.vcl"
-    specification.write_text(FOREACH_SPEC)
+    specification.write_text(source)
     events = list(
         compile_and_search(
             specification,

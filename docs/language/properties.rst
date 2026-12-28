@@ -19,16 +19,17 @@ Properties are declared using the ``property`` keyword:
      type = Bool
      definition = forall x . f x ! 0 >= 0.0
 
-The type of a property must be ``Bool``, ``Vector Bool n`` or ``Tensor Bool dims``.
-It can be omitted if Vehicle can infer it from the definition. In the latter two cases, Vehicle will report the status of each
-element of the ``Vector`` or ``Tensor`` individually.
+The type of a property must be ``Bool``, ``List Bool``, ``Vector Bool n`` or ``Tensor Bool dims``.
+It can be omitted if Vehicle can infer it from the definition. In the latter three cases, Vehicle will report the status of each
+element of the ``List``, ``Vector`` or ``Tensor`` individually. Lists and vectors of properties can also be nested,
+e.g. ``List (Vector Bool n)``.
 
 Multiple properties
 -------------------
 
 |backendall_full|
 
-Vehicle also supports properties that are vectors or tensors of Booleans.
+Vehicle also supports properties that are lists, vectors or tensors of Booleans.
 This is particularly useful when checking that a property holds over
 every element of a dataset, e.g.
 
@@ -55,3 +56,20 @@ This is in contrast to if a ``forall`` quantifier was used, e.g.
 
 where Vehicle would only report whether the network is robust around *all* the elements
 in the dataset.
+
+If the dataset is a ``List``, use ``foreach ... in ...`` to state a property of each
+of its elements:
+
+.. code-block:: agda
+
+   dataset trainingDataset:
+     type = List (Tensor Real [28, 28])
+
+   ...
+
+   property robust:
+     type = List Bool
+     definition = foreach image in trainingDataset . robustAround image
+
+The elements of a list of properties must be known when the specification is compiled for
+the verification backend, so the length of the list cannot depend on the output of a network.

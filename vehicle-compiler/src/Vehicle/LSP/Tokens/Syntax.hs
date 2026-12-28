@@ -341,26 +341,9 @@ collectSyntaxTokensFromExpr = \case
     mkKeywordTok tk
       <:> collectMany binders
       <++> collect e
-  ForallIn tk binder e1 e2 -> do
-    binderToks <- collect binder
-    e1Toks <- collect e1
-    e2Toks <- collect e2
-    mkSearchToken "in" (SemanticTokenTypes_Keyword, []) binderToks e1Toks
-    return $
-      mkKeywordTok tk
-        : binderToks
-        ++ e1Toks
-        ++ e2Toks
-  ExistsIn tk binder e1 e2 -> do
-    binderToks <- collect binder
-    e1Toks <- collect e1
-    e2Toks <- collect e2
-    mkSearchToken "in" (SemanticTokenTypes_Keyword, []) binderToks e1Toks
-    return $
-      mkKeywordTok tk
-        : binderToks
-        ++ e1Toks
-        ++ e2Toks
+  ForallIn tk binder e1 e2 -> collectOverContainer tk binder e1 e2
+  ExistsIn tk binder e1 e2 -> collectOverContainer tk binder e1 e2
+  ForeachIn tk binder e1 e2 -> collectOverContainer tk binder e1 e2
   Add e1 tk e2 ->
     mkOperatorTok tk
       <:> collectMany [e1, e2]
@@ -643,6 +626,20 @@ findSearchToken moduleText (SearchToken str cls (Range start endOrEof) direction
 
     hideFirstNChars n s = T.replicate n " " <> T.drop n s
     hideLastNChars n s = T.dropEnd n s <> T.replicate n " "
+
+-- | Collects the tokens of the binding of each element of a container in a body,
+-- e.g. `forall x in xs . e`.
+collectOverContainer :: (MonadTokenCollection m, IsToken token) => token -> NameBinder -> Expr -> Expr -> m [IntermediateSemTok]
+collectOverContainer tk binder container body = do
+  binderToks <- collect binder
+  containerToks <- collect container
+  bodyToks <- collect body
+  mkSearchToken "in" (SemanticTokenTypes_Keyword, []) binderToks containerToks
+  return $
+    mkKeywordTok tk
+      : binderToks
+      ++ containerToks
+      ++ bodyToks
 
 mkSearchToken :: (MonadTokenCollection m) => Text -> TokenClass -> [IntermediateSemTok] -> [IntermediateSemTok] -> m ()
 mkSearchToken s cls beforeToks afterToks =

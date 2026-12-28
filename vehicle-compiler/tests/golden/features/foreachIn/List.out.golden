@@ -1,0 +1,351 @@
+{
+  "unknownResources": [],
+  "types": [],
+  "tag": "SpecificationSummary",
+  "properties": [
+    {
+      "typeText": "List Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          27,
+          10,
+          27,
+          21,
+          "spec.vcl"
+        ]
+      },
+      "name": "overDataset",
+      "dimensions": null,
+      "dependencies": [
+        "testData",
+        "f"
+      ]
+    },
+    {
+      "typeText": "List Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          31,
+          10,
+          31,
+          21,
+          "spec.vcl"
+        ]
+      },
+      "name": "overLiteral",
+      "dimensions": null,
+      "dependencies": [
+        "f"
+      ]
+    },
+    {
+      "typeText": "List Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          35,
+          10,
+          35,
+          22,
+          "spec.vcl"
+        ]
+      },
+      "name": "inferredType",
+      "dimensions": null,
+      "dependencies": [
+        "f"
+      ]
+    },
+    {
+      "typeText": "List Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          38,
+          10,
+          38,
+          17,
+          "spec.vcl"
+        ]
+      },
+      "name": "literal",
+      "dimensions": null,
+      "dependencies": [
+        "f"
+      ]
+    },
+    {
+      "typeText": "List (List Bool)",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          42,
+          10,
+          42,
+          16,
+          "spec.vcl"
+        ]
+      },
+      "name": "nested",
+      "dimensions": null,
+      "dependencies": [
+        "f"
+      ]
+    },
+    {
+      "typeText": "List (List Bool)",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          46,
+          10,
+          46,
+          16,
+          "spec.vcl"
+        ]
+      },
+      "name": "jagged",
+      "dimensions": null,
+      "dependencies": [
+        "f"
+      ]
+    },
+    {
+      "typeText": "List (Vector Bool 3)",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          50,
+          10,
+          50,
+          23,
+          "spec.vcl"
+        ]
+      },
+      "name": "listOfVectors",
+      "dimensions": null,
+      "dependencies": [
+        "f"
+      ]
+    },
+    {
+      "typeText": "List (Vector Bool 3)",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          54,
+          10,
+          54,
+          35,
+          "spec.vcl"
+        ]
+      },
+      "name": "listOfVectorsFromFunction",
+      "dimensions": null,
+      "dependencies": [
+        "f"
+      ]
+    },
+    {
+      "typeText": "List (Tensor Bool [2, 3])",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          58,
+          10,
+          58,
+          23,
+          "spec.vcl"
+        ]
+      },
+      "name": "listOfTensors",
+      "dimensions": null,
+      "dependencies": [
+        "f"
+      ]
+    },
+    {
+      "typeText": "Vector (List Bool) 3",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          62,
+          10,
+          62,
+          23,
+          "spec.vcl"
+        ]
+      },
+      "name": "vectorOfLists",
+      "dimensions": null,
+      "dependencies": [
+        "f"
+      ]
+    },
+    {
+      "typeText": "List Bool",
+      "tag": "PropertySummary",
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          66,
+          10,
+          66,
+          22,
+          "spec.vcl"
+        ]
+      },
+      "name": "fromFunction",
+      "dimensions": null,
+      "dependencies": [
+        "f"
+      ]
+    }
+  ],
+  "parameters": [],
+  "networks": [
+    {
+      "typeText": "Tensor Real [2] -> Tensor Real [3]",
+      "tag": "NetworkSummary",
+      "status": {
+        "tag": "NotProvided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          5,
+          9,
+          5,
+          10,
+          "spec.vcl"
+        ]
+      },
+      "networkType": {
+        "tag": "NetworkType",
+        "networkOutputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 3
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "networkInputType": {
+          "tag": "UniModal",
+          "contents": {
+            "tag": "PlainTensor",
+            "contents": [
+              [],
+              {
+                "tag": "KnownDims",
+                "contents": [
+                  {
+                    "tag": "KnownSize",
+                    "contents": 2
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "name": "f",
+      "batchDimensions": 0
+    }
+  ],
+  "logics": [
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "VehicleLoss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [],
+      "name": "DL2Loss",
+      "builtin": true
+    },
+    {
+      "tag": "LogicSummary",
+      "provenance": null,
+      "parameters": [
+        {
+          "typeText": "Real",
+          "tag": "LogicParameterSummary",
+          "parameterType": {
+            "tag": "ParameterRealType"
+          },
+          "name": "qllTemperature",
+          "builtin": true
+        }
+      ],
+      "name": "QLLAdditive",
+      "builtin": true
+    }
+  ],
+  "datasets": [
+    {
+      "typeText": "List (Tensor Real [2])",
+      "tag": "DatasetSummary",
+      "status": {
+        "tag": "Provided"
+      },
+      "provenance": {
+        "tag": "Provenance",
+        "contents": [
+          2,
+          9,
+          2,
+          17,
+          "spec.vcl"
+        ]
+      },
+      "name": "testData",
+      "datasetType": {
+        "tag": "DatasetListType",
+        "contents": {
+          "tag": "DatasetTensorType",
+          "contents": [
+            {
+              "tag": "DatasetRealType"
+            },
+            {
+              "tag": "KnownDims",
+              "contents": [
+                {
+                  "tag": "KnownSize",
+                  "contents": 2
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

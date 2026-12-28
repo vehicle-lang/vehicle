@@ -11,13 +11,15 @@ import Vehicle.Compile.Normalise.Evaluate (evalForeachVector, evalOrError, getDi
 import Vehicle.Compile.Normalise.Force
 import Vehicle.Compile.Normalise.Simplify (simplifyTensor)
 import Vehicle.Compile.Normalise.TypedValue
+import Vehicle.Compile.Normalise.Unblock (noUnblocking, unblockListValue)
 import Vehicle.Compile.Prelude
 import Vehicle.Compile.Print (prettyFriendlyEmptyCtx)
 import Vehicle.Compile.Print.Warning ()
 import Vehicle.Data.Builtin.Standard
+import Vehicle.Data.Code.BooleanExpr (IfTree (..))
 import Vehicle.Data.Code.ForcedValue
 import Vehicle.Data.Code.Interface
-import Vehicle.Data.Tensor (TensorIndices, TensorShape, unstack)
+import Vehicle.Data.Tensor (TensorIndex, TensorIndices, TensorShape, unstack)
 import Vehicle.Data.Variable.Bound.Context.Name.Instance (runFreshNameBoundContextT)
 import Vehicle.Data.Variable.Free.Context (MonadFreeContext)
 import Vehicle.Verify.Core
@@ -44,6 +46,7 @@ traverseMultiProperty compileProp propertyName declType declBody =
           case maybeDim of
             Nothing -> throwError $ UnsupportedVectorDimension dimValue
             Just dim -> goVector elemType dim indices body
+        VListType elemType -> MultiProperty <$> goList elemType indices 0 body
         VTensorType _elemType dimsValue -> do
           maybeDims <- runFreshNameBoundContextT $ getDims dimsValue
           case maybeDims of
@@ -66,6 +69,27 @@ traverseMultiProperty compileProp propertyName declType declBody =
           evalResult <- runFreshNameBoundContextT $ evalOrError evalForeachVector args
           logDebug MaxDetail $ prettyFriendlyEmptyCtx evalResult
           goVector typ dim indices evalResult
+
+    -- Unlike vectors, the number of elements in a list is not part of its type,
+    -- and so it is found by evaluating the list.
+    goList :: UnforcedType Builtin -> TensorIndices -> TensorIndex -> Thunk Builtin -> ExceptT MultiPropertyTraveralError m [MultiProperty a]
+    goList typ indices i value = do
+      unblockedOrError <- runFreshNameBoundContextT $ runExceptT $ unblockListValue noUnblocking value
+      forcedValue <- case unblockedOrError of
+        Right (IfLeaf unblocked) -> runFreshNameBoundContextT $ forceThunk unblocked
+        Right IfTree {} -> unsupported
+        Left (_ :: BlockingReason) -> unsupported
+      case toListValue forcedValue of
+        VListNil -> return []
+        VListCons x xs -> (:) <$> go typ (i : indices) x <*> goList typ indices (i + 1) xs
+        VListMap {} -> stillBlocked "map"
+        VListIf {} -> stillBlocked "if"
+        VListBoundVar {} -> stillBlocked "boundVar"
+        VListDataset {} -> stillBlocked "dataset"
+        VListRecordAcc {} -> stillBlocked "recordAcc"
+      where
+        unsupported = throwError . UnsupportedListValue =<< runFreshNameBoundContextT (forceThunk value)
+        stillBlocked = unexpectedExprError currentPass
 
     goTensor :: TensorShape -> TensorIndices -> Thunk Builtin -> ExceptT MultiPropertyTraveralError m (MultiProperty a)
     goTensor dims indices value = case dims of

@@ -18,7 +18,7 @@ open import Data.Vec.Functional as Vector using (Vector)
 open import Data.Vec.Recursive using (_^_; toVec)
 open import Data.Product using (_,_)
 open import Data.Float.Base using (Float; _≤ᵇ_)
-open import Data.List.Base using ([]; _∷_)
+open import Data.List.Base as List using (List; []; _∷_)
 open import Data.List.Relation.Binary.Infix.Heterogeneous.Properties using (infix?)
 open import Data.Rational.Base as ℚ using (ℚ; ↥_; ↧_)
 open import Relation.Nullary using (does)
@@ -93,9 +93,15 @@ instance
 -- Tensor
 ------------------------------------------------------------------------
 
-foreachVector : ∀ {n} {A : Set} → (Fin n → A) → Vector A n
+foreachVector : ∀ {n a} {A : Set a} → (Fin n → A) → Vector A n
 foreachVector v = v
 
+------------------------------------------------------------------------
+-- List
+------------------------------------------------------------------------
+
+foreachInList : ∀ {a b} {A : Set a} {B : Set b} → (A → B) → List A → List B
+foreachInList = List.map
 
 open import Function.Nary.NonDependent
 open import Data.Product.Nary.NonDependent

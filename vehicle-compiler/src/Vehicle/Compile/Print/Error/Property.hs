@@ -16,6 +16,7 @@ propertyTraversalErrorDetails declProv = \case
   UnsupportedTensorDimensions dims -> nonConcreteType declProv ("the dimensions" <+> prettyFriendlyEmptyCtx dims)
   UnreducableType typ -> nonConcreteType declProv ("the type" <+> prettyFriendlyEmptyCtx typ)
   UnsupportedVectorValue value -> unreducableValue declProv "vector" (prettyFriendlyEmptyCtx value)
+  UnsupportedListValue value -> unreducableValue declProv "list" (prettyFriendlyEmptyCtx value)
   UnreducableTensorValue value -> unreducableValue declProv "tensor" (prettyFriendlyEmptyCtx value)
 
 nonConcreteType :: DeclProvenance -> UnAnnDoc -> VehicleError
@@ -26,7 +27,7 @@ nonConcreteType (ident, p) problem =
         "unable to compile property"
           <+> quotePretty ident
           <+> "as unable to work out how many individual properties it contains."
-          <+> "In particular, could not evaluate the"
+          <+> "In particular, could not evaluate"
           <+> problem,
       fix = Just "ensure that the type is fully evaluable"
     }
