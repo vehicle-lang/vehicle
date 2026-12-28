@@ -1,0 +1,61 @@
+DL2Loss : DifferentiableTensorLogic;
+DL2Loss = {trueElement = 0.0, falseElement = infinity, pointwiseNegation = \(dims : List Nat) (x : Tensor Real) -> const{Real} 1.0 dims / x, pointwiseConjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x + y, pointwiseDisjunction = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> x * y, pointwiseLessThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseLessEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (x - y), pointwiseGreaterThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseGreaterEqualThan = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (const{Real} 0.0 dims) (y - x), pointwiseEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> max (x - y) (y - x), pointwiseNotEqual = \(dims : List Nat) (x : Tensor Real) (y : Tensor Real) -> const{Real} 1.0 dims / max (x - y) (y - x), reduceConjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceAdd xs, reduceDisjunction = \(dims : List Nat) (xs : Tensor Real) -> reduceMul xs}
+
+points : List (Tensor Real);
+points = [[ 0.0, 1.0 ], [ 1.0, 2.0 ]]
+
+correct : (Tensor Real -> Tensor Real) -> Tensor Real -> Tensor Real;
+correct = \(f : Tensor Real -> Tensor Real) (image : Tensor Real) -> DL2Loss.reduceConjunction [3] (foreach {3} (\(i : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f image ! 0) (f image ! i)))
+
+scoresPositive : (Tensor Real -> Tensor Real) -> Tensor Real -> Vector (Tensor Real);
+scoresPositive = \(f : Tensor Real -> Tensor Real) (x : Tensor Real) -> foreachVector {3} (\(j : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f x ! j) 0.0)
+
+robustAround : (Tensor Real -> Tensor Real) -> Tensor Real -> Tensor Real;
+robustAround = \(f : Tensor Real -> Tensor Real) (p : Tensor Real) -> DL2Loss.pointwiseNegation [] (search (x : Tensor Real) {[2]} in [p + const -0.125 [2], p + const 0.125 [2]] -> DL2Loss.pointwiseNegation [] (DL2Loss.pointwiseGreaterEqualThan [] (f x ! 0) 0.0))
+
+allRobust : (Tensor Real -> Tensor Real) -> List (Tensor Real) -> List (Tensor Real);
+allRobust = \(f : Tensor Real -> Tensor Real) (ps : List (Tensor Real)) -> map (\(p : Tensor Real) -> robustAround f p) ps
+
+property overDataset:
+  type = List (Tensor Real) -> (Tensor Real -> Tensor Real) -> List (Tensor Real)
+  definition = \(testData : List (Tensor Real)) (f : Tensor Real -> Tensor Real) -> map (\(image : Tensor Real) -> correct f image) testData
+
+property overLiteral:
+  type = (Tensor Real -> Tensor Real) -> List (Tensor Real)
+  definition = \(f : Tensor Real -> Tensor Real) -> map (\(p : Tensor Real) -> robustAround f p) points
+
+property inferredType:
+  type = (Tensor Real -> Tensor Real) -> List (Tensor Real)
+  definition = \(f : Tensor Real -> Tensor Real) -> map (\(p : Tensor Real) -> robustAround f p) points
+
+property literal:
+  type = (Tensor Real -> Tensor Real) -> List (Tensor Real)
+  definition = \(f : Tensor Real -> Tensor Real) -> [robustAround f (const 0.0 [2]), DL2Loss.pointwiseGreaterEqualThan [] (f (const 0.0 [2]) ! 1) 0.0]
+
+property nested:
+  type = (Tensor Real -> Tensor Real) -> List (List (Tensor Real))
+  definition = \(f : Tensor Real -> Tensor Real) -> map (\(p : Tensor Real) -> map (\(q : Tensor Real) -> DL2Loss.pointwiseLessEqualThan [] (f p ! 0) (f q ! 1)) [const 0.0 [2], p]) points
+
+property jagged:
+  type = (Tensor Real -> Tensor Real) -> List (List (Tensor Real))
+  definition = \(f : Tensor Real -> Tensor Real) -> [[DL2Loss.pointwiseGreaterEqualThan [] (f (const 0.0 [2]) ! 0) 0.0], [DL2Loss.pointwiseGreaterEqualThan [] (f [ 0.0, 1.0 ] ! 0) 0.0, DL2Loss.pointwiseGreaterEqualThan [] (f [ 1.0, 0.0 ] ! 0) 0.0]]
+
+property listOfVectors:
+  type = (Tensor Real -> Tensor Real) -> List (Vector (Tensor Real))
+  definition = \(f : Tensor Real -> Tensor Real) -> map (\(p : Tensor Real) -> foreachVector {3} (\(j : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f p ! j) 0.0)) points
+
+property listOfVectorsFromFunction:
+  type = (Tensor Real -> Tensor Real) -> List (Vector (Tensor Real))
+  definition = \(f : Tensor Real -> Tensor Real) -> map (\(p : Tensor Real) -> scoresPositive f p) points
+
+property listOfTensors:
+  type = (Tensor Real -> Tensor Real) -> List (Tensor Real)
+  definition = \(f : Tensor Real -> Tensor Real) -> map (\(p : Tensor Real) -> foreach {2} (\(i : Index) -> foreach {3} (\(j : Index) -> DL2Loss.pointwiseGreaterEqualThan [] (f p ! j) (p ! i)))) points
+
+property vectorOfLists:
+  type = (Tensor Real -> Tensor Real) -> Vector (List (Tensor Real))
+  definition = \(f : Tensor Real -> Tensor Real) -> foreachVector {3} (\(j : Index) -> map (\(p : Tensor Real) -> DL2Loss.pointwiseGreaterEqualThan [] (f p ! j) 0.0) points)
+
+property fromFunction:
+  type = (Tensor Real -> Tensor Real) -> List (Tensor Real)
+  definition = \(f : Tensor Real -> Tensor Real) -> allRobust f points

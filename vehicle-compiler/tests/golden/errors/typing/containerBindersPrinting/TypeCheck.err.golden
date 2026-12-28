@@ -1,0 +1,6 @@
+Error in file 'spec.vcl' at Line 6, Columns 5-11: 'forall x in xs. x >= 0' does not have the expected type.
+  Expected: Real
+  Actual:   Bool
+Error in file 'spec.vcl' at Line 9, Columns 5-12: 'foreach x in xs. x + 1' does not have the expected type.
+  Expected: Real
+  Actual:   List Real

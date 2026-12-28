@@ -16,6 +16,8 @@ from vehicle_lang import VehicleUserError
 from vehicle_lang.backend.onnx.reference import ONNXReferenceBackend
 from vehicle_lang.common.progress import (
     ProgressEvent,
+    PropertyAddress,
+    PropertyFinish,
     QueryError,
     QueryStart,
 )
@@ -98,6 +100,40 @@ def test_verify_compiled_queries(test_solver: TestSolver, tmp_path: Path) -> Non
     compile_queries_internal(MULTIPROPERTY_SPEC, cache, NETWORKS)
     compiled = VerificationCache.open(cache)
     assert list(verify(compiled, solver=test_solver.executable)) == EVENTS
+
+
+LIST_SPEC = """\
+network f:
+  input x:
+    type = Tensor Real [1]
+  output y:
+    type = Tensor Real [1]
+
+points : List Real
+points = {points}
+
+property p:
+  type = List Bool
+  definition = foreach b in points . forall x . 0 <= x <= 1 => f [x] ! 0 <= b
+"""
+
+
+@pytest.mark.parametrize(  # type: ignore[untyped-decorator]
+    "points, size", [("[1, 2, 3]", 3), ("[]", 0)]
+)
+def test_verify_list_property(
+    test_solver: TestSolver, tmp_path: Path, points: str, size: int
+) -> None:
+    """Each element of a list of properties is verified individually."""
+    test_solver.configure([{"match": "*", "result": "unsat"}])
+    specification = tmp_path / "spec.vcl"
+    specification.write_text(LIST_SPEC.format(points=points), encoding="utf-8")
+    cache = compile_queries(
+        specification, tmp_path / "cache", backend=ONNX, networks=NETWORKS
+    )
+    events = list(verify(cache, solver=test_solver.executable))
+    finished = [e.property_address for e in events if isinstance(e, PropertyFinish)]
+    assert finished == [PropertyAddress("p", (i,)) for i in range(size)]
 
 
 def test_solver_found_on_path(

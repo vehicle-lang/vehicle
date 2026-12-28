@@ -656,6 +656,7 @@ compileDerivedFunction p fn args = case fn of
       Just {} -> compileIndexQuantifier q finiteArgs
       Nothing -> unsupported
   QuantifyInList {} -> unsupported
+  ForeachInList -> compileApplication [MathcompImport Boot] "map" args
   TypeAnn -> case args of
     [typeArg, valueArg]
       | Just _ <- scalarIndexTypeSize (argExpr typeArg),

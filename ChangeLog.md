@@ -109,6 +109,20 @@ property p:
 
 * Enums are not yet supported by the Rocq, Isabelle and Imandra backends.
 
+#### Lists of properties
+
+* Added the syntax `foreach x in xs . e`, which builds a list by evaluating `e` for each element `x` of the list `xs`. It is equivalent to `map (\x -> e) xs`.
+
+* Properties can now be lists of booleans, i.e. have type `List Bool`, including when nested with other lists and vectors. Each element of the list is reported on individually. This allows the property of each element of a dataset to be stated without declaring the size of the dataset, e.g.
+```
+dataset testData:
+  type = List (Tensor Real [28, 28])
+
+property robust:
+  type = List Bool
+  definition = foreach image in testData . robustAround image
+```
+
 #### Improvements to quantification
 
 * Quantification over `Bool` is now allowed.

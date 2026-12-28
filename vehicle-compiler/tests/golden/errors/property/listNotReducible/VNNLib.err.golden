@@ -1,0 +1,2 @@
+Error in file 'spec.vcl' at Line 8, Columns 10-11: unable to compile property 'User.p' as unable to reduce the value if f (const 0.0 [1]) ! 0 >= 0.0 then [f (const 1.0 [1]) ! 0 >= 0.0] else [] to a concrete list of individual properties
+Fix: ensure that the list is fully evaluable

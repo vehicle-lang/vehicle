@@ -8,6 +8,7 @@ module Vehicle.Compile.Normalise.Unblock
     unblockIndexTensorValue,
     unblockRecordValue,
     unblockVectorValue,
+    unblockListValue,
     unblockIf,
     unblockAtTensor,
     unblockAtVector,

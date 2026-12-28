@@ -55,6 +55,7 @@ typeOfDerivedFunction = \case
   TypeAnn -> forAllExpl "t" type0 $ \t -> t ~> t
   QuantifyFinite {} -> forAllTypes $ \t -> (t ~> tBool) ~> tBool
   QuantifyInList {} -> forAllTypes $ \t -> (t ~> tBool) ~> tList t ~> tBool
+  ForeachInList -> forAllTypePairs $ \t1 t2 -> (t1 ~> t2) ~> tList t1 ~> tList t2
 
 typeDecidableTypeClass :: DecidabilityBuiltinTypeClass -> DSLExpr DecidabilityBuiltin
 typeDecidableTypeClass = \case

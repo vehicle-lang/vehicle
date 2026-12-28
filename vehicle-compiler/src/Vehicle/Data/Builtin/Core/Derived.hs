@@ -15,6 +15,7 @@ data DerivedFunction
   = TypeAnn
   | QuantifyFinite Quantifier
   | QuantifyInList Quantifier
+  | ForeachInList
   deriving stock (Eq, Show, Ord, Generic)
   deriving anyclass (NFData, Hashable, Serialize)
   deriving (Enum, Bounded) via (FiniteEnumeration DerivedFunction)
@@ -24,6 +25,7 @@ instance Pretty DerivedFunction where
     TypeAnn -> "typeAnn"
     QuantifyFinite q -> pretty q <> "Finite"
     QuantifyInList q -> pretty q <> "InList"
+    ForeachInList -> "foreachInList"
 
 instance HasIdentifier DerivedFunction where
   identifierOf f = stdlibIdentifier (derivedFunctionModule f) $ layoutAsText $ pretty f
@@ -34,6 +36,7 @@ derivedFunctionModule = \case
   TypeAnn -> StdCore
   QuantifyFinite _ -> StdQuantifiers
   QuantifyInList _ -> StdQuantifiers
+  ForeachInList -> StdQuantifiers
 
 instance HasName DerivedFunction Name where
   nameOf = nameOf . identifierOf

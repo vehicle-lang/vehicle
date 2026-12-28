@@ -967,6 +967,7 @@ compileDerivedFunction localeAssms p fn args = case fn of
         Forall -> annotateApp localeAssms [RequireImport VehicleUtils] "forallIndex" predicate
       Nothing -> unsupported
   QuantifyInList {} -> unsupported
+  ForeachInList -> annotateApp localeAssms [] "map" args
   TypeAnn -> annotateNotation localeAssms [] minPrecedence "$1 :: $0" Nothing args
   where
     unsupported = throwError [UnimplementedFeature p (unsupportedBuiltinFeature fn "Isabelle")]

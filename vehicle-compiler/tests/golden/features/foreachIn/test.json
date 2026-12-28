@@ -1,0 +1,37 @@
+[
+  {
+    "name": "List",
+    "run": "vehicle list -s spec.vcl -d testData:images.idx -j",
+    "needs": [
+      "spec.vcl",
+      "images.idx"
+    ]
+  },
+  {
+    "name": "VNNLib",
+    "run": "vehicle compile queries -s spec.vcl --cache VNNLib.queries/ -n f:fake.onnx -d testData:images.idx -e overDataset -e overLiteral -e jagged -e listOfVectorsFromFunction -e vectorOfLists -e fromFunction",
+    "needs": [
+      "spec.vcl",
+      "fake.onnx",
+      "images.idx"
+    ],
+    "produces": [
+      "VNNLib.queries/*/*.txt",
+      "VNNLib.queries/*/plan.vcl-plan"
+    ],
+    "ignore": {
+      "lines": ".*\"fileHash\".*"
+    },
+    "sizeOnly": ".vcl-plan"
+  },
+  {
+    "name": "DL2Loss",
+    "run": "vehicle compile train -s spec.vcl -l DL2Loss -o DL2Loss.vcl",
+    "needs": [
+      "spec.vcl"
+    ],
+    "produces": [
+      "DL2Loss.vcl"
+    ]
+  }
+]

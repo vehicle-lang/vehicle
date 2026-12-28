@@ -152,6 +152,7 @@ data ScopeError
 data MultiPropertyTraveralError
   = UnsupportedVectorDimension (Thunk Builtin)
   | UnsupportedVectorValue (ForcedValue Builtin)
+  | UnsupportedListValue (ForcedValue Builtin)
   | UnsupportedTensorDimensions (Thunk Builtin)
   | UnreducableTensorValue (ForcedValue Builtin)
   | UnreducableType (Thunk Builtin)
